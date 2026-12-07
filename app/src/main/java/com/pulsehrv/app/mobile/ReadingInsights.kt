@@ -231,9 +231,9 @@ object ReadingInsights {
 
     data class Briefing(val headline: String, val night: String, val day: String, val recommended: String)
 
-    fun dailyBriefing(today: List<MeasurementSession>, all: List<MeasurementSession>, b: Baseline): Briefing {
+    fun dailyBriefing(today: List<MeasurementSession>, all: List<MeasurementSession>, b: Baseline, now: Long = System.currentTimeMillis()): Briefing {
         val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-        val n = nightRecovery(all, b)
+        val n = nightRecovery(all, b, now)
         val day = today.filter { !it.isLowQuality && it.rmssdStandard > 0f }.sortedBy { it.timestamp }
 
         val nightText = if (n == null) {
@@ -268,7 +268,7 @@ object ReadingInsights {
         val nightGood = n != null && n.rmssdVsBaseline > -10
         val dayStrained = day.isNotEmpty() && day.map { it.stressBaevsky }.average() >= 55
         val headline = when {
-            n == null && day.isEmpty() -> "No readings yet today."
+            n == null && day.isEmpty() -> "No readings recorded for this day yet."
             n != null && n.rmssdVsBaseline <= -15 -> "Overnight recovery was low. Plan a lighter day."
             nightGood && !dayStrained -> "You recovered well overnight and are ready for a normal-to-hard day."
             nightGood && dayStrained -> "Good night, but today is running hot. Build in recovery breaks."

@@ -384,17 +384,10 @@ fun PulseHrvMainScreen() {
                 )
             }
             PulseHrvNavTab.DATA -> {
-                DataDeepDiveView(
+                InsightView(
                     modifier = Modifier.padding(innerPadding),
                     packet = packet,
-                    history = history,
                     sessions = sessions,
-                    useModel1 = useModel1,
-                    onToggleModel = { useModel1 = !useModel1 },
-                    onOpenAllParameters = { sessionIndex ->
-                        selectedModalSessionIndex = sessionIndex
-                        showAllParametersDialog = true
-                    },
                     onDeleteSession = { session ->
                         sessionPendingDelete = session
                     }
