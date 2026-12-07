@@ -5,6 +5,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.os.Build
 import android.util.Log
 import java.util.Calendar
@@ -24,6 +26,18 @@ class HourlyMeasurementReceiver : BroadcastReceiver() {
             return
         }
 
+        // Battery guard: skip this reading when the watch battery is low and not charging.
+        // (Charging is already rejected by the service pre-check.)
+        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val pct = if (level >= 0 && scale > 0) level * 100 / scale else 100
+        if (intent.action == ACTION_HOURLY_ALARM && pct < LOW_BATTERY_PCT) {
+            Log.i(tag, "Battery at $pct% (< $LOW_BATTERY_PCT%). Skipping this auto reading.")
+            scheduleNextHourlyAlarm(context)
+            return
+        }
+
         // Trigger 3-second hardware pre-check (charging & off-body) before waking PPG LEDs
         val serviceIntent = Intent(context, PulseSensorService::class.java).apply {
             action = PulseSensorService.ACTION_START_HOURLY_PRECHECK
@@ -34,12 +48,53 @@ class HourlyMeasurementReceiver : BroadcastReceiver() {
             context.startService(serviceIntent)
         }
 
-        // Schedule next top-of-the-hour alarm
+        // Schedule next alarm based on the user-chosen interval
         scheduleNextHourlyAlarm(context)
     }
 
     companion object {
         const val ACTION_HOURLY_ALARM = "com.pulsehrv.app.ACTION_HOURLY_ALARM"
+        const val PREF_INTERVAL_MODE = "auto_interval_mode"
+        val VALID_MODES = setOf("30M", "1H", "2H", "NIGHT")
+        private const val LOW_BATTERY_PCT = 15
+        private const val NIGHT_START_HOUR = 23
+        private const val NIGHT_END_HOUR = 6 // exclusive: last night reading at 05:00
+
+        /** Next reading time for the given interval mode, aligned to clock boundaries. */
+        fun computeNextTrigger(mode: String, now: Calendar = Calendar.getInstance()): Calendar {
+            val next = (now.clone() as Calendar).apply {
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            when (mode) {
+                "30M" -> {
+                    if (next.get(Calendar.MINUTE) < 30) {
+                        next.set(Calendar.MINUTE, 30)
+                    } else {
+                        next.add(Calendar.HOUR_OF_DAY, 1)
+                        next.set(Calendar.MINUTE, 0)
+                    }
+                }
+                "2H" -> {
+                    next.set(Calendar.MINUTE, 0)
+                    next.add(Calendar.HOUR_OF_DAY, 1)
+                    if (next.get(Calendar.HOUR_OF_DAY) % 2 != 0) next.add(Calendar.HOUR_OF_DAY, 1)
+                }
+                "NIGHT" -> {
+                    next.set(Calendar.MINUTE, 0)
+                    next.add(Calendar.HOUR_OF_DAY, 1)
+                    val h = next.get(Calendar.HOUR_OF_DAY)
+                    if (h in NIGHT_END_HOUR until NIGHT_START_HOUR) {
+                        next.set(Calendar.HOUR_OF_DAY, NIGHT_START_HOUR)
+                    }
+                }
+                else -> { // "1H"
+                    next.set(Calendar.MINUTE, 0)
+                    next.add(Calendar.HOUR_OF_DAY, 1)
+                }
+            }
+            return next
+        }
 
         fun scheduleNextHourlyAlarm(context: Context) {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
@@ -53,12 +108,10 @@ class HourlyMeasurementReceiver : BroadcastReceiver() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val nextCal = Calendar.getInstance().apply {
-                add(Calendar.HOUR_OF_DAY, 1)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
+            val mode = context.getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE)
+                .getString(PREF_INTERVAL_MODE, "1H") ?: "1H"
+            val nextCal = computeNextTrigger(mode)
+            Log.i("HourlyScheduler", "Interval mode=$mode")
 
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

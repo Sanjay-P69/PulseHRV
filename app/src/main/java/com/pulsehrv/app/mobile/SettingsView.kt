@@ -209,6 +209,13 @@ fun SettingsView(
                                     .clickable {
                                         intervalMode = key
                                         prefs.edit().putString("auto_interval_mode", key).apply()
+                                        com.google.android.gms.wearable.Wearable.getNodeClient(context).connectedNodes
+                                            .addOnSuccessListener { nodes ->
+                                                nodes.forEach { node ->
+                                                    com.google.android.gms.wearable.Wearable.getMessageClient(context)
+                                                        .sendMessage(node.id, "/set_auto_interval", key.toByteArray())
+                                                }
+                                            }
                                     }
                                     .padding(horizontal = 10.dp, vertical = 7.dp)
                             ) {
