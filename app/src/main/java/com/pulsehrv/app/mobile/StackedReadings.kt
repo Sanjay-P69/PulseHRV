@@ -2,7 +2,14 @@ package com.pulsehrv.app.mobile
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -58,36 +65,23 @@ fun StackedReadings(
                 }
             }
         } else {
-            ReadingSurface(featured, onExportPdf, onDelete, false, false, onToggleSelect)
+            // Wallet-style stack: featured reading as a full gradient card, every other reading as an
+            // overlapping full-width card showing its top band. Tap any band to bring that reading forward.
+            WalletCard(featured, b, timeFmt, expanded = true, onClick = {
+                val i = readings.indexOfFirst { it.id == featured.id }
+                featuredId = readings[(i + 1) % readings.size].id
+            }, onExportPdf = onExportPdf, onDelete = onDelete)
             if (rest.isNotEmpty()) {
-                val shown = rest.take(4)
-                val strip = 14.dp
-                // Back cards first (narrow, top), front card last (full width, bottom, on top).
-                Box(
-                    Modifier.fillMaxWidth().height(56.dp + strip * (shown.size - 1))
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { featuredId = shown.first().id }
-                ) {
-                    shown.reversed().forEachIndexed { i, s ->
-                        val depth = shown.size - 1 - i // 0 = front
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = HealthColors.cardBackground,
-                            border = BorderStroke(1.dp, stateColor(s, b).copy(alpha = 0.55f)),
-                            modifier = Modifier
-                                .padding(top = strip * i, start = 10.dp * depth, end = 10.dp * depth)
-                                .fillMaxWidth().height(56.dp).zIndex(i.toFloat())
-                        ) {
-                            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(timeFmt.format(Date(s.timestamp)), color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text("  ·  ${s.getTriggerLabel()}", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                Text(ReadingInsights.state(s, b).title, color = stateColor(s, b), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                val peek = 46.dp
+                Box(Modifier.fillMaxWidth().height(peek * (rest.size - 1) + 78.dp)) {
+                    rest.forEachIndexed { i, s ->
+                        Box(Modifier.padding(top = peek * i).zIndex(i.toFloat())) {
+                            WalletCard(s, b, timeFmt, expanded = false, onClick = { featuredId = s.id }, onExportPdf = onExportPdf, onDelete = onDelete)
                         }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tap the stack for the next reading", color = HealthColors.captionColor, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text("Tap a card to open it", color = HealthColors.captionColor, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { fanned = true }) {
                         Text("Show all ${readings.size}", color = HealthColors.teal, fontWeight = FontWeight.SemiBold)
                     }
@@ -95,6 +89,87 @@ fun StackedReadings(
             }
         }
     }
+}
+
+private fun walletGradient(state: ReadingInsights.State): List<Color> = when (state) {
+    ReadingInsights.State.CALM -> listOf(Color(0xFF0F5E57), Color(0xFF07332F))
+    ReadingInsights.State.BALANCED -> listOf(Color(0xFF2B3A8C), Color(0xFF161F52))
+    ReadingInsights.State.BUSY -> listOf(Color(0xFF8A5A12), Color(0xFF4A2F08))
+    ReadingInsights.State.STRAINED -> listOf(Color(0xFF8E1B22), Color(0xFF4B0B10))
+    ReadingInsights.State.LOW_RECOVERY -> listOf(Color(0xFF4A4F57), Color(0xFF23262B))
+}
+
+@Composable
+private fun WalletCard(
+    s: MeasurementSession,
+    b: ReadingInsights.Baseline,
+    timeFmt: SimpleDateFormat,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    onExportPdf: (MeasurementSession) -> Unit,
+    onDelete: (MeasurementSession) -> Unit
+) {
+    val state = ReadingInsights.state(s, b)
+    var showDetail by remember(s.id) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth()
+            .shadow(10.dp, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(walletGradient(state)))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(s.getTriggerLabel(), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(state.title.uppercase(), color = Color.White.copy(alpha = 0.75f), fontSize = 10.sp, letterSpacing = 1.sp)
+            }
+        }
+        if (expanded) {
+            Spacer(Modifier.height(18.dp))
+            Text(storyLine(state), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("HR ${s.heartRateAvg}  ·  Stress ${s.stressBaevsky}%  ·  SDNN ${s.sdnnStandard.roundToInt()}",
+                    color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White)
+                        .clickable { showDetail = true }.padding(horizontal = 14.dp, vertical = 9.dp)
+                ) { Text("View details", color = Color(0xFF111111), fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+            }
+        }
+    }
+    if (showDetail) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showDetail = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.88f)) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${timeFmt.format(Date(s.timestamp))} · ${s.getTriggerLabel()}", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { onExportPdf(s) }) { Text("PDF", color = HealthColors.teal) }
+                        TextButton(onClick = { showDetail = false; onDelete(s) }) { Text("Delete", color = HealthColors.strained) }
+                        TextButton(onClick = { showDetail = false }) { Text("Close", color = HealthColors.teal) }
+                    }
+                    ReadingWriteUp(s, b)
+                }
+            }
+        }
+    }
+}
+
+private fun storyLine(state: ReadingInsights.State) = when (state) {
+    ReadingInsights.State.CALM -> "Calm and recovered. Your nervous system is in rest mode."
+    ReadingInsights.State.BALANCED -> "Balanced. Calm and alert systems are in step."
+    ReadingInsights.State.BUSY -> "Mildly busy. A little more alert than your usual."
+    ReadingInsights.State.STRAINED -> "Strained. Your body is in fight-or-flight mode."
+    ReadingInsights.State.LOW_RECOVERY -> "Low recovery. Your system is still catching up."
 }
 
 @Composable
