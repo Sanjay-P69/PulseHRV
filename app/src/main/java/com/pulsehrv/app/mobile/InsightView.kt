@@ -71,6 +71,10 @@ fun InsightView(
     var selectedDay by remember { mutableLongStateOf(today) }
     var night by remember { mutableStateOf(false) }
     var metric by remember { mutableStateOf(Metric.RMSSD) }
+    var selectMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(selectedDay, night) { selectMode = false; selectedIds = emptySet() }
 
     val windowStart = if (night) selectedDay - 2 * HOUR_MS else selectedDay + 6 * HOUR_MS
     val windowEnd = if (night) selectedDay + 6 * HOUR_MS else selectedDay + 22 * HOUR_MS
@@ -170,10 +174,26 @@ fun InsightView(
         item { MetricChart(inWindow, metric, b) }
         // Readings
         item {
-            Text(
-                "Readings (${inWindow.size})",
-                color = HealthColors.titleColor, fontSize = 16.sp, fontWeight = FontWeight.Bold
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (selectMode) "${selectedIds.size} selected" else "Readings (${inWindow.size})",
+                    color = HealthColors.titleColor, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)
+                )
+                if (inWindow.isNotEmpty()) {
+                    if (selectMode) {
+                        val allSel = inWindow.all { it.id in selectedIds }
+                        TextButton(onClick = { selectedIds = if (allSel) emptySet() else inWindow.map { it.id }.toSet() }) {
+                            Text(if (allSel) "Clear" else "Select all", color = HealthColors.teal)
+                        }
+                        TextButton(onClick = { if (selectedIds.isNotEmpty()) confirmDelete = true }, enabled = selectedIds.isNotEmpty()) {
+                            Text("Delete", color = if (selectedIds.isNotEmpty()) HealthColors.strained else HealthColors.captionColor)
+                        }
+                        TextButton(onClick = { selectMode = false; selectedIds = emptySet() }) { Text("Done", color = HealthColors.subtitleColor) }
+                    } else {
+                        TextButton(onClick = { selectMode = true }) { Text("Select", color = HealthColors.teal) }
+                    }
+                }
+            }
         }
         if (inWindow.isEmpty()) {
             item {
@@ -186,19 +206,31 @@ fun InsightView(
                 }
             }
         } else {
-            items(inWindow, key = { it.id }) { s ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
-                    border = BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.fillMaxWidth()
-                ) {
-                    StoryReadingCardContent(
-                        session = s,
-                        onExportPdf = { PdfReportGenerator.generateAndShareReport(context, s, emptyList()) },
-                        onDelete = { onDeleteSession(s) }
-                    )
-                }
+            item {
+                StackedReadings(
+                    readings = inWindow,
+                    onExportPdf = { s -> PdfReportGenerator.generateAndShareReport(context, s, emptyList()) },
+                    onDelete = { s -> onDeleteSession(s) },
+                    selectMode = selectMode,
+                    selectedIds = selectedIds,
+                    onToggleSelect = { s -> selectedIds = if (s.id in selectedIds) selectedIds - s.id else selectedIds + s.id }
+                )
             }
         }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete ${selectedIds.size} ${if (selectedIds.size == 1) "reading" else "readings"}?") },
+            text = { Text("This permanently removes them from your history.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    sessions.filter { it.id in selectedIds }.forEach { MeasurementHistoryRepository.deleteSession(it.id) }
+                    selectedIds = emptySet(); selectMode = false; confirmDelete = false
+                }) { Text("Delete", color = HealthColors.strained) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+        )
     }
 }
 

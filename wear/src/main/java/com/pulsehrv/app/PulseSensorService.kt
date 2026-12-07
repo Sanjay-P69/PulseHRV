@@ -151,10 +151,8 @@ class PulseSensorService : Service(), SensorEventListener {
             ACTION_START_MANUAL_180S -> {
                 currentTriggerType = "MANUAL_180S"
                 isOnBody = true
-                val batteryStatus = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                val status = batteryStatus?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-                isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                    status == BatteryManager.BATTERY_STATUS_FULL
+                // Plugged in counts as charging even when the battery reports NOT_CHARGING (battery protection on the dock).
+                updateChargingStateFromIntent(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
                 if (isCharging) {
                     Log.w(tag, "Manual 180s blocked: Watch is CHARGING")
                     broadcastHardwareState(force = true)
@@ -225,10 +223,8 @@ class PulseSensorService : Service(), SensorEventListener {
             wakeLock?.acquire(5_000L)
             try {
                 // 1. Instant Sticky Battery Check (< 1 ms, zero listener registration)
-                val batteryStatus = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                val status = batteryStatus?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-                isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                    status == BatteryManager.BATTERY_STATUS_FULL
+                // Plugged in counts as charging even when the battery reports NOT_CHARGING (battery protection on the dock).
+                updateChargingStateFromIntent(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
                 if (isCharging) {
                     Log.i(tag, "Point-in-time check aborted: Watch is CHARGING")
                     broadcastHardwareState(force = true)

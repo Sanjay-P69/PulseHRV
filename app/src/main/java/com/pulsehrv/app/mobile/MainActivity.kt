@@ -820,21 +820,12 @@ fun FeedView(
                 }
             }
         } else {
-            items(todayMeasurements, key = { it.id }) { session ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = HealthColors.cardBackground,
-                    border = BorderStroke(1.dp, HealthColors.cardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    TodayMeasurementFeedCardContent(
-                        session = session,
-                        onExportPdf = {
-                            PdfReportGenerator.generateAndShareReport(context, session, emptyList())
-                        },
-                        onDelete = { onDeleteSession(session) }
-                    )
-                }
+            item {
+                StackedReadings(
+                    readings = todayMeasurements,
+                    onExportPdf = { session -> PdfReportGenerator.generateAndShareReport(context, session, emptyList()) },
+                    onDelete = { session -> onDeleteSession(session) }
+                )
             }
         }
     }
