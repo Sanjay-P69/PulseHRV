@@ -166,7 +166,7 @@ private fun NoteLine(label: String, text: String) {
 fun ProgressDayCurveCard(todayMeasurements: List<MeasurementSession>) {
     val b = rememberBaseline()
     val pts = remember(todayMeasurements) {
-        todayMeasurements.filter { !it.isLowQuality && it.rmssdStandard > 0f }.sortedBy { it.timestamp }
+        todayMeasurements.filter { it.rmssdStandard > 0f }.sortedBy { it.timestamp }
     }
     val fmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val bandLo = b.rmssd * 0.9f
@@ -179,7 +179,7 @@ fun ProgressDayCurveCard(todayMeasurements: List<MeasurementSession>) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Progress status", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text(
-                "Recovery (RMSSD) through the day. Shaded band = your normal range (${bandLo.roundToInt()}–${bandHi.roundToInt()} ms).",
+                "Recovery (RMSSD) through the day. Shaded band = your normal range (${bandLo.roundToInt()}–${bandHi.roundToInt()} ms). Grey dots = low-quality readings.",
                 color = HealthColors.subtitleColor, fontSize = 13.sp
             )
             if (pts.size < 2) {
@@ -199,6 +199,7 @@ fun ProgressDayCurveCard(todayMeasurements: List<MeasurementSession>) {
                 drawPath(path, HealthColors.titleColor, style = Stroke(width = 3.dp.toPx()))
                 pts.forEach { s ->
                     val c = when {
+                        s.isLowQuality -> HealthColors.captionColor
                         s.rmssdStandard < bandLo -> HealthColors.strained
                         s.rmssdStandard > bandHi -> HealthColors.optimal
                         else -> HealthColors.moderate
