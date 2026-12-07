@@ -10,7 +10,6 @@ local.properties
 *.dex
 *.class
 *.log
-*.png
 *.jpg
 *.pdf
 .DS_Store
