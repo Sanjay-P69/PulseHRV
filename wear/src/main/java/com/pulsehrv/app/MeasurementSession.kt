@@ -1,0 +1,54 @@
+package com.pulsehrv.app
+
+import com.google.gson.Gson
+import java.util.UUID
+
+data class MeasurementSession(
+    val id: String = UUID.randomUUID().toString(),
+    val timestamp: Long = System.currentTimeMillis(),
+    val triggerType: String = "MANUAL_180S", // "MANUAL_180S" or "HOURLY_SCHEDULED"
+    val durationSeconds: Int = 180,
+    val sampleCount: Int = 0,
+    val heartRateAvg: Int = 0,
+    val heartRateMin: Int = 0,
+    val heartRateMax: Int = 0,
+    val meanIbiMs: Int = 0,
+    val breathingRateAvg: Float = 0f,
+
+    // Model 1 (Welltory / Baevsky Standards)
+    val sdnnStandard: Float = 0f,
+    val rmssdStandard: Float = 0f,
+    val pnn50Standard: Float = 0f,
+    val stressBaevsky: Int = 0,
+    val energyWelltory: Int = 0,
+
+    // Model 2 (RSA / Autonomic Standards)
+    val sdnnRsa: Float = 0f,
+    val rmssdPeak: Float = 0f,
+    val pnn50Rsa: Float = 0f,
+    val stressVagal: Int = 0,
+    val energyAutonomic: Int = 0,
+
+    // Auxiliary / Spectral
+    val baevskySi: Float = 0f,
+    val modaMs: Int = 0,
+    val amo50Pct: Float = 0f,
+    val mxdmnSec: Float = 0f,
+    val lfHfRatio: Float = 0f,
+    val coherenceScore: Int = 0,
+    val sensorSource: String = "Galaxy Watch 7 BioActive",
+    val activityContext: String = "REST",
+    val stageTag: String = "AUTO"
+) {
+    fun toJson(): String = Gson().toJson(this)
+
+    companion object {
+        fun fromJson(json: String): MeasurementSession? {
+            return try {
+                Gson().fromJson(json, MeasurementSession::class.java)
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+}

@@ -1,0 +1,329 @@
+package com.pulsehrv.app.mobile
+
+import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.InetSocketAddress
+import java.net.Socket
+
+object TelemetryRepository {
+
+    private val tag = "TelemetryRepository"
+
+    private val _currentPacket = MutableStateFlow(TelemetryPacket())
+    val currentPacket: StateFlow<TelemetryPacket> = _currentPacket.asStateFlow()
+
+    private val _history = MutableStateFlow<List<TelemetryPacket>>(emptyList())
+    val history: StateFlow<List<TelemetryPacket>> = _history.asStateFlow()
+
+    private val _connectionStatus = MutableStateFlow("Connecting to Galaxy Watch 7...")
+    val connectionStatus: StateFlow<String> = _connectionStatus.asStateFlow()
+
+    private val _isConnected = MutableStateFlow(false)
+    val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
+
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private var tcpJob: Job? = null
+    private var lastPacketTimeMs = 0L
+
+    private var appContext: Context? = null
+    private var pendingManualActivityContext: String = "REST"
+
+    fun setPendingActivityContext(activity: String) {
+        pendingManualActivityContext = activity
+        Log.i(tag, "Set pending manual activity context: $activity")
+    }
+
+    fun consumePendingActivityContext(): String {
+        val act = pendingManualActivityContext
+        pendingManualActivityContext = "REST"
+        return act
+    }
+
+    fun init(context: Context) {
+        appContext = context.applicationContext
+        MeasurementHistoryRepository.init(context)
+        startDirectWifiClient()
+        startConnectionWatchdog(context)
+    }
+
+    private var isBatterySaverDisconnected = false
+    private var wasSessionNotificationActive = false
+    private var lastTelemetryTimestampMs = 0L
+    private var lastHardwareStateTimestampMs = 0L
+
+    fun onHardwareStateReceived(rawState: String) {
+        val parts = rawState.split("|")
+        val state = parts[0]
+        val stateTs = parts.getOrNull(1)?.toLongOrNull() ?: 0L
+
+        // Drop legacy untimestamped queued messages, stale >30s messages, and out-of-order messages
+        if (stateTs <= 0L) {
+            return
+        }
+        val ageMs = System.currentTimeMillis() - stateTs
+        if (ageMs > 30_000L || stateTs < lastHardwareStateTimestampMs ||
+            (lastTelemetryTimestampMs > 0L && stateTs + 1500L < lastTelemetryTimestampMs)
+        ) {
+            return
+        }
+        lastHardwareStateTimestampMs = stateTs
+
+        val current = _currentPacket.value
+        val charging = state == "CHARGING"
+        val onBody = state == "ON_BODY"
+        _currentPacket.value = current.copy(
+            isCharging = charging,
+            isOnBody = onBody,
+            hardwareState = state,
+            heartRate = if (onBody) current.heartRate else 0,
+            isMeasuring180s = if (onBody) current.isMeasuring180s else false
+        )
+        _isConnected.value = true
+        lastPacketTimeMs = System.currentTimeMillis()
+        if (!onBody && wasSessionNotificationActive) {
+            appContext?.let { MobileSessionNotificationService.stop(it) }
+            wasSessionNotificationActive = false
+        }
+    }
+
+    fun onPacketReceived(packet: TelemetryPacket) {
+        if (!packet.isMobileConnected) {
+            onWatchDisconnectedByBatterySaver()
+            return
+        }
+        if (isBatterySaverDisconnected) {
+            return
+        }
+        val ageMs = System.currentTimeMillis() - packet.timestamp
+        if (packet.timestamp > 0L && (ageMs > 30_000L || packet.timestamp < lastTelemetryTimestampMs)) {
+            return
+        }
+        if (packet.timestamp > lastTelemetryTimestampMs) {
+            lastTelemetryTimestampMs = packet.timestamp
+        }
+        _currentPacket.value = packet
+        _isConnected.value = true
+        lastPacketTimeMs = System.currentTimeMillis()
+        val statusPrefix = when {
+            packet.isCharging || packet.hardwareState == "CHARGING" -> "Watch is Charging"
+            !packet.isOnBody || packet.hardwareState == "OFF_BODY" -> "Watch Off-Body"
+            packet.isMeasuring180s -> "180s Test Active (${packet.remainingSeconds180s}s left)"
+            else -> "Ready"
+        }
+        _connectionStatus.value = "$statusPrefix • ${packet.sensorSource}"
+
+        // Update or stop persistent phone foreground notification during 180s session
+        appContext?.let { ctx ->
+            if (packet.isMeasuring180s && packet.remainingSeconds180s > 0 && !packet.isCharging && packet.isOnBody) {
+                MobileSessionNotificationService.startOrUpdate(ctx, packet.remainingSeconds180s, packet.heartRate)
+                wasSessionNotificationActive = true
+            } else if (wasSessionNotificationActive) {
+                MobileSessionNotificationService.stop(ctx)
+                wasSessionNotificationActive = false
+            }
+        }
+
+        if (!packet.isCharging && packet.isOnBody && packet.hardwareState != "CHARGING") {
+            val list = _history.value.toMutableList()
+            list.add(packet)
+            if (list.size > 60) {
+                list.removeAt(0)
+            }
+            _history.value = list
+        }
+    }
+
+    fun onWatchDisconnectedByBatterySaver() {
+        isBatterySaverDisconnected = true
+        _isConnected.value = false
+        _connectionStatus.value = "Watch Disconnected (Battery Saver Active)"
+        if (wasSessionNotificationActive) {
+            appContext?.let { MobileSessionNotificationService.stop(it) }
+            wasSessionNotificationActive = false
+        }
+        Log.i(tag, "Watch disconnected by battery saver toggle")
+    }
+
+    fun reconnect(context: Context) {
+        isBatterySaverDisconnected = false
+        _connectionStatus.value = "Connecting to Watch PulseHRV app..."
+        startDirectWifiClient()
+        scope.launch {
+            try {
+                val nodeClient = com.google.android.gms.wearable.Wearable.getNodeClient(context)
+                nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+                    if (nodes.isNotEmpty()) {
+                        _isConnected.value = true
+                        _connectionStatus.value = "Connected • ${nodes.first().displayName}"
+                        // Send connect command to start continuous telemetry
+                        val messageClient = com.google.android.gms.wearable.Wearable.getMessageClient(context)
+                        for (node in nodes) {
+                            messageClient.sendMessage(node.id, "/pulse_command_connect", byteArrayOf())
+                        }
+                    } else {
+                        _connectionStatus.value = "No Wearable Nodes Found"
+                    }
+                }.addOnFailureListener {
+                    _connectionStatus.value = "Connection Failed"
+                }
+            } catch (e: Exception) {
+                Log.e(tag, "Reconnect error: ${e.message}")
+            }
+        }
+    }
+
+    private fun startConnectionWatchdog(context: Context) {
+        scope.launch {
+            while (isActive) {
+                delay(4000L)
+                if (isBatterySaverDisconnected) {
+                    continue
+                }
+                val now = System.currentTimeMillis()
+                if (lastPacketTimeMs > 0 && (now - lastPacketTimeMs > 15000L)) {
+                    // Check if bluetooth wearable nodes are still available before declaring disconnected
+                    try {
+                        val nodeClient = com.google.android.gms.wearable.Wearable.getNodeClient(context)
+                        nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+                            if (nodes.isEmpty()) {
+                                _isConnected.value = false
+                                _connectionStatus.value = "Watch Disconnected"
+                            } else {
+                                // Nodes are connected, ping for telemetry
+                                val messageClient = com.google.android.gms.wearable.Wearable.getMessageClient(context)
+                                for (node in nodes) {
+                                    messageClient.sendMessage(node.id, "/pulse_command_connect", byteArrayOf())
+                                }
+                            }
+                        }
+                    } catch (_: Exception) {
+                        _isConnected.value = false
+                        _connectionStatus.value = "Watch Disconnected"
+                    }
+                }
+            }
+        }
+    }
+
+    private fun startDirectWifiClient() {
+        tcpJob?.cancel()
+        tcpJob = scope.launch {
+            while (isActive) {
+                if (isBatterySaverDisconnected) {
+                    delay(3000L)
+                    continue
+                }
+                try {
+                    val socket = Socket()
+                    socket.connect(InetSocketAddress("192.168.137.122", 8888), 3000)
+                    Log.i(tag, "Connected to watch TCP socket at 192.168.137.122:8888")
+                    if (!isBatterySaverDisconnected) {
+                        _isConnected.value = true
+                        _connectionStatus.value = "Direct Wi-Fi Connected • Galaxy Watch 7"
+                    }
+
+                    val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                    while (isActive) {
+                        val line = reader.readLine() ?: break
+                        val trimmed = line.trim()
+                        if (trimmed == "MOBILE_DISCONNECTED") {
+                            onWatchDisconnectedByBatterySaver()
+                            break
+                        } else if (trimmed.startsWith("SESSION_RECORD:")) {
+                            val json = trimmed.removePrefix("SESSION_RECORD:")
+                            MeasurementSession.fromJson(json)?.let { session ->
+                                val activity = consumePendingActivityContext()
+                                val finalSession = if (activity != "REST") session.copy(activityContext = activity) else session
+                                MeasurementHistoryRepository.addSession(finalSession)
+                            }
+                        } else {
+                            TelemetryPacket.fromJson(trimmed)?.let { packet ->
+                                onPacketReceived(packet)
+                            }
+                        }
+                    }
+                    socket.close()
+                } catch (_: Exception) {
+                    if (System.currentTimeMillis() - lastPacketTimeMs > 12000L) {
+                        // Check nodes before showing disconnected
+                        val ctx = appContext
+                        if (ctx != null) {
+                            com.google.android.gms.wearable.Wearable.getNodeClient(ctx).connectedNodes.addOnSuccessListener { nodes ->
+                                if (nodes.isEmpty()) {
+                                    _isConnected.value = false
+                                    _connectionStatus.value = "Watch Not Connected"
+                                }
+                            }
+                        }
+                    }
+                    delay(3000L)
+                }
+            }
+        }
+    }
+
+    fun triggerWatch180sTest(context: Context) {
+        appContext = context.applicationContext
+        MobileSessionNotificationService.startOrUpdate(context, 180, _currentPacket.value.heartRate)
+        wasSessionNotificationActive = true
+        scope.launch {
+            // 1. Wearable Message: Launch Watch UI and begin 180s PPG capture
+            try {
+                val nodeClient = com.google.android.gms.wearable.Wearable.getNodeClient(context)
+                nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+                    val messageClient = com.google.android.gms.wearable.Wearable.getMessageClient(context)
+                    for (node in nodes) {
+                        messageClient.sendMessage(node.id, "/start_manual_hrv", byteArrayOf())
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(tag, "Wearable trigger error: ${e.message}")
+            }
+
+            // 2. Direct TCP Socket trigger
+            try {
+                val socket = Socket()
+                socket.connect(InetSocketAddress("192.168.137.122", 8888), 1500)
+                val writer = java.io.PrintWriter(socket.getOutputStream(), true)
+                writer.println("START_180S")
+                socket.close()
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun cancelRemote180s() {
+        appContext?.let { cancelWatch180sTest(it) }
+    }
+
+    fun cancelWatch180sTest(context: Context) {
+        if (wasSessionNotificationActive) {
+            MobileSessionNotificationService.stop(context)
+            wasSessionNotificationActive = false
+        }
+        scope.launch {
+            try {
+                val nodeClient = com.google.android.gms.wearable.Wearable.getNodeClient(context)
+                nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+                    val messageClient = com.google.android.gms.wearable.Wearable.getMessageClient(context)
+                    for (node in nodes) {
+                        messageClient.sendMessage(node.id, "/pulse_command_cancel_180s", byteArrayOf())
+                    }
+                }
+            } catch (_: Exception) {}
+
+            try {
+                val socket = Socket()
+                socket.connect(InetSocketAddress("192.168.137.122", 8888), 1500)
+                val writer = java.io.PrintWriter(socket.getOutputStream(), true)
+                writer.println("CANCEL_180S")
+                socket.close()
+            } catch (_: Exception) {}
+        }
+    }
+}

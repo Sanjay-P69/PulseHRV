@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WatchFace width="450" height="450" clipShape="CIRCLE">
+    <Metadata key="CLOCK_TYPE" value="ANALOG" />
+    <Metadata key="PREVIEW_TIME" value="10:10:30" />
+
+    <UserConfigurations>
+        <ListConfiguration id="bezel_style" displayName="Bezel Style" defaultValue="compass">
+            <ListOption id="compass" displayName="Compass (N / E / S / W)" />
+            <ListOption id="minute_track" displayName="60-Minute Precision Track" />
+            <ListOption id="tachymeter" displayName="Tachymeter Scale" />
+            <ListOption id="minimal" displayName="Clean Minimal Ring" />
+        </ListConfiguration>
+
+        <ListConfiguration id="dial_theme" displayName="Dial Theme" defaultValue="night_stealth">
+            <ListOption id="daylight_white" displayName="Ultra Daylight White" />
+            <ListOption id="night_stealth" displayName="Ultra Night Stealth" />
+            <ListOption id="titanium_slate" displayName="Tactical Titanium Slate" />
+            <ListOption id="tactical_navy" displayName="Deep Tactical Navy" />
+        </ListConfiguration>
+
+        <ColorConfiguration id="accent_color" displayName="Accent Color" defaultValue="#FFFF5722">
+            <ColorOption id="safety_orange" displayName="Safety Orange" colors="#FFFF5722" />
+            <ColorOption id="pulse_emerald" displayName="PulseHRV Emerald" colors="#FF2DD4BF" />
+            <ColorOption id="electric_blue" displayName="Electric Blue" colors="#FF3B82F6" />
+            <ColorOption id="crimson_red" displayName="Crimson Red" colors="#FFEF4444" />
+            <ColorOption id="lume_green" displayName="Lume Green" colors="#FF22C55E" />
+        </ColorConfiguration>
+
+        <ListConfiguration id="hand_style" displayName="Hand Style" defaultValue="baton">
+            <ListOption id="baton" displayName="Ultra Bold Baton" />
+            <ListOption id="skeleton" displayName="Skeleton Tactical" />
+            <ListOption id="diver" displayName="Classic Diver Arrow" />
+            <ListOption id="architectural" displayName="Slim Architectural" />
+        </ListConfiguration>
+    </UserConfigurations>
+
+    <Scene backgroundColor="#FF000000">
+        <!-- Dial Background -->
+        <PartDraw x="0" y="0" width="450" height="450">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Ellipse x="0" y="0" width="450" height="450">
+                <Fill color="#FF000000" />
+            </Ellipse>
+        </PartDraw>
+
+        <!-- Outer Bezel Ring & Cardinal Markers -->
+        <PartDraw x="0" y="0" width="450" height="450">
+            <Ellipse x="6" y="6" width="438" height="438">
+                <Stroke color="#FF2D3643" thickness="2" />
+            </Ellipse>
+            <Ellipse x="32" y="32" width="386" height="386">
+                <Stroke color="#FF1F2833" thickness="1.5" />
+            </Ellipse>
+        </PartDraw>
+
+        <!-- Cardinal Compass Labels (N / E / S / W) -->
+        <PartText x="205" y="6" width="40" height="22">
+            <Text align="CENTER" ellipsis="FALSE">
+                <Font family="SYNC_TO_DEVICE" size="16" weight="BOLD" color="[CONFIGURATION.accent_color.0]">N</Font>
+            </Text>
+        </PartText>
+        <PartText x="422" y="213" width="22" height="24">
+            <Text align="CENTER" ellipsis="FALSE">
+                <Font family="SYNC_TO_DEVICE" size="16" weight="BOLD" color="#FFD1D5DB">E</Font>
+            </Text>
+        </PartText>
+        <PartText x="205" y="422" width="40" height="22">
+            <Text align="CENTER" ellipsis="FALSE">
+                <Font family="SYNC_TO_DEVICE" size="16" weight="BOLD" color="#FFD1D5DB">S</Font>
+            </Text>
+        </PartText>
+        <PartText x="6" y="213" width="24" height="24">
+            <Text align="CENTER" ellipsis="FALSE">
+                <Font family="SYNC_TO_DEVICE" size="16" weight="BOLD" color="#FFD1D5DB">W</Font>
+            </Text>
+        </PartText>
+
+        <!-- Bold Angular Hour Numerals (12 through 11) -->
+        <PartText x="200" y="34" width="50" height="30">
+            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="24" weight="BOLD" color="#FFF3F4F6">12</Font></Text>
+        </PartText>
+        <PartText x="290" y="58" width="40" height="28">
+            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="22" weight="BOLD" color="#FFF3F4F6">1</Font></Text>
+        </PartText>
+        <PartText x="352" y="118" width="40" height="28">
+            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="22" weight="BOLD" color="#FFF3F4F6">2</Font></Text>
+        </PartText>
+        <PartText x="378" y="211" width="40" height="28">
+            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="22" weight="BOLD" color="#FFF3F4F6">3</Font></Text>
+        </PartText>
+        <PartText x="352" y="304" width="40" height="28">
+            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="22" weight="BOLD" color="#FFF3F4F6">4</Font></Text>
+        </PartText>
+        <PartText x="290" y="364" width="40" height="28">
+            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="22" weight="BOLD" color="#FFF3F4F6">5</Font></Text>
+        </PartText>
+        <PartText x="205" y="386" width="40" height="28">
+            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="24" weight="BOLD" color="#FFF3F4F6">6</Font></Text>
+        </PartText>
+        <PartText x="120" y="364" width="40" height="28">
+            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="22" weight="BOLD" color="#FFF3F4F6">7</Font></Text>
+        </PartText>
+        <PartText x="58" y="304" width="40" height="28">
+            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="22" weight="BOLD" color="#FFF3F4F6">8</Font></Text>
+        </PartText>
+        <PartText x="32" y="211" width="40" height="28">
+            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="22" weight="BOLD" color="#FFF3F4F6">9</Font></Text>
+        </PartText>
+        <PartText x="54" y="118" width="46" height="28">
+            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="22" weight="BOLD" color="#FFF3F4F6">10</Font></Text>
+        </PartText>
+        <PartText x="118" y="58" width="46" height="28">
+            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="22" weight="BOLD" color="#FFF3F4F6">11</Font></Text>
+        </PartText>
+
+        <!-- Top Day-of-Week Arc (S M T W T F S) -->
+        <PartText x="145" y="102" width="160" height="20">
+            <Text align="CENTER" ellipsis="FALSE">
+                <Font family="SYNC_TO_DEVICE" size="12" weight="BOLD" color="#FF9CA3AF">S  M  T  W  T  F  S</Font>
+            </Text>
+        </PartText>
+        <PartDraw x="219" y="124" width="12" height="12">
+            <Ellipse x="0" y="0" width="12" height="12">
+                <Fill color="[CONFIGURATION.accent_color.0]" />
+            </Ellipse>
+        </PartDraw>
+
+        <!-- 7 Independent Customizable Complication Slots -->
+        <!-- Slot 1: 9 o'clock Left Circle (Stress / World Clock) -->
+        <ComplicationSlot x="88" y="185" width="90" height="90" slotId="1" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE SMALL_IMAGE" isCustomizable="TRUE">
+            <BoundingOval x="0" y="0" width="90" height="90" />
+            <DefaultProviderPolicy defaultSystemProvider="WORLD_CLOCK" defaultSystemProviderType="SHORT_TEXT" />
+            <Complication type="SHORT_TEXT">
+                <PartDraw x="0" y="0" width="90" height="90">
+                    <Ellipse x="2" y="2" width="86" height="86">
+                        <Stroke color="[CONFIGURATION.accent_color.0]" thickness="2" />
+                    </Ellipse>
+                </PartDraw>
+                <PartText x="8" y="30" width="74" height="30">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="16" weight="BOLD" color="#FFFFFFFF">[COMPLICATION.TEXT]</Font>
+                    </Text>
+                </PartText>
+            </Complication>
+        </ComplicationSlot>
+
+        <!-- Slot 2: 3 o'clock Right Circle (Weather) -->
+        <ComplicationSlot x="272" y="185" width="90" height="90" slotId="2" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE SMALL_IMAGE" isCustomizable="TRUE">
+            <BoundingOval x="0" y="0" width="90" height="90" />
+            <DefaultProviderPolicy defaultSystemProvider="WEATHER" defaultSystemProviderType="SHORT_TEXT" />
+            <Complication type="SHORT_TEXT">
+                <PartDraw x="0" y="0" width="90" height="90">
+                    <Ellipse x="2" y="2" width="86" height="86">
+                        <Stroke color="[CONFIGURATION.accent_color.0]" thickness="2" />
+                    </Ellipse>
+                </PartDraw>
+                <PartText x="8" y="30" width="74" height="30">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="16" weight="BOLD" color="#FFFFFFFF">[COMPLICATION.TEXT]</Font>
+                    </Text>
+                </PartText>
+            </Complication>
+        </ComplicationSlot>
+
+        <!-- Slot 3: 6 o'clock Bottom Circle (Heart Rate / PulseHRV) -->
+        <ComplicationSlot x="180" y="268" width="90" height="90" slotId="3" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE SMALL_IMAGE" isCustomizable="TRUE">
+            <BoundingOval x="0" y="0" width="90" height="90" />
+            <DefaultProviderPolicy defaultSystemProvider="HEART_RATE" defaultSystemProviderType="SHORT_TEXT" />
+            <Complication type="SHORT_TEXT">
+                <PartDraw x="0" y="0" width="90" height="90">
+                    <Ellipse x="2" y="2" width="86" height="86">
+                        <Stroke color="#FFEF4444" thickness="2.5" />
+                    </Ellipse>
+                </PartDraw>
+                <PartText x="8" y="30" width="74" height="30">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="18" weight="BOLD" color="#FFFFFFFF">[COMPLICATION.TEXT]</Font>
+                    </Text>
+                </PartText>
+            </Complication>
+        </ComplicationSlot>
+
+        <!-- Slot 4: 10-11 o'clock Top-Left Quarter-Arc (UV Index) -->
+        <ComplicationSlot x="75" y="75" width="95" height="60" slotId="4" supportedTypes="RANGED_VALUE GOAL_PROGRESS EMPTY" isCustomizable="TRUE">
+            <BoundingBox x="0" y="0" width="95" height="60" />
+            <DefaultProviderPolicy defaultSystemProvider="UV_INDEX" defaultSystemProviderType="RANGED_VALUE" />
+            <Complication type="RANGED_VALUE">
+                <PartDraw x="0" y="0" width="95" height="60">
+                    <Arc x="5" y="5" width="85" height="85" startAngle="290" endAngle="345">
+                        <Stroke color="[CONFIGURATION.accent_color.0]" thickness="6" cap="ROUND" />
+                    </Arc>
+                </PartDraw>
+            </Complication>
+        </ComplicationSlot>
+
+        <!-- Slot 5: 1-2 o'clock Top-Right Quarter-Arc (Active Minutes) -->
+        <ComplicationSlot x="280" y="75" width="95" height="60" slotId="5" supportedTypes="RANGED_VALUE GOAL_PROGRESS EMPTY" isCustomizable="TRUE">
+            <BoundingBox x="0" y="0" width="95" height="60" />
+            <DefaultProviderPolicy defaultSystemProvider="ACTIVE_MINUTES" defaultSystemProviderType="RANGED_VALUE" />
+            <Complication type="RANGED_VALUE">
+                <PartDraw x="0" y="0" width="95" height="60">
+                    <Arc x="5" y="5" width="85" height="85" startAngle="15" endAngle="70">
+                        <Stroke color="[CONFIGURATION.accent_color.0]" thickness="6" cap="ROUND" />
+                    </Arc>
+                </PartDraw>
+            </Complication>
+        </ComplicationSlot>
+
+        <!-- Slot 6: 7-8 o'clock Bottom-Left Quarter-Arc (Watch Battery) -->
+        <ComplicationSlot x="75" y="315" width="95" height="60" slotId="6" supportedTypes="RANGED_VALUE GOAL_PROGRESS EMPTY" isCustomizable="TRUE">
+            <BoundingBox x="0" y="0" width="95" height="60" />
+            <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="RANGED_VALUE" />
+            <Complication type="RANGED_VALUE">
+                <PartDraw x="0" y="0" width="95" height="60">
+                    <Arc x="5" y="-30" width="85" height="85" startAngle="195" endAngle="250">
+                        <Stroke color="[CONFIGURATION.accent_color.0]" thickness="6" cap="ROUND" />
+                    </Arc>
+                </PartDraw>
+            </Complication>
+        </ComplicationSlot>
+
+        <!-- Slot 7: 4-5 o'clock Bottom-Right Quarter-Arc (Step Count) -->
+        <ComplicationSlot x="280" y="315" width="95" height="60" slotId="7" supportedTypes="RANGED_VALUE GOAL_PROGRESS EMPTY" isCustomizable="TRUE">
+            <BoundingBox x="0" y="0" width="95" height="60" />
+            <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="RANGED_VALUE" />
+            <Complication type="RANGED_VALUE">
+                <PartDraw x="0" y="0" width="95" height="60">
+                    <Arc x="5" y="-30" width="85" height="85" startAngle="110" endAngle="165">
+                        <Stroke color="[CONFIGURATION.accent_color.0]" thickness="6" cap="ROUND" />
+                    </Arc>
+                </PartDraw>
+            </Complication>
+        </ComplicationSlot>
+
+        <!-- Analog Watch Hands -->
+        <AnalogClock x="0" y="0" width="450" height="450">
+            <HourHand x="225" y="225" width="14" height="125" pivotX="0.5" pivotY="0.88">
+                <PartDraw x="0" y="0" width="14" height="125">
+                    <RoundRectangle x="0" y="0" width="14" height="125" cornerRadiusX="7" cornerRadiusY="7">
+                        <Fill color="#FFFFFFFF" />
+                    </RoundRectangle>
+                </PartDraw>
+            </HourHand>
+
+            <MinuteHand x="225" y="225" width="10" height="175" pivotX="0.5" pivotY="0.90">
+                <PartDraw x="0" y="0" width="10" height="175">
+                    <RoundRectangle x="0" y="0" width="10" height="175" cornerRadiusX="5" cornerRadiusY="5">
+                        <Fill color="#FFFFFFFF" />
+                    </RoundRectangle>
+                </PartDraw>
+            </MinuteHand>
+
+            <SecondHand x="225" y="225" width="4" height="195" pivotX="0.5" pivotY="0.85">
+                <Variant mode="AMBIENT" target="alpha" value="0" />
+                <Sweep frequency="15" />
+                <PartDraw x="0" y="0" width="4" height="195">
+                    <Rectangle x="0" y="0" width="4" height="195">
+                        <Fill color="[CONFIGURATION.accent_color.0]" />
+                    </Rectangle>
+                </PartDraw>
+            </SecondHand>
+        </AnalogClock>
+    </Scene>
+</WatchFace>

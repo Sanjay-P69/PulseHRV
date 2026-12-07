@@ -1,0 +1,17 @@
+.gradle/
+build/
+*/build/
+.idea/
+local.properties
+*.iml
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.log
+*.png
+*.jpg
+*.pdf
+.DS_Store
+Thumbs.db

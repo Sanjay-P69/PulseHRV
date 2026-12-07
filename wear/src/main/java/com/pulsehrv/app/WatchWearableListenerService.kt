@@ -1,0 +1,86 @@
+package com.pulsehrv.app
+
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.PowerManager
+import android.util.Log
+import com.google.android.gms.wearable.MessageEvent
+import com.google.android.gms.wearable.WearableListenerService
+
+class WatchWearableListenerService : WearableListenerService() {
+
+    private val tag = "WatchWearableListener"
+
+    override fun onMessageReceived(messageEvent: MessageEvent) {
+        val path = messageEvent.path
+        Log.i(tag, "Received message from mobile: $path")
+
+        when (path) {
+            "/start_hrv_session", "/start_manual_hrv", "/pulse_command_start_180s", "/pulse_command_bring_to_front" -> {
+                // 1. Wake screen up and bring WearMainActivity to the front
+                bringAppToFront()
+
+                // 2. Start 180s measurement in PulseSensorService
+                val intent = Intent(this, PulseSensorService::class.java).apply {
+                    action = PulseSensorService.ACTION_START_MANUAL_180S
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(intent)
+                } else {
+                    startService(intent)
+                }
+            }
+            "/set_hourly_trigger_source" -> {
+                val src = String(messageEvent.data ?: ByteArray(0)).ifEmpty { "MOBILE" }
+                getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("hourly_trigger_source", src)
+                    .apply()
+                if (src == "MOBILE") {
+                    HourlyMeasurementReceiver.cancelHourlyAlarm(this)
+                } else if (PulseSensorService.hourlySyncEnabled) {
+                    HourlyMeasurementReceiver.scheduleNextHourlyAlarm(this)
+                }
+            }
+            "/pulse_command_connect" -> {
+                // Ensure service is running and sensors are streaming
+                val intent = Intent(this, PulseSensorService::class.java).apply {
+                    action = PulseSensorService.ACTION_CONNECT
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(intent)
+                } else {
+                    startService(intent)
+                }
+            }
+            "/pulse_command_cancel_180s" -> {
+                val intent = Intent(this, PulseSensorService::class.java).apply {
+                    action = PulseSensorService.ACTION_CANCEL_180S
+                }
+                startService(intent)
+            }
+        }
+    }
+
+    private fun bringAppToFront() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            @Suppress("DEPRECATION")
+            val wakeLock = pm?.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "PulseHRV:BringToFrontWakeLock"
+            )
+            wakeLock?.acquire(3000L)
+
+            val activityIntent = Intent(this, WearMainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            startActivity(activityIntent)
+            Log.i(tag, "Brought WearMainActivity to the front successfully")
+        } catch (e: Exception) {
+            Log.e(tag, "Error bringing WearMainActivity to front: ${e.message}")
+        }
+    }
+}
+

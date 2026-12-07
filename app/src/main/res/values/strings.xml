@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PulseHRV</string>
+    <string name="default_web_client_id" translatable="false">411098214442-rhjb5vgsfg2qfnro9fv9i3umloj618jq.apps.googleusercontent.com</string>
+</resources>
