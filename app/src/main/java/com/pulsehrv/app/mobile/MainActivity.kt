@@ -827,36 +827,21 @@ fun FeedView(
                 }
             }
         } else {
-            item {
-                val chipTimeFormat = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
-                CredCardDeck(
-                    items = todayMeasurements,
-                    itemKey = { it.id },
-                    chipLabel = { chipTimeFormat.format(Date(it.timestamp)) },
-                    viewDetailsLabel = "View details",
-                    onViewDetails = { session ->
-                        val sessionIdx = sessions.indexOf(session).coerceAtLeast(0)
-                        onOpenAllParameters(sessionIdx)
-                    },
-                    featuredContent = { session ->
-                        TodayMeasurementFeedCardContent(
-                            session = session,
-                            onExportPdf = {
-                                PdfReportGenerator.generateAndShareReport(context, session, emptyList())
-                            },
-                            onDelete = { onDeleteSession(session) }
-                        )
-                    },
-                    peekingHeaderContent = { session ->
-                        ReadingPeekingHeader(
-                            session = session,
-                            onExportPdf = {
-                                PdfReportGenerator.generateAndShareReport(context, session, emptyList())
-                            },
-                            onDelete = { onDeleteSession(session) }
-                        )
-                    }
-                )
+            items(todayMeasurements, key = { it.id }) { session ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = HealthColors.cardBackground,
+                    border = BorderStroke(1.dp, HealthColors.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    TodayMeasurementFeedCardContent(
+                        session = session,
+                        onExportPdf = {
+                            PdfReportGenerator.generateAndShareReport(context, session, emptyList())
+                        },
+                        onDelete = { onDeleteSession(session) }
+                    )
+                }
             }
         }
     }

@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -86,12 +88,31 @@ fun StoryReadingCardContent(
             "RMSSD ${session.rmssdStandard.roundToInt()} ms · HR ${session.heartRateAvg} · Stress ${session.stressBaevsky}%",
             color = HealthColors.bodyColor, fontSize = 14.sp
         )
-        Text(
-            if (expanded) "Show less" else "Read more",
-            color = HealthColors.teal, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { expanded = !expanded }.padding(vertical = 6.dp)
-        )
-        AnimatedVisibility(expanded) { ReadingWriteUp(session, b) }
+        TextButton(onClick = { expanded = true }, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) {
+            Text("Read more", color = HealthColors.teal, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        }
+        if (expanded) {
+            androidx.compose.ui.window.Dialog(
+                onDismissRequest = { expanded = false },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp), color = HealthColors.cardBackground,
+                    modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.88f)
+                ) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("$time · ${session.getTriggerLabel()}", color = HealthColors.subtitleColor, fontSize = 13.sp)
+                                Text(state.title, color = color, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            }
+                            TextButton(onClick = { expanded = false }) { Text("Close", color = HealthColors.teal) }
+                        }
+                        ReadingWriteUp(session, b)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -187,7 +208,7 @@ fun ProgressDayCurveCard(todayMeasurements: List<MeasurementSession>) {
             }
             Row {
                 Text(fmt.format(Date(t0)), color = HealthColors.captionColor, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text(fmt.format(Date(t1)), color = HealthColors.captionColor, fontSize = 12.sp)
+                Text("Latest: " + fmt.format(Date(t1)), color = HealthColors.captionColor, fontSize = 12.sp)
             }
             val low = pts.minBy { it.rmssdStandard }
             val last = pts.last()

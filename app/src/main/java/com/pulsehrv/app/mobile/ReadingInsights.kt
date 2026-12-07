@@ -244,7 +244,8 @@ object ReadingInsights {
                 n.rmssdVsBaseline > -10 -> "a normal night of recovery"
                 else -> "recovery that fell short of your usual"
             }
-            "${n.count} readings from ${fmt.format(Date(n.firstTs))} to ${fmt.format(Date(n.lastTs))}. " +
+            (if (n.count == 1) "1 reading at ${fmt.format(Date(n.firstTs))}. "
+            else "${n.count} readings from ${fmt.format(Date(n.firstTs))} to ${fmt.format(Date(n.lastTs))}. ") +
                 "Night RMSSD averaged ${n.avgRmssd.roundToInt()} ms, ${signed(n.rmssdVsBaseline)} vs ${refWord(b)}. " +
                 "Heart rate bottomed at ${n.lowestHr} bpm at ${fmt.format(Date(n.lowestHrTs))} and HRV peaked around ${fmt.format(Date(n.peakRmssdTs))}: $quality. " +
                 "Night stress index averaged ${n.avgSi.roundToInt()}."
@@ -260,7 +261,7 @@ object ReadingInsights {
                 " One strained moment at ${fmt.format(Date(worst.timestamp))} (HR ${worst.heartRateAvg}, RMSSD ${worst.rmssdStandard.roundToInt()} ms)."
             else ""
             val siWord = when { avgSi < 150 -> "normal"; avgSi < 500 -> "raised"; else -> "high" }
-            "${day.size} readings. Average RMSSD ${day.map { it.rmssdStandard }.average().roundToInt()} ms, heart rate ${day.map { it.heartRateAvg }.average().roundToInt()} bpm, stress index $siWord (avg $avgSi).$spike" +
+            "${day.size} ${if (day.size == 1) "reading" else "readings"}. Average RMSSD ${day.map { it.rmssdStandard }.average().roundToInt()} ms, heart rate ${day.map { it.heartRateAvg }.average().roundToInt()} bpm, stress index $siWord (avg $avgSi).$spike" +
                 (if (!avgBr.isNaN()) " Breathing averaged ${"%.0f".format(avgBr)} per minute." else "")
         }
 
