@@ -709,20 +709,16 @@ fun FeedView(
             )
         }
 
-        // SECTION 2: DAY'S OVERALL STATUS & CURRENT COMPARISON (With Collapsible Guidance)
+        // SECTION 2: DAILY EXECUTIVE SUMMARY (night recovery first) + PROGRESS STATUS (day curve)
         item {
-            DayOverallStatusCard(
+            DailyBriefingCard(
                 todayMeasurements = todayMeasurements,
-                currentSession = lastSession,
-                currentPacket = packet,
-                useModel1 = useModel1,
-                lastCaptureTimeStr = lastCaptureTimeStr,
-                onToggleModel = onToggleModel,
                 onExportDayPdf = {
                     PdfReportGenerator.generateFullDaySummaryReport(context, todayMeasurements, packet)
                 }
             )
         }
+        item { ProgressDayCurveCard(todayMeasurements = todayMeasurements) }
 
         // SECTION 3: MEASUREMENTS OF THE DAY (Header + Stacked Reading Cards)
         item {
@@ -1674,6 +1670,14 @@ fun ReadingHeaderActionButtons(
 
 @Composable
 fun TodayMeasurementFeedCardContent(
+    session: MeasurementSession,
+    onExportPdf: () -> Unit,
+    onDelete: () -> Unit
+) = StoryReadingCardContent(session, onExportPdf, onDelete)
+
+@Suppress("unused")
+@Composable
+private fun LegacyTodayMeasurementFeedCardContent(
     session: MeasurementSession,
     onExportPdf: () -> Unit,
     onDelete: () -> Unit
