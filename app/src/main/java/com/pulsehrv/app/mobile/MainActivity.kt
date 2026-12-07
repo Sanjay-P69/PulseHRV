@@ -1,4 +1,4 @@
-﻿package com.pulsehrv.app.mobile
+package com.pulsehrv.app.mobile
 
 import android.os.Bundle
 import android.widget.Toast
@@ -310,7 +310,12 @@ fun PulseHrvMainScreen() {
         bottomBar = {
             PulseHrvBottomNavigation(
                 activeTab = activeTab,
-                onTabSelected = { activeTab = it },
+                onTabSelected = { activeTab = it }
+            )
+        },
+        floatingActionButtonPosition = FabPosition.End,
+        floatingActionButton = {
+            ManualMeasureFab(
                 isMeasuring = localMeasuring || packet.isMeasuring180s,
                 remainingSeconds = if (packet.isMeasuring180s && packet.remainingSeconds180s > 0) packet.remainingSeconds180s else localRemainingSeconds,
                 isConnected = isConnected,
@@ -905,30 +910,36 @@ fun RecentHrvOverviewCard(
     onExportLatest: () -> Unit,
     onOpenDetails: () -> Unit
 ) {
+    // Always show the last COMPLETED reading. Live packets during a 180 s reading are partial
+    // (only a few beats in) and used to show e.g. 17 ms / 43% mid-measurement as if final.
+    val liveInProgress = packet.isMeasuring180s
     val energy = when {
-        packet.heartRate > 0 -> if (useModel1) packet.energyWelltory else packet.energyAutonomic
         lastSession != null -> if (useModel1) lastSession.energyWelltory else lastSession.energyAutonomic
+        packet.heartRate > 0 && !liveInProgress -> if (useModel1) packet.energyWelltory else packet.energyAutonomic
         else -> 85
     }.coerceIn(0, 100)
 
     val stress = when {
-        packet.heartRate > 0 || packet.stressBaevsky > 0 -> if (useModel1) packet.stressBaevsky else packet.stressVagal
         lastSession != null -> if (useModel1) lastSession.stressBaevsky else lastSession.stressVagal
+        (packet.heartRate > 0 || packet.stressBaevsky > 0) && !liveInProgress -> if (useModel1) packet.stressBaevsky else packet.stressVagal
         else -> 20
     }.coerceIn(0, 100)
 
     val recoveryMs = when {
-        packet.heartRate > 0 || packet.rmssdStandard > 0f -> if (useModel1) packet.rmssdStandard else packet.rmssdPeak
         lastSession != null -> if (useModel1) lastSession.rmssdStandard else lastSession.rmssdPeak
+        (packet.heartRate > 0 || packet.rmssdStandard > 0f) && !liveInProgress -> if (useModel1) packet.rmssdStandard else packet.rmssdPeak
         else -> 89f
     }.toInt().coerceAtLeast(0)
 
-    val summaryText = when {
+    val baseSummary = when {
         stress < 35 && energy >= 65 -> "Your body is well-regulated and adapting comfortably to daily demands."
         stress < 60 -> "Autonomic systems are balanced and responding steadily to daily activity."
         stress < 75 -> "Moderate autonomic load detected. Pace yourself and take a short breathing break."
         else -> "Elevated autonomic strain detected. Prioritize rest and slow-paced recovery."
     }
+    val summaryText = if (liveInProgress) {
+        "Reading in progress (live, not final): ${packet.heartRate} BPM. Showing your last completed reading."
+    } else baseSummary
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -1114,7 +1125,8 @@ fun DayOverallStatusCard(
     onToggleModel: () -> Unit,
     onExportDayPdf: () -> Unit
 ) {
-    val sessions = remember(todayMeasurements) { todayMeasurements.sortedBy { it.timestamp } }
+    // Low-quality sessions (quality gate) never feed the daily summary / trend charts.
+    val sessions = remember(todayMeasurements) { todayMeasurements.filter { !it.isLowQuality }.sortedBy { it.timestamp } }
     var selectedFilter by remember { mutableIntStateOf(0) } // 0=All(4), 1=Pulse&RSA, 2=SDNN&RMSSD, 3=Stress&Batt, 4=pNN50&LF/HF
     val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 4 })
     LaunchedEffect(pagerState.currentPage) { selectedFilter = pagerState.currentPage + 1 }
@@ -1559,7 +1571,7 @@ fun ReadingPeekingHeader(
     val sessionTitle = when {
         session.triggerType.contains("HOURLY") -> "Hourly Auto"
         else -> "Manual"
-    }
+    } + if (session.isLowQuality) " • Low quality" else ""
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1681,7 +1693,7 @@ fun TodayMeasurementFeedCardContent(
     val sessionTitle = when {
         session.triggerType.contains("HOURLY") -> "Hourly Auto"
         else -> "Manual"
-    }
+    } + if (session.isLowQuality) " • Low quality" else ""
 
     val stageFormatted = session.getEffectiveStage()
         .replace('_', ' ')
@@ -2541,6 +2553,9 @@ fun DataDeepDiveView(
     onDeleteSession: (MeasurementSession) -> Unit = {}
 ) {
     var selectedSubTab by remember { mutableStateOf("Daytime") } // "Daytime" vs "Night"
+
+    // Daily summaries/archives use only sessions that passed the IBI quality gate.
+    val sessions = sessions.filter { !it.isLowQuality }
 
     // Partition sessions into Daytime (6 AM to 10 PM) and Night (10 PM to 6 AM)
     val daytimeSessions = sessions.filter {
@@ -3448,7 +3463,49 @@ fun PulseHrvSessionTimelineItem(session: MeasurementSession) {
 @Composable
 fun PulseHrvBottomNavigation(
     activeTab: PulseHrvNavTab,
-    onTabSelected: (PulseHrvNavTab) -> Unit,
+    onTabSelected: (PulseHrvNavTab) -> Unit
+) {
+    val itemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = HealthColors.onSurface,
+        selectedTextColor = HealthColors.onSurface,
+        indicatorColor = HealthColors.innerSurface,
+        unselectedIconColor = HealthColors.onSurfaceMuted,
+        unselectedTextColor = HealthColors.onSurfaceMuted
+    )
+    Column {
+        HorizontalDivider(color = HealthColors.cardBorder, thickness = 1.dp)
+        NavigationBar(
+            containerColor = HealthColors.cardBackground,
+            tonalElevation = 0.dp
+        ) {
+            NavigationBarItem(
+                selected = activeTab == PulseHrvNavTab.FEED,
+                onClick = { onTabSelected(PulseHrvNavTab.FEED) },
+                icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                label = { Text("Feed", maxLines = 1) },
+                colors = itemColors
+            )
+            NavigationBarItem(
+                selected = activeTab == PulseHrvNavTab.DATA,
+                onClick = { onTabSelected(PulseHrvNavTab.DATA) },
+                icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
+                label = { Text("Data Insights", maxLines = 1) },
+                colors = itemColors
+            )
+            NavigationBarItem(
+                selected = activeTab == PulseHrvNavTab.SETTINGS,
+                onClick = { onTabSelected(PulseHrvNavTab.SETTINGS) },
+                icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                label = { Text("Settings", maxLines = 1) },
+                colors = itemColors
+            )
+        }
+    }
+}
+
+/** Manual 3-minute reading button. Sits above the navigation bar (Scaffold FAB slot), never inside it. */
+@Composable
+fun ManualMeasureFab(
     isMeasuring: Boolean,
     remainingSeconds: Int,
     isConnected: Boolean = true,
@@ -3456,122 +3513,30 @@ fun PulseHrvBottomNavigation(
     isCharging: Boolean = false,
     onMeasureClicked: () -> Unit
 ) {
-    val canStartMeasurement = isConnected && isOnBody && !isCharging
-    val isDisabledState = !canStartMeasurement && !(isMeasuring && remainingSeconds > 0)
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(HealthColors.background)
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = HealthColors.cardBackground,
-            border = BorderStroke(1.dp, HealthColors.cardBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp, horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Left Group: Feed + Red Heart Measurement Button
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    NavButton(
-                        icon = Icons.Default.Home,
-                        label = "Feed",
-                        isSelected = (activeTab == PulseHrvNavTab.FEED),
-                        onClick = { onTabSelected(PulseHrvNavTab.FEED) }
-                    )
-
-                    // RED HEART BUTTON: Enabled ONLY when Connected AND On-Body AND Not Charging
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .alpha(if (isDisabledState) 0.38f else 1f)
-                            .clip(CircleShape)
-                            .background(
-                                if (isDisabledState) {
-                                    Brush.radialGradient(
-                                        listOf(Color(0xFF2B313C), Color(0xFF1E232B))
-                                    )
-                                } else {
-                                    Brush.radialGradient(
-                                        listOf(Color(0xFFF87171), Color(0xFFDC2626))
-                                    )
-                                }
-                            )
-                            .border(
-                                1.dp,
-                                if (isDisabledState) HealthColors.cardBorder else Color.Transparent,
-                                CircleShape
-                            )
-                            .shadow(if (isDisabledState) 0.dp else 10.dp, CircleShape)
-                            .clickable { onMeasureClicked() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isMeasuring && remainingSeconds > 0) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Favorite,
-                                    contentDescription = null,
-                                    tint = Color.White.copy(alpha = 0.92f),
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Text(
-                                    text = "${remainingSeconds}s",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Favorite,
-                                contentDescription = if (isDisabledState) "Watch must be worn on-body to start" else "Start 3-Minute Test",
-                                tint = if (isDisabledState) HealthColors.subtitleColor else Color.White,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Right Group: Data Insights + Settings
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    NavButton(
-                        icon = Icons.Default.BarChart,
-                        label = "Data Insights",
-                        isSelected = (activeTab == PulseHrvNavTab.DATA),
-                        onClick = { onTabSelected(PulseHrvNavTab.DATA) }
-                    )
-                    NavButton(
-                        icon = Icons.Rounded.Settings,
-                        label = "Settings",
-                        isSelected = (activeTab == PulseHrvNavTab.SETTINGS),
-                        onClick = { onTabSelected(PulseHrvNavTab.SETTINGS) }
-                    )
-                }
-            }
-        }
+    val running = isMeasuring && remainingSeconds > 0
+    val canStart = isConnected && isOnBody && !isCharging
+    val disabled = !canStart && !running
+    val label = when {
+        running -> "Stop • ${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}"
+        disabled && isCharging -> "Watch charging"
+        disabled && !isConnected -> "Watch offline"
+        disabled -> "Wear watch"
+        else -> "Manual reading"
     }
+    ExtendedFloatingActionButton(
+        onClick = onMeasureClicked,
+        containerColor = if (disabled) HealthColors.innerSurface else Color(0xFFDC2626),
+        contentColor = if (disabled) HealthColors.subtitleColor else Color.White,
+        icon = { Icon(if (running) Icons.Default.Stop else Icons.Default.Favorite, contentDescription = null) },
+        text = {
+            Text(
+                label,
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                maxLines = 1
+            )
+        }
+    )
 }
 
 @Composable

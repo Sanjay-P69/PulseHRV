@@ -104,7 +104,9 @@ object MeasurementHistoryRepository {
     fun createBackupSnapshotJson(deviceModel: String = "${Build.MANUFACTURER} ${Build.MODEL}".trim()): String {
         val allSessions = _sessions.value.sortedByDescending { it.timestamp }
         val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        // Low-quality sessions stay in `sessions` (flagged) but never feed the daily summaries.
         val summaries = allSessions
+            .filter { !it.isLowQuality }
             .groupBy { dayFmt.format(Date(it.timestamp)) }
             .map { (day, list) ->
                 DailyBackupSummary(

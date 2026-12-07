@@ -15,6 +15,12 @@ data class MeasurementSession(
     val meanIbiMs: Int = 0,
     val breathingRateAvg: Float = 0f,
 
+    // IBI quality gate (validIbiCount < 100 or artifactRatio > 0.25 => isLowQuality)
+    val rawIbiCount: Int = 0,
+    val validIbiCount: Int = 0,
+    val artifactRatio: Float = 0f,
+    val isLowQuality: Boolean = false,
+
     // Model 1 (Welltory / Baevsky Standards)
     val sdnnStandard: Float = 0f,
     val rmssdStandard: Float = 0f,

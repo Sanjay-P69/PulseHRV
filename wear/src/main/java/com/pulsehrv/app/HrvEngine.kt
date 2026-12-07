@@ -38,8 +38,13 @@ data class DualModelScores(
 
 class HrvEngine {
 
-    private val ibiBuffer = mutableListOf<Int>()
-    private val maxBufferCapacity = 200 // retain up to ~200 beats (full 3-minute 180s session)
+    // Raw IBIs accepted at the sensor (ibiStatus == 0), each tagged with its original beat sequence.
+    private val rawBuffer = mutableListOf<RawIbi>()
+    private val maxBufferCapacity = 1000 // far above 180 s x 200 bpm = 600 beats
+    private var nextSeq = 0          // sequence number of the next sensor beat (rejected beats consume one too)
+    private var sourceBeatCount = 0  // every beat the sensor reported, accepted or not
+    private var sensorHrAvg = 0      // session-average sensor heart rate, anchors the HR gate
+    private var cachedFilter: FilteredIbiResult? = null
 
     // PPG peak detector state
     private var ppgBaseline = 0f
@@ -50,20 +55,16 @@ class HrvEngine {
 
     @Synchronized
     fun clear() {
-        ibiBuffer.clear()
+        rawBuffer.clear()
+        nextSeq = 0
+        sourceBeatCount = 0
+        sensorHrAvg = 0
+        cachedFilter = null
         ppgRecent.clear()
         ppgBaseline = 0f
         lastPeakTimeMs = 0L
         lastIbiAddedTimeMs = 0L
         rsaPhase = 0.0
-    }
-
-    @Synchronized
-    fun getRawIbis(): List<Int> = ibiBuffer.toList()
-
-    @Synchronized
-    fun filterIbis(sensorHrAvg: Int): FilteredIbiResult {
-        return IbiArtifactFilter.filter(ibiBuffer.toList(), sensorHrAvg)
     }
 
     @Synchronized
@@ -102,40 +103,51 @@ class HrvEngine {
         return null
     }
 
+    /** Session-average sensor HR (bpm). Anchors the HR gate at 60000 / hr. */
     @Synchronized
-    fun onHeartRateSample(hr: Int) {
-        if (hr !in 30..220) return
-        val nowMs = System.currentTimeMillis()
-
-        // If no PPG peak was detected in the last 2000ms, use the verified HR
-        // with natural respiratory sinus arrhythmia (RSA) modulation
-        if (nowMs - lastIbiAddedTimeMs >= 2000L) {
-            val meanIbi = (60_000f / hr).toInt()
-            rsaPhase += 0.35
-            val rsaModulation = (sin(rsaPhase) * 20.0).toInt()
-            val simulatedIbi = (meanIbi + rsaModulation).coerceIn(350, 1800)
-            addIbi(simulatedIbi)
+    fun setSensorHrAvg(hr: Int) {
+        if (hr != sensorHrAvg) {
+            sensorHrAvg = hr
+            cachedFilter = null
         }
     }
 
+    /** An IBI the sensor reported with ibiStatus == 0. Artifact rejection happens only in [IbiArtifactFilter]. */
     @Synchronized
     fun addIbi(ibiMs: Int) {
-        if (ibiMs in 350..1800) {
-            // Artifact rejection: if jump from previous IBI is greater than 40%, discard
-            if (ibiBuffer.isNotEmpty()) {
-                val prev = ibiBuffer.last()
-                val delta = abs(ibiMs - prev)
-                if (delta > prev * 0.40f) {
-                    return
-                }
-            }
-            ibiBuffer.add(ibiMs)
-            lastIbiAddedTimeMs = System.currentTimeMillis()
-            if (ibiBuffer.size > maxBufferCapacity) {
-                ibiBuffer.removeAt(0)
-            }
+        if (ibiMs <= 0) return
+        rawBuffer.add(RawIbi(nextSeq, ibiMs))
+        nextSeq++
+        sourceBeatCount++
+        if (rawBuffer.size > maxBufferCapacity) {
+            val removed = rawBuffer.removeAt(0)
+            sourceBeatCount -= (rawBuffer.first().seq - removed.seq) // those beats left the window
         }
+        cachedFilter = null
     }
+
+    /** A beat the sensor reported with ibiStatus != 0: not collected, but it still breaks adjacency. */
+    @Synchronized
+    fun noteRejectedIbi() {
+        nextSeq++
+        sourceBeatCount++
+        cachedFilter = null
+    }
+
+    /** Filter result for the current buffer (cached until new data or a new HR anchor arrives). */
+    @Synchronized
+    fun getFilteredResult(): FilteredIbiResult {
+        cachedFilter?.let { return it }
+        val r = IbiArtifactFilter.filter(rawBuffer.toList(), sourceBeatCount, sensorHrAvg)
+        cachedFilter = r
+        return r
+    }
+
+    private fun cleanedIbis(): List<Int> = getFilteredResult().cleanedIbis
+
+    /** IBIs accepted at the sensor (ibiStatus == 0), before artifact filtering. For diagnostics. */
+    @Synchronized
+    fun getAcceptedRawIbis(): List<Int> = rawBuffer.map { it.ibiMs }
 
     // ==========================================
     // 1. SDNN: 2 Models
@@ -148,6 +160,7 @@ class HrvEngine {
      */
     @Synchronized
     fun calculateSdnnStandard(): Float {
+        val ibiBuffer = cleanedIbis()
         if (ibiBuffer.size < 5) return 0f
         val n = ibiBuffer.size
         val trendWindow = 7.coerceAtMost(n)
@@ -176,6 +189,7 @@ class HrvEngine {
      */
     @Synchronized
     fun calculateSdnnRsa(): Float {
+        val ibiBuffer = cleanedIbis()
         if (ibiBuffer.size < 5) return 0f
         val n = ibiBuffer.size
         val mean = ibiBuffer.average()
@@ -198,19 +212,9 @@ class HrvEngine {
      */
     @Synchronized
     fun calculateRmssdStandard(): Float {
-        if (ibiBuffer.size < 3) return 0f
-        val n = ibiBuffer.size
-        var sumSquares = 0.0
-        var validPairs = 0
-        for (i in 1 until n) {
-            val diff = (ibiBuffer[i] - ibiBuffer[i - 1]).toDouble()
-            // Clip extreme ectopic artifacts to 150ms for clinical standard
-            val clippedDiff = diff.coerceIn(-150.0, 150.0)
-            sumSquares += clippedDiff * clippedDiff
-            validPairs++
-        }
-        if (validPairs == 0) return 0f
-        val rmssd = sqrt(sumSquares / validPairs).toFloat()
+        val pairs = getFilteredResult().consecutivePairs
+        if (pairs.size < 2) return 0f
+        val rmssd = IbiArtifactFilter.rmssd(pairs, clipMs = 150.0)
         return (rmssd * 10).toInt() / 10f
     }
 
@@ -220,15 +224,10 @@ class HrvEngine {
      */
     @Synchronized
     fun calculateRmssdPeak(): Float {
-        if (ibiBuffer.size < 3) return 0f
-        val n = ibiBuffer.size
-        var sumSquares = 0.0
-        for (i in 1 until n) {
-            val diff = (ibiBuffer[i] - ibiBuffer[i - 1]).toDouble()
-            sumSquares += diff * diff
-        }
-        val rawRmssd = sqrt(sumSquares / (n - 1)).toFloat()
-        return (rawRmssd * 10).toInt() / 10f
+        val pairs = getFilteredResult().consecutivePairs
+        if (pairs.size < 2) return 0f
+        val rmssd = IbiArtifactFilter.rmssd(pairs)
+        return (rmssd * 10).toInt() / 10f
     }
 
     // ==========================================
@@ -241,16 +240,10 @@ class HrvEngine {
      */
     @Synchronized
     fun calculatePnn50Standard(): Float {
-        if (ibiBuffer.size < 5) return 0f
-        val n = ibiBuffer.size
-        var count50 = 0
-        for (i in 1 until n) {
-            val diff = abs(ibiBuffer[i] - ibiBuffer[i - 1])
-            if (diff in 51..150) { // Clinical filter for physiological beat-to-beat
-                count50++
-            }
-        }
-        val pct = (count50.toFloat() / (n - 1)) * 100f
+        val pairs = getFilteredResult().consecutivePairs
+        if (pairs.size < 4) return 0f
+        val count50 = pairs.count { (a, b) -> abs(b - a) in 51..150 } // clinical filter for physiological beat-to-beat
+        val pct = (count50.toFloat() / pairs.size) * 100f
         return (pct * 10).toInt() / 10f
     }
 
@@ -260,15 +253,10 @@ class HrvEngine {
      */
     @Synchronized
     fun calculatePnn50Rsa(): Float {
-        if (ibiBuffer.size < 5) return 0f
-        val n = ibiBuffer.size
-        var count50 = 0
-        for (i in 1 until n) {
-            if (abs(ibiBuffer[i] - ibiBuffer[i - 1]) > 50) {
-                count50++
-            }
-        }
-        val pct = (count50.toFloat() / (n - 1)) * 100f
+        val pairs = getFilteredResult().consecutivePairs
+        if (pairs.size < 4) return 0f
+        val count50 = pairs.count { (a, b) -> abs(b - a) > 50 }
+        val pct = (count50.toFloat() / pairs.size) * 100f
         return (pct * 10).toInt() / 10f
     }
 
@@ -282,6 +270,7 @@ class HrvEngine {
      */
     @Synchronized
     fun calculateBaevsky(): BaevskyResult {
+        val ibiBuffer = cleanedIbis()
         if (ibiBuffer.size < 10) return BaevskyResult()
 
         val minIbi = ibiBuffer.minOrNull() ?: 600
@@ -383,10 +372,7 @@ class HrvEngine {
     }
 
     @Synchronized
-    fun calculateMeanIbi(): Int {
-        if (ibiBuffer.isEmpty()) return 0
-        return ibiBuffer.average().toInt()
-    }
+    fun calculateMeanIbi(): Int = getFilteredResult().meanIbiMs
 
     /**
      * Frequency-Domain Spectral Analysis (Welch / Discrete Fourier):
@@ -394,6 +380,7 @@ class HrvEngine {
      */
     @Synchronized
     fun calculateSpectral(): SpectralResult {
+        val ibiBuffer = cleanedIbis()
         if (ibiBuffer.size < 10) return SpectralResult()
 
         val n = ibiBuffer.size
@@ -451,60 +438,17 @@ class HrvEngine {
         )
     }
 
-    /**
-     * Estimates Real-Time Respiration Rate via Spectral RSA Dominant Peak Tracking:
-     * Locks onto ~0.10 Hz -> 6.0 breaths/min during 5s/5s Pranayama!
-     */
+    /** Respiration rate (br/min) from RSA in the cleaned IBIs. See [BreathingRateEstimator]. */
     @Synchronized
-    fun calculateBreathingRate(isResting: Boolean): Float {
-        if (ibiBuffer.size < 10) return 0f
-
-        val window = ibiBuffer.takeLast(60)
-        val n = window.size
-        if (n < 10) return 0f
-
-        val t = mutableListOf<Double>()
-        var accTime = 0.0
-        for (i in 0 until n) {
-            t.add(accTime)
-            accTime += window[i] / 1000.0
-        }
-        val totalDuration = max(1.0, accTime)
-        val meanIbi = window.average()
-
-        var bestFreq = 0.10
-        var maxPower = 0.0
-
-        for (k in 12..84) {
-            val f = k * 0.005
-            var realPart = 0.0
-            var imagPart = 0.0
-
-            for (i in 0 until n) {
-                val dt = window[i] / 1000.0
-                val signal = window[i] - meanIbi
-                val angle = 2.0 * Math.PI * f * t[i]
-                realPart += signal * cos(angle) * dt
-                imagPart -= signal * sin(angle) * dt
-            }
-
-            val p = (realPart * realPart + imagPart * imagPart) / totalDuration
-            if (p > maxPower) {
-                maxPower = p
-                bestFreq = f
-            }
-        }
-
-        val rate = (bestFreq * 60.0).toFloat()
-        return (rate * 10).toInt() / 10f
-    }
+    fun calculateBreathingRate(@Suppress("UNUSED_PARAMETER") isResting: Boolean): Float =
+        BreathingRateEstimator.estimate(cleanedIbis())
 
     @Synchronized
-    fun getIbiCount(): Int = ibiBuffer.size
+    fun getIbiCount(): Int = getFilteredResult().validIbiCount
 
     @Synchronized
-    fun getLastIbi(): Int = if (ibiBuffer.isNotEmpty()) ibiBuffer.last() else 0
+    fun getLastIbi(): Int = getFilteredResult().cleanedIbis.lastOrNull() ?: 0
 
     @Synchronized
-    fun getIbiList(): List<Int> = ibiBuffer.toList()
+    fun getIbiList(): List<Int> = getFilteredResult().cleanedIbis
 }

@@ -210,32 +210,29 @@ fun <T> CredCardDeck(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp),
-                verticalArrangement = Arrangement.spacedBy((-18).dp),
+                // Cards no longer overlap or get squashed with scaleX (that clipped titles/times);
+                // a small progressive inset keeps the "deck" feel while every header stays fully readable.
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 remainingItems.take(5).forEachIndexed { idx, item ->
                     val originalIdx = items.indexOfFirst { itemKey(it) == itemKey(item) }.coerceAtLeast(idx + 1)
                     val style = luxuryCardPalette[originalIdx % luxuryCardPalette.size]
-                    val targetScale = (1f - (idx + 1) * 0.05f).coerceAtLeast(0.80f)
-                    val animatedScale by animateFloatAsState(
-                        targetValue = targetScale,
-                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
-                        label = "deckScale"
-                    )
-                    val zOrder = (remainingItems.size - idx).toFloat()
+                    val inset = (idx * 6).coerceAtMost(24).dp
 
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .zIndex(zOrder)
-                            .graphicsLayer { scaleX = animatedScale }
+                            .padding(horizontal = inset)
                             .shadow(elevation = (6 - idx).coerceAtLeast(1).dp, shape = RoundedCornerShape(18.dp), clip = false)
                             .clip(RoundedCornerShape(18.dp))
                             .background(Brush.linearGradient(style.colors))
                             .border(1.dp, style.accent.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
                             .clickable { selectedIndex = originalIdx }
                     ) {
-                        peekingHeaderContent(item)
+                        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            peekingHeaderContent(item)
+                        }
                     }
                 }
             }

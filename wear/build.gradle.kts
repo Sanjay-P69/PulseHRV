@@ -48,4 +48,10 @@ dependencies {
     implementation(libs.androidx.wear.compose.foundation)
     implementation(libs.play.services.wearable)
     implementation(libs.google.gson)
+
+    // Samsung Health Sensor SDK (provides IBI + ibiStatus). Download the AAR from the Samsung
+    // Developer site and place it in wear/libs/ (e.g. samsung-health-sensor-api-1.4.1.aar).
+    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
+
+    testImplementation(libs.junit)
 }

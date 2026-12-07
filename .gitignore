@@ -14,3 +14,7 @@ local.properties
 *.pdf
 .DS_Store
 Thumbs.db
+
+# Samsung Health Sensor SDK is licensed by Samsung: download it yourself into wear/libs/
+wear/libs/*.aar
+screenshots/

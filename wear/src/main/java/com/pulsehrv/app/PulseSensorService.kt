@@ -41,6 +41,7 @@ class PulseSensorService : Service(), SensorEventListener {
     private var vibrator: Vibrator? = null
 
     private val hrvEngine = HrvEngine()
+    private val ibiTracker by lazy { SamsungIbiTracker(this, hrvEngine) }
     private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var countdownJob: Job? = null
     private var hourlyPrecheckJob: Job? = null
@@ -326,6 +327,12 @@ class PulseSensorService : Service(), SensorEventListener {
         }
     }
 
+    /** Feed the session-average sensor HR to the engine; it anchors the IBI artifact gate. */
+    private fun syncSensorHrAvg() {
+        val avg = if (sessionHeartRates.isNotEmpty()) sessionHeartRates.average().toInt() else currentHeartRate
+        hrvEngine.setSensorHrAvg(avg)
+    }
+
     private fun discardBuffersForOffBodyOrCharging() {
         currentHeartRate = 0
         hrvEngine.clear()
@@ -452,6 +459,7 @@ class PulseSensorService : Service(), SensorEventListener {
         if (!effectiveOnBody) {
             currentHeartRate = 0
         }
+        syncSensorHrAvg()
         val rmssdStd = hrvEngine.calculateRmssdStandard()
         val rmssdPeak = hrvEngine.calculateRmssdPeak()
         val sdnnStd = hrvEngine.calculateSdnnStandard()
@@ -551,7 +559,8 @@ class PulseSensorService : Service(), SensorEventListener {
                 }
                 remainingSeconds--
 
-                // Calculate metrics with dual models
+                // Calculate metrics with dual models (on artifact-filtered IBIs)
+                syncSensorHrAvg()
                 val rmssdStd = hrvEngine.calculateRmssdStandard()
                 val rmssdPeak = hrvEngine.calculateRmssdPeak()
                 val sdnnStd = hrvEngine.calculateSdnnStandard()
@@ -636,22 +645,36 @@ class PulseSensorService : Service(), SensorEventListener {
     private fun finishMeasurementSession() {
         Log.i(tag, "180s Measurement Finished! Finalizing and dispatching to phone...")
 
+        // Pull in any beats the SDK batched while the screen was off, before computing anything.
+        ibiTracker.flushAndWait()
+        syncSensorHrAvg()
+        val filtered = hrvEngine.getFilteredResult()
         val rmssdStd = hrvEngine.calculateRmssdStandard()
         val rmssdPeak = hrvEngine.calculateRmssdPeak()
         val sdnnStd = hrvEngine.calculateSdnnStandard()
         val sdnnRsa = hrvEngine.calculateSdnnRsa()
         val pnn50Std = hrvEngine.calculatePnn50Standard()
         val pnn50Rsa = hrvEngine.calculatePnn50Rsa()
-        val meanIbi = hrvEngine.calculateMeanIbi()
+        val meanIbi = filtered.meanIbiMs // recomputed from the cleaned IBIs
         val spectral = hrvEngine.calculateSpectral()
         val dualScores = hrvEngine.calculateDualModels(
             rmssdStd, rmssdPeak, sdnnStd, sdnnRsa, pnn50Std, pnn50Rsa, spectral
         )
         val breathingRate = hrvEngine.calculateBreathingRate(isResting)
 
-        val avgHr = if (sessionHeartRates.isNotEmpty()) sessionHeartRates.average().toInt() else currentHeartRate
+        val sensorAvgHr = if (sessionHeartRates.isNotEmpty()) sessionHeartRates.average().toInt() else currentHeartRate
         val minHr = if (sessionHeartRates.isNotEmpty()) sessionHeartRates.minOrNull() ?: currentHeartRate else currentHeartRate
         val maxHr = if (sessionHeartRates.isNotEmpty()) sessionHeartRates.maxOrNull() ?: currentHeartRate else currentHeartRate
+        // heartRateAvg = 60000 / meanIbiMs, so the two are mathematically consistent.
+        // Falls back to the sensor average only when no clean IBIs exist.
+        val avgHr = if (filtered.meanIbiMs > 0) filtered.consistentHrAvg else sensorAvgHr
+
+        Log.i(
+            tag,
+            "IBI quality: beats=${filtered.totalBeatCount} valid=${filtered.validIbiCount} " +
+                "artifactRatio=${"%.3f".format(Locale.US, filtered.artifactRatio)} lowQuality=${filtered.isLowQuality} " +
+                "acceptedAtSensor=${hrvEngine.getAcceptedRawIbis().size} sensorHrAvg=$sensorAvgHr"
+        )
 
         val session = MeasurementSession(
             timestamp = System.currentTimeMillis(),
@@ -663,6 +686,12 @@ class PulseSensorService : Service(), SensorEventListener {
             heartRateMax = maxHr,
             meanIbiMs = meanIbi,
             breathingRateAvg = breathingRate,
+
+            // IBI quality gate
+            rawIbiCount = filtered.totalBeatCount,
+            validIbiCount = filtered.validIbiCount,
+            artifactRatio = filtered.artifactRatio,
+            isLowQuality = filtered.isLowQuality,
 
             // Model 1
             sdnnStandard = sdnnStd,
@@ -685,7 +714,9 @@ class PulseSensorService : Service(), SensorEventListener {
             mxdmnSec = dualScores.baevsky.mxdmnSec,
             lfHfRatio = spectral.lfHf,
             coherenceScore = spectral.coherence,
-            sensorSource = "Galaxy Watch 7 BioActive"
+            sensorSource = "Galaxy Watch 7 BioActive",
+            // Manual readings (phone or watch button) were previously all saved as "AUTO".
+            stageTag = if (currentTriggerType.startsWith("HOURLY")) "AUTO" else "MANUAL"
         )
 
         lastSession = session
@@ -740,10 +771,8 @@ class PulseSensorService : Service(), SensorEventListener {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
 
-        val samsungRawSensor = sensorManager.getSensorList(Sensor.TYPE_ALL).find { it.type == 69682 }
-        samsungRawSensor?.let {
-            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST)
-        }
+        // IBIs come only from the Samsung Health Sensor SDK, and only with ibiStatus == 0
+        ibiTracker.start()
 
         val accelSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         accelSensor?.let {
@@ -764,6 +793,7 @@ class PulseSensorService : Service(), SensorEventListener {
     }
 
     private fun unregisterSensors() {
+        ibiTracker.stop()
         try {
             sensorManager.unregisterListener(this)
         } catch (_: Exception) {}
@@ -804,23 +834,8 @@ class PulseSensorService : Service(), SensorEventListener {
                     lastValidPulseTimeMs = System.currentTimeMillis()
                     offBodySinceMs = 0L
                     isOnBody = true
-                    hrvEngine.onHeartRateSample(hr)
                 } else if (offBodySinceMs == 0L) {
                     offBodySinceMs = System.currentTimeMillis()
-                }
-            }
-            69682 -> { // Samsung HR Raw
-                if (isCharging) return
-                if (event.values.size > 1) {
-                    val rawBits = java.lang.Float.floatToRawIntBits(event.values[1])
-                    val nowMs = System.currentTimeMillis()
-                    val detectedIbi = hrvEngine.processRawPpg(rawBits.toFloat(), nowMs)
-                    if (detectedIbi != null) {
-                        lastValidPulseTimeMs = nowMs
-                        offBodySinceMs = 0L
-                        isOnBody = true
-                        hrvEngine.addIbi(detectedIbi)
-                    }
                 }
             }
             Sensor.TYPE_ACCELEROMETER -> {

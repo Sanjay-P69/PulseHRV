@@ -1,0 +1,126 @@
+package com.pulsehrv.app
+
+import android.content.Context
+import android.util.Log
+import com.samsung.android.service.health.tracking.ConnectionListener
+import com.samsung.android.service.health.tracking.HealthTracker
+import com.samsung.android.service.health.tracking.HealthTrackerException
+import com.samsung.android.service.health.tracking.HealthTrackingService
+import com.samsung.android.service.health.tracking.data.DataPoint
+import com.samsung.android.service.health.tracking.data.HealthTrackerType
+import com.samsung.android.service.health.tracking.data.ValueKey
+
+/**
+ * Collects beat-to-beat intervals from the Samsung Health Sensor SDK (continuous heart rate tracker).
+ *
+ * Only IBIs reported with ibiStatus == 0 are handed to [HrvEngine.addIbi]. Every other beat goes to
+ * [HrvEngine.noteRejectedIbi], which keeps it out of the data but preserves the gap so that RMSSD
+ * never bridges across a beat the sensor itself flagged as unreliable.
+ */
+class SamsungIbiTracker(
+    private val context: Context,
+    private val engine: HrvEngine
+) {
+    private val tag = "SamsungIbiTracker"
+
+    private var service: HealthTrackingService? = null
+    private var tracker: HealthTracker? = null
+
+    @Volatile
+    private var active = false
+
+    @Volatile
+    private var flushLatch: java.util.concurrent.CountDownLatch? = null
+
+    private val connectionListener = object : ConnectionListener {
+        override fun onConnectionSuccess() {
+            val svc = service ?: return
+            if (!active) return
+            try {
+                tracker = svc.getHealthTracker(HealthTrackerType.HEART_RATE_CONTINUOUS).also {
+                    it.setEventListener(trackerListener)
+                }
+                Log.i(tag, "HEART_RATE_CONTINUOUS tracker attached")
+            } catch (e: Exception) {
+                Log.e(tag, "Could not attach HEART_RATE_CONTINUOUS tracker: ${e.message}")
+            }
+        }
+
+        override fun onConnectionEnded() {
+            Log.i(tag, "Health tracking service connection ended")
+        }
+
+        override fun onConnectionFailed(e: HealthTrackerException) {
+            Log.e(tag, "Health tracking service connection failed: code=${e.errorCode} msg=${e.message}")
+        }
+    }
+
+    private val trackerListener = object : HealthTracker.TrackerEventListener {
+        override fun onDataReceived(dataPoints: List<DataPoint>) {
+            for (dp in dataPoints) {
+                val ibis: List<Int> = dp.getValue(ValueKey.HeartRateSet.IBI_LIST) ?: continue
+                val statuses: List<Int> = dp.getValue(ValueKey.HeartRateSet.IBI_STATUS_LIST) ?: emptyList()
+                for (i in ibis.indices) {
+                    val ibi = ibis[i]
+                    if (ibi <= 0) continue                    // no beat reported in this slot
+                    val status = statuses.getOrNull(i)        // missing status is treated as not valid
+                    if (status == 0) engine.addIbi(ibi) else engine.noteRejectedIbi()
+                }
+            }
+        }
+
+        override fun onFlushCompleted() {
+            flushLatch?.countDown()
+        }
+
+        override fun onError(error: HealthTracker.TrackerError) {
+            Log.e(tag, "Tracker error: $error")
+        }
+    }
+
+    @Synchronized
+    fun start() {
+        if (active) return
+        active = true
+        try {
+            service = HealthTrackingService(connectionListener, context.applicationContext).also {
+                it.connectService()
+            }
+        } catch (e: Exception) {
+            active = false
+            Log.e(tag, "Failed to start Health Sensor SDK: ${e.message}")
+        }
+    }
+
+    /**
+     * With the watch screen off, the SDK batches HEART_RATE_CONTINUOUS data instead of delivering it
+     * live. Without a flush, a 180 s reading that starts with the screen on only received the first
+     * ~10 s of beats. Call this before finalizing a session: it delivers everything still batched.
+     * Blocks the caller for at most [timeoutMs].
+     */
+    fun flushAndWait(timeoutMs: Long = 3000L) {
+        val t = tracker ?: return
+        val latch = java.util.concurrent.CountDownLatch(1)
+        flushLatch = latch
+        try {
+            t.flush()
+            if (!latch.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                Log.w(tag, "Flush did not complete within $timeoutMs ms")
+            }
+        } catch (e: Exception) {
+            Log.e(tag, "Flush failed: ${e.message}")
+        } finally {
+            flushLatch = null
+        }
+    }
+
+    @Synchronized
+    fun stop() {
+        if (!active && service == null) return
+        active = false
+        try { tracker?.unsetEventListener() } catch (_: Exception) {}
+        try { service?.disconnectService() } catch (_: Exception) {}
+        tracker = null
+        service = null
+    }
+}
