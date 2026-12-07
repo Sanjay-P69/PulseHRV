@@ -404,9 +404,13 @@ class PulseSensorService : Service(), SensorEventListener {
                 val now = System.currentTimeMillis()
 
                 // Check BatteryManager.isCharging directly without overwriting from stale sticky intents
+                // Plugged in counts as charging even when battery protection reports NOT_CHARGING.
                 val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-                if (bm != null && bm.isCharging != isCharging) {
-                    isCharging = bm.isCharging
+                val sticky = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val pluggedNow = (sticky?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+                val chargingNow = pluggedNow || bm?.isCharging == true
+                if (chargingNow != isCharging) {
+                    isCharging = chargingNow
                     Log.i(tag, "BatteryManager poll updated isCharging=$isCharging")
                     if (isCharging) {
                         countdownJob?.cancel()
