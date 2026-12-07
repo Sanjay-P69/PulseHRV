@@ -1568,10 +1568,7 @@ fun ReadingPeekingHeader(
     val cleanActivity = session.getActivityDisplay()
         .replace(Regex("[\\p{So}\\p{Cn}]\\s*"), "")
         .trim()
-    val sessionTitle = when {
-        session.triggerType.contains("HOURLY") -> "Hourly Auto"
-        else -> "Manual"
-    } + if (session.isLowQuality) " • Low quality" else ""
+    val sessionTitle = session.getTriggerLabel() + if (session.isLowQuality) " • Low quality" else ""
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1690,10 +1687,7 @@ fun TodayMeasurementFeedCardContent(
     val cleanActivity = session.getActivityDisplay()
         .replace(Regex("[\\p{So}\\p{Cn}]\\s*"), "")
         .trim()
-    val sessionTitle = when {
-        session.triggerType.contains("HOURLY") -> "Hourly Auto"
-        else -> "Manual"
-    } + if (session.isLowQuality) " • Low quality" else ""
+    val sessionTitle = session.getTriggerLabel() + if (session.isLowQuality) " • Low quality" else ""
 
     val stageFormatted = session.getEffectiveStage()
         .replace('_', ' ')
@@ -1990,7 +1984,7 @@ fun TopHeaderRow(
                     hourlySyncEnabled -> Triple(
                         HealthColors.optimal.copy(alpha = 0.14f),
                         HealthColors.optimal,
-                        "Connected & Auto Hourly Reading"
+                        "Connected & Auto Readings On"
                     )
                     else -> Triple(
                         HealthColors.optimal.copy(alpha = 0.14f),

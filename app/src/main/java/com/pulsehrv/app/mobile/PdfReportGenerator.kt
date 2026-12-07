@@ -1,4 +1,4 @@
-﻿package com.pulsehrv.app.mobile
+package com.pulsehrv.app.mobile
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -93,7 +93,7 @@ object PdfReportGenerator {
                 title = "PulseHRV",
                 subtitle = "AUTONOMIC & HRV EXECUTIVE REPORT",
                 rightTop = dateFormat.format(sessionDate),
-                rightBottom = "${shortTimeFormat.format(sessionDate)} • ${formatTriggerLabel(session.triggerType)}"
+                rightBottom = "${shortTimeFormat.format(sessionDate)} • ${session.getTriggerLabel()}"
             )
 
             var y = 66f
@@ -1071,7 +1071,7 @@ object PdfReportGenerator {
                 canvas.drawText(shortTimeFormat.format(Date(s.timestamp)), x + cols[0], y + 12f, paint)
 
                 paint.color = COL_TEXT_MUTED
-                val trigShort = if (s.triggerType.contains("HOURLY")) "Hourly" else "Manual"
+                val trigShort = s.getTriggerLabel()
                 canvas.drawText(trigShort, x + cols[1], y + 12f, paint)
 
                 paint.color = COL_TEXT_BODY
@@ -1323,7 +1323,7 @@ object PdfReportGenerator {
     }
 
     private fun formatTriggerLabel(trigger: String): String {
-        return if (trigger.contains("HOURLY")) "Hourly Auto" else "Manual"
+        return if (trigger.contains("HOURLY")) "Auto" else "Manual"
     }
 
     private fun formatActivityLabel(code: String): String {

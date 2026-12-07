@@ -44,8 +44,22 @@ data class MeasurementSession(
     val coherenceScore: Int = 0,
     val sensorSource: String = "Galaxy Watch 7 BioActive",
     val activityContext: String = "REST",
-    val stageTag: String = "AUTO"
+    val stageTag: String = "AUTO",
+    /** Auto-reading schedule that produced this session: "30M", "1H", "2H", "NIGHT"; "" for manual or old data. */
+    val intervalMode: String = ""
 ) {
+    /** Card/report label: "Manual", "Auto · 30 min", "Auto · 1 hr", "Auto · 2 hr", "Auto · Night"; "Auto" for old data. */
+    fun getTriggerLabel(): String {
+        if (!triggerType.contains("HOURLY")) return "Manual"
+        return when (intervalMode) {
+            "30M" -> "Auto · 30 min"
+            "1H" -> "Auto · 1 hr"
+            "2H" -> "Auto · 2 hr"
+            "NIGHT" -> "Auto · Night"
+            else -> "Auto"
+        }
+    }
+
     fun getEffectiveStage(): String {
         if (activityContext.equals("EXERCISE", ignoreCase = true) || stageTag.equals("EXERCISE", ignoreCase = true)) {
             return "EXERCISE"

@@ -716,7 +716,11 @@ class PulseSensorService : Service(), SensorEventListener {
             coherenceScore = spectral.coherence,
             sensorSource = "Galaxy Watch 7 BioActive",
             // Manual readings (phone or watch button) were previously all saved as "AUTO".
-            stageTag = if (currentTriggerType.startsWith("HOURLY")) "AUTO" else "MANUAL"
+            stageTag = if (currentTriggerType.startsWith("HOURLY")) "AUTO" else "MANUAL",
+            // The trigger type stays HOURLY_SCHEDULED for compatibility; the real schedule goes here.
+            intervalMode = if (currentTriggerType.startsWith("HOURLY")) {
+                prefs.getString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, "1H") ?: "1H"
+            } else ""
         )
 
         lastSession = session
