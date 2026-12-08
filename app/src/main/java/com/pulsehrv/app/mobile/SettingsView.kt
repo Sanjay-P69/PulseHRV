@@ -414,7 +414,7 @@ fun SettingsView(
                         when {
                             !hcAvailable -> "Health Connect isn't installed or needs an update on this phone. Install it from the Play Store, then come back."
                             hcConnected -> "Connected. Night recovery uses your real sleep times and workouts appear in the daily summary. In Samsung Health, turn on sharing to Health Connect for Sleep and Exercise."
-                            else -> "Let PulseHRV read sleep and exercise sessions (read only). In Samsung Health, also turn on sharing to Health Connect."
+                            else -> "Let PulseHRV read sleep and exercise sessions, and optionally save each reading's HRV (RMSSD). In Samsung Health, also turn on sharing to Health Connect."
                         },
                         color = HealthColors.bodyColor, fontSize = 14.sp
                     )
@@ -424,6 +424,20 @@ fun SettingsView(
                             colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) { Text("Connect Health Connect", fontWeight = FontWeight.SemiBold) }
+                    }
+                    val hrvWrite by HealthConnectRepository.hrvWriteAllowed.collectAsState()
+                    if (hcAvailable && hcConnected) {
+                        Text(
+                            if (hrvWrite) "✓ New readings save their HRV (RMSSD) to Health Connect."
+                            else "Save HRV: new readings can also store their RMSSD in Health Connect, so other health apps can use it.",
+                            color = HealthColors.subtitleColor, fontSize = 13.sp
+                        )
+                        if (!hrvWrite) {
+                            OutlinedButton(
+                                onClick = { hcLauncher.launch(HealthConnectRepository.permissions) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text("Allow saving HRV", color = HealthColors.teal) }
+                        }
                     }
                 }
             }

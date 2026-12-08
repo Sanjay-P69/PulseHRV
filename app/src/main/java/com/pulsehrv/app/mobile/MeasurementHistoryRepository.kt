@@ -78,6 +78,12 @@ object MeasurementHistoryRepository {
         appContext?.let { GoogleDriveBackupManager.queueAutoSyncIfEnabled(it) }
     }
 
+    /** A new reading from the watch: store it, then save its RMSSD to Health Connect if allowed. */
+    fun addFromWatch(session: MeasurementSession) {
+        addSession(session)
+        appContext?.let { ctx -> scope.launch { HealthConnectRepository.writeHrv(ctx, session) } }
+    }
+
     fun deleteSession(sessionId: String) {
         val currentList = _sessions.value.toMutableList()
         val removed = currentList.removeAll { it.id == sessionId }

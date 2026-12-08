@@ -32,7 +32,7 @@ class MobileWearableListenerService : WearableListenerService() {
                     if (received.ibiRaw.isNotEmpty()) {
                         MeasurementHistoryRepository.saveIbis(received.id, received.ibiRaw, received.ibiTotalBeats, received.ibiSensorHr)
                     }
-                    MeasurementHistoryRepository.addSession(TelemetryRepository.applyPending(received.copy(ibiRaw = "")))
+                    MeasurementHistoryRepository.addFromWatch(TelemetryRepository.applyPending(received.copy(ibiRaw = "")))
                 }
             }
             "/pulse_disconnect" -> {

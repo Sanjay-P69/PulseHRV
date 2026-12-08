@@ -6,6 +6,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.SleepSessionRecord
@@ -18,7 +19,7 @@ import java.time.Instant
 
 /**
  * Reads sleep and workouts that Samsung Health (or any app) shares through Health Connect.
- * Read-only: PulseHRV never writes to Health Connect.
+ * Also writes each new reading's RMSSD (HeartRateVariabilityRmssdRecord) when the user allows it.
  */
 object HealthConnectRepository {
     private const val TAG = "HealthConnect"
@@ -42,8 +43,35 @@ object HealthConnectRepository {
         HealthPermission.getReadPermission(WeightRecord::class),
         HealthPermission.getReadPermission(HeightRecord::class)
     )
-    /** Everything the Connect button asks for; weight and height are optional. */
-    val permissions = corePermissions + bodyPermissions
+    /** Lets PulseHRV save each reading's RMSSD to Health Connect (optional). */
+    val writeHrvPermission = HealthPermission.getWritePermission(HeartRateVariabilityRmssdRecord::class)
+    /** Everything the Connect button asks for; weight, height and HRV writing are optional. */
+    val permissions = corePermissions + bodyPermissions + writeHrvPermission
+
+    /**
+     * Saves one reading's RMSSD as a HeartRateVariabilityRmssdRecord, if the user allowed it.
+     * The client record id is the reading id, so a repeat write updates instead of duplicating.
+     */
+    suspend fun writeHrv(context: Context, session: MeasurementSession) {
+        if (session.isLowQuality || session.isExercise || session.rmssdStandard < 1f || !isAvailable(context)) return
+        try {
+            val client = HealthConnectClient.getOrCreate(context)
+            if (writeHrvPermission !in client.permissionController.getGrantedPermissions()) return
+            val rmssd = session.rmssdStandard.toDouble().coerceIn(1.0, 200.0) // Health Connect's allowed range
+            val record = HeartRateVariabilityRmssdRecord(
+                time = Instant.ofEpochMilli(session.timestamp),
+                zoneOffset = java.time.ZoneId.systemDefault().rules.getOffset(Instant.ofEpochMilli(session.timestamp)),
+                heartRateVariabilityMillis = rmssd,
+                metadata = androidx.health.connect.client.records.metadata.Metadata.autoRecorded(
+                    device = androidx.health.connect.client.records.metadata.Device(type = androidx.health.connect.client.records.metadata.Device.TYPE_WATCH),
+                    clientRecordId = "pulsehrv-${session.id}"
+                )
+            )
+            client.insertRecords(listOf(record))
+        } catch (e: Exception) {
+            Log.w(TAG, "Health Connect HRV write failed", e)
+        }
+    }
 
     private val _profile = MutableStateFlow(Profile())
     val profile: StateFlow<Profile> = _profile.asStateFlow()
@@ -54,6 +82,8 @@ object HealthConnectRepository {
     val workouts: StateFlow<List<Workout>> = _workouts.asStateFlow()
     private val _connected = MutableStateFlow(false)
     val connected: StateFlow<Boolean> = _connected.asStateFlow()
+    private val _hrvWriteAllowed = MutableStateFlow(false)
+    val hrvWriteAllowed: StateFlow<Boolean> = _hrvWriteAllowed.asStateFlow()
 
     fun isAvailable(context: Context): Boolean =
         HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
@@ -67,6 +97,7 @@ object HealthConnectRepository {
             val client = HealthConnectClient.getOrCreate(context)
             val granted = client.permissionController.getGrantedPermissions()
             _connected.value = granted.containsAll(corePermissions)
+            _hrvWriteAllowed.value = writeHrvPermission in granted
             if (!_connected.value) return
             val end = Instant.now()
             val start = end.minusSeconds(31L * 24 * 3600)
