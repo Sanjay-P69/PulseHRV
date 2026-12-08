@@ -51,6 +51,12 @@ class WearMainActivity : ComponentActivity() {
                         }
                         startForegroundService(intent)
                     },
+                    onExercise = { start ->
+                        val intent = Intent(this, PulseSensorService::class.java).apply {
+                            action = if (start) PulseSensorService.ACTION_START_EXERCISE else PulseSensorService.ACTION_STOP_EXERCISE
+                        }
+                        if (start) startForegroundService(intent) else startService(intent)
+                    },
                     onCancel180s = {
                         val intent = Intent(this, PulseSensorService::class.java).apply {
                             action = PulseSensorService.ACTION_CANCEL_180S
@@ -78,6 +84,7 @@ class WearMainActivity : ComponentActivity() {
 @Composable
 fun WearAppScreen(
     onStartManual180s: () -> Unit,
+    onExercise: (Boolean) -> Unit,
     onCancel180s: () -> Unit,
     onToggleHourlySync: () -> Unit,
     onToggleMobileConnection: () -> Unit
@@ -158,6 +165,7 @@ fun WearAppScreen(
             onToggleMobileConnection = onToggleMobileConnection,
             onToggleHourlySync = onToggleHourlySync,
             onStartManual180s = onStartManual180s,
+            onExercise = onExercise,
             onOpenRecentSheet = { showRecentSheet = true }
         )
     }
@@ -172,6 +180,7 @@ private fun IdleWatchHomeScreen(
     lastPacket: TelemetryPacket,
     onToggleMobileConnection: () -> Unit,
     onToggleHourlySync: () -> Unit,
+    onExercise: (Boolean) -> Unit,
     onStartManual180s: () -> Unit,
     onOpenRecentSheet: () -> Unit
 ) {
@@ -299,6 +308,27 @@ private fun IdleWatchHomeScreen(
                         softWrap = false
                     )
                 }
+            }
+
+            // Exercise mode: continuous measuring until stopped, then a 1-minute cool-down.
+            var exercising by remember { mutableStateOf(false) }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (exercising) Color(0xFF8E1B22) else Color(0xFF1F2933))
+                    .clickable(enabled = canMeasure || exercising) {
+                        exercising = !exercising
+                        onExercise(exercising)
+                    }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (exercising) "Stop exercise" else "Start exercise",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
 
             if (!canMeasure) {

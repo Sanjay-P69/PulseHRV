@@ -45,6 +45,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.health.connect)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.play.services.wearable)
     implementation(libs.play.services.auth)

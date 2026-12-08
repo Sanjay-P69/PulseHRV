@@ -42,7 +42,7 @@ object ReadingInsights {
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
     fun baseline(all: List<MeasurementSession>, now: Long = System.currentTimeMillis()): Baseline {
-        val window = all.filter { !it.isLowQuality && it.rmssdStandard > 0f && it.timestamp in (now - 7 * DAY_MS)..now }
+        val window = all.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f && it.timestamp in (now - 7 * DAY_MS)..now }
         if (window.size < 5) return populationBaseline
         val spanDays = ((now - window.minOf { it.timestamp }) / DAY_MS).toInt() + 1
         fun med(sel: (MeasurementSession) -> Float): Float {
@@ -238,9 +238,11 @@ object ReadingInsights {
             timeInMillis = now
             set(Calendar.HOUR_OF_DAY, 6); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }
-        val end = cal.timeInMillis
-        val start = end - 8 * 60 * 60 * 1000L
-        val night = all.filter { !it.isLowQuality && it.rmssdStandard > 0f && it.timestamp in start..end }.sortedBy { it.timestamp }
+        // Use the real sleep window from Health Connect when available, else 22:00–06:00.
+        val sleep = HealthConnectRepository.lastNight(cal.timeInMillis - 6 * 60 * 60 * 1000L)
+        val end = sleep?.end ?: cal.timeInMillis
+        val start = sleep?.start ?: (end - 8 * 60 * 60 * 1000L)
+        val night = all.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f && it.timestamp in start..end }.sortedBy { it.timestamp }
         if (night.isEmpty()) return null
         val avg = night.map { it.rmssdStandard }.average().toFloat()
         val minHr = night.filter { it.heartRateAvg > 0 }.minByOrNull { it.heartRateAvg } ?: night.first()
@@ -263,10 +265,10 @@ object ReadingInsights {
     fun dailyBriefing(today: List<MeasurementSession>, all: List<MeasurementSession>, b: Baseline, now: Long = System.currentTimeMillis()): Briefing {
         val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
         val n = nightRecovery(all, b, now)
-        val day = today.filter { !it.isLowQuality && it.rmssdStandard > 0f }.sortedBy { it.timestamp }
+        val day = today.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }.sortedBy { it.timestamp }
 
         val nightText = if (n == null) {
-            "No readings between 10 PM and 6 AM. Turn on night auto-readings to see overnight recovery."
+            "No readings during the night. Turn on night auto-readings to see overnight recovery."
         } else {
             val quality = when {
                 n.rmssdVsBaseline >= 5 -> "the pattern of deep, restorative rest"
@@ -280,6 +282,18 @@ object ReadingInsights {
                 "Night stress index averaged ${n.avgSi.roundToInt()}."
         }
 
+        val dayStartMs = java.util.Calendar.getInstance().apply {
+            timeInMillis = now; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val sleep = HealthConnectRepository.lastNight(dayStartMs)
+        val sleepText = sleep?.let { sl ->
+            val h = sl.durationMin / 60; val m = sl.durationMin % 60
+            val stages = listOf("Deep", "REM", "Light", "Awake").mapNotNull { k -> sl.stages[k]?.let { "$k ${it} min" } }.joinToString(", ")
+            " Sleep from Samsung Health: ${fmt.format(Date(sl.start))}–${fmt.format(Date(sl.end))} (${h} h ${m} min${if (stages.isNotEmpty()) "; $stages" else ""})."
+        } ?: ""
+        val workouts = HealthConnectRepository.workouts.value.filter { it.start in dayStartMs until dayStartMs + 24 * 3600_000L }
+        val workoutText = if (workouts.isEmpty()) "" else
+            " Workouts: " + workouts.sortedBy { it.start }.joinToString(", ") { "${it.type} ${fmt.format(Date(it.start))} (${it.durationMin} min)" } + "."
         val dayText = if (day.isEmpty()) {
             "No daytime readings yet."
         } else {
@@ -309,7 +323,7 @@ object ReadingInsights {
             dayStrained -> "Add two 5‑minute slow-breathing sessions (6 breaths per minute) before your busiest hours, and drink water."
             else -> "Keep tonight's bedtime the same and add one 5‑minute slow-breathing session before your busiest hour."
         }
-        return Briefing(headline, nightText, dayText, rec)
+        return Briefing(headline, nightText + sleepText, dayText + workoutText, rec)
     }
 
     private fun Date(ts: Long) = java.util.Date(ts)

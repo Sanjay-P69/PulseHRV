@@ -49,7 +49,10 @@ data class MeasurementSession(
     val intervalMode: String = ""
 ) {
     /** Card/report label: "Manual", "Auto · 30 min", "Auto · 1 hr", "Auto · 2 hr", "Auto · Night"; "Auto" for old data. */
+    val isExercise: Boolean get() = triggerType == "EXERCISE"
+
     fun getTriggerLabel(): String {
+        if (triggerType == "EXERCISE") return if (stageTag == "EXERCISE_COOLDOWN") "Cool-down" else "Exercise"
         if (!triggerType.contains("HOURLY")) return "Manual"
         return when (intervalMode) {
             "30M" -> "Auto · 30 min"

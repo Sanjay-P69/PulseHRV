@@ -310,6 +310,38 @@ fun SettingsView(
 
         // 1. GOOGLE ACCOUNT SIGN-IN CARD
         item {
+            Text("Health Connect", color = HealthColors.teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        }
+        item {
+            val hcConnected by HealthConnectRepository.connected.collectAsState()
+            val hcScope = rememberCoroutineScope()
+            val hcAvailable = remember { HealthConnectRepository.isAvailable(context) }
+            val hcLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                HealthConnectRepository.permissionContract()
+            ) { _ -> hcScope.launch { HealthConnectRepository.refresh(context) } }
+            LaunchedEffect(Unit) { HealthConnectRepository.refresh(context) }
+            Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Sleep and workouts from Samsung Health", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(
+                        when {
+                            !hcAvailable -> "Health Connect isn't installed or needs an update on this phone. Install it from the Play Store, then come back."
+                            hcConnected -> "Connected. Night recovery uses your real sleep times and workouts appear in the daily summary. In Samsung Health, turn on sharing to Health Connect for Sleep and Exercise."
+                            else -> "Let PulseHRV read sleep and exercise sessions (read only). In Samsung Health, also turn on sharing to Health Connect."
+                        },
+                        color = HealthColors.bodyColor, fontSize = 14.sp
+                    )
+                    if (hcAvailable && !hcConnected) {
+                        Button(
+                            onClick = { hcLauncher.launch(HealthConnectRepository.permissions) },
+                            colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Connect Health Connect", fontWeight = FontWeight.SemiBold) }
+                    }
+                }
+            }
+        }
+        item {
             Text("Sync and backup", color = HealthColors.teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
         }
         item {

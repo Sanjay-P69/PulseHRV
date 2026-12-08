@@ -1,0 +1,101 @@
+package com.pulsehrv.app.mobile
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlin.math.roundToInt
+
+/** One exercise-mode session rebuilt from its 30 s segments and cool-down. */
+data class ExerciseSession(val segments: List<MeasurementSession>, val cooldown: MeasurementSession?) {
+    val start: Long get() = segments.first().timestamp - segments.first().durationSeconds * 1000L
+    val end: Long get() = segments.last().timestamp
+    val durationMin: Int get() = (segments.sumOf { it.durationSeconds } / 60f).roundToInt()
+    val avgHr: Int get() = (segments.sumOf { it.heartRateAvg * it.durationSeconds }.toFloat() / segments.sumOf { it.durationSeconds }.coerceAtLeast(1)).roundToInt()
+    val peakHr: Int get() = segments.maxOf { it.heartRateMax }
+    /** Heart-rate drop in the first minute after stopping: HR at stop minus the lowest HR in the cool-down. */
+    val recoveryDrop: Int? get() = cooldown?.let { (segments.last().heartRateAvg - it.heartRateMin).coerceAtLeast(0) }
+    val zoneMinutes: List<Pair<String, Float>> get() {
+        val bands = listOf("Under 100" to (0 until 100), "100–129" to (100 until 130), "130–159" to (130 until 160), "160+" to (160 until 300))
+        return bands.map { (label, r) -> label to segments.filter { it.heartRateAvg in r }.sumOf { it.durationSeconds } / 60f }
+    }
+
+    companion object {
+        /** Groups exercise segments that are less than 5 minutes apart. */
+        fun fromSessions(all: List<MeasurementSession>): List<ExerciseSession> {
+            val ex = all.filter { it.isExercise }.sortedBy { it.timestamp }
+            val groups = mutableListOf<MutableList<MeasurementSession>>()
+            for (s in ex) {
+                val last = groups.lastOrNull()?.lastOrNull()
+                if (last == null || s.timestamp - last.timestamp > 5 * 60_000L) groups.add(mutableListOf(s)) else groups.last().add(s)
+            }
+            return groups.mapNotNull { g ->
+                val cool = g.lastOrNull { it.stageTag == "EXERCISE_COOLDOWN" }
+                val segs = g.filter { it.stageTag != "EXERCISE_COOLDOWN" }
+                if (segs.isEmpty()) null else ExerciseSession(segs, cool)
+            }.sortedByDescending { it.start }
+        }
+    }
+}
+
+@Composable
+fun ExerciseSummaryCard(sessions: List<ExerciseSession>) {
+    if (sessions.isEmpty()) return
+    val fmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+    sessions.forEach { e ->
+        Surface(
+            shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
+            border = BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Exercise · ${fmt.format(Date(e.start))}–${fmt.format(Date(e.end))}", color = HealthColors.subtitleColor, fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ExStat("Duration", "${e.durationMin} min", Modifier.weight(1f))
+                    ExStat("Avg HR", "${e.avgHr}", Modifier.weight(1f))
+                    ExStat("Peak HR", "${e.peakHr}", Modifier.weight(1f))
+                    ExStat("1‑min drop", e.recoveryDrop?.let { "$it bpm" } ?: "–", Modifier.weight(1f))
+                }
+                Text("Time by heart rate", color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                val total = e.zoneMinutes.sumOf { it.second.toDouble() }.toFloat().coerceAtLeast(0.01f)
+                e.zoneMinutes.forEach { (label, min) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("$label bpm", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.width(96.dp))
+                        Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(HealthColors.innerSurface)) {
+                            Box(Modifier.fillMaxWidth(min / total).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(HealthColors.teal))
+                        }
+                        Text(" ${min.roundToInt()} min", color = HealthColors.bodyColor, fontSize = 13.sp, modifier = Modifier.width(56.dp))
+                    }
+                }
+                val drop = e.recoveryDrop
+                Text(
+                    when {
+                        drop == null -> "Stay still for a minute after tapping Stop to measure heart-rate recovery."
+                        drop >= 20 -> "Heart rate fell $drop bpm in the first minute: quick recovery."
+                        drop >= 12 -> "Heart rate fell $drop bpm in the first minute: normal recovery."
+                        else -> "Heart rate fell only $drop bpm in the first minute. Slow recovery can follow fatigue, heat or dehydration; ease off if it stays low."
+                    },
+                    color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp
+                )
+                Text("HRV during exercise is less precise than at rest, so these readings are left out of your daily averages.", color = HealthColors.captionColor, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExStat(label: String, value: String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(12.dp)).background(HealthColors.innerSurface).padding(8.dp)) {
+        Text(label, color = HealthColors.captionColor, fontSize = 12.sp, maxLines = 1)
+        Text(value, color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}

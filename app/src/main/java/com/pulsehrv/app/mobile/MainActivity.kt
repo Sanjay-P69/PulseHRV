@@ -675,7 +675,7 @@ fun FeedView(
     onDeleteSession: (MeasurementSession) -> Unit = {},
     onConnectClicked: () -> Unit
 ) {
-    val lastSession = sessions.maxByOrNull { it.timestamp }
+    val lastSession = sessions.filter { !it.isExercise }.maxByOrNull { it.timestamp }
     val lastCaptureTimeStr = if (lastSession != null) {
         val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
         timeFormat.format(Date(lastSession.timestamp))
@@ -701,9 +701,11 @@ fun FeedView(
     }.timeInMillis
 
     val context = LocalContext.current
-    val todayMeasurements = sessions
-        .filter { it.timestamp in startOfDay..endOfDay }
-        .sortedByDescending { it.timestamp }
+    val todayAll = sessions.filter { it.timestamp in startOfDay..endOfDay }
+    // Exercise-mode segments get their own summary card and stay out of the rest-reading views.
+    val todayMeasurements = todayAll.filter { !it.isExercise }.sortedByDescending { it.timestamp }
+    val todayExercise = remember(todayAll) { ExerciseSession.fromSessions(todayAll) }
+    LaunchedEffect(Unit) { HealthConnectRepository.refresh(context) }
     val isCharging = packet.isCharging || packet.hardwareState == "CHARGING"
 
     LazyColumn(
@@ -732,6 +734,9 @@ fun FeedView(
 
         // SECTION 2: DAILY EXECUTIVE SUMMARY (night recovery first) + PROGRESS STATUS (day curve)
         item { SectionTitle("Daily Summary & Progress") }
+        if (todayExercise.isNotEmpty()) {
+            item { ExerciseSummaryCard(todayExercise) }
+        }
         item {
             DailySummaryProgressCard(
                 todayMeasurements = todayMeasurements,

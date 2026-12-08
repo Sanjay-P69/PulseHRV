@@ -60,6 +60,9 @@ class PulseSensorService : Service(), SensorEventListener {
     // Session stats tracking for 180s window
     private val sessionHeartRates = mutableListOf<Int>()
     private var currentTriggerType = "MANUAL_180S"
+    @Volatile private var isExercising = false
+    @Volatile private var exerciseStopRequested = false
+    private var exerciseJob: Job? = null
 
     // TCP Server for direct Wi-Fi telemetry streaming
     private var serverSocket: ServerSocket? = null
@@ -75,6 +78,11 @@ class PulseSensorService : Service(), SensorEventListener {
         const val ACTION_TOGGLE_MOBILE_CONNECTION = "com.pulsehrv.app.TOGGLE_MOBILE_CONNECTION"
         const val ACTION_CONNECT = "com.pulsehrv.app.CONNECT"
         const val ACTION_BRING_TO_FRONT = "com.pulsehrv.app.BRING_TO_FRONT"
+        const val ACTION_START_EXERCISE = "com.pulsehrv.app.START_EXERCISE"
+        const val ACTION_STOP_EXERCISE = "com.pulsehrv.app.STOP_EXERCISE"
+        /** Exercise mode saves one segment every 30 s, then a 60 s cool-down segment for heart-rate recovery. */
+        const val EXERCISE_SEGMENT_SECONDS = 30
+        const val EXERCISE_COOLDOWN_SECONDS = 60
 
         var isRunning = false
         var isMeasuring180s = false
@@ -146,7 +154,7 @@ class PulseSensorService : Service(), SensorEventListener {
                 isMobileConnected = true
                 prefs.edit().putBoolean("mobile_connected_enabled", true).apply()
                 broadcastHardwareState(force = true)
-                if (!isMeasuring180s) stopServiceCleanly()
+                if (!isMeasuring180s && !isExercising) stopServiceCleanly()
             }
             ACTION_START_MANUAL_180S -> {
                 currentTriggerType = "MANUAL_180S"
@@ -166,9 +174,21 @@ class PulseSensorService : Service(), SensorEventListener {
                 currentTriggerType = "HOURLY_SCHEDULED"
                 runPointInTimeCheckAndMeasure(bringToFront = false)
             }
+            ACTION_START_EXERCISE -> {
+                updateChargingStateFromIntent(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
+                if (isCharging || isMeasuring180s || isExercising) {
+                    Log.w(tag, "Exercise mode not started: charging=$isCharging measuring=$isMeasuring180s exercising=$isExercising")
+                    broadcastHardwareState(force = true)
+                } else {
+                    startExerciseMode()
+                }
+            }
+            ACTION_STOP_EXERCISE -> {
+                if (isExercising) stopExerciseMode()
+            }
             ACTION_BRING_TO_FRONT -> {
                 bringAppToFront()
-                if (!isMeasuring180s) stopServiceCleanly()
+                if (!isMeasuring180s && !isExercising) stopServiceCleanly()
             }
             ACTION_TOGGLE_MOBILE_CONNECTION -> {
                 isMobileConnected = !isMobileConnected
@@ -183,7 +203,7 @@ class PulseSensorService : Service(), SensorEventListener {
                     broadcastHardwareState(force = true)
                     Log.i(tag, "Reconnected to mobile")
                 }
-                if (!isMeasuring180s) stopServiceCleanly()
+                if (!isMeasuring180s && !isExercising) stopServiceCleanly()
             }
             ACTION_CANCEL_180S -> {
                 cancelMeasurement180s()
@@ -196,7 +216,7 @@ class PulseSensorService : Service(), SensorEventListener {
                 } else {
                     HourlyMeasurementReceiver.cancelHourlyAlarm(this)
                 }
-                if (!isMeasuring180s) stopServiceCleanly()
+                if (!isMeasuring180s && !isExercising) stopServiceCleanly()
             }
         }
 
@@ -214,7 +234,7 @@ class PulseSensorService : Service(), SensorEventListener {
     }
 
     private fun runPointInTimeCheckAndMeasure(bringToFront: Boolean) {
-        if (isMeasuring180s) {
+        if (isMeasuring180s || isExercising) {
             Log.i(tag, "Point-in-time check skipped: 180s measurement already active")
             return
         }
@@ -532,6 +552,10 @@ class PulseSensorService : Service(), SensorEventListener {
     }
 
     private fun startMeasurement180s() {
+        if (isExercising) {
+            Log.w(tag, "180s measurement blocked: exercise mode active")
+            return
+        }
         if (isCharging || !computeCurrentOnBody()) {
             Log.w(tag, "180s measurement blocked: hardwareState=${computeHardwareState()}")
             broadcastHardwareState(force = true)
@@ -642,9 +666,13 @@ class PulseSensorService : Service(), SensorEventListener {
         }
     }
 
-    private fun finishMeasurementSession() {
-        Log.i(tag, "180s Measurement Finished! Finalizing and dispatching to phone...")
-
+    /** Builds a session record from everything the HRV engine has collected since it was last cleared. */
+    private fun buildSessionFromEngine(
+        durationSeconds: Int,
+        triggerType: String,
+        activityContext: String = "REST",
+        stageTag: String? = null
+    ): MeasurementSession {
         // Pull in any beats the SDK batched while the screen was off, before computing anything.
         ibiTracker.flushAndWait()
         syncSensorHrAvg()
@@ -678,8 +706,8 @@ class PulseSensorService : Service(), SensorEventListener {
 
         val session = MeasurementSession(
             timestamp = System.currentTimeMillis(),
-            triggerType = currentTriggerType,
-            durationSeconds = 180,
+            triggerType = triggerType,
+            durationSeconds = durationSeconds,
             sampleCount = sessionHeartRates.size,
             heartRateAvg = avgHr,
             heartRateMin = minHr,
@@ -716,13 +744,21 @@ class PulseSensorService : Service(), SensorEventListener {
             coherenceScore = spectral.coherence,
             sensorSource = "Galaxy Watch 7 BioActive",
             // Manual readings (phone or watch button) were previously all saved as "AUTO".
-            stageTag = if (currentTriggerType.startsWith("HOURLY")) "AUTO" else "MANUAL",
+            stageTag = stageTag ?: if (triggerType.startsWith("HOURLY")) "AUTO" else "MANUAL",
+            activityContext = activityContext,
             // The trigger type stays HOURLY_SCHEDULED for compatibility; the real schedule goes here.
-            intervalMode = if (currentTriggerType.startsWith("HOURLY")) {
+            intervalMode = if (triggerType.startsWith("HOURLY")) {
                 prefs.getString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, "1H") ?: "1H"
             } else ""
         )
 
+        return session
+    }
+
+    private fun finishMeasurementSession() {
+        Log.i(tag, "180s Measurement Finished! Finalizing and dispatching to phone...")
+
+        val session = buildSessionFromEngine(180, currentTriggerType)
         lastSession = session
         val sessionJson = session.toJson()
 
@@ -750,6 +786,76 @@ class PulseSensorService : Service(), SensorEventListener {
         remainingSeconds = 0
         stopServiceCleanly()
         Log.i(tag, "180s session saved. Service stopped for deep Doze.")
+    }
+
+    /**
+     * Exercise mode: measures continuously and saves a segment every [EXERCISE_SEGMENT_SECONDS]
+     * (activityContext = "EXERCISE"). On stop it keeps measuring for [EXERCISE_COOLDOWN_SECONDS]
+     * and saves a cool-down segment (stageTag = "EXERCISE_COOLDOWN") so the phone can compute
+     * one-minute heart-rate recovery. Charging or taking the watch off ends the session.
+     */
+    private fun startExerciseMode() {
+        if (!computeCurrentOnBody()) {
+            broadcastHardwareState(force = true)
+            return
+        }
+        isExercising = true
+        exerciseStopRequested = false
+        wakeLock?.acquire(3 * 60 * 60 * 1000L) // up to 3 hours
+        registerSensors()
+        bringAppToFront()
+        exerciseJob?.cancel()
+        exerciseJob = serviceScope.launch(Dispatchers.Default) {
+            val startMs = System.currentTimeMillis()
+            while (isActive && !exerciseStopRequested) {
+                hrvEngine.clear()
+                sessionHeartRates.clear()
+                var t = 0
+                while (isActive && t < EXERCISE_SEGMENT_SECONDS && !exerciseStopRequested) {
+                    delay(1000L)
+                    if (isCharging || !computeCurrentOnBody()) {
+                        Log.w(tag, "Exercise ended: state=${computeHardwareState()}")
+                        exerciseStopRequested = true
+                        break
+                    }
+                    if (currentHeartRate > 0) sessionHeartRates.add(currentHeartRate)
+                    t++
+                    val mins = (System.currentTimeMillis() - startMs) / 60000
+                    updateNotification("Exercise • ${mins} min • ${currentHeartRate} bpm", activeSession = true)
+                }
+                if (t >= 10) dispatchSession(buildSessionFromEngine(t, "EXERCISE", "EXERCISE", "EXERCISE"))
+            }
+            // One-minute cool-down for heart-rate recovery (skipped if charging / off wrist).
+            if (!isCharging && computeCurrentOnBody()) {
+                hrvEngine.clear()
+                sessionHeartRates.clear()
+                var t = 0
+                while (isActive && t < EXERCISE_COOLDOWN_SECONDS && !isCharging && computeCurrentOnBody()) {
+                    delay(1000L)
+                    if (currentHeartRate > 0) sessionHeartRates.add(currentHeartRate)
+                    t++
+                    updateNotification("Cool-down • ${EXERCISE_COOLDOWN_SECONDS - t}s • ${currentHeartRate} bpm", activeSession = true)
+                }
+                if (t >= EXERCISE_COOLDOWN_SECONDS) {
+                    dispatchSession(buildSessionFromEngine(t, "EXERCISE", "EXERCISE", "EXERCISE_COOLDOWN"))
+                }
+            }
+            isExercising = false
+            stopServiceCleanly()
+        }
+    }
+
+    private fun stopExerciseMode() {
+        exerciseStopRequested = true
+    }
+
+    private fun dispatchSession(session: MeasurementSession) {
+        lastSession = session
+        if (isMobileConnected) {
+            val json = session.toJson()
+            sendWearableMessage("/pulse_session_record", json)
+            broadcastToTcpClients("SESSION_RECORD:$json")
+        }
     }
 
     private fun cancelMeasurement180s() {
