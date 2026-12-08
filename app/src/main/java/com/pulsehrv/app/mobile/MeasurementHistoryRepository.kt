@@ -71,7 +71,10 @@ object MeasurementHistoryRepository {
         _latestSession.value = sorted.firstOrNull()
 
         Log.i(tag, "Added new 180s session: ${session.triggerType} at ${session.timestamp}. Total: ${sorted.size}")
-        scope.launch { dao()?.upsert(session.toEntity()) }
+        scope.launch {
+            dao()?.upsert(session.toEntity())
+            appContext?.let { PulseWidget.refresh(it) }
+        }
         appContext?.let { GoogleDriveBackupManager.queueAutoSyncIfEnabled(it) }
     }
 
@@ -85,7 +88,10 @@ object MeasurementHistoryRepository {
         _latestSession.value = sorted.firstOrNull()
 
         Log.i(tag, "Deleted session $sessionId. Remaining: ${sorted.size}")
-        scope.launch { dao()?.delete(sessionId); dao()?.deleteIbis(sessionId) }
+        scope.launch {
+            dao()?.delete(sessionId); dao()?.deleteIbis(sessionId)
+            appContext?.let { PulseWidget.refresh(it) }
+        }
         appContext?.let { GoogleDriveBackupManager.queueAutoSyncIfEnabled(it) }
     }
 
