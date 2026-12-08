@@ -29,9 +29,10 @@ object ReadingInsights {
         val stress: Float,
         val breathing: Float,
         val si: Float,
-        val days: Int
+        val days: Int,
+        val fromMorning: Boolean = false
     ) {
-        val isPersonal: Boolean get() = days >= 7
+        val isPersonal: Boolean get() = days >= 7 || fromMorning
     }
 
     /** Typical healthy-adult resting values, used until 7 days of personal data exist. */
@@ -42,8 +43,11 @@ object ReadingInsights {
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
     fun baseline(all: List<MeasurementSession>, now: Long = System.currentTimeMillis()): Baseline {
-        val window = all.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f && it.timestamp in (now - 7 * DAY_MS)..now }
-        if (window.size < 5) return populationBaseline
+        val clean = all.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f && it.timestamp <= now }
+        // Morning readings are the most comparable (same time, same state): use them once 3 exist (last 14 days).
+        val morning = clean.filter { it.isMorning && it.timestamp >= now - 14 * DAY_MS }
+        val window = if (morning.size >= 3) morning else clean.filter { it.timestamp >= now - 7 * DAY_MS }
+        if (window.size < (if (morning.size >= 3) 3 else 5)) return populationBaseline
         val spanDays = ((now - window.minOf { it.timestamp }) / DAY_MS).toInt() + 1
         fun med(sel: (MeasurementSession) -> Float): Float {
             val v = window.map(sel).filter { it > 0f }.sorted()
@@ -57,7 +61,8 @@ object ReadingInsights {
             stress = med { it.stressBaevsky.toFloat() },
             breathing = med { it.breathingRateAvg },
             si = med { it.baevskySi },
-            days = spanDays
+            days = spanDays,
+            fromMorning = morning.size >= 3
         )
     }
 

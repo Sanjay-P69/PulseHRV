@@ -290,6 +290,56 @@ fun SettingsView(
             }
         }
 
+        // 0A3. MORNING READING: optional 1-minute reading on waking, inside a time window
+        item {
+            val prefs = remember { context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE) }
+            var enabled by remember { mutableStateOf(prefs.getBoolean("morning_enabled", false)) }
+            var start by remember { mutableStateOf(prefs.getInt("morning_start_hour", 6)) }
+            var end by remember { mutableStateOf(prefs.getInt("morning_end_hour", 9)) }
+            fun push(e: Boolean, s: Int, en: Int) {
+                enabled = e; start = s; end = en
+                prefs.edit().putBoolean("morning_enabled", e).putInt("morning_start_hour", s).putInt("morning_end_hour", en).apply()
+                com.google.android.gms.wearable.Wearable.getNodeClient(context).connectedNodes
+                    .addOnSuccessListener { nodes ->
+                        nodes.forEach { node ->
+                            com.google.android.gms.wearable.Wearable.getMessageClient(context)
+                                .sendMessage(node.id, "/set_morning", "${if (e) 1 else 0}|$s|$en".toByteArray())
+                        }
+                    }
+            }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = HealthColors.cardBackground,
+                border = BorderStroke(1.dp, HealthColors.cardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Morning reading", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = HealthColors.titleColor)
+                            Text("A 1-minute reading the first time you put the watch on after waking. Once you have 3 or more, your baseline uses morning readings.",
+                                color = HealthColors.subtitleColor, fontSize = 12.sp)
+                        }
+                        Switch(checked = enabled, onCheckedChange = { push(it, start, end) })
+                    }
+                    if (enabled) {
+                        Text("Window", color = HealthColors.bodyColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        @Composable
+                        fun Stepper(label: String, value: Int, onMinus: () -> Unit, onPlus: () -> Unit) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(label, color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.width(48.dp))
+                                TextButton(onClick = onMinus) { Text("−", fontSize = 18.sp) }
+                                Text("%02d:00".format(value), color = HealthColors.bodyColor, fontWeight = FontWeight.SemiBold)
+                                TextButton(onClick = onPlus) { Text("+", fontSize = 18.sp) }
+                            }
+                        }
+                        Stepper("From", start, { if (start > 0) push(enabled, start - 1, end) }, { if (start + 1 < end) push(enabled, start + 1, end) })
+                        Stepper("To", end, { if (end - 1 > start) push(enabled, start, end - 1) }, { if (end < 24) push(enabled, start, end + 1) })
+                    }
+                }
+            }
+        }
+
         // 0. HOURLY TRIGGER SOURCE (Mobile Slave-Watch vs Watch Standalone)
         item {
             val prefs = remember { context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE) }

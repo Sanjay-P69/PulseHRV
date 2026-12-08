@@ -60,6 +60,7 @@ class PulseSensorService : Service(), SensorEventListener {
     // Session stats tracking for 180s window
     private val sessionHeartRates = mutableListOf<Int>()
     private var currentTriggerType = "MANUAL_180S"
+    private var measurementLengthSec = 180
     @Volatile private var isExercising = false
     @Volatile private var exerciseStopRequested = false
     private var exerciseJob: Job? = null
@@ -176,7 +177,8 @@ class PulseSensorService : Service(), SensorEventListener {
                 }
             }
             ACTION_START_HOURLY_180S, ACTION_START_HOURLY_PRECHECK -> {
-                currentTriggerType = "HOURLY_SCHEDULED"
+                // The first auto reading inside the morning window becomes the 1-minute morning reading.
+                currentTriggerType = if (MorningReading.isDue(this)) MorningReading.TRIGGER else "HOURLY_SCHEDULED"
                 runPointInTimeCheckAndMeasure(bringToFront = false)
             }
             ACTION_START_EXERCISE -> {
@@ -475,7 +477,8 @@ class PulseSensorService : Service(), SensorEventListener {
         hrvEngine.clear()
         sessionHeartRates.clear()
         isMeasuring180s = true
-        remainingSeconds = 180
+        measurementLengthSec = if (currentTriggerType == MorningReading.TRIGGER) MorningReading.DURATION_SEC else 180
+        remainingSeconds = measurementLengthSec
 
         updateNotification(formatCountdownNotification(remainingSeconds, currentHeartRate), activeSession = true)
 
@@ -630,7 +633,11 @@ class PulseSensorService : Service(), SensorEventListener {
             coherenceScore = spectral.coherence,
             sensorSource = "Galaxy Watch",
             // Manual readings (phone or watch button) were previously all saved as "AUTO".
-            stageTag = stageTag ?: if (triggerType.startsWith("HOURLY")) "AUTO" else "MANUAL",
+            stageTag = stageTag ?: when {
+                triggerType == MorningReading.TRIGGER -> "MORNING"
+                triggerType.startsWith("HOURLY") -> "AUTO"
+                else -> "MANUAL"
+            },
             activityContext = activityContext,
             // The trigger type stays HOURLY_SCHEDULED for compatibility; the real schedule goes here.
             intervalMode = if (triggerType.startsWith("HOURLY")) {
@@ -647,7 +654,8 @@ class PulseSensorService : Service(), SensorEventListener {
     private fun finishMeasurementSession() {
         Log.i(tag, "180s Measurement Finished! Finalizing and dispatching to phone...")
 
-        val session = buildSessionFromEngine(180, currentTriggerType)
+        val session = buildSessionFromEngine(measurementLengthSec, currentTriggerType)
+        if (currentTriggerType == MorningReading.TRIGGER) MorningReading.markDone(this)
         lastSession = session
         val sessionJson = session.toJson()
 
@@ -820,6 +828,16 @@ class PulseSensorService : Service(), SensorEventListener {
                     hardwareOffBodyExplicit = true
                     if (wasOffBody && !isCharging) {
                         registerSensors()
+                        if (!isMeasuring180s && !isExercising && MorningReading.isDue(this)) {
+                            // First wrist-on after waking: give the strap 20 s to settle, then measure.
+                            serviceScope.launch(Dispatchers.Default) {
+                                delay(20_000L)
+                                if (!isMeasuring180s && !isExercising && MorningReading.isDue(this@PulseSensorService)) {
+                                    currentTriggerType = MorningReading.TRIGGER
+                                    startMeasurement180s()
+                                }
+                            }
+                        }
                     }
                 } else {
                     isOnBody = false

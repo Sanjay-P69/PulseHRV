@@ -56,6 +56,9 @@ class WatchWearableListenerService : WearableListenerService() {
                 BeatFilterSettings.save(this, payload)
                 Log.i(tag, "Beat filter set to $payload")
             }
+            "/set_morning" -> {
+                MorningReading.save(this, String(messageEvent.data ?: ByteArray(0)))
+            }
             "/pulse_command_connect" -> {
                 // Ensure service is running and sensors are streaming
                 val intent = Intent(this, PulseSensorService::class.java).apply {
