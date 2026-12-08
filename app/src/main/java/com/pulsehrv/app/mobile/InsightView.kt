@@ -324,7 +324,7 @@ private fun MetricChart(readings: List<MeasurementSession>, metric: Metric, b: R
             val paint = android.graphics.Paint().apply { color = labelColor; textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.CENTER; isAntiAlias = true }
             val tf = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
             var lastX = -1000f
-            pts.forEach { s -> val xx = x(s.timestamp); if (xx - lastX > 40.dp.toPx()) { drawContext.canvas.nativeCanvas.drawText(tf.format(java.util.Date(s.timestamp)), xx.coerceIn(16.dp.toPx(), size.width - 16.dp.toPx()), size.height - 2.dp.toPx(), paint); lastX = xx } }
+            pts.forEach { s -> val xx = x(s.timestamp).coerceIn(18.dp.toPx(), size.width - 18.dp.toPx()); if (xx - lastX > 44.dp.toPx()) { drawContext.canvas.nativeCanvas.drawText(tf.format(java.util.Date(s.timestamp)), xx, size.height - 2.dp.toPx(), paint); lastX = xx } }
         }
         }
         Text("Shaded band = your normal range. Grey dots = low-quality readings.", color = HealthColors.captionColor, fontSize = 12.sp)
