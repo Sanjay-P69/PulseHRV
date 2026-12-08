@@ -24,15 +24,14 @@ data class TelemetryPacket(
     val ibiCount: Int = 0,
     val sensorSource: String = "BioActive PPG",
 
-    // Dual Model Additions:
-    // Model 1 (Welltory / Baevsky Standards)
+    // HRV metrics
     val sdnnStandard: Float = 0f,
     val rmssdStandard: Float = 0f,
     val pnn50Standard: Float = 0f,
     val stressBaevsky: Int = 0,
     val energyWelltory: Int = 0,
 
-    // Model 2 (RSA / Autonomic Standards)
+    // Retired second model: no longer computed; kept only so older saved data still loads
     val sdnnRsa: Float = 0f,
     val rmssdPeak: Float = 0f,
     val pnn50Rsa: Float = 0f,

@@ -395,16 +395,11 @@ class PulseSensorService : Service(), SensorEventListener {
         }
         syncSensorHrAvg()
         val rmssdStd = hrvEngine.calculateRmssdStandard()
-        val rmssdPeak = hrvEngine.calculateRmssdPeak()
         val sdnnStd = hrvEngine.calculateSdnnStandard()
-        val sdnnRsa = hrvEngine.calculateSdnnRsa()
         val pnn50Std = hrvEngine.calculatePnn50Standard()
-        val pnn50Rsa = hrvEngine.calculatePnn50Rsa()
         val meanIbi = hrvEngine.calculateMeanIbi()
         val spectral = hrvEngine.calculateSpectral()
-        val dualScores = hrvEngine.calculateDualModels(
-            rmssdStd, rmssdPeak, sdnnStd, sdnnRsa, pnn50Std, pnn50Rsa, spectral
-        )
+        val scores = hrvEngine.calculateScores(rmssdStd, sdnnStd, pnn50Std, spectral)
         val breathingRate = hrvEngine.calculateBreathingRate(isResting)
 
         if (effectiveOnBody && currentHeartRate > 0) {
@@ -417,36 +412,31 @@ class PulseSensorService : Service(), SensorEventListener {
         val packet = TelemetryPacket(
             timestamp = System.currentTimeMillis(),
             heartRate = currentHeartRate,
-            rmssd = rmssdPeak,
-            sdnn = sdnnRsa,
-            pnn50 = pnn50Rsa,
+            rmssd = rmssdStd,
+            sdnn = sdnnStd,
+            pnn50 = pnn50Std,
             meanIbi = meanIbi,
             lfPower = spectral.lf,
             hfPower = spectral.hf,
             lfHfRatio = spectral.lfHf,
             totalPower = spectral.totalPower,
-            stressScore = dualScores.stressVagal,
-            energyScore = dualScores.energyAutonomic,
-            productivityScore = (100 - dualScores.stressBaevsky).coerceIn(20, 99),
+            stressScore = scores.stressBaevsky,
+            energyScore = scores.energyWelltory,
+            productivityScore = (100 - scores.stressBaevsky).coerceIn(20, 99),
             coherenceScore = spectral.coherence,
             breathingRate = breathingRate,
             isResting = isResting,
             motionEnergy = (motionEnergy * 100).toInt() / 100f,
             lastIbiMs = hrvEngine.getLastIbi(),
             ibiCount = hrvEngine.getIbiCount(),
-            sensorSource = "Galaxy Watch 7 BioActive",
+            sensorSource = "Galaxy Watch",
 
             sdnnStandard = sdnnStd,
             rmssdStandard = rmssdStd,
             pnn50Standard = pnn50Std,
-            stressBaevsky = dualScores.stressBaevsky,
-            energyWelltory = dualScores.energyWelltory,
+            stressBaevsky = scores.stressBaevsky,
+            energyWelltory = scores.energyWelltory,
 
-            sdnnRsa = sdnnRsa,
-            rmssdPeak = rmssdPeak,
-            pnn50Rsa = pnn50Rsa,
-            stressVagal = dualScores.stressVagal,
-            energyAutonomic = dualScores.energyAutonomic,
 
             isMeasuring180s = isMeasuring180s,
             remainingSeconds180s = remainingSeconds,
@@ -503,16 +493,11 @@ class PulseSensorService : Service(), SensorEventListener {
                 // Calculate metrics with dual models (on artifact-filtered IBIs)
                 syncSensorHrAvg()
                 val rmssdStd = hrvEngine.calculateRmssdStandard()
-                val rmssdPeak = hrvEngine.calculateRmssdPeak()
                 val sdnnStd = hrvEngine.calculateSdnnStandard()
-                val sdnnRsa = hrvEngine.calculateSdnnRsa()
                 val pnn50Std = hrvEngine.calculatePnn50Standard()
-                val pnn50Rsa = hrvEngine.calculatePnn50Rsa()
                 val meanIbi = hrvEngine.calculateMeanIbi()
                 val spectral = hrvEngine.calculateSpectral()
-                val dualScores = hrvEngine.calculateDualModels(
-                    rmssdStd, rmssdPeak, sdnnStd, sdnnRsa, pnn50Std, pnn50Rsa, spectral
-                )
+                val scores = hrvEngine.calculateScores(rmssdStd, sdnnStd, pnn50Std, spectral)
                 val breathingRate = hrvEngine.calculateBreathingRate(isResting)
 
                 if (currentHeartRate > 0) {
@@ -523,37 +508,31 @@ class PulseSensorService : Service(), SensorEventListener {
                 val packet = TelemetryPacket(
                     timestamp = System.currentTimeMillis(),
                     heartRate = currentHeartRate,
-                    rmssd = rmssdPeak,
-                    sdnn = sdnnRsa,
-                    pnn50 = pnn50Rsa,
+                    rmssd = rmssdStd,
+                    sdnn = sdnnStd,
+                    pnn50 = pnn50Std,
                     meanIbi = meanIbi,
                     lfPower = spectral.lf,
                     hfPower = spectral.hf,
                     lfHfRatio = spectral.lfHf,
                     totalPower = spectral.totalPower,
-                    stressScore = dualScores.stressVagal,
-                    energyScore = dualScores.energyAutonomic,
-                    productivityScore = (100 - dualScores.stressBaevsky).coerceIn(20, 99),
+                    stressScore = scores.stressBaevsky,
+                    energyScore = scores.energyWelltory,
+                    productivityScore = (100 - scores.stressBaevsky).coerceIn(20, 99),
                     coherenceScore = spectral.coherence,
                     breathingRate = breathingRate,
                     isResting = isResting,
                     motionEnergy = (motionEnergy * 100).toInt() / 100f,
                     lastIbiMs = hrvEngine.getLastIbi(),
                     ibiCount = hrvEngine.getIbiCount(),
-                    sensorSource = "Galaxy Watch 7 BioActive",
+                    sensorSource = "Galaxy Watch",
 
-                    // Dual Models
                     sdnnStandard = sdnnStd,
                     rmssdStandard = rmssdStd,
                     pnn50Standard = pnn50Std,
-                    stressBaevsky = dualScores.stressBaevsky,
-                    energyWelltory = dualScores.energyWelltory,
+                    stressBaevsky = scores.stressBaevsky,
+                    energyWelltory = scores.energyWelltory,
 
-                    sdnnRsa = sdnnRsa,
-                    rmssdPeak = rmssdPeak,
-                    pnn50Rsa = pnn50Rsa,
-                    stressVagal = dualScores.stressVagal,
-                    energyAutonomic = dualScores.energyAutonomic,
 
                     isMeasuring180s = true,
                     remainingSeconds180s = remainingSeconds,
@@ -595,16 +574,11 @@ class PulseSensorService : Service(), SensorEventListener {
         syncSensorHrAvg()
         val filtered = hrvEngine.getFilteredResult()
         val rmssdStd = hrvEngine.calculateRmssdStandard()
-        val rmssdPeak = hrvEngine.calculateRmssdPeak()
         val sdnnStd = hrvEngine.calculateSdnnStandard()
-        val sdnnRsa = hrvEngine.calculateSdnnRsa()
         val pnn50Std = hrvEngine.calculatePnn50Standard()
-        val pnn50Rsa = hrvEngine.calculatePnn50Rsa()
         val meanIbi = filtered.meanIbiMs // recomputed from the cleaned IBIs
         val spectral = hrvEngine.calculateSpectral()
-        val dualScores = hrvEngine.calculateDualModels(
-            rmssdStd, rmssdPeak, sdnnStd, sdnnRsa, pnn50Std, pnn50Rsa, spectral
-        )
+        val scores = hrvEngine.calculateScores(rmssdStd, sdnnStd, pnn50Std, spectral)
         val breathingRate = hrvEngine.calculateBreathingRate(isResting)
 
         val sensorAvgHr = if (sessionHeartRates.isNotEmpty()) sessionHeartRates.average().toInt() else currentHeartRate
@@ -642,24 +616,18 @@ class PulseSensorService : Service(), SensorEventListener {
             sdnnStandard = sdnnStd,
             rmssdStandard = rmssdStd,
             pnn50Standard = pnn50Std,
-            stressBaevsky = dualScores.stressBaevsky,
-            energyWelltory = dualScores.energyWelltory,
+            stressBaevsky = scores.stressBaevsky,
+            energyWelltory = scores.energyWelltory,
 
-            // Model 2
-            sdnnRsa = sdnnRsa,
-            rmssdPeak = rmssdPeak,
-            pnn50Rsa = pnn50Rsa,
-            stressVagal = dualScores.stressVagal,
-            energyAutonomic = dualScores.energyAutonomic,
 
             // Auxiliary Baevsky / Frequency
-            baevskySi = dualScores.baevsky.si,
-            modaMs = dualScores.baevsky.modaMs,
-            amo50Pct = dualScores.baevsky.amo50Pct,
-            mxdmnSec = dualScores.baevsky.mxdmnSec,
+            baevskySi = scores.baevsky.si,
+            modaMs = scores.baevsky.modaMs,
+            amo50Pct = scores.baevsky.amo50Pct,
+            mxdmnSec = scores.baevsky.mxdmnSec,
             lfHfRatio = spectral.lfHf,
             coherenceScore = spectral.coherence,
-            sensorSource = "Galaxy Watch 7 BioActive",
+            sensorSource = "Galaxy Watch",
             // Manual readings (phone or watch button) were previously all saved as "AUTO".
             stageTag = stageTag ?: if (triggerType.startsWith("HOURLY")) "AUTO" else "MANUAL",
             activityContext = activityContext,

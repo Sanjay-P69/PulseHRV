@@ -71,7 +71,6 @@ fun PulseHrvMainScreen() {
     val sessions by MeasurementHistoryRepository.sessions.collectAsState()
 
     var activeTab by remember { mutableStateOf(PulseHrvNavTab.FEED) }
-    var useModel1 by remember { mutableStateOf(true) } // true: Baevsky SI/Reserve, false: RSA/Autonomic
     var showAllParametersDialog by remember { mutableStateOf(false) }
     var selectedModalSessionIndex by remember { mutableIntStateOf(0) }
     var showActivityPromptDialog by remember { mutableStateOf(false) }
@@ -219,8 +218,6 @@ fun PulseHrvMainScreen() {
                     connectionStatus = connectionStatus,
                     isConnected = isConnected,
                     blinkAlpha = blinkAlpha,
-                    useModel1 = useModel1,
-                    onToggleModel = { useModel1 = !useModel1 },
                     wavePhase = wavePhase,
                     isMeasuring = localMeasuring || packet.isMeasuring180s,
                     remainingSeconds = if (packet.isMeasuring180s && packet.remainingSeconds180s > 0) packet.remainingSeconds180s else localRemainingSeconds,
@@ -278,7 +275,6 @@ fun PulseHrvMainScreen() {
             AllParametersAndDailyRecordsDialog(
                 packet = packet,
                 sessions = sessions,
-                useModel1 = useModel1,
                 initialSessionIndex = selectedModalSessionIndex,
                 onDismiss = { showAllParametersDialog = false }
             )

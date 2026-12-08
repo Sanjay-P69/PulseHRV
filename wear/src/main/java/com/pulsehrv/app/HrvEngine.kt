@@ -17,22 +17,12 @@ data class BaevskyResult(
     val mxdmnSec: Float = 0.20f
 )
 
-data class DualModelScores(
-    // Model 1 (Welltory / Baevsky Standards)
-    val sdnnStandard: Float = 38f,
-    val rmssdStandard: Float = 28f,
-    val pnn50Standard: Float = 12f,
-    val stressBaevsky: Int = 60,
-    val energyWelltory: Int = 55,
-
-    // Model 2 (RSA / Autonomic Standards)
-    val sdnnRsa: Float = 80f,
-    val rmssdPeak: Float = 115f,
-    val pnn50Rsa: Float = 60f,
-    val stressVagal: Int = 24,
-    val energyAutonomic: Int = 98,
-
-    // Auxiliary
+data class HrvScores(
+    val sdnnStandard: Float = 0f,
+    val rmssdStandard: Float = 0f,
+    val pnn50Standard: Float = 0f,
+    val stressBaevsky: Int = 0,
+    val energyWelltory: Int = 0,
     val baevsky: BaevskyResult = BaevskyResult()
 )
 
@@ -119,11 +109,11 @@ class HrvEngine {
     fun getAcceptedRawIbis(): List<Int> = rawBuffer.map { it.ibiMs }
 
     // ==========================================
-    // 1. SDNN: 2 Models
+    // 1. SDNN
     // ==========================================
 
     /**
-     * Model 1: Detrended SDNN (Welltory Clinical Model)
+     * Detrended SDNN
      * Local moving-average detrending (7-beat window) to remove slow respiratory/calming drift.
      * Reflects pure beat-to-beat variability (typically ~25 - 50 ms).
      */
@@ -152,31 +142,12 @@ class HrvEngine {
         return (detrendedSdnn * 10).toInt() / 10f
     }
 
-    /**
-     * Model 2: RSA-Coupled Total SDNN
-     * Full window standard deviation capturing complete respiratory cycle swings (~60 - 95 ms).
-     */
-    @Synchronized
-    fun calculateSdnnRsa(): Float {
-        val ibiBuffer = cleanedIbis()
-        if (ibiBuffer.size < 5) return 0f
-        val n = ibiBuffer.size
-        val mean = ibiBuffer.average()
-        var sumSquares = 0.0
-        for (v in ibiBuffer) {
-            val diff = v - mean
-            sumSquares += diff * diff
-        }
-        val totalSdnn = sqrt(sumSquares / (n - 1)).toFloat()
-        return (totalSdnn * 10).toInt() / 10f
-    }
-
     // ==========================================
-    // 2. RMSSD: 2 Models
+    // 2. RMSSD
     // ==========================================
 
     /**
-     * Model 1: Standard Successive Differences RMSSD (Welltory Clinical Model)
+     * RMSSD from successive differences of adjacent clean beats
      * Strictly calculated on filtered successive beat differences (typically ~20 - 45 ms).
      */
     @Synchronized
@@ -187,24 +158,12 @@ class HrvEngine {
         return (rmssd * 10).toInt() / 10f
     }
 
-    /**
-     * Model 2: RSA Peak-Trough RMSSD
-     * Direct raw PPG peak-to-trough amplitude derivative capturing full respiratory surges (~90 - 125 ms).
-     */
-    @Synchronized
-    fun calculateRmssdPeak(): Float {
-        val pairs = getFilteredResult().consecutivePairs
-        if (pairs.size < 2) return 0f
-        val rmssd = IbiArtifactFilter.rmssd(pairs)
-        return (rmssd * 10).toInt() / 10f
-    }
-
     // ==========================================
-    // 3. pNN50: 2 Models
+    // 3. pNN50
     // ==========================================
 
     /**
-     * Model 1: Standard Successive Filtered pNN50 (Welltory Clinical Model)
+     * pNN50: share of successive differences over 50 ms
      * % of consecutive successive differences > 50 ms (typically ~5 - 25%).
      */
     @Synchronized
@@ -216,21 +175,8 @@ class HrvEngine {
         return (pct * 10).toInt() / 10f
     }
 
-    /**
-     * Model 2: RSA Cycle pNN50
-     * % of intervals differing by > 50 ms across respiratory transitions (~45 - 70%).
-     */
-    @Synchronized
-    fun calculatePnn50Rsa(): Float {
-        val pairs = getFilteredResult().consecutivePairs
-        if (pairs.size < 4) return 0f
-        val count50 = pairs.count { (a, b) -> abs(b - a) > 50 }
-        val pct = (count50.toFloat() / pairs.size) * 100f
-        return (pct * 10).toInt() / 10f
-    }
-
     // ==========================================
-    // 4. Baevsky Stress Index & Dual Stress Models
+    // 4. Baevsky Stress Index
     // ==========================================
 
     /**
@@ -281,65 +227,34 @@ class HrvEngine {
     }
 
     /**
-     * Computes Dual Models for Stress and Energy:
-     * - Stress Model 1: Baevsky Stress Index (Welltory model, ~50 - 70% under standard load)
-     * - Stress Model 2: Vagal & Respiratory Coherence Model (PulseHRV model, ~20 - 30% during deep calm)
-     * - Energy Model 1: Welltory Reserve Model (~50 - 70%)
-     * - Energy Model 2: Autonomic Capacity Model (~85 - 99%)
+     * Stress and Energy from the standard metrics only:
+     * - Stress: Baevsky Stress Index mapped to 10–95 %.
+     * - Energy: standard RMSSD plus total spectral power, 20–85.
      */
-    fun calculateDualModels(
+    fun calculateScores(
         rmssdStd: Float,
-        rmssdPeak: Float,
         sdnnStd: Float,
-        sdnnRsa: Float,
         pnn50Std: Float,
-        pnn50Rsa: Float,
         spectral: SpectralResult
-    ): DualModelScores {
+    ): HrvScores {
         val baevsky = calculateBaevsky()
-
-        // Stress Model 1: Baevsky Stress Index (Welltory Model)
-        // SI < 50 -> 15-30%, SI 50-150 -> 30-55%, SI 150-300 -> 55-70%, SI > 300 -> 70-95%
-        val rawStressBaevsky = when {
+        // SI < 50 -> 15-30%, SI 50-150 -> 30-55%, SI 150-350 -> 55-72%, SI > 350 -> 72-95%
+        val rawStress = when {
             baevsky.si <= 50f -> 15f + (baevsky.si / 50f) * 15f
             baevsky.si <= 150f -> 30f + ((baevsky.si - 50f) / 100f) * 25f
             baevsky.si <= 350f -> 55f + ((baevsky.si - 150f) / 200f) * 17f
             else -> 72f + min(23f, ((baevsky.si - 350f) / 300f) * 23f)
         }
-        val stressBaevsky = rawStressBaevsky.toInt().coerceIn(10, 95)
-
-        // Stress Model 2: Vagal & Respiratory Coherence Model (PulseHRV Model)
-        // Highly credits parasympathetic vagal stimulation & Pranayama coherence
-        val vagalBonus = (rmssdPeak.coerceAtMost(130f) * 0.45f) + (spectral.coherence * 0.30f)
-        val rawStressVagal = 100f - vagalBonus
-        val stressVagal = rawStressVagal.toInt().coerceIn(10, 85)
-
-        // Energy Model 1: Welltory Reserve Model
-        // Based on circadian reserve, standard RMSSD, and total power
-        val rawEnergyWelltory = 35f + (rmssdStd * 0.50f) + (sqrt(spectral.totalPower.coerceAtLeast(0f)) * 0.05f)
-        val energyWelltory = rawEnergyWelltory.toInt().coerceIn(20, 85)
-
-        // Energy Model 2: Autonomic Capacity Model (PulseHRV Model)
-        val rawEnergyAutonomic = 45f + (rmssdPeak * 0.40f) + (spectral.coherence * 0.15f)
-        val energyAutonomic = rawEnergyAutonomic.toInt().coerceIn(25, 99)
-
-        return DualModelScores(
+        val rawEnergy = 35f + (rmssdStd * 0.50f) + (sqrt(spectral.totalPower.coerceAtLeast(0f)) * 0.05f)
+        return HrvScores(
             sdnnStandard = sdnnStd,
             rmssdStandard = rmssdStd,
             pnn50Standard = pnn50Std,
-            stressBaevsky = stressBaevsky,
-            energyWelltory = energyWelltory,
-
-            sdnnRsa = sdnnRsa,
-            rmssdPeak = rmssdPeak,
-            pnn50Rsa = pnn50Rsa,
-            stressVagal = stressVagal,
-            energyAutonomic = energyAutonomic,
-
+            stressBaevsky = rawStress.toInt().coerceIn(10, 95),
+            energyWelltory = rawEnergy.toInt().coerceIn(20, 85),
             baevsky = baevsky
         )
     }
-
     @Synchronized
     fun calculateMeanIbi(): Int = getFilteredResult().meanIbiMs
 
