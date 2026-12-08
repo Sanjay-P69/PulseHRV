@@ -172,8 +172,10 @@ fun InsightView(
         }
         // Metric chips + chart
         item {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Metric.values().forEach { m -> Pill(m.label, m == metric) { scope.launch { metricPager.animateScrollToPage(m.ordinal) } } }
+            val chipRow = androidx.compose.foundation.lazy.rememberLazyListState()
+            LaunchedEffect(metricPager.currentPage) { chipRow.animateScrollToItem((metricPager.currentPage - 1).coerceAtLeast(0)) }
+            androidx.compose.foundation.lazy.LazyRow(state = chipRow, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(Metric.values().toList()) { m -> Pill(m.label, m == metric) { scope.launch { metricPager.animateScrollToPage(m.ordinal) } } }
             }
         }
         item {

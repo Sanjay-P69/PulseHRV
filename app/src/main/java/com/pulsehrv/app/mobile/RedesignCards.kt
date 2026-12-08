@@ -305,11 +305,13 @@ fun DailySummaryProgressCard(todayMeasurements: List<MeasurementSession>, onExpo
             BriefPara("Recommended", brief.recommended)
             HorizontalDivider(color = HealthColors.divider)
             Text("Progress", color = HealthColors.titleColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            val chipRow = androidx.compose.foundation.lazy.rememberLazyListState()
+            LaunchedEffect(pairIdx) { chipRow.animateScrollToItem((pairIdx - 1).coerceAtLeast(0)) }
+            androidx.compose.foundation.lazy.LazyRow(
+                state = chipRow, modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                metricPairs.forEachIndexed { i, p ->
+                items(metricPairs.size) { i -> val p = metricPairs[i]
                     val sel = i == pairIdx
                     Box(
                         Modifier.clip(RoundedCornerShape(50))
