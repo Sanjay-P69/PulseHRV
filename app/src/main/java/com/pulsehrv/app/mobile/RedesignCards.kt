@@ -77,7 +77,7 @@ fun StoryReadingCardContent(
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "$time Â· ${session.getTriggerLabel()}" + if (session.isLowQuality) " Â· Low quality" else "",
+                "$time · ${session.getTriggerLabel()}" + if (session.isLowQuality) " · Low quality" else "",
                 color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f)
             )
             Chip(state.title, color)
@@ -90,7 +90,7 @@ fun StoryReadingCardContent(
         }
         Text(headline, color = HealthColors.titleColor, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
         Text(
-            "RMSSD ${session.rmssdStandard.roundToInt()} ms Â· HR ${session.heartRateAvg} Â· Stress ${session.stressBaevsky}%",
+            "RMSSD ${session.rmssdStandard.roundToInt()} ms · HR ${session.heartRateAvg} · Stress ${session.stressBaevsky}%",
             color = HealthColors.bodyColor, fontSize = 14.sp
         )
         TextButton(onClick = { expanded = true }, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) {
@@ -108,7 +108,7 @@ fun StoryReadingCardContent(
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("$time Â· ${session.getTriggerLabel()}", color = HealthColors.subtitleColor, fontSize = 13.sp)
+                                Text("$time · ${session.getTriggerLabel()}", color = HealthColors.subtitleColor, fontSize = 13.sp)
                                 Text(state.title, color = color, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             }
                             TextButton(onClick = { expanded = false }) { Text("Close", color = HealthColors.teal) }
@@ -126,7 +126,7 @@ fun ReadingWriteUp(session: MeasurementSession, b: ReadingInsights.Baseline) {
     val state = ReadingInsights.state(session, b)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val q = ReadingInsights.quality(session)
-        Text("Reading precision Â· ${q.label}", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("Reading precision · ${q.label}", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(q.explain, color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp)
         Text("Summary", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(ReadingInsights.executiveSummary(session, b), color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp)
@@ -149,7 +149,7 @@ fun ReadingWriteUp(session: MeasurementSession, b: ReadingInsights.Baseline) {
             }
         }
         Text(
-            if (b.isPersonal) "Compared with your own 7â€‘day normal." else "Compared with typical adult values until 7 days of readings exist.",
+            if (b.isPersonal) "Compared with your own 7‑day normal." else "Compared with typical adult values until 7 days of readings exist.",
             color = HealthColors.captionColor, fontSize = 12.sp
         )
         Text("Wellness guidance, not a medical device. See a doctor about symptoms.", color = HealthColors.captionColor, fontSize = 12.sp)
@@ -204,7 +204,7 @@ fun DailySummaryProgressCard(todayMeasurements: List<MeasurementSession>, onExpo
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Daily summary Â· $date", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text("Daily summary · $date", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 IconButton(onClick = onExportDayPdf, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.Download, contentDescription = "Export day PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(20.dp))
                 }
@@ -257,8 +257,8 @@ private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: Re
         Row {
             Text(series.name, color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text(
-                (latest?.let { if (it >= 10f) "${it.roundToInt()}" else "%.1f".format(it) } ?: "â€“") + " ${series.unit}" +
-                    if (base > 0f) "  Â·  normal ${(bandLo).roundToInt()}â€“${(bandHi).roundToInt()}" else "",
+                (latest?.let { if (it >= 10f) "${it.roundToInt()}" else "%.1f".format(it) } ?: "–") + " ${series.unit}" +
+                    if (base > 0f) "  ·  normal ${(bandLo).roundToInt()}–${(bandHi).roundToInt()}" else "",
                 color = HealthColors.subtitleColor, fontSize = 13.sp
             )
         }

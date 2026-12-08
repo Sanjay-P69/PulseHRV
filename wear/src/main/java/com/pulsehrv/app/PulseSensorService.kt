@@ -299,7 +299,7 @@ class PulseSensorService : Service(), SensorEventListener {
                 }
                 unregisterPpgSensors()
                 discardBuffersForOffBodyOrCharging()
-                updateNotification("Watch is Charging Ã¢â‚¬Â¢ PPG Paused")
+                updateNotification("Watch is Charging • PPG Paused")
             } else {
                 registerSensors()
                 updateNotification("PulseHRV Continuous Monitoring Active")
@@ -730,7 +730,7 @@ class PulseSensorService : Service(), SensorEventListener {
                     if (currentHeartRate > 0) sessionHeartRates.add(currentHeartRate)
                     t++
                     val mins = (System.currentTimeMillis() - startMs) / 60000
-                    updateNotification("Exercise Ã¢â‚¬Â¢ ${mins} min Ã¢â‚¬Â¢ ${currentHeartRate} bpm", activeSession = true)
+                    updateNotification("Exercise • ${mins} min • ${currentHeartRate} bpm", activeSession = true)
                 }
                 if (t >= 10) dispatchSession(buildSessionFromEngine(t, "EXERCISE", "EXERCISE", "EXERCISE"))
             }
@@ -743,7 +743,7 @@ class PulseSensorService : Service(), SensorEventListener {
                     delay(1000L)
                     if (currentHeartRate > 0) sessionHeartRates.add(currentHeartRate)
                     t++
-                    updateNotification("Cool-down Ã¢â‚¬Â¢ ${EXERCISE_COOLDOWN_SECONDS - t}s Ã¢â‚¬Â¢ ${currentHeartRate} bpm", activeSession = true)
+                    updateNotification("Cool-down • ${EXERCISE_COOLDOWN_SECONDS - t}s • ${currentHeartRate} bpm", activeSession = true)
                 }
                 if (t >= EXERCISE_COOLDOWN_SECONDS) {
                     dispatchSession(buildSessionFromEngine(t, "EXERCISE", "EXERCISE", "EXERCISE_COOLDOWN"))
@@ -936,7 +936,7 @@ class PulseSensorService : Service(), SensorEventListener {
         val secs = remainingSec % 60
         val timer = String.format(Locale.US, "%02d:%02d", mins, secs)
         val bpmText = if (bpm > 0) "$bpm BPM" else "-- BPM"
-        return "$timer remaining Ã¢â‚¬Â¢ $bpmText"
+        return "$timer remaining • $bpmText"
     }
 
     private fun createNotification(content: String, activeSession: Boolean = false): Notification {
@@ -951,7 +951,7 @@ class PulseSensorService : Service(), SensorEventListener {
         )
 
         val builder = Notification.Builder(this, channelId)
-            .setContentTitle(if (activeSession) "PulseHRV Ã¢â‚¬Â¢ 180s Capture" else "PulseHRV")
+            .setContentTitle(if (activeSession) "PulseHRV • 180s Capture" else "PulseHRV")
             .setContentText(content)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentIntent(tapPendingIntent)

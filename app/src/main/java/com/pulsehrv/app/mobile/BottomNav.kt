@@ -117,7 +117,7 @@ fun ManualMeasureFab(
     val canStart = isConnected && isOnBody && !isCharging
     val disabled = !canStart && !running
     val label = when {
-        running -> "Stop ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ ${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}"
+        running -> "Stop • ${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}"
         disabled && isCharging -> "Watch charging"
         disabled && !isConnected -> "Watch offline"
         disabled -> "Wear watch"

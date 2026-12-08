@@ -326,7 +326,7 @@ fun AllParametersAndDailyRecordsDialog(
     var selectedSessionIndex by remember(initialSessionIndex) {
         mutableIntStateOf(initialSessionIndex.coerceIn(0, (sessions.size - 1).coerceAtLeast(0)))
     }
-    val timeFormat = SimpleDateFormat("h:mm a ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ d MMM", Locale.getDefault())
+    val timeFormat = SimpleDateFormat("h:mm a • d MMM", Locale.getDefault())
 
     val selectedSession = if (sessions.isNotEmpty()) {
         sessions.getOrNull(selectedSessionIndex) ?: sessions.first()
@@ -357,7 +357,7 @@ fun AllParametersAndDailyRecordsDialog(
                             color = HealthColors.onSurface
                         )
                         Text(
-                            text = "Galaxy Watch 7 BioActive ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ Dual Engine",
+                            text = "Galaxy Watch 7 BioActive • Dual Engine",
                             style = MaterialTheme.typography.bodySmall,
                             color = HealthColors.onSurfaceVariant
                         )
@@ -443,7 +443,7 @@ fun AllParametersAndDailyRecordsDialog(
                     item {
                         val sessionTitle = selectedSession?.let {
                             val timeStr = timeFormat.format(Date(it.timestamp))
-                            "${if (it.triggerType.contains("HOURLY")) "Hourly Sync" else "180s Test"} ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ $timeStr"
+                            "${if (it.triggerType.contains("HOURLY")) "Hourly Sync" else "180s Test"} • $timeStr"
                         } ?: "Live Telemetry"
 
                         Text(
@@ -459,7 +459,7 @@ fun AllParametersAndDailyRecordsDialog(
                         val hrAvg = selectedSession?.heartRateAvg ?: packet.heartRate
                         val hrMin = selectedSession?.heartRateMin ?: packet.heartRate
                         val hrMax = selectedSession?.heartRateMax ?: packet.heartRate
-                        ParameterCard("1. Heart Rate (BPM)", "$hrAvg BPM", "Min: $hrMin BPM  ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢  Max: $hrMax BPM", HealthColors.strained)
+                        ParameterCard("1. Heart Rate (BPM)", "$hrAvg BPM", "Min: $hrMin BPM  •  Max: $hrMax BPM", HealthColors.strained)
                     }
 
                     // Parameter 2: Inter-Beat Interval (IBI)
@@ -467,28 +467,28 @@ fun AllParametersAndDailyRecordsDialog(
                         val meanIbi = selectedSession?.meanIbiMs ?: packet.meanIbi
                         val lastIbi = packet.lastIbiMs
                         val samples = selectedSession?.sampleCount ?: packet.ibiCount
-                        ParameterCard("2. Inter-Beat Interval (IBI)", "$meanIbi ms", "Last IBI: $lastIbi ms  ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢  Samples: $samples beats", HealthColors.neutral)
+                        ParameterCard("2. Inter-Beat Interval (IBI)", "$meanIbi ms", "Last IBI: $lastIbi ms  •  Samples: $samples beats", HealthColors.neutral)
                     }
 
                     // Parameter 3: SDNN (Dual Model)
                     item {
                         val sdnnM1 = selectedSession?.sdnnStandard ?: packet.sdnnStandard
                         val sdnnM2 = selectedSession?.sdnnRsa ?: packet.sdnnRsa
-                        ParameterCard("3. Heart Elasticity (SDNN)", "M1: ${sdnnM1.toInt()} ms  ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢  M2: ${sdnnM2.toInt()} ms", "Model 1: Standard Detrended  |  Model 2: RSA Total Swing", HealthColors.optimal)
+                        ParameterCard("3. Heart Elasticity (SDNN)", "M1: ${sdnnM1.toInt()} ms  •  M2: ${sdnnM2.toInt()} ms", "Model 1: Standard Detrended  |  Model 2: RSA Total Swing", HealthColors.optimal)
                     }
 
                     // Parameter 4: RMSSD (Dual Model)
                     item {
                         val rmssdM1 = selectedSession?.rmssdStandard ?: packet.rmssdStandard
                         val rmssdM2 = selectedSession?.rmssdPeak ?: packet.rmssdPeak
-                        ParameterCard("4. Calming Brake Power (RMSSD)", "M1: $rmssdM1 ms  ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢  M2: $rmssdM2 ms", "Model 1: Successive Differences  |  Model 2: RSA Peak Derivative", HealthColors.optimal)
+                        ParameterCard("4. Calming Brake Power (RMSSD)", "M1: $rmssdM1 ms  •  M2: $rmssdM2 ms", "Model 1: Successive Differences  |  Model 2: RSA Peak Derivative", HealthColors.optimal)
                     }
 
                     // Parameter 5: pNN50 (Dual Model)
                     item {
                         val pnnM1 = selectedSession?.pnn50Standard ?: packet.pnn50Standard
                         val pnnM2 = selectedSession?.pnn50Rsa ?: packet.pnn50Rsa
-                        ParameterCard("5. Rhythm Variety (pNN50)", "M1: $pnnM1%  ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢  M2: $pnnM2%", "Model 1: Standard Filtered  |  Model 2: RSA Cycle Transitions", HealthColors.moderate)
+                        ParameterCard("5. Rhythm Variety (pNN50)", "M1: $pnnM1%  •  M2: $pnnM2%", "Model 1: Standard Filtered  |  Model 2: RSA Cycle Transitions", HealthColors.moderate)
                     }
 
                     // Parameter 6: Stress Score (Dual Model)
@@ -496,21 +496,21 @@ fun AllParametersAndDailyRecordsDialog(
                         val strM1 = selectedSession?.stressBaevsky ?: packet.stressBaevsky
                         val strM2 = selectedSession?.stressVagal ?: packet.stressVagal
                         val si = selectedSession?.baevskySi ?: 20
-                        ParameterCard("6. Stress Tension Score", "M1: $strM1%  ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢  M2: $strM2%", "M1: Baevsky SI: $si  |  M2: Parasympathetic Vagal Coherence", HealthColors.strained)
+                        ParameterCard("6. Stress Tension Score", "M1: $strM1%  •  M2: $strM2%", "M1: Baevsky SI: $si  |  M2: Parasympathetic Vagal Coherence", HealthColors.strained)
                     }
 
                     // Parameter 7: Energy Score (Dual Model)
                     item {
                         val engM1 = selectedSession?.energyWelltory ?: packet.energyWelltory
                         val engM2 = selectedSession?.energyAutonomic ?: packet.energyAutonomic
-                        ParameterCard("7. Body Energy Battery", "M1: $engM1%  ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢  M2: $engM2%", "M1: Dynamic Circadian Reserve  |  M2: Autonomic Capacity", HealthColors.neutral)
+                        ParameterCard("7. Body Energy Battery", "M1: $engM1%  •  M2: $engM2%", "M1: Dynamic Circadian Reserve  |  M2: Autonomic Capacity", HealthColors.neutral)
                     }
 
                     // Parameter 8: Respiration & Coherence
                     item {
                         val resp = selectedSession?.breathingRateAvg ?: packet.breathingRate
                         val coh = selectedSession?.coherenceScore ?: packet.coherenceScore
-                        ParameterCard("8. Respiration & Coherence", "${"%.1f".format(resp)} breaths/min", "Pranayama Coherence: $coh%  ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢  0.1 Hz Baroreflex", HealthColors.optimal)
+                        ParameterCard("8. Respiration & Coherence", "${"%.1f".format(resp)} breaths/min", "Pranayama Coherence: $coh%  •  0.1 Hz Baroreflex", HealthColors.optimal)
                     }
 
                     // Parameter 9: Spectral Power
@@ -518,7 +518,7 @@ fun AllParametersAndDailyRecordsDialog(
                         val lfHf = selectedSession?.lfHfRatio ?: packet.lfHfRatio
                         val lf = packet.lfPower
                         val hf = packet.hfPower
-                        ParameterCard("9. Spectral Frequency (LF/HF)", "Ratio: $lfHf", "LF Power: ${lf} msÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²  ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢  HF Power: ${hf} msÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²", HealthColors.accent)
+                        ParameterCard("9. Spectral Frequency (LF/HF)", "Ratio: $lfHf", "LF Power: ${lf} ms²  •  HF Power: ${hf} ms²", HealthColors.accent)
                     }
 
                     // Parameter 10: Stillness & Motion

@@ -124,12 +124,12 @@ fun PulseHrvMainScreen() {
             if (isWatchCharging && !prevCharging) {
                 coroutineScope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar("Watch is charging ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â put watch on wrist to measure.")
+                    snackbarHostState.showSnackbar("Watch is charging — put watch on wrist to measure.")
                 }
             } else if (!isWatchCharging && !packet.isOnBody && prevOnBody) {
                 coroutineScope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar("Watch off-body ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ Wear your Galaxy Watch 7 snugly to resume tracking.")
+                    snackbarHostState.showSnackbar("Watch off-body • Wear your Galaxy Watch 7 snugly to resume tracking.")
                 }
             }
             prevOnBody = packet.isOnBody
@@ -199,7 +199,7 @@ fun PulseHrvMainScreen() {
                     } else if (isWatchCharging) {
                         coroutineScope.launch {
                             snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar("Watch is charging ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â put watch on wrist to measure.")
+                            snackbarHostState.showSnackbar("Watch is charging — put watch on wrist to measure.")
                         }
                     } else {
                         showActivityPromptDialog = true
@@ -393,13 +393,13 @@ fun ActivityPromptDialog(
     onActivitySelected: (String) -> Unit
 ) {
     val activities = listOf(
-        Triple("MORNING_REST", "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€¦Ã¢â‚¬â„¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ Morning Rest / Awakening", "Basal autonomic tone upon waking up"),
-        Triple("WORK_FOCUS", "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢Ãƒâ€šÃ‚Â¼ Work Focus & Mental Task", "Desk work, meetings, or cognitive focus"),
-        Triple("EXERCISE", "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€šÃ‚ÂÃƒâ€ Ã¢â‚¬â„¢ Exercise / High Exertion", "Cardio workout, gym training, or cooldown"),
-        Triple("AFTERNOON_BREAK", "ÃƒÆ’Ã‚Â¢Ãƒâ€¹Ã…â€œÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ Afternoon Break", "Midday relaxation or decompression"),
-        Triple("EVENING_UNWIND", "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂºÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¹ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¸Ãƒâ€šÃ‚Â Evening Unwind", "Post-work relaxation, dinner, or leisure"),
-        Triple("NIGHT_REST", "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€¦Ã¢â‚¬â„¢ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ Night / Bedtime Rest", "Pre-sleep quiet time or resting in bed"),
-        Triple("REST", "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€šÃ‚Â§Ãƒâ€¹Ã…â€œ General Rest / Spot Check", "Standard seated resting measurement")
+        Triple("MORNING_REST", "🌅 Morning Rest / Awakening", "Basal autonomic tone upon waking up"),
+        Triple("WORK_FOCUS", "💼 Work Focus & Mental Task", "Desk work, meetings, or cognitive focus"),
+        Triple("EXERCISE", "🏃 Exercise / High Exertion", "Cardio workout, gym training, or cooldown"),
+        Triple("AFTERNOON_BREAK", "☕ Afternoon Break", "Midday relaxation or decompression"),
+        Triple("EVENING_UNWIND", "🛋️ Evening Unwind", "Post-work relaxation, dinner, or leisure"),
+        Triple("NIGHT_REST", "🌙 Night / Bedtime Rest", "Pre-sleep quiet time or resting in bed"),
+        Triple("REST", "🧘 General Rest / Spot Check", "Standard seated resting measurement")
     )
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
