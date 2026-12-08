@@ -99,12 +99,16 @@ class HrvEngine {
         cachedFilter = null
     }
 
+    private var cachedTolerance = -1.0
+
     /** Filter result for the current buffer (cached until new data or a new HR anchor arrives). */
     @Synchronized
     fun getFilteredResult(): FilteredIbiResult {
-        cachedFilter?.let { return it }
-        val r = IbiArtifactFilter.filter(rawBuffer.toList(), sourceBeatCount, sensorHrAvg)
+        val tol = IbiArtifactFilter.medianTolerance
+        cachedFilter?.let { if (cachedTolerance == tol) return it }
+        val r = IbiArtifactFilter.filter(rawBuffer.toList(), sourceBeatCount, sensorHrAvg, tol)
         cachedFilter = r
+        cachedTolerance = tol
         return r
     }
 
@@ -179,7 +183,7 @@ class HrvEngine {
     fun calculateRmssdStandard(): Float {
         val pairs = getFilteredResult().consecutivePairs
         if (pairs.size < 2) return 0f
-        val rmssd = IbiArtifactFilter.rmssd(pairs, clipMs = 150.0)
+        val rmssd = IbiArtifactFilter.rmssd(pairs, clipMs = IbiArtifactFilter.rmssdClipMs)
         return (rmssd * 10).toInt() / 10f
     }
 
@@ -207,7 +211,7 @@ class HrvEngine {
     fun calculatePnn50Standard(): Float {
         val pairs = getFilteredResult().consecutivePairs
         if (pairs.size < 4) return 0f
-        val count50 = pairs.count { (a, b) -> abs(b - a) in 51..150 } // clinical filter for physiological beat-to-beat
+        val count50 = pairs.count { (a, b) -> abs(b - a) > 50 && abs(b - a) <= IbiArtifactFilter.rmssdClipMs }
         val pct = (count50.toFloat() / pairs.size) * 100f
         return (pct * 10).toInt() / 10f
     }

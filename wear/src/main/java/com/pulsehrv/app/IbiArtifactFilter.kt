@@ -41,11 +41,17 @@ object IbiArtifactFilter {
     const val MAX_IBI_MS = 1500.0
     const val GATE_TOLERANCE = 0.30
     const val MEDIAN_WINDOW = 7
-    const val MEDIAN_TOLERANCE = 0.20
+    const val DEFAULT_MEDIAN_TOLERANCE = 0.25
+
+    /** Beat filter tolerance vs the local median (user setting: 0.20 / 0.25 / 0.30). */
+    @Volatile var medianTolerance = DEFAULT_MEDIAN_TOLERANCE
+
+    /** Cap on successive differences in RMSSD, in ms (user setting: 150 / 250 / Off = MAX_VALUE). */
+    @Volatile var rmssdClipMs = Double.MAX_VALUE
     const val MIN_VALID_IBI_COUNT = 100
     const val MAX_ARTIFACT_RATIO = 0.25f
 
-    fun filter(raw: List<RawIbi>, totalBeatCount: Int, sensorHrAvg: Int): FilteredIbiResult {
+    fun filter(raw: List<RawIbi>, totalBeatCount: Int, sensorHrAvg: Int, tolerance: Double = medianTolerance): FilteredIbiResult {
         val total = max(totalBeatCount, raw.size)
 
         // Stage 1: HR-anchored gate
@@ -65,7 +71,7 @@ object IbiArtifactFilter {
             val from = max(0, i - half)
             val to = min(stage1.lastIndex, i + half)
             val median = medianOf(stage1.subList(from, to + 1).map { it.ibiMs })
-            if (median > 0.0 && abs(stage1[i].ibiMs - median) / median <= MEDIAN_TOLERANCE) {
+            if (median > 0.0 && abs(stage1[i].ibiMs - median) / median <= tolerance) {
                 stage2.add(stage1[i])
             }
         }

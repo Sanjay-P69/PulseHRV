@@ -237,6 +237,59 @@ fun SettingsView(
             }
         }
 
+        // 0A2. BEAT FILTER (advanced): artifact tolerance and successive-difference cap, sent to the watch
+        item {
+            val prefs = remember { context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE) }
+            var tolerance by remember { mutableStateOf(prefs.getInt("beat_filter_tolerance_pct", 25)) }
+            var cap by remember { mutableStateOf(prefs.getInt("beat_filter_cap_ms", 0)) }
+            fun push(t: Int, c: Int) {
+                tolerance = t; cap = c
+                prefs.edit().putInt("beat_filter_tolerance_pct", t).putInt("beat_filter_cap_ms", c).apply()
+                com.google.android.gms.wearable.Wearable.getNodeClient(context).connectedNodes
+                    .addOnSuccessListener { nodes ->
+                        nodes.forEach { node ->
+                            com.google.android.gms.wearable.Wearable.getMessageClient(context)
+                                .sendMessage(node.id, "/set_beat_filter", "$t|$c".toByteArray())
+                        }
+                    }
+            }
+            @Composable
+            fun ChipRow(options: List<Pair<Int, String>>, selected: Int, onPick: (Int) -> Unit) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.forEach { (v, label) ->
+                        val sel = v == selected
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (sel) Color(0xFF1F6F5B) else HealthColors.innerSurface)
+                                .border(1.dp, if (sel) HealthColors.teal else HealthColors.cardBorder, RoundedCornerShape(10.dp))
+                                .clickable { onPick(v) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(label, fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                color = if (sel) Color.White else HealthColors.subtitleColor)
+                        }
+                    }
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = HealthColors.cardBackground,
+                border = BorderStroke(1.dp, HealthColors.cardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Beat filter (advanced)", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = HealthColors.titleColor)
+                    Text("Filter tolerance", color = HealthColors.bodyColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    ChipRow(listOf(20 to "20%", 25 to "25% (default)", 30 to "30%"), tolerance) { push(it, cap) }
+                    Text("Higher keeps more natural beat-to-beat swings; lower removes more noise.", color = HealthColors.subtitleColor, fontSize = 12.sp)
+                    Text("Beat-difference cap", color = HealthColors.bodyColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    ChipRow(listOf(150 to "150 ms", 250 to "250 ms", 0 to "Off (default)"), cap) { push(tolerance, it) }
+                    Text("A cap limits how much one big beat jump can raise RMSSD; Off counts every jump that passed the filter.", color = HealthColors.subtitleColor, fontSize = 12.sp)
+                }
+            }
+        }
+
         // 0. HOURLY TRIGGER SOURCE (Mobile Slave-Watch vs Watch Standalone)
         item {
             val prefs = remember { context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE) }

@@ -122,6 +122,7 @@ class PulseSensorService : Service(), SensorEventListener {
         prefs = getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE)
         hourlySyncEnabled = prefs.getBoolean("hourly_sync_enabled", true)
         isMobileConnected = prefs.getBoolean("mobile_connected_enabled", true)
+        BeatFilterSettings.load(this)
 
         wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
