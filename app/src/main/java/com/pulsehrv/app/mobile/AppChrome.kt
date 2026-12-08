@@ -109,7 +109,7 @@ fun ScoreHeroCard(lastSession: MeasurementSession?) {
                     "RMSSD ${lastSession.rmssdStandard.roundToInt()} ms (${if (d >= 0) "+" else ""}$d% vs normal) · HR ${lastSession.heartRateAvg}",
                     color = HealthColors.bodyColor, fontSize = 14.sp
                 )
-                Text(ReadingInsights.recommendation(state), color = HealthColors.subtitleColor, fontSize = 13.sp, maxLines = 2)
+                Text(ReadingInsights.recommendation(state), color = HealthColors.subtitleColor, fontSize = 13.sp)
             }
         }
     }

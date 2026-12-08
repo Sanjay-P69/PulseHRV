@@ -3518,11 +3518,14 @@ fun ManualMeasureFab(
         disabled -> "Wear watch"
         else -> "Manual reading"
     }
+    // When a reading can't start, shrink to an icon: the header chip already says why,
+    // and a wide disabled button only hides content.
     ExtendedFloatingActionButton(
         onClick = onMeasureClicked,
+        expanded = !disabled,
         containerColor = if (disabled) HealthColors.innerSurface else Color(0xFFDC2626),
         contentColor = if (disabled) HealthColors.subtitleColor else Color.White,
-        icon = { Icon(if (running) Icons.Default.Stop else Icons.Default.Favorite, contentDescription = null) },
+        icon = { Icon(if (running) Icons.Default.Stop else Icons.Default.Favorite, contentDescription = label) },
         text = {
             Text(
                 label,
