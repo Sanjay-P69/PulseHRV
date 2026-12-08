@@ -73,6 +73,7 @@ fun InsightView(
     }
     var selectedDay by remember { mutableLongStateOf(today) }
     var night by remember { mutableStateOf(false) }
+    var trends by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val metricPager = androidx.compose.foundation.pager.rememberPagerState(initialPage = Metric.RMSSD.ordinal) { Metric.values().size }
     val metric = Metric.values()[metricPager.currentPage]
     val scope = rememberCoroutineScope()
@@ -104,10 +105,32 @@ fun InsightView(
         item {
             PageTitle("Data Insight")
             Text(
-                if (selectedDay == today) "Today" else titleFmt.format(Date(selectedDay)),
+                if (trends) "Last 7 or 30 days" else if (selectedDay == today) "Today" else titleFmt.format(Date(selectedDay)),
                 color = HealthColors.subtitleColor, fontSize = 14.sp
             )
         }
+        // Days / Trends switch
+        item {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(HealthColors.innerSurface).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf(false to "Days", true to "Trends").forEach { (isTrends, label) ->
+                    val sel = trends == isTrends
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                            .background(if (sel) HealthColors.cardBackground else Color.Transparent)
+                            .clickable { trends = isTrends }.padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, color = if (sel) HealthColors.titleColor else HealthColors.subtitleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        if (trends) {
+            item { TrendsSection(sessions, b) }
+        } else {
         // Date picker
         item {
             // Days grouped by month: a month label ("Dec 2026") starts each month's run of day chips.
@@ -243,6 +266,7 @@ fun InsightView(
                 )
             }
         }
+        } // end Days
     }
     if (confirmDelete) {
         AlertDialog(

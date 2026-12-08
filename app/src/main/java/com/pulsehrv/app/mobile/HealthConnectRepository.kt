@@ -60,7 +60,7 @@ object HealthConnectRepository {
 
     fun permissionContract() = PermissionController.createRequestPermissionResultContract()
 
-    /** Refreshes the last 7 days of sleep and workouts when permission is granted. */
+    /** Refreshes the last 30 days of sleep and workouts (for Trends) when permission is granted. */
     suspend fun refresh(context: Context) {
         if (!isAvailable(context)) { _connected.value = false; return }
         try {
@@ -69,7 +69,7 @@ object HealthConnectRepository {
             _connected.value = granted.containsAll(corePermissions)
             if (!_connected.value) return
             val end = Instant.now()
-            val start = end.minusSeconds(7L * 24 * 3600)
+            val start = end.minusSeconds(31L * 24 * 3600)
             val range = TimeRangeFilter.between(start, end)
             _sleep.value = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, range)).records.map { r ->
                 val stages = r.stages.groupBy { stageName(it.stage) }
