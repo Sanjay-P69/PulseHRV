@@ -1,0 +1,38 @@
+{
+  "extraKnownMarketplaces": {
+    "claude-plugins-official": {
+      "source": { "source": "github", "repo": "anthropics/claude-plugins-official" }
+    },
+    "chrisbanes-skills": {
+      "source": { "source": "github", "repo": "chrisbanes/skills" }
+    },
+    "material-3-skill": {
+      "source": { "source": "github", "repo": "hamen/material-3-skill" }
+    },
+    "heydamir": {
+      "source": { "source": "github", "repo": "heydamir/unslop" }
+    }
+  },
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": true,
+    "frontend-design@claude-plugins-official": true,
+    "chrisbanes-skills@chrisbanes-skills": true,
+    "material-3@material-3-skill": true,
+    "unslop@heydamir": true
+  },
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew:*)",
+      "Bash(.\\gradlew.bat:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr view:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)"
+    ]
+  }
+}
