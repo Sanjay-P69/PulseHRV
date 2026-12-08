@@ -148,25 +148,26 @@ fun FeedView(
         }
         // One score card replaces the old overview (waveform + rings) so the summary isn't repeated
         item { ScoreHeroCard(lastSession = lastSession) }
-        item {
-            ExerciseSection(
-                packet = packet,
-                canStart = isConnected && packet.isOnBody && !isCharging,
-                sessions = todayExercise,
-                allSessions = sessions,
-                onStart = { TelemetryRepository.triggerWatchExercise(context, true) },
-                onStop = { TelemetryRepository.triggerWatchExercise(context, false) }
-            )
-        }
 
-        // SECTION 2: DAILY EXECUTIVE SUMMARY (night recovery first) + PROGRESS STATUS (day curve)
+        // SECTION 2: TODAY'S SUMMARY — one card: headline, night recovery (with Health Connect sleep),
+        // daytime, recommendation, progress charts, then PulseHRV exercise (collapsed) at the bottom.
         item { SectionTitle("Today's Summary") }
-        item { HealthConnectDayCard() }
         item {
             DailySummaryProgressCard(
                 todayMeasurements = todayMeasurements,
                 onExportDayPdf = {
                     PdfReportGenerator.generateFullDaySummaryReport(context, todayMeasurements, packet)
+                },
+                footer = {
+                    ExerciseSection(
+                        packet = packet,
+                        canStart = isConnected && packet.isOnBody && !isCharging,
+                        sessions = todayExercise,
+                        allSessions = sessions,
+                        onStart = { TelemetryRepository.triggerWatchExercise(context, true) },
+                        onStop = { TelemetryRepository.triggerWatchExercise(context, false) },
+                        embedded = true
+                    )
                 }
             )
         }

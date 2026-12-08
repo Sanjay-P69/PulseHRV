@@ -188,7 +188,7 @@ private val metricPairs = listOf(
 
 /** Daily summary text and progress charts in one section. */
 @Composable
-fun DailySummaryProgressCard(todayMeasurements: List<MeasurementSession>, onExportDayPdf: () -> Unit) {
+fun DailySummaryProgressCard(todayMeasurements: List<MeasurementSession>, onExportDayPdf: () -> Unit, footer: @Composable () -> Unit = {}) {
     val all by MeasurementHistoryRepository.sessions.collectAsState()
     val b = remember(all) { ReadingInsights.baseline(all) }
     val brief = remember(all, todayMeasurements, b) { ReadingInsights.dailyBriefing(todayMeasurements, all, b) }
@@ -204,7 +204,7 @@ fun DailySummaryProgressCard(todayMeasurements: List<MeasurementSession>, onExpo
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Daily summary · $date", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(date, color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 IconButton(onClick = onExportDayPdf, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.Download, contentDescription = "Export day PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(20.dp))
                 }
@@ -242,6 +242,8 @@ fun DailySummaryProgressCard(todayMeasurements: List<MeasurementSession>, onExpo
             }
             PagerDots(metricPairs.size, pairIdx)
             Text("Swipe the chart for the next pair. Shaded band = your normal range. Grey dots = low-quality readings.", color = HealthColors.captionColor, fontSize = 12.sp)
+            HorizontalDivider(color = HealthColors.divider)
+            footer()
         }
     }
 }
