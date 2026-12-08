@@ -114,6 +114,8 @@ fun StoryReadingCardContent(
                             TextButton(onClick = { expanded = false }) { Text("Close", color = HealthColors.teal) }
                         }
                         ReadingWriteUp(session, b)
+                        HorizontalDivider(color = HealthColors.divider)
+                        BeatDetailSection(session)
                     }
                 }
             }

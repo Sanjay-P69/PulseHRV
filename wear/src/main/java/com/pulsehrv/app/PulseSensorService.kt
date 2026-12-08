@@ -595,6 +595,7 @@ class PulseSensorService : Service(), SensorEventListener {
                 "acceptedAtSensor=${hrvEngine.getAcceptedRawIbis().size} sensorHrAvg=$sensorAvgHr"
         )
 
+        val ibiExport = hrvEngine.exportRaw()
         val session = MeasurementSession(
             timestamp = System.currentTimeMillis(),
             triggerType = triggerType,
@@ -634,7 +635,10 @@ class PulseSensorService : Service(), SensorEventListener {
             // The trigger type stays HOURLY_SCHEDULED for compatibility; the real schedule goes here.
             intervalMode = if (triggerType.startsWith("HOURLY")) {
                 prefs.getString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, "1H") ?: "1H"
-            } else ""
+            } else "",
+            ibiRaw = ibiExport.first,
+            ibiTotalBeats = ibiExport.second,
+            ibiSensorHr = ibiExport.third
         )
 
         return session

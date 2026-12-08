@@ -4,6 +4,9 @@ plugins {
 }
 
 android {
+    // Beat filter and breathing estimator shared by phone and watch (plain Kotlin, no Android).
+    sourceSets { getByName("main") { kotlin.srcDir("../shared/hrv") } }
+
     namespace = "com.pulsehrv.app"
     compileSdk = 35
 

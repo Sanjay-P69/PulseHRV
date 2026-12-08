@@ -85,7 +85,8 @@ object PdfReportGenerator {
     ): File? = try {
         val doc = PdfDocument()
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
-        drawReadingPage(page.canvas, session, ReadingInsights.baseline(allSessions(), session.timestamp))
+        val ibis = kotlinx.coroutines.runBlocking { MeasurementHistoryRepository.loadIbis(session.id) }
+        drawReadingPage(page.canvas, session, ReadingInsights.baseline(allSessions(), session.timestamp), ibis, ReadingRecalc.currentSetting(context).first)
         doc.finishPage(page)
         val name = "PulseHRV_Reading_${fileTimeFmt.format(Date(session.timestamp))}.pdf"
         saveAndPresentPdf(context, doc, name, "Reading report ready", "Saved to Downloads/PulseHRV/$name")
@@ -95,7 +96,7 @@ object PdfReportGenerator {
         null
     }
 
-    private fun drawReadingPage(c: Canvas, s: MeasurementSession, b: ReadingInsights.Baseline) {
+    private fun drawReadingPage(c: Canvas, s: MeasurementSession, b: ReadingInsights.Baseline, ibis: SessionIbiEntity?, tolerance: Double) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val state = ReadingInsights.state(s, b)
         val q = ReadingInsights.quality(s)
@@ -135,6 +136,13 @@ object PdfReportGenerator {
             Metric("Balance · LF/HF", s.lfHfRatio, 0f, "", "%.2f")
         )
         y = metricTable(c, p, rows, y) + 14f
+
+        // Real beat-to-beat intervals (only for readings stored with their beats).
+        if (ibis != null) {
+            val beats = ReadingRecalc.parse(ibis.raw)
+            val kept = ReadingRecalc.filter(ibis, tolerance).cleaned.map { it.seq }.toSet()
+            y = tachogram(c, p, beats.map { it.seq to it.ibiMs }, kept, y) + 12f
+        }
 
         // What each number means (compact).
         y = sectionTitle(c, p, "What the numbers mean", y)
@@ -403,6 +411,39 @@ object PdfReportGenerator {
         p.textAlign = Paint.Align.LEFT
     }
 
+    /** Beat-to-beat intervals: kept beats as a line, filtered-out beats as grey dots. */
+    private fun tachogram(c: Canvas, p: Paint, beats: List<Pair<Int, Int>>, kept: Set<Int>, y0: Float): Float {
+        if (beats.size < 2) return y0
+        val h = 74f
+        val box = RectF(M, y0, M + CW, y0 + h)
+        p.style = Paint.Style.FILL; p.color = PANEL
+        c.drawRoundRect(box, 8f, 8f, p)
+        p.typeface = BOLD; p.textSize = 9f; p.color = INK
+        c.drawText("Beat-to-beat intervals (tachogram)", M + 10f, y0 + 14f, p)
+        val lo = beats.minOf { it.second }.toFloat()
+        val hi = beats.maxOf { it.second }.toFloat().coerceAtLeast(lo + 1f)
+        p.typeface = REG; p.textSize = 7.5f; p.color = MUTED; p.textAlign = Paint.Align.RIGHT
+        c.drawText("${lo.toInt()}–${hi.toInt()} ms · ${kept.size} of ${beats.size} beats kept", M + CW - 10f, y0 + 14f, p)
+        p.textAlign = Paint.Align.LEFT
+        val plot = RectF(M + 10f, y0 + 20f, M + CW - 10f, y0 + h - 8f)
+        fun x(i: Int) = plot.left + i * plot.width() / (beats.size - 1)
+        fun yv(v: Int) = plot.bottom - (v - lo) / (hi - lo) * plot.height()
+        val path = Path()
+        var started = false
+        beats.forEachIndexed { i, (seq, ms) ->
+            if (seq in kept) {
+                if (!started) { path.moveTo(x(i), yv(ms)); started = true } else path.lineTo(x(i), yv(ms))
+            } else {
+                started = false
+                p.style = Paint.Style.FILL; p.color = GREY_DOT
+                c.drawCircle(x(i), yv(ms), 1.8f, p)
+            }
+        }
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1f; p.color = ACCENT
+        c.drawPath(path, p)
+        p.style = Paint.Style.FILL
+        return y0 + h
+    }
     private fun metricTable(c: Canvas, p: Paint, rows: List<Metric>, y0: Float): Float {
         val cols = floatArrayOf(M + 8f, M + 200f, M + 300f, M + 420f)
         var y = y0

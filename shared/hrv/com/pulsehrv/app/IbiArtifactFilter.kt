@@ -32,7 +32,7 @@ data class FilteredIbiResult(
 /**
  * Two-stage IBI artifact filter, applied before RMSSD / SDNN / pNN50 / Baevsky SI:
  *  1. HR-anchored gate: keep IBIs within +/-30% of 60000 / sensorHrAvg, bounds clamped to 350..1500 ms.
- *  2. 7-beat rolling (centred) median filter: keep IBIs within +/-20% of the local median.
+ *  2. 7-beat rolling (centred) median filter: keep IBIs within the chosen tolerance of the local median (20/25/30 %, default 25 %).
  * Original sequence numbers are preserved so successive differences never bridge a removed beat.
  */
 object IbiArtifactFilter {

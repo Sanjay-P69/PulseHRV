@@ -46,7 +46,11 @@ data class MeasurementSession(
     val activityContext: String = "REST",
     val stageTag: String = "AUTO",
     /** Auto-reading schedule that produced this session: "30M", "1H", "2H", "NIGHT"; "" for manual or old data. */
-    val intervalMode: String = ""
+    val intervalMode: String = "",
+    /** Beat intervals ("seq:ms,..."), sent once by the watch; the phone moves them to their own table. */
+    val ibiRaw: String = "",
+    val ibiTotalBeats: Int = 0,
+    val ibiSensorHr: Int = 0
 ) {
     /** Card/report label: "Manual", "Auto · 30 min", "Auto · 1 hr", "Auto · 2 hr", "Auto · Night"; "Auto" for old data. */
     val isExercise: Boolean get() = triggerType == "EXERCISE"

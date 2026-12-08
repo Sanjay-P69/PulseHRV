@@ -91,6 +91,11 @@ class HrvEngine {
 
     private var cachedTolerance = -1.0
 
+    /** Raw beats as "seq:ms,...", total sensor beats and the HR anchor, for storing with a reading. */
+    @Synchronized
+    fun exportRaw(): Triple<String, Int, Int> =
+        Triple(rawBuffer.joinToString(",") { "${it.seq}:${it.ibiMs}" }, sourceBeatCount, sensorHrAvg)
+
     /** Filter result for the current buffer (cached until new data or a new HR anchor arrives). */
     @Synchronized
     fun getFilteredResult(): FilteredIbiResult {
