@@ -35,10 +35,14 @@ Template:
   #1/#2/#4 as included in #3. 78 MB `SamsungWatch.zip` (old build outputs) was committed
   at the repo root: removed in this PR and `*.zip` ignored. It still sits in the first
   commit's history; ~150 MB of phone APKs live on the orphan branch `claude/apk-fadf65c`.
+- Verified: docs/config only, no app code changed. PR #5 CI: phone tests + build pass;
+  watch job passed by skipping (Samsung SDK secret not set), so the watch build is
+  unverified. Watch face and lint not run (not in CI). Nothing for the owner to check on device.
 - Sources: chrisbanes/skills, hamen/material-3-skill, heydamir/unslop,
   android/nowinandroid, android/wear-os-samples, google/horologist.
   Family repos Devasy/RepForge (CI/CD, changelog, superpowers specs/plans folders) and
   Devasy/HealthBridge (Samsung SDK script, Kotlin layout, VALIDATION evidence split) →
   added `CHANGELOG.md`, `scripts/prepare-sdk.ps1`, AGENTS.md sections 3 and 11.
 - PR housekeeping done 2026-12-08: PR #3 merged into its stacked base (#2's branch),
-  #2 retargeted to `main` as the combined PR; #1 and #4 closed as included.
+  #2 retargeted to `main` as the combined PR and **merged into `main`** (merge commit
+  9331c7f) after phone CI passed; #1 and #4 closed as included. All four branches are on `main`.

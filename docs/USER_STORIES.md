@@ -25,7 +25,7 @@ The main user is the owner: a person who wears a Galaxy Watch, wants regular HRV
 | F7 | Automatic readings every 30 min / 1 h / 2 h / nights only | `wear/.../HourlyMeasurementReceiver.kt`, `SettingsView.kt:200-215` | OK (watch must have received the setting, A7) |
 | F8 | Auto readings skipped below 15% battery | `HourlyMeasurementReceiver.kt:29-39` | OK |
 | F9 | Auto readings on/off from the watch | `PulseSensorService.kt:217-226`, `WearMainActivity.kt` | OK |
-| F10 | Morning reading (1 min, once a day in a time window) | `wear/.../MorningReading.kt`, `PulseSensorService.kt:178-181, 862-871`, `SettingsView.kt:292-330` | BUGGY (always low quality, C3) |
+| F10 | Morning reading (1 min, once a day in a time window) | `wear/.../MorningReading.kt`, `PulseSensorService.kt:178-181, 862-871`, `SettingsView.kt:292-330` | BUGGY (low quality at any resting rate below 100 bpm, C3) |
 | F11 | Exercise mode: 30 s segments + 1-minute cool-down, HR recovery | `PulseSensorService.kt:718-795`, `app/.../ExerciseSummary.kt` | PARTIAL (no live data on phone during exercise) |
 | F12 | Watch → phone transfer of readings and live data | `PulseSensorService.kt:926-941`, `app/.../MobileWearableListenerService.kt` | BUGGY (lost when out of range or app closed, C1, C2) |
 | F13 | "Disconnect from phone" battery saver on the watch | `PulseSensorService.kt:199-213` | PARTIAL (readings dropped, not queued; reset on app open, U3) |
@@ -36,7 +36,7 @@ The main user is the owner: a person who wears a Galaxy Watch, wants regular HRV
 | F18 | Activity prompt for manual readings (rest, after walk, night rest, …) | `MainScreen.kt:400-430` | OK |
 | F19 | Data Insight: date picker, Day/Night switch, chart vs personal band, daily briefing | `InsightView.kt`, `ReadingInsights.kt` | OK |
 | F20 | Trends: 7/30-day medians of RMSSD, HR, stress with sleep and exercise overlays | `TrendsView.kt` | OK |
-| F21 | Personal baseline (7-day median, or morning readings) | `ReadingInsights.kt:30-70` | PARTIAL (morning path never activates, C3) |
+| F21 | Personal baseline (7-day median, or morning readings) | `ReadingInsights.kt:30-70` | PARTIAL (morning path practically never activates, C3) |
 | F22 | Delete one / several readings | `MainScreen.kt:338`, `FeedView.kt:264`, `InsightView.kt:279` | OK (Health Connect copy not deleted) |
 | F23 | PDF report (single reading, full day) | `PdfReportGenerator.kt` | PARTIAL (saved to public Downloads, C6; UI freeze, U7) |
 | F24 | Local JSON backup / import | `MeasurementHistoryRepository.kt:105-243`, `SettingsView.kt` | PARTIAL (public folder, fails on Android 8–9, C6) |
@@ -248,10 +248,11 @@ As the owner, I want my history backed up to my Google Drive automatically, so t
 - *Bug:* a new full-history file is created after every reading or deletion (C7).
 - The extra `drive.file` permission is requested but not needed.
 
-**G2. Restore from Drive** (OK)
+**G2. Restore from Drive** (PARTIAL)
 As the owner, I want to pick a Drive backup and restore it (merge or replace), so that I get my history back.
 - A list of backups with date, device and number of readings.
 - Merge keeps existing readings; replace swaps them.
+- *Limit:* `GoogleDriveBackupManager.listBackups` asks for only the 25 newest files (`pageSize=25`) and never fetches the next page, so older backups can't be picked once there are more than 25 (made worse by C7, a new file per change).
 
 **G3. Local backup file** (PARTIAL)
 As the owner, I want to export and import a JSON backup file.

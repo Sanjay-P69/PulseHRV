@@ -14,7 +14,7 @@ Compose files), `unslop` (slop detection — translate its web rules to Compose:
 glows, emoji-as-icons, shouty copy, uneven spacing, random card styles),
 `chrisbanes-skills` (state hoisting, recomposition cost).
 
-Review ONLY the changed files/screens you are given (use `git diff main...HEAD` if none given).
+Review ONLY the changed files/screens you are given (if none given, combine `git diff main...HEAD`, `git diff HEAD` for staged and unstaged edits, and `git status --short` for new untracked files).
 Check:
 1. **Glanceability**: one primary number per screen, readable at arm's length
    (phone ≥ 16sp body, key numbers ≥ 32sp; watch key number ≥ 30sp), plain-language label

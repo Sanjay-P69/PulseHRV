@@ -24,7 +24,7 @@ Effort: S = under 2 h, M = half a day to 2 days, L = more than 2 days.
    - The phone can only save a reading if the app's main screen has been opened since the phone process started.
 3. Leftover "direct Wi-Fi" code and a 4-second ping loop still run on the phone. They wake the watch, use battery and accept unauthenticated data from the local network.
 4. Two features cannot work as designed:
-   - The 60-second **morning reading** always fails the quality gate (it needs at least 100 clean beats), so the morning baseline never forms.
+   - The 60-second **morning reading** fails the quality gate at any resting heart rate below 100 bpm (it needs at least 100 clean beats), so in practice the morning baseline never forms.
    - The phone never receives the "watch is charging / not on wrist" message, because that path is missing from the phone manifest.
 5. The HRV maths:
    - RMSSD and pNN50 are now standard.
@@ -73,20 +73,20 @@ Ordered by impact. C1–C3 can lose health data; C4–C6 waste battery or let ot
 - **Why it matters:** this is likely the main cause of "missing night readings".
 - **Second problem in the same code:** `loadSessions()` (`MHR:251-280`) replaces `_sessions.value` with the database contents. A reading that arrives while loading is saved, but it vanishes from the screen until the next restart.
 - **Fix:**
-  1. Add `class PulseHrvApp : Application` that calls `MeasurementHistoryRepository.init(this)` in `onCreate`.
+  1. Add `class PulseHrvApp : Application` that calls `MeasurementHistoryRepository.init(this)` in `onCreate`, and also sets `TelemetryRepository`'s application context (split today's `TelemetryRepository.init` so the context is set without starting the Wi-Fi client/watchdog). Otherwise `TelemetryRepository.appContext` stays null: watch-started readings show no phone notification and `cancelRemote180s()` does nothing.
   2. Make the repository read from Room as a `Flow` (`@Query ... Flow<List<SessionEntity>>`) instead of holding its own list.
   3. Start the Wi-Fi client and watchdog nowhere (see C4).
 - **Effort:** S (Application class); M (Flow-based repository)
 
-### C3. Morning readings always fail the quality gate, so the morning baseline never works
+### C3. Morning readings at resting heart rates fail the quality gate, so the morning baseline practically never forms
 - **Where:**
   - `wear/src/main/java/com/pulsehrv/app/MorningReading.kt:15` sets `DURATION_SEC = 60`.
   - `shared/hrv/com/pulsehrv/app/IbiArtifactFilter.kt:51,103` sets `MIN_VALID_IBI_COUNT = 100`.
   - `PSS:688` only updates the tile score for good readings.
   - `app/src/main/java/com/pulsehrv/app/mobile/ReadingInsights.kt:46-48,65` filters out low-quality readings before picking morning ones.
-- **What's wrong:** 60 s at a resting 55–70 bpm gives 55–70 beats, below the 100-beat minimum. Every morning reading is therefore `isLowQuality = true`. As a result:
+- **What's wrong:** 60 s at a resting 55–70 bpm gives 55–70 beats, below the 100-beat minimum, so at any resting rate below 100 bpm the reading is `isLowQuality = true` (only a clean reading above 100 bpm can pass, which is not a resting morning value). As a result, for normal mornings:
   - it is excluded from the baseline, the widget, Health Connect, the PDF averages and the tile;
-  - `fromMorning` (3 morning readings needed) can never become true.
+  - `fromMorning` (3 morning readings needed) practically never becomes true.
 - **Same problem for exercise:** the 30 s segments (`PSS:96, 757`) are always low quality. That matters less, because exercise readings are already excluded.
 - **Fix (pick one):**
   - Make the quality gate depend on duration: for example, at least 0.8 × expected beats, and at least 40 beats.
@@ -195,7 +195,7 @@ Ordered by impact. C1–C3 can lose health data; C4–C6 waste battery or let ot
 - **Why it matters:** a `ConcurrentModificationException` in `average()` at the end of a reading kills the service and loses the reading.
 - **Fix:**
   - Confine all state changes to one thread: `Dispatchers.Main.immediate`, or a single-thread dispatcher used by the sensor callbacks too.
-  - Or use `Collections.synchronizedList` and `@Volatile` for the flags.
+  - Or use `Collections.synchronizedList` and `@Volatile` for the flags. Note: a synchronized list only protects single calls, not iteration. `average()`, `minOrNull()` and `maxOrNull()` (`PSS:615-617`) must run inside `synchronized(list) { ... }` or on a snapshot (`synchronized(list) { list.toList() }`).
 - **Effort:** S
 
 ### C12. Phone notifications are never allowed on Android 13+

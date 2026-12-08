@@ -22,7 +22,9 @@ Run and read the output — quote the final `BUILD SUCCESSFUL`/failure line:
 ./gradlew :wear:testDebugUnitTest :wear:assembleDebug   # only if wear/libs/*.aar exists
 ```
 If the Samsung SDK AAR is missing, say plainly that the watch build was not checked
-locally and rely on CI. Fix failures before going on. Never weaken a test to pass.
+locally. CI only covers it when the `SAMSUNG_HEALTH_SENSOR_AAR_B64` secret is set: open the
+watch job log and confirm the "Watch unit tests and debug build" step actually ran. If it
+printed the skip message instead, report the watch tests and build as **unverified**. Fix failures before going on. Never weaken a test to pass.
 After pushing, check CI (`gh pr checks`); the change isn't done until it's green.
 
 ## 3. Check the outcome
