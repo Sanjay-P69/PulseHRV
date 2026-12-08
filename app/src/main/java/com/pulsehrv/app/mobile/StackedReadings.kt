@@ -164,6 +164,8 @@ private fun WalletCard(
                         TextButton(onClick = { showDetail = false }) { Text("Close", color = HealthColors.teal) }
                     }
                     ReadingWriteUp(s, b)
+                    HorizontalDivider(color = HealthColors.divider)
+                    ReadingExtras(s)
                 }
             }
         }

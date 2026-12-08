@@ -40,6 +40,22 @@ private fun toneColor(t: ReadingInsights.Tone) = when (t) {
     ReadingInsights.Tone.LOW -> HealthColors.strained
 }
 
+/** Under a reading's write-up: editable tags, then the tachogram and "Recalculate with current filter". */
+@Composable
+fun ReadingExtras(session: MeasurementSession) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        var tags by remember(session.id) { mutableStateOf(session.tagList.toSet()) }
+        Text("Tags", color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        TagPicker(tags) {
+            tags = it
+            val latest = MeasurementHistoryRepository.sessions.value.firstOrNull { s -> s.id == session.id } ?: session
+            MeasurementHistoryRepository.addSession(latest.copy(tags = ReadingTags.join(it)))
+        }
+        HorizontalDivider(color = HealthColors.divider)
+        BeatDetailSection(session)
+    }
+}
+
 /** Shape that goes with each tone, so status never depends on colour alone. */
 fun toneSymbol(t: ReadingInsights.Tone) = when (t) {
     ReadingInsights.Tone.GOOD -> "●"
@@ -125,15 +141,7 @@ fun StoryReadingCardContent(
                         }
                         ReadingWriteUp(session, b)
                         HorizontalDivider(color = HealthColors.divider)
-                        var tags by remember(session.id) { mutableStateOf(session.tagList.toSet()) }
-                        Text("Tags", color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        TagPicker(tags) {
-                            tags = it
-                            val latest = MeasurementHistoryRepository.sessions.value.firstOrNull { s -> s.id == session.id } ?: session
-                            MeasurementHistoryRepository.addSession(latest.copy(tags = ReadingTags.join(it)))
-                        }
-                        HorizontalDivider(color = HealthColors.divider)
-                        BeatDetailSection(session)
+                        ReadingExtras(session)
                     }
                 }
             }
