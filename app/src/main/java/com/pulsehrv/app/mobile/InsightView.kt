@@ -293,9 +293,10 @@ private fun MetricChart(readings: List<MeasurementSession>, metric: Metric, b: R
     val pts = readings.filter { metric.value(it) > 0f }.sortedBy { it.timestamp }
     val fmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val base = metric.base(b)
+    val (bandLo, bandHi) = ReadingInsights.normalBand(metric.label, base)
     Card {
         Text(
-            "${metric.label}" + if (base > 0f) "  ·  normal ${(base * 0.9f).roundToInt()}–${(base * 1.1f).roundToInt()} ${metric.unit}" else "",
+            "${metric.label}" + if (base > 0f) "  ·  normal ${(bandLo).roundToInt()}–${(bandHi).roundToInt()} ${metric.unit}" else "",
             color = HealthColors.subtitleColor, fontSize = 13.sp
         )
         if (pts.isEmpty()) {
@@ -303,8 +304,8 @@ private fun MetricChart(readings: List<MeasurementSession>, metric: Metric, b: R
             return@Card
         }
         val vals = pts.map(metric.value)
-        val hi = maxOf(vals.max(), base * 1.1f) * 1.08f
-        val lo = (minOf(vals.min(), if (base > 0f) base * 0.9f else vals.min()) * 0.92f).coerceAtLeast(0f)
+        val hi = maxOf(vals.max(), bandHi) * 1.08f
+        val lo = (minOf(vals.min(), if (base > 0f) bandLo else vals.min()) * 0.92f).coerceAtLeast(0f)
         val t0 = pts.first().timestamp
         val t1 = maxOf(pts.last().timestamp, t0 + 1)
         val labelColor = HealthColors.captionColor.toArgb()
@@ -313,7 +314,7 @@ private fun MetricChart(readings: List<MeasurementSession>, metric: Metric, b: R
             val plotH = size.height - 18.dp.toPx()
             fun x(t: Long) = if (pts.size == 1) size.width / 2 else (t - t0).toFloat() / (t1 - t0) * size.width
             fun y(v: Float) = plotH - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * plotH
-            if (base > 0f) drawRect(HealthColors.optimal.copy(alpha = 0.14f), Offset(0f, y(base * 1.1f)), Size(size.width, y(base * 0.9f) - y(base * 1.1f)))
+            if (base > 0f) drawRect(HealthColors.optimal.copy(alpha = 0.14f), Offset(0f, y(bandHi)), Size(size.width, y(bandLo) - y(bandHi)))
             val path = Path()
             pts.forEachIndexed { i, s -> if (i == 0) path.moveTo(x(s.timestamp), y(metric.value(s))) else path.lineTo(x(s.timestamp), y(metric.value(s))) }
             drawPath(path, HealthColors.titleColor, style = Stroke(width = 2.5.dp.toPx()))

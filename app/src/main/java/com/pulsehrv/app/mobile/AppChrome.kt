@@ -105,10 +105,6 @@ fun ScoreHeroCard(lastSession: MeasurementSession?) {
             }
             Spacer(Modifier.width(Space.l))
             Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Text(
-                    "Latest reading · " + java.text.SimpleDateFormat("h:mm a, d MMM", java.util.Locale.getDefault()).format(java.util.Date(lastSession.timestamp)) + " · " + lastSession.getTriggerLabel(),
-                    color = HealthColors.subtitleColor, fontSize = 13.sp
-                )
                 Text("Energy · ${state.title}", color = color, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(
                     "RMSSD ${lastSession.rmssdStandard.roundToInt()} ms (${if (d >= 0) "+" else ""}$d% vs normal) · HR ${lastSession.heartRateAvg}",

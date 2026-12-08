@@ -341,13 +341,14 @@ private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: Re
     val pts = all.filter { series.value(it) > 0f }
     val fmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val base = series.base(b)
+    val (bandLo, bandHi) = ReadingInsights.normalBand(series.name, base)
     val latest = pts.lastOrNull()?.let(series.value)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row {
             Text(series.name, color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text(
                 (latest?.let { if (it >= 10f) "${it.roundToInt()}" else "%.1f".format(it) } ?: "–") + " ${series.unit}" +
-                    if (base > 0f) "  ·  normal ${(base * 0.9f).roundToInt()}–${(base * 1.1f).roundToInt()}" else "",
+                    if (base > 0f) "  ·  normal ${(bandLo).roundToInt()}–${(bandHi).roundToInt()}" else "",
                 color = HealthColors.subtitleColor, fontSize = 13.sp
             )
         }
@@ -356,8 +357,8 @@ private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: Re
             return@Column
         }
         val vals = pts.map(series.value)
-        val hi = maxOf(vals.max(), base * 1.1f) * 1.08f
-        val lo = (minOf(vals.min(), if (base > 0f) base * 0.9f else vals.min()) * 0.92f).coerceAtLeast(0f)
+        val hi = maxOf(vals.max(), bandHi) * 1.08f
+        val lo = (minOf(vals.min(), if (base > 0f) bandLo else vals.min()) * 0.92f).coerceAtLeast(0f)
         val t0 = pts.first().timestamp
         val t1 = maxOf(pts.last().timestamp, t0 + 1)
         val labelColor = HealthColors.captionColor.toArgb()
@@ -366,7 +367,7 @@ private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: Re
             val plotH = size.height - 18.dp.toPx()
             fun x(t: Long) = (t - t0).toFloat() / (t1 - t0) * size.width
             fun y(v: Float) = plotH - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * plotH
-            if (base > 0f) drawRect(HealthColors.optimal.copy(alpha = 0.14f), Offset(0f, y(base * 1.1f)), Size(size.width, y(base * 0.9f) - y(base * 1.1f)))
+            if (base > 0f) drawRect(HealthColors.optimal.copy(alpha = 0.14f), Offset(0f, y(bandHi)), Size(size.width, y(bandLo) - y(bandHi)))
             val path = Path()
             pts.forEachIndexed { i, s -> if (i == 0) path.moveTo(x(s.timestamp), y(series.value(s))) else path.lineTo(x(s.timestamp), y(series.value(s))) }
             drawPath(path, lineColor, style = Stroke(width = 2.5.dp.toPx()))

@@ -327,4 +327,14 @@ object ReadingInsights {
     }
 
     private fun Date(ts: Long) = java.util.Date(ts)
+
+    /** Normal band around a personal baseline. Percent bands suit ms/bpm values; stress and
+     *  breathing need absolute widths or nearly every reading falls outside. */
+    fun normalBand(name: String, base: Float): Pair<Float, Float> = when {
+        base <= 0f -> 0f to 0f
+        name.startsWith("Stress") -> (base - 15f).coerceAtLeast(0f) to (base + 15f).coerceAtMost(100f)
+        name.startsWith("Breathing") -> (base - 2f).coerceAtLeast(0f) to base + 2f
+        name.contains("SI") -> base * 0.7f to base * 1.3f
+        else -> base * 0.85f to base * 1.15f
+    }
 }

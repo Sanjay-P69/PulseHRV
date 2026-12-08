@@ -29,6 +29,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -247,6 +249,8 @@ fun PulseHrvMainScreen() {
     // Synchronized countdown for Red Heart Button
     var localMeasuring by remember { mutableStateOf(false) }
     var localRemainingSeconds by remember { mutableIntStateOf(180) }
+    var overlayHidden by remember { mutableStateOf(false) }
+    LaunchedEffect(localMeasuring) { if (localMeasuring) overlayHidden = false }
 
     LaunchedEffect(packet.isMeasuring180s, packet.remainingSeconds180s) {
         if (packet.isMeasuring180s) {
@@ -254,7 +258,7 @@ fun PulseHrvMainScreen() {
             if (packet.remainingSeconds180s > 0) {
                 localRemainingSeconds = packet.remainingSeconds180s
             }
-        } else if (!packet.isMeasuring180s && localMeasuring && packet.remainingSeconds180s == 0) {
+        } else if (!packet.isMeasuring180s && localMeasuring) {
             localMeasuring = false
             localRemainingSeconds = 0
         }
@@ -500,7 +504,10 @@ fun PulseHrvMainScreen() {
         }
 
         // Full-screen progress while a 3-minute reading runs
-        if (localMeasuring || packet.isMeasuring180s) {
+        // Overlay follows the local countdown only, so a stale watch packet can't keep it on screen;
+        // Back hides it (the reading continues and the header chip still shows the countdown).
+        if (localMeasuring && !overlayHidden) {
+            androidx.activity.compose.BackHandler { overlayHidden = true }
             MeasuringOverlay(
                 remainingSeconds = if (packet.isMeasuring180s && packet.remainingSeconds180s > 0) packet.remainingSeconds180s else localRemainingSeconds,
                 heartRate = packet.heartRate,
@@ -730,7 +737,17 @@ fun FeedView(
         if (!isConnected) {
             item { OfflineBanner(onReconnect = onConnectClicked) }
         }
-        item { SectionTitle("Current Insight") }
+        item {
+            Row(verticalAlignment = Alignment.Bottom) {
+                SectionTitle("Current Insight", Modifier.weight(1f))
+                lastSession?.let {
+                    Text(
+                        java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(it.timestamp)),
+                        color = HealthColors.subtitleColor, fontSize = 14.sp, modifier = Modifier.padding(bottom = 2.dp)
+                    )
+                }
+            }
+        }
         // One score card replaces the old overview (waveform + rings) so the summary isn't repeated
         item { ScoreHeroCard(lastSession = lastSession) }
         item {
@@ -743,6 +760,7 @@ fun FeedView(
 
         // SECTION 2: DAILY EXECUTIVE SUMMARY (night recovery first) + PROGRESS STATUS (day curve)
         item { SectionTitle("Today's Summary") }
+        item { HealthConnectDayCard() }
         if (todayExercise.isNotEmpty()) {
             item { ExerciseSummaryCard(todayExercise) }
         }
@@ -770,7 +788,8 @@ fun FeedView(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "Measurement of the Day",
+                        text = "Today's Readings",
+                        maxLines = 1,
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
                         color = HealthColors.titleColor,
                         modifier = Modifier.weight(1f, fill = false)
@@ -3529,23 +3548,38 @@ fun ManualMeasureFab(
         disabled -> "Wear watch"
         else -> "Manual reading"
     }
-    // When a reading can't start, shrink to an icon: the header chip already says why,
-    // and a wide disabled button only hides content.
-    ExtendedFloatingActionButton(
+    val short = when {
+        running -> "${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}"
+        disabled && isCharging -> "Charging"
+        disabled && !isConnected -> "Offline"
+        disabled -> "Wear\nwatch"
+        else -> "Take\nreading"
+    }
+    val heart = androidx.compose.foundation.shape.GenericShape { sz, _ ->
+        val w = sz.width; val h = sz.height
+        moveTo(w / 2f, h * 0.98f)
+        cubicTo(w * 0.1f, h * 0.68f, -w * 0.02f, h * 0.38f, w * 0.12f, h * 0.16f)
+        cubicTo(w * 0.26f, -h * 0.04f, w * 0.46f, h * 0.02f, w / 2f, h * 0.2f)
+        cubicTo(w * 0.54f, h * 0.02f, w * 0.74f, -h * 0.04f, w * 0.88f, h * 0.16f)
+        cubicTo(w * 1.02f, h * 0.38f, w * 0.9f, h * 0.68f, w / 2f, h * 0.98f)
+        close()
+    }
+    Surface(
         onClick = onMeasureClicked,
-        expanded = !disabled,
-        containerColor = if (disabled) HealthColors.innerSurface else Color(0xFFDC2626),
+        shape = heart,
+        color = if (disabled) HealthColors.innerSurface else Color(0xFFDC2626),
         contentColor = if (disabled) HealthColors.subtitleColor else Color.White,
-        icon = { Icon(if (running) Icons.Default.Stop else Icons.Default.Favorite, contentDescription = label) },
-        text = {
+        shadowElevation = 6.dp,
+        modifier = Modifier.size(width = 96.dp, height = 88.dp).semantics { contentDescription = label }
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(bottom = 14.dp)) {
             Text(
-                label,
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                maxLines = 1
+                short, fontWeight = FontWeight.Bold, fontSize = if (running) 16.sp else 13.sp, lineHeight = 15.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
             )
         }
-    )
+    }
 }
 
 @Composable

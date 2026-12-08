@@ -99,3 +99,51 @@ private fun ExStat(label: String, value: String, modifier: Modifier) {
         Text(value, color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
+
+/** Health Connect data for today: last night's sleep (with stages) and today's workouts. */
+@Composable
+fun HealthConnectDayCard() {
+    val sleeps by HealthConnectRepository.sleep.collectAsState()
+    val workouts by HealthConnectRepository.workouts.collectAsState()
+    val connected by HealthConnectRepository.connected.collectAsState()
+    val dayStart = remember {
+        Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+    }
+    val night = remember(sleeps) { HealthConnectRepository.lastNight(dayStart) }
+    val today = remember(workouts) { workouts.filter { it.start >= dayStart }.sortedBy { it.start } }
+    val tf = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+    fun hm(min: Long) = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
+    Surface(
+        shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
+        border = BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Sleep & exercise · Health Connect", color = HealthColors.subtitleColor, fontSize = 13.sp)
+            if (!connected) {
+                Text("Connect Health Connect in Settings to see last night's sleep and today's workouts here.", color = HealthColors.bodyColor, fontSize = 14.sp)
+                return@Column
+            }
+            if (night != null) {
+                Text("Sleep  ${hm(night.durationMin)}", color = HealthColors.titleColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("${tf.format(Date(night.start))} – ${tf.format(Date(night.end))}", color = HealthColors.subtitleColor, fontSize = 13.sp)
+                if (night.stages.isNotEmpty()) {
+                    Text(night.stages.entries.sortedByDescending { it.value }.joinToString("  ·  ") { "${it.key} ${hm(it.value)}" },
+                        color = HealthColors.bodyColor, fontSize = 13.sp)
+                }
+            } else {
+                Text("No sleep recorded for last night.", color = HealthColors.bodyColor, fontSize = 14.sp)
+            }
+            HorizontalDivider(color = HealthColors.divider)
+            if (today.isEmpty()) {
+                Text("No workouts recorded today.", color = HealthColors.bodyColor, fontSize = 14.sp)
+            } else {
+                today.forEach { w ->
+                    Row {
+                        Text(w.title ?: w.type, color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text("${tf.format(Date(w.start))} · ${hm(w.durationMin)}", color = HealthColors.subtitleColor, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
