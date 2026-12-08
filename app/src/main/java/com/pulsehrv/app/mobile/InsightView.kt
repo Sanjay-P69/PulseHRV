@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private const val HOUR_MS = 60 * 60 * 1000L
 
@@ -72,7 +73,9 @@ fun InsightView(
     }
     var selectedDay by remember { mutableLongStateOf(today) }
     var night by remember { mutableStateOf(false) }
-    var metric by remember { mutableStateOf(Metric.RMSSD) }
+    val metricPager = androidx.compose.foundation.pager.rememberPagerState(initialPage = Metric.RMSSD.ordinal) { Metric.values().size }
+    val metric = Metric.values()[metricPager.currentPage]
+    val scope = rememberCoroutineScope()
     var selectMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -170,10 +173,16 @@ fun InsightView(
         // Metric chips + chart
         item {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Metric.values().forEach { m -> Pill(m.label, m == metric) { metric = m } }
+                Metric.values().forEach { m -> Pill(m.label, m == metric) { scope.launch { metricPager.animateScrollToPage(m.ordinal) } } }
             }
         }
-        item { MetricChart(inWindow, metric, b) }
+        item {
+            androidx.compose.foundation.pager.HorizontalPager(metricPager, Modifier.fillMaxWidth(), pageSpacing = 16.dp, verticalAlignment = Alignment.Top) { page ->
+                MetricChart(inWindow, Metric.values()[page], b)
+            }
+            Spacer(Modifier.height(6.dp))
+            PagerDots(Metric.values().size, metricPager.currentPage)
+        }
         // Readings
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -296,12 +305,9 @@ private fun MetricChart(readings: List<MeasurementSession>, metric: Metric, b: R
         val lo = (minOf(vals.min(), if (base > 0f) base * 0.9f else vals.min()) * 0.92f).coerceAtLeast(0f)
         val t0 = pts.first().timestamp
         val t1 = maxOf(pts.last().timestamp, t0 + 1)
-        val chartScroll = rememberScrollState()
-        val chartW = maxOf((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 64.dp) * 2, 72.dp * pts.size)
-        LaunchedEffect(pts.size) { chartScroll.scrollTo(chartScroll.maxValue) }
         val labelColor = HealthColors.captionColor.toArgb()
-        Box(Modifier.fillMaxWidth().horizontalScroll(chartScroll)) {
-        Canvas(Modifier.width(chartW).height(178.dp)) {
+        Box(Modifier.fillMaxWidth()) {
+        Canvas(Modifier.fillMaxWidth().height(178.dp)) {
             val plotH = size.height - 18.dp.toPx()
             fun x(t: Long) = if (pts.size == 1) size.width / 2 else (t - t0).toFloat() / (t1 - t0) * size.width
             fun y(v: Float) = plotH - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * plotH

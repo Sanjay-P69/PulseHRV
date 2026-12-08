@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -280,7 +282,9 @@ fun DailySummaryProgressCard(todayMeasurements: List<MeasurementSession>, onExpo
     val all by MeasurementHistoryRepository.sessions.collectAsState()
     val b = remember(all) { ReadingInsights.baseline(all) }
     val brief = remember(all, todayMeasurements, b) { ReadingInsights.dailyBriefing(todayMeasurements, all, b) }
-    var pairIdx by remember { mutableIntStateOf(0) }
+    val pager = androidx.compose.foundation.pager.rememberPagerState { metricPairs.size }
+    val pairIdx = pager.currentPage
+    val scope = rememberCoroutineScope()
     val pts = remember(todayMeasurements) { todayMeasurements.sortedBy { it.timestamp } }
     val date = remember { SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date()) }
 
@@ -310,17 +314,22 @@ fun DailySummaryProgressCard(todayMeasurements: List<MeasurementSession>, onExpo
                     Box(
                         Modifier.clip(RoundedCornerShape(50))
                             .background(if (sel) HealthColors.teal else HealthColors.innerSurface)
-                            .clickable { pairIdx = i }
+                            .clickable { scope.launch { pager.animateScrollToPage(i) } }
                             .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
                         Text(p.label, color = if (sel) HealthColors.onAccent else HealthColors.subtitleColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }
-            val pair = metricPairs[pairIdx]
-            MiniSeriesChart(pts, pair.a, b, HealthColors.teal)
-            MiniSeriesChart(pts, pair.b, b, HealthColors.neutral)
-            Text("Shaded band = your normal range. Grey dots = low-quality readings.", color = HealthColors.captionColor, fontSize = 12.sp)
+            androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth(), pageSpacing = 16.dp, verticalAlignment = Alignment.Top) { page ->
+                val pair = metricPairs[page]
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MiniSeriesChart(pts, pair.a, b, HealthColors.teal)
+                    MiniSeriesChart(pts, pair.b, b, HealthColors.neutral)
+                }
+            }
+            PagerDots(metricPairs.size, pairIdx)
+            Text("Swipe the chart for the next pair. Shaded band = your normal range. Grey dots = low-quality readings.", color = HealthColors.captionColor, fontSize = 12.sp)
         }
     }
 }
@@ -349,12 +358,9 @@ private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: Re
         val lo = (minOf(vals.min(), if (base > 0f) base * 0.9f else vals.min()) * 0.92f).coerceAtLeast(0f)
         val t0 = pts.first().timestamp
         val t1 = maxOf(pts.last().timestamp, t0 + 1)
-        val chartScroll = rememberScrollState()
-        val chartW = maxOf((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 64.dp) * 2, 72.dp * pts.size)
-        LaunchedEffect(pts.size) { chartScroll.scrollTo(chartScroll.maxValue) }
         val labelColor = HealthColors.captionColor.toArgb()
-        Box(Modifier.fillMaxWidth().horizontalScroll(chartScroll)) {
-        Canvas(Modifier.width(chartW).height(114.dp)) {
+        Box(Modifier.fillMaxWidth()) {
+        Canvas(Modifier.fillMaxWidth().height(114.dp)) {
             val plotH = size.height - 18.dp.toPx()
             fun x(t: Long) = (t - t0).toFloat() / (t1 - t0) * size.width
             fun y(v: Float) = plotH - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * plotH
@@ -369,6 +375,16 @@ private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: Re
             var lastX = -1000f
             pts.forEach { s -> val xx = x(s.timestamp); if (xx - lastX > 40.dp.toPx()) { drawContext.canvas.nativeCanvas.drawText(tf.format(java.util.Date(s.timestamp)), xx.coerceIn(16.dp.toPx(), size.width - 16.dp.toPx()), size.height - 2.dp.toPx(), paint); lastX = xx } }
         }
+        }
+    }
+}
+
+@Composable
+internal fun PagerDots(count: Int, current: Int) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        repeat(count) { i ->
+            Box(Modifier.padding(horizontal = 3.dp).size(if (i == current) 8.dp else 6.dp).clip(RoundedCornerShape(50))
+                .background(if (i == current) HealthColors.teal else HealthColors.captionColor.copy(alpha = 0.4f)))
         }
     }
 }
