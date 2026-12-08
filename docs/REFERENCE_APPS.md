@@ -4,6 +4,13 @@ When designing a feature, look at how one of these does it (search the repo with
 `gh search code --repo <owner/repo> <term>` or `gh api`). Copy the *approach*, not code
 from GPL/AGPL projects. All verified active on GitHub as of 2026-12.
 
+## Family projects (check these first — same people, same devices)
+| Repo | Why look at it |
+|---|---|
+| [Devasy/HealthBridge](https://github.com/Devasy/HealthBridge) | Native Kotlin + Compose app using the **Samsung Health Data SDK** and Health Connect. Clean package layout (`data/`, `ui/`, `sync/` WorkManager worker, one ViewModel per feature), JVM tests for mappers/transfer engine, hash-checked `scripts/prepare-sdk.ps1`, honest `VALIDATION.md`. **Closest model for PulseHRV's phone code.** |
+| [Devasy/RepForge](https://github.com/Devasy/RepForge) | Production Flutter app: CI (tests, coverage, Gitleaks, dependency review, build check), `rX.Y.Z` release branches → signed APKs/AAB → GitHub Release + Play, `CHANGELOG.md` contract, Superpowers specs/plans in `docs/superpowers/`. **Model for CI/CD and process.** |
+| [sameerasw/essentials](https://github.com/sameerasw/essentials) | Kotlin, Material 3 Expressive (~4k★). The UI reference HealthBridge follows. |
+
 ## Architecture & code structure (Kotlin + Compose)
 | Repo | Why look at it |
 |---|---|

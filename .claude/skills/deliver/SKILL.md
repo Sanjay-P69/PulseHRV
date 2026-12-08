@@ -41,6 +41,9 @@ the watch: <exact steps>"). Anything unmet → back to work, not forward.
 ## 5. Ledger
 Prepend an entry to `docs/LEDGER.md` using its template (date, outcome in plain words,
 what changed technically, how verified, sources consulted, follow-ups).
+If the owner will notice the change, add a plain-language line under `[Unreleased]` in
+`CHANGELOG.md`. In "Verified", keep automated evidence (build/tests) separate from
+on-device evidence; anything only provable on the watch/phone is listed as "owner to check".
 
 ## 6. Commit
 Stage only the files of this change (never `git add -A` blindly; never zips, APKs,

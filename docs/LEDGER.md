@@ -36,3 +36,8 @@ Template:
   at the repo root and should be removed.
 - Sources: chrisbanes/skills, hamen/material-3-skill, heydamir/unslop,
   android/nowinandroid, android/wear-os-samples, google/horologist.
+  Family repos Devasy/RepForge (CI/CD, changelog, superpowers specs/plans folders) and
+  Devasy/HealthBridge (Samsung SDK script, Kotlin layout, VALIDATION evidence split) →
+  added `CHANGELOG.md`, `scripts/prepare-sdk.ps1`, AGENTS.md sections 3 and 11.
+- PR housekeeping done 2026-12-08: PR #3 merged into its stacked base (#2's branch),
+  #2 retargeted to `main` as the combined PR; #1 and #4 closed as included.

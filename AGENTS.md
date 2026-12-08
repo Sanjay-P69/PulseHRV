@@ -53,7 +53,10 @@ Use the Superpowers workflow, tuned for a one-person, outcome-driven project:
    `docs/USER_STORIES.md` if it is new.
 2. **Size it.** Tiny (copy, colour, one-file fix) → just do it. Anything bigger →
    `superpowers:brainstorming` (you answer most of its questions yourself from the docs)
-   then `superpowers:writing-plans`. Bugs → `superpowers:systematic-debugging` first.
+   then `superpowers:writing-plans`. Save the design as
+   `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` and the plan as
+   `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`, so the next session (or tool) can pick
+   them up. Bugs → `superpowers:systematic-debugging` first.
 3. **Search before building** (section 4).
 4. **Build the smallest slice that delivers the outcome**, in small steps that each compile.
 5. **Tests where they pay:** write unit tests for *pure logic* (HRV maths, artifact filter,
@@ -61,6 +64,11 @@ Use the Superpowers workflow, tuned for a one-person, outcome-driven project:
    write tests for Compose layout or glue code; verify those by building and by preview/screens.
 6. **Verify before claiming done** (`superpowers:verification-before-completion`):
    run the build commands below and quote the result. "Should work" is not done.
+   **Keep two kinds of evidence apart:** *automated* (tests, build, lint, CI) and
+   *on-device* (it really happened on the watch/phone). Sensors, background readings,
+   battery, Bluetooth sync and Samsung SDK behaviour can only be proven on the device.
+   Never claim those work from a build alone. Instead give the owner numbered steps to try
+   and say exactly what is still unverified.
 7. **Ship** with the `deliver` checklist (section 6), update the ledger.
 
 Prefer finishing one outcome completely over starting several.
@@ -106,7 +114,8 @@ Claude Code: run the project skill `/deliver`. Other agents: follow these steps 
 1. Tests and builds pass — the commands in section 10 (Windows: `.\gradlew.bat ...`).
 2. If UI changed: run the UI review (section 7) and fix what it finds.
 3. Self-review the diff (`superpowers:requesting-code-review` for anything non-tiny).
-4. Append an entry to `docs/LEDGER.md` (newest on top).
+4. Append an entry to `docs/LEDGER.md` (newest on top). If the owner will notice the
+   change, add a plain-language line under `[Unreleased]` in `CHANGELOG.md`.
 5. Commit with a clear message: `type(scope): what changed for the user`
    (types: feat, fix, ui, refactor, perf, docs, chore, build).
 6. PR rules (section 8).
@@ -158,9 +167,24 @@ JDK 17, Android SDK at `ANDROID_HOME`. Windows: use `.\gradlew.bat`.
 
 - **Samsung Health Sensor SDK**: the watch needs `wear/libs/samsung-health-sensor-api-*.aar`,
   downloaded by the owner from Samsung Developers. It is licensed — **never commit it**.
+  Put it in place with `./scripts/prepare-sdk.ps1 -SdkPath <path-to-aar>`.
   If it's missing locally, build the phone + watchface, say the watch build was skipped and why.
 - **CI** (`.github/workflows/build-apk.yml`) runs the same tests/builds on every push; the
   watch job runs only when the `SAMSUNG_HEALTH_SENSOR_AAR_B64` secret is set. A PR is not
   done until CI is green.
 - **Images**: launcher icons and other `res/` images must be committed (an old `.gitignore`
   ignored `*.png`, which broke clean builds).
+
+## 11. CI/CD target (sister project as the model)
+
+The owner's son runs a production pipeline in `Devasy/RepForge` (Flutter) and a native
+Kotlin Samsung app in `Devasy/HealthBridge`. Reuse their patterns, adapted for Gradle,
+one small PR at a time, after the current PR is merged:
+1. **CI on every PR:** unit tests, debug builds, Android lint, Gitleaks secret scan,
+   dependency review (pin action versions by SHA, like RepForge `ci.yml`).
+2. **Signed release APKs:** keystore stored only as a GitHub secret, decoded in CI.
+3. **Release branches** `rX.Y.Z`: the version comes from the branch name and the notes from
+   `CHANGELOG.md`. Merging builds, tags and attaches the APKs to a GitHub Release.
+   No Play Store unless the owner asks.
+4. **Per-change doc set** for bigger features, from HealthBridge: `PRODUCT.md` (who/why),
+   `DESIGN`, `SPECIFICATION`, `VALIDATION.md` (automated vs device evidence, known limits).
