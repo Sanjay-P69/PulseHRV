@@ -274,41 +274,6 @@ class PulseSensorService : Service(), SensorEventListener {
         }
     }
 
-    private fun runHourlyHardwarePrecheckAndMeasure() {
-        if (isMeasuring180s) {
-            Log.i(tag, "Hourly pre-check skipped: 180s measurement already active")
-            return
-        }
-        hourlyPrecheckJob?.cancel()
-        hourlyPrecheckJob = serviceScope.launch(Dispatchers.Default) {
-            wakeLock?.acquire(10_000L)
-            try {
-                // Refresh battery status & off-body sensor without waking PPG LEDs
-                val batteryIntent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                updateChargingStateFromIntent(batteryIntent)
-                registerOffBodySensorOnly()
-
-                // 3-second hardware pre-check before waking BioActive PPG LEDs
-                delay(3000L)
-
-                if (isCharging || !isOnBody) {
-                    Log.i(
-                        tag,
-                        "Hourly pre-check aborted before waking PPG LEDs: state=${computeHardwareState()}"
-                    )
-                    broadcastHardwareState(force = true)
-                    return@launch
-                }
-
-                currentTriggerType = "HOURLY_SCHEDULED"
-                startMeasurement180s()
-            } finally {
-                if (!isMeasuring180s && wakeLock?.isHeld == true) {
-                    wakeLock?.release()
-                }
-            }
-        }
-    }
 
     @Synchronized
     private fun updateChargingStateFromIntent(intent: Intent?) {
@@ -334,7 +299,7 @@ class PulseSensorService : Service(), SensorEventListener {
                 }
                 unregisterPpgSensors()
                 discardBuffersForOffBodyOrCharging()
-                updateNotification("Watch is Charging • PPG Paused")
+                updateNotification("Watch is Charging Ã¢â‚¬Â¢ PPG Paused")
             } else {
                 registerSensors()
                 updateNotification("PulseHRV Continuous Monitoring Active")
@@ -416,62 +381,6 @@ class PulseSensorService : Service(), SensorEventListener {
         return recentPulse || initialGrace
     }
 
-    private fun startContinuousStreaming() {
-        continuousStreamingJob?.cancel()
-        continuousStreamingJob = serviceScope.launch(Dispatchers.Default) {
-            while (isActive) {
-                delay(1000L)
-                val now = System.currentTimeMillis()
-
-                // Check BatteryManager.isCharging directly without overwriting from stale sticky intents
-                // Plugged in counts as charging even when battery protection reports NOT_CHARGING.
-                val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-                val sticky = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                val pluggedNow = (sticky?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
-                val chargingNow = pluggedNow || bm?.isCharging == true
-                if (chargingNow != isCharging) {
-                    isCharging = chargingNow
-                    Log.i(tag, "BatteryManager poll updated isCharging=$isCharging")
-                    if (isCharging) {
-                        countdownJob?.cancel()
-                        isMeasuring180s = false
-                        remainingSeconds = 0
-                        if (wakeLock?.isHeld == true) {
-                            wakeLock?.release()
-                        }
-                        unregisterPpgSensors()
-                        discardBuffersForOffBodyOrCharging()
-                        updateNotification("Watch is Charging • PPG Off")
-                    } else {
-                        if (!isMeasuring180s) {
-                            updateNotification("PulseHRV Ready • Hourly Sync ${if (hourlySyncEnabled) "ON" else "OFF"}")
-                        }
-                    }
-                    broadcastHardwareState(force = true)
-                }
-
-                // Strict 2-second Off-Body / No-Contact guard
-                if (!isCharging && offBodySinceMs > 0L && (now - offBodySinceMs >= 2000L) && isOnBody) {
-                    Log.w(tag, "Strict >2s off-body / invalid signal confirmed — stopping PPG & discarding buffers")
-                    isOnBody = false
-                    hardwareOffBodyExplicit = false
-                    unregisterPpgSensors()
-                    discardBuffersForOffBodyOrCharging()
-                    if (isMeasuring180s) {
-                        cancelMeasurement180s()
-                    }
-                    broadcastHardwareState(force = true)
-                }
-
-                if (!computeCurrentOnBody() && currentHeartRate > 0) {
-                    currentHeartRate = 0
-                }
-                if (!isMeasuring180s) {
-                    dispatchCurrentTelemetry()
-                }
-            }
-        }
-    }
 
     private fun dispatchCurrentTelemetry() {
         val hardwareState = computeHardwareState()
@@ -821,7 +730,7 @@ class PulseSensorService : Service(), SensorEventListener {
                     if (currentHeartRate > 0) sessionHeartRates.add(currentHeartRate)
                     t++
                     val mins = (System.currentTimeMillis() - startMs) / 60000
-                    updateNotification("Exercise • ${mins} min • ${currentHeartRate} bpm", activeSession = true)
+                    updateNotification("Exercise Ã¢â‚¬Â¢ ${mins} min Ã¢â‚¬Â¢ ${currentHeartRate} bpm", activeSession = true)
                 }
                 if (t >= 10) dispatchSession(buildSessionFromEngine(t, "EXERCISE", "EXERCISE", "EXERCISE"))
             }
@@ -834,7 +743,7 @@ class PulseSensorService : Service(), SensorEventListener {
                     delay(1000L)
                     if (currentHeartRate > 0) sessionHeartRates.add(currentHeartRate)
                     t++
-                    updateNotification("Cool-down • ${EXERCISE_COOLDOWN_SECONDS - t}s • ${currentHeartRate} bpm", activeSession = true)
+                    updateNotification("Cool-down Ã¢â‚¬Â¢ ${EXERCISE_COOLDOWN_SECONDS - t}s Ã¢â‚¬Â¢ ${currentHeartRate} bpm", activeSession = true)
                 }
                 if (t >= EXERCISE_COOLDOWN_SECONDS) {
                     dispatchSession(buildSessionFromEngine(t, "EXERCISE", "EXERCISE", "EXERCISE_COOLDOWN"))
@@ -992,46 +901,7 @@ class PulseSensorService : Service(), SensorEventListener {
         }
     }
 
-    private fun startTcpServer() {
-        serviceScope.launch(Dispatchers.IO) {
-            try {
-                serverSocket = ServerSocket(8888).apply {
-                    reuseAddress = true
-                }
-                while (isActive) {
-                    val client = serverSocket?.accept() ?: break
-                    synchronized(connectedClients) {
-                        connectedClients.add(client)
-                    }
-                    handleTcpClient(client)
-                }
-            } catch (e: Exception) {
-                Log.e(tag, "TCP Server exception: ${e.message}")
-            }
-        }
-    }
 
-    private fun handleTcpClient(client: Socket) {
-        serviceScope.launch(Dispatchers.IO) {
-            try {
-                val reader = java.io.BufferedReader(java.io.InputStreamReader(client.getInputStream()))
-                while (isActive) {
-                    val line = reader.readLine() ?: break
-                    val trimmed = line.trim()
-                    if (trimmed == "START_180S") {
-                        withContext(Dispatchers.Main) {
-                            currentTriggerType = "MANUAL_180S"
-                            startMeasurement180s()
-                        }
-                    } else if (trimmed == "CANCEL_180S") {
-                        withContext(Dispatchers.Main) {
-                            cancelMeasurement180s()
-                        }
-                    }
-                }
-            } catch (_: Exception) {}
-        }
-    }
 
     private fun broadcastToTcpClients(msg: String) {
         synchronized(connectedClients) {
@@ -1066,7 +936,7 @@ class PulseSensorService : Service(), SensorEventListener {
         val secs = remainingSec % 60
         val timer = String.format(Locale.US, "%02d:%02d", mins, secs)
         val bpmText = if (bpm > 0) "$bpm BPM" else "-- BPM"
-        return "$timer remaining • $bpmText"
+        return "$timer remaining Ã¢â‚¬Â¢ $bpmText"
     }
 
     private fun createNotification(content: String, activeSession: Boolean = false): Notification {
@@ -1081,7 +951,7 @@ class PulseSensorService : Service(), SensorEventListener {
         )
 
         val builder = Notification.Builder(this, channelId)
-            .setContentTitle(if (activeSession) "PulseHRV • 180s Capture" else "PulseHRV")
+            .setContentTitle(if (activeSession) "PulseHRV Ã¢â‚¬Â¢ 180s Capture" else "PulseHRV")
             .setContentText(content)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentIntent(tapPendingIntent)

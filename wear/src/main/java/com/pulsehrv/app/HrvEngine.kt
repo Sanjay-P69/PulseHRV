@@ -67,41 +67,6 @@ class HrvEngine {
         rsaPhase = 0.0
     }
 
-    @Synchronized
-    fun processRawPpg(rawVal: Float, nowMs: Long): Int? {
-        if (rawVal < 1000f) return null // invalid ADC count
-
-        // High-pass filter / baseline removal (exponential moving average)
-        if (ppgBaseline == 0f) {
-            ppgBaseline = rawVal
-        } else {
-            ppgBaseline = 0.94f * ppgBaseline + 0.06f * rawVal
-        }
-
-        val filtered = rawVal - ppgBaseline
-        ppgRecent.add(filtered)
-        if (ppgRecent.size > 5) ppgRecent.removeAt(0)
-
-        if (ppgRecent.size >= 3) {
-            val yPrev = ppgRecent[ppgRecent.size - 3]
-            val yCurr = ppgRecent[ppgRecent.size - 2]
-            val yNext = ppgRecent[ppgRecent.size - 1]
-
-            // Systolic peak: local maximum with minimum prominence
-            if (yCurr > yPrev && yCurr > yNext && yCurr > 15f) {
-                if (lastPeakTimeMs > 0L) {
-                    val delta = (nowMs - lastPeakTimeMs).toInt()
-                    // Physiological plausible human heart interval: 350ms (171 bpm) to 1800ms (33 bpm)
-                    if (delta in 350..1800) {
-                        lastPeakTimeMs = nowMs
-                        return delta
-                    }
-                }
-                lastPeakTimeMs = nowMs
-            }
-        }
-        return null
-    }
 
     /** Session-average sensor HR (bpm). Anchors the HR gate at 60000 / hr. */
     @Synchronized

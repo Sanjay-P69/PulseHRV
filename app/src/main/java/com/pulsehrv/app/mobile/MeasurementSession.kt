@@ -48,60 +48,22 @@ data class MeasurementSession(
     /** Auto-reading schedule that produced this session: "30M", "1H", "2H", "NIGHT"; "" for manual or old data. */
     val intervalMode: String = ""
 ) {
-    /** Card/report label: "Manual", "Auto · 30 min", "Auto · 1 hr", "Auto · 2 hr", "Auto · Night"; "Auto" for old data. */
+    /** Card/report label: "Manual", "Auto Ã‚Â· 30 min", "Auto Ã‚Â· 1 hr", "Auto Ã‚Â· 2 hr", "Auto Ã‚Â· Night"; "Auto" for old data. */
     val isExercise: Boolean get() = triggerType == "EXERCISE"
 
     fun getTriggerLabel(): String {
         if (triggerType == "EXERCISE") return if (stageTag == "EXERCISE_COOLDOWN") "Cool-down" else "Exercise"
         if (!triggerType.contains("HOURLY")) return "Manual"
         return when (intervalMode) {
-            "30M" -> "Auto · 30 min"
-            "1H" -> "Auto · 1 hr"
-            "2H" -> "Auto · 2 hr"
-            "NIGHT" -> "Auto · Night"
+            "30M" -> "Auto Ã‚Â· 30 min"
+            "1H" -> "Auto Ã‚Â· 1 hr"
+            "2H" -> "Auto Ã‚Â· 2 hr"
+            "NIGHT" -> "Auto Ã‚Â· Night"
             else -> "Auto"
         }
     }
 
-    fun getEffectiveStage(): String {
-        if (activityContext.equals("EXERCISE", ignoreCase = true) || stageTag.equals("EXERCISE", ignoreCase = true)) {
-            return "EXERCISE"
-        }
-        // "AUTO" (hourly) and "MANUAL" (user-started) only say how the reading was triggered;
-        // any other value is an explicit stage override.
-        if (stageTag !in setOf("AUTO", "MANUAL") && stageTag.isNotBlank()) {
-            return stageTag
-        }
-        val cal = java.util.Calendar.getInstance().apply { timeInMillis = timestamp }
-        val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
-        return when (hour) {
-            in 0..5 -> "LATE_NIGHT"
-            in 6..11 -> "MORNING"
-            in 12..16 -> "AFTERNOON"
-            in 17..20 -> "EVENING"
-            else -> "NIGHT"
-        }
-    }
 
-    fun getActivityDisplay(): String {
-        return when (activityContext) {
-            "MORNING_REST" -> "🌅 Morning Rest"
-            "WORK_FOCUS" -> "💼 Work & Focus"
-            "EXERCISE" -> "🏃 Exercise"
-            "AFTERNOON_BREAK" -> "☕ Midday Break"
-            "EVENING_UNWIND" -> "🌆 Evening Unwind"
-            "NIGHT_REST" -> "🌙 Night Rest"
-            else -> when (getEffectiveStage()) {
-                "MORNING" -> "🌅 Morning"
-                "AFTERNOON" -> "☀️ Afternoon"
-                "EXERCISE" -> "🏃 Exercise"
-                "EVENING" -> "🌆 Evening"
-                "NIGHT" -> "🌙 Night"
-                "LATE_NIGHT" -> "🌌 Late Night"
-                else -> "⏱ Reading"
-            }
-        }
-    }
 
     fun toJson(): String = Gson().toJson(this)
 

@@ -77,7 +77,7 @@ fun StoryReadingCardContent(
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "$time · ${session.getTriggerLabel()}" + if (session.isLowQuality) " · Low quality" else "",
+                "$time Â· ${session.getTriggerLabel()}" + if (session.isLowQuality) " Â· Low quality" else "",
                 color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f)
             )
             Chip(state.title, color)
@@ -90,7 +90,7 @@ fun StoryReadingCardContent(
         }
         Text(headline, color = HealthColors.titleColor, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
         Text(
-            "RMSSD ${session.rmssdStandard.roundToInt()} ms · HR ${session.heartRateAvg} · Stress ${session.stressBaevsky}%",
+            "RMSSD ${session.rmssdStandard.roundToInt()} ms Â· HR ${session.heartRateAvg} Â· Stress ${session.stressBaevsky}%",
             color = HealthColors.bodyColor, fontSize = 14.sp
         )
         TextButton(onClick = { expanded = true }, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) {
@@ -108,7 +108,7 @@ fun StoryReadingCardContent(
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("$time · ${session.getTriggerLabel()}", color = HealthColors.subtitleColor, fontSize = 13.sp)
+                                Text("$time Â· ${session.getTriggerLabel()}", color = HealthColors.subtitleColor, fontSize = 13.sp)
                                 Text(state.title, color = color, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             }
                             TextButton(onClick = { expanded = false }) { Text("Close", color = HealthColors.teal) }
@@ -126,7 +126,7 @@ fun ReadingWriteUp(session: MeasurementSession, b: ReadingInsights.Baseline) {
     val state = ReadingInsights.state(session, b)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val q = ReadingInsights.quality(session)
-        Text("Reading precision · ${q.label}", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("Reading precision Â· ${q.label}", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(q.explain, color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp)
         Text("Summary", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(ReadingInsights.executiveSummary(session, b), color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp)
@@ -149,7 +149,7 @@ fun ReadingWriteUp(session: MeasurementSession, b: ReadingInsights.Baseline) {
             }
         }
         Text(
-            if (b.isPersonal) "Compared with your own 7‑day normal." else "Compared with typical adult values until 7 days of readings exist.",
+            if (b.isPersonal) "Compared with your own 7â€‘day normal." else "Compared with typical adult values until 7 days of readings exist.",
             color = HealthColors.captionColor, fontSize = 12.sp
         )
         Text("Wellness guidance, not a medical device. See a doctor about symptoms.", color = HealthColors.captionColor, fontSize = 12.sp)
@@ -169,97 +169,7 @@ private fun NoteLine(label: String, text: String) {
     )
 }
 
-/** Progress status, option A: RMSSD through the day against the normal band. */
-@Composable
-fun ProgressDayCurveCard(todayMeasurements: List<MeasurementSession>) {
-    val b = rememberBaseline()
-    val pts = remember(todayMeasurements) {
-        todayMeasurements.filter { it.rmssdStandard > 0f }.sortedBy { it.timestamp }
-    }
-    val fmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    val bandLo = b.rmssd * 0.9f
-    val bandHi = b.rmssd * 1.1f
 
-    Surface(
-        shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
-        border = BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Progress status", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(
-                "Recovery (RMSSD) through the day. Shaded band = your normal range (${bandLo.roundToInt()}–${bandHi.roundToInt()} ms). Grey dots = low-quality readings.",
-                color = HealthColors.subtitleColor, fontSize = 13.sp
-            )
-            if (pts.size < 2) {
-                Text("Two or more readings today will draw your curve.", color = HealthColors.bodyColor, fontSize = 14.sp)
-                return@Column
-            }
-            val maxV = maxOf(pts.maxOf { it.rmssdStandard }, bandHi) * 1.1f
-            val minV = minOf(pts.minOf { it.rmssdStandard }, bandLo) * 0.9f
-            val t0 = pts.first().timestamp
-            val t1 = maxOf(pts.last().timestamp, t0 + 1)
-            Canvas(Modifier.fillMaxWidth().height(150.dp)) {
-                fun x(t: Long) = (t - t0).toFloat() / (t1 - t0) * size.width
-                fun y(v: Float) = size.height - (v - minV) / (maxV - minV) * size.height
-                drawRect(HealthColors.optimal.copy(alpha = 0.14f), Offset(0f, y(bandHi)), Size(size.width, y(bandLo) - y(bandHi)))
-                val path = Path()
-                pts.forEachIndexed { i, s -> if (i == 0) path.moveTo(x(s.timestamp), y(s.rmssdStandard)) else path.lineTo(x(s.timestamp), y(s.rmssdStandard)) }
-                drawPath(path, HealthColors.titleColor, style = Stroke(width = 3.dp.toPx()))
-                pts.forEach { s ->
-                    val c = when {
-                        s.isLowQuality -> HealthColors.captionColor
-                        s.rmssdStandard < bandLo -> HealthColors.strained
-                        s.rmssdStandard > bandHi -> HealthColors.optimal
-                        else -> HealthColors.moderate
-                    }
-                    drawCircle(c, 4.dp.toPx(), Offset(x(s.timestamp), y(s.rmssdStandard)))
-                }
-            }
-            Row {
-                Text(fmt.format(Date(t0)), color = HealthColors.captionColor, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text("Latest: " + fmt.format(Date(t1)), color = HealthColors.captionColor, fontSize = 12.sp)
-            }
-            val low = pts.minBy { it.rmssdStandard }
-            val last = pts.last()
-            val where = when {
-                last.rmssdStandard < bandLo -> "below your normal band. Take a recovery break."
-                last.rmssdStandard > bandHi -> "above your normal band. Well recovered."
-                else -> "inside your normal band. Keep it steady."
-            }
-            val story = if (low.rmssdStandard < bandLo && low != last)
-                "Dip at ${fmt.format(Date(low.timestamp))} (${low.rmssdStandard.roundToInt()} ms). Latest reading is $where"
-            else "Latest reading (${last.rmssdStandard.roundToInt()} ms) is $where"
-            Text(story, color = HealthColors.bodyColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-/** Daily executive summary, option A: a text briefing that opens with overnight recovery. */
-@Composable
-fun DailyBriefingCard(todayMeasurements: List<MeasurementSession>, onExportDayPdf: () -> Unit) {
-    val all by MeasurementHistoryRepository.sessions.collectAsState()
-    val b = remember(all) { ReadingInsights.baseline(all) }
-    val brief = remember(all, todayMeasurements, b) { ReadingInsights.dailyBriefing(todayMeasurements, all, b) }
-    val date = remember { SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date()) }
-
-    Surface(
-        shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
-        border = BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Daily summary · $date", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                IconButton(onClick = onExportDayPdf, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Rounded.Download, contentDescription = "Export day PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(18.dp))
-                }
-            }
-            Text(brief.headline, color = HealthColors.titleColor, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 25.sp)
-            BriefPara("Night recovery", brief.night)
-            BriefPara("Daytime", brief.day)
-            BriefPara("Recommended", brief.recommended)
-        }
-    }
-}
 
 @Composable
 private fun BriefPara(label: String, text: String) = NoteLine(label, text)
@@ -294,7 +204,7 @@ fun DailySummaryProgressCard(todayMeasurements: List<MeasurementSession>, onExpo
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Daily summary · $date", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text("Daily summary Â· $date", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 IconButton(onClick = onExportDayPdf, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.Download, contentDescription = "Export day PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(20.dp))
                 }
@@ -347,8 +257,8 @@ private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: Re
         Row {
             Text(series.name, color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text(
-                (latest?.let { if (it >= 10f) "${it.roundToInt()}" else "%.1f".format(it) } ?: "–") + " ${series.unit}" +
-                    if (base > 0f) "  ·  normal ${(bandLo).roundToInt()}–${(bandHi).roundToInt()}" else "",
+                (latest?.let { if (it >= 10f) "${it.roundToInt()}" else "%.1f".format(it) } ?: "â€“") + " ${series.unit}" +
+                    if (base > 0f) "  Â·  normal ${(bandLo).roundToInt()}â€“${(bandHi).roundToInt()}" else "",
                 color = HealthColors.subtitleColor, fontSize = 13.sp
             )
         }

@@ -86,20 +86,6 @@ object MeasurementHistoryRepository {
         appContext?.let { GoogleDriveBackupManager.queueAutoSyncIfEnabled(it) }
     }
 
-    fun updateSessionActivity(sessionId: String, newActivity: String) {
-        val currentList = _sessions.value.toMutableList()
-        val index = currentList.indexOfFirst { it.id == sessionId }
-        if (index != -1) {
-            val updated = currentList[index].copy(activityContext = newActivity)
-            currentList[index] = updated
-            _sessions.value = currentList
-            if (index == 0) {
-                _latestSession.value = updated
-            }
-            Log.i(tag, "Updated session $sessionId activity to $newActivity")
-            saveSessions(currentList)
-        }
-    }
 
     fun createBackupSnapshotJson(deviceModel: String = "${Build.MANUFACTURER} ${Build.MODEL}".trim()): String {
         val allSessions = _sessions.value.sortedByDescending { it.timestamp }
