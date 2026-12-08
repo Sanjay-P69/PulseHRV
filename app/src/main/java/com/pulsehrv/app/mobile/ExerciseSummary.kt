@@ -1,6 +1,12 @@
 package com.pulsehrv.app.mobile
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,50 +54,128 @@ data class ExerciseSession(val segments: List<MeasurementSession>, val cooldown:
     }
 }
 
+/**
+ * Feed's Exercise section: collapsed to one status line by default. Expanded, it holds the
+ * Start/Stop control and today's exercise sessions. Running state comes from the watch's
+ * telemetry, so starting or stopping on either device shows on both.
+ */
 @Composable
-fun ExerciseSummaryCard(sessions: List<ExerciseSession>) {
-    if (sessions.isEmpty()) return
-    val fmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
-    sessions.forEach { e ->
-        Surface(
-            shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
-            border = BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Exercise · ${fmt.format(Date(e.start))}–${fmt.format(Date(e.end))}", color = HealthColors.subtitleColor, fontSize = 13.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ExStat("Duration", "${e.durationMin} min", Modifier.weight(1f))
-                    ExStat("Avg HR", "${e.avgHr}", Modifier.weight(1f))
-                    ExStat("Peak HR", "${e.peakHr}", Modifier.weight(1f))
-                    ExStat("1‑min drop", e.recoveryDrop?.let { "$it bpm" } ?: "–", Modifier.weight(1f))
-                }
-                Text("Time by heart rate", color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                val total = e.zoneMinutes.sumOf { it.second.toDouble() }.toFloat().coerceAtLeast(0.01f)
-                e.zoneMinutes.forEach { (label, min) ->
+fun ExerciseSection(
+    packet: TelemetryPacket,
+    canStart: Boolean,
+    sessions: List<ExerciseSession>,
+    onStart: () -> Unit,
+    onStop: () -> Unit
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // A packet older than 20 s means the watch went quiet, so don't keep showing "running".
+    val fresh = now - packet.timestamp < 20_000L
+    val watchRunning = packet.isExercising && fresh
+    val coolDown = watchRunning && packet.exerciseCoolDown
+    var pending by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(watchRunning, coolDown) { pending = null }
+    LaunchedEffect(pending) { if (pending != null) { kotlinx.coroutines.delay(10_000L); pending = null } }
+    val running = pending ?: watchRunning
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000L) } }
+    val elapsed = if (watchRunning) packet.exerciseElapsedSec + ((now - packet.timestamp) / 1000).toInt().coerceAtLeast(0) else 0
+    val status = when {
+        coolDown -> "cooling down"
+        running && watchRunning -> "running ${elapsed / 60}:${(elapsed % 60).toString().padStart(2, '0')}"
+        running -> "starting…"
+        sessions.isNotEmpty() -> "${sessions.size} today · not running"
+        else -> "not running"
+    }
+    Surface(
+        shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
+        border = BorderStroke(1.dp, if (running) HealthColors.strained else HealthColors.cardBorder), modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.animateContentSize()) {
+            Row(
+                Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Exercise", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Text(" · $status", color = if (running) HealthColors.strained else HealthColors.subtitleColor, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                Icon(
+                    if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (expanded) "Collapse exercise" else "Expand exercise",
+                    tint = HealthColors.subtitleColor
+                )
+            }
+            if (expanded) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("$label bpm", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.width(96.dp))
-                        Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(HealthColors.innerSurface)) {
-                            Box(Modifier.fillMaxWidth(min / total).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(HealthColors.teal))
+                        Text(
+                            when {
+                                coolDown -> "Stay still: measuring 1-minute heart-rate recovery."
+                                running -> "Readings every 30 s on the watch. Tap Stop, then stay still for 1 minute."
+                                canStart -> "Measure continuously on the watch during a workout."
+                                else -> "Needs the watch connected, on your wrist and off the charger."
+                            },
+                            color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = { if (running) { pending = false; onStop() } else { pending = true; onStart() } },
+                            enabled = !coolDown && (running || canStart),
+                            colors = ButtonDefaults.buttonColors(containerColor = if (running) HealthColors.strained else HealthColors.teal, contentColor = HealthColors.onAccent),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text(if (running) "Stop" else "Start", fontWeight = FontWeight.SemiBold) }
+                    }
+                    if (sessions.isEmpty()) {
+                        Text("No exercise recorded today.", color = HealthColors.bodyColor, fontSize = 14.sp)
+                    } else {
+                        sessions.forEachIndexed { i, e ->
+                            if (i > 0) HorizontalDivider(color = HealthColors.divider)
+                            ExerciseSessionDetails(e)
                         }
-                        Text(" ${min.roundToInt()} min", color = HealthColors.bodyColor, fontSize = 13.sp, modifier = Modifier.width(56.dp))
+                        Text("HRV during exercise is less precise than at rest, so these readings are left out of your daily averages.", color = HealthColors.captionColor, fontSize = 12.sp)
                     }
                 }
-                val drop = e.recoveryDrop
-                Text(
-                    when {
-                        drop == null -> "Stay still for a minute after tapping Stop to measure heart-rate recovery."
-                        drop >= 20 -> "Heart rate fell $drop bpm in the first minute: quick recovery."
-                        drop >= 12 -> "Heart rate fell $drop bpm in the first minute: normal recovery."
-                        else -> "Heart rate fell only $drop bpm in the first minute. Slow recovery can follow fatigue, heat or dehydration; ease off if it stays low."
-                    },
-                    color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp
-                )
-                Text("HRV during exercise is less precise than at rest, so these readings are left out of your daily averages.", color = HealthColors.captionColor, fontSize = 12.sp)
             }
         }
     }
 }
 
+@Composable
+private fun ExerciseSessionDetails(e: ExerciseSession) {
+    val fmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("${fmt.format(Date(e.start))}–${fmt.format(Date(e.end))} · ${e.segments.size} segments", color = HealthColors.subtitleColor, fontSize = 13.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ExStat("Duration", "${e.durationMin} min", Modifier.weight(1f))
+            ExStat("Avg HR", "${e.avgHr}", Modifier.weight(1f))
+            ExStat("Peak HR", "${e.peakHr}", Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ExStat("1‑min drop", e.recoveryDrop?.let { "$it bpm" } ?: "–", Modifier.weight(1f))
+            ExStat("Cool-down RMSSD", e.cooldown?.rmssdStandard?.takeIf { it > 0f }?.let { "${it.roundToInt()} ms" } ?: "–", Modifier.weight(1f))
+            ExStat("Cool-down HR", e.cooldown?.heartRateAvg?.takeIf { it > 0 }?.let { "$it" } ?: "–", Modifier.weight(1f))
+        }
+        Text("Time by heart rate", color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        val total = e.zoneMinutes.sumOf { it.second.toDouble() }.toFloat().coerceAtLeast(0.01f)
+        e.zoneMinutes.forEach { (label, min) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$label bpm", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.width(96.dp))
+                Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(HealthColors.innerSurface)) {
+                    Box(Modifier.fillMaxWidth(min / total).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(HealthColors.teal))
+                }
+                Text(" ${min.roundToInt()} min", color = HealthColors.bodyColor, fontSize = 13.sp, modifier = Modifier.width(56.dp))
+            }
+        }
+        val drop = e.recoveryDrop
+        Text(
+            when {
+                drop == null -> "Stay still for a minute after tapping Stop to measure heart-rate recovery."
+                drop >= 20 -> "Heart rate fell $drop bpm in the first minute: quick recovery."
+                drop >= 12 -> "Heart rate fell $drop bpm in the first minute: normal recovery."
+                else -> "Heart rate fell only $drop bpm in the first minute. Slow recovery can follow fatigue, heat or dehydration; ease off if it stays low."
+            },
+            color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp
+        )
+    }
+}
 @Composable
 private fun ExStat(label: String, value: String, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(12.dp)).background(HealthColors.innerSurface).padding(8.dp)) {

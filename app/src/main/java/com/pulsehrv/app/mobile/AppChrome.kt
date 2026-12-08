@@ -179,29 +179,3 @@ fun PageTitle(text: String, modifier: Modifier = Modifier) =
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) =
     Text(text, color = HealthColors.titleColor, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = modifier.padding(top = Space.s))
-
-
-/** Starts or stops Exercise mode on the watch from the phone. */
-@Composable
-fun ExerciseControl(enabled: Boolean, onStart: () -> Unit, onStop: () -> Unit) {
-    var running by rememberSaveable { mutableStateOf(false) }
-    Surface(shape = Corners.large, color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = Space.l, end = Space.s, top = Space.s, bottom = Space.s), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(if (running) "Exercise in progress" else "Exercise mode", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                Text(
-                    if (running) "Readings every 30 s on the watch. Tap Stop, then stay still for 1 minute."
-                    else if (enabled) "Measure continuously on the watch during a workout."
-                    else "Needs the watch connected, on your wrist and off the charger.",
-                    color = HealthColors.subtitleColor, fontSize = 13.sp
-                )
-            }
-            Button(
-                onClick = { if (running) { running = false; onStop() } else { running = true; onStart() } },
-                enabled = running || enabled,
-                colors = ButtonDefaults.buttonColors(containerColor = if (running) HealthColors.strained else HealthColors.teal, contentColor = HealthColors.onAccent),
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text(if (running) "Stop" else "Start", fontWeight = FontWeight.SemiBold) }
-        }
-    }
-}

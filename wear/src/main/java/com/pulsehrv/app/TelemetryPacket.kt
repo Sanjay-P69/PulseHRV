@@ -50,7 +50,12 @@ data class TelemetryPacket(
     val hardwareState: String = "ON_BODY",
 
     // Mobile Connection & Battery Saver Status
-    val isMobileConnected: Boolean = true
+    val isMobileConnected: Boolean = true,
+
+    // Exercise mode, so phone and watch show the same state
+    val isExercising: Boolean = false,
+    val exerciseElapsedSec: Int = 0,
+    val exerciseCoolDown: Boolean = false
 ) {
     fun toJson(): String = Gson().toJson(this)
 

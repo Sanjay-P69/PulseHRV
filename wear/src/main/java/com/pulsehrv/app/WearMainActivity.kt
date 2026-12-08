@@ -97,6 +97,8 @@ fun WearAppScreen(
     var hourlySyncOn by remember { mutableStateOf(PulseSensorService.hourlySyncEnabled) }
     var isMobileConnected by remember { mutableStateOf(PulseSensorService.isMobileConnected) }
     var intervalMode by remember { mutableStateOf("1H") }
+    var exerciseActive by remember { mutableStateOf(PulseSensorService.exerciseActive) }
+    var exerciseCoolDown by remember { mutableStateOf(false) }
     var showRecentSheet by remember { mutableStateOf(false) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -141,6 +143,8 @@ fun WearAppScreen(
             lastSession = PulseSensorService.lastSession
             hourlySyncOn = PulseSensorService.hourlySyncEnabled
             isMobileConnected = PulseSensorService.isMobileConnected
+            exerciseActive = PulseSensorService.exerciseActive
+            exerciseCoolDown = PulseSensorService.exerciseCoolDown
             intervalMode = context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE)
                 .getString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, "1H") ?: "1H"
         }
@@ -163,6 +167,8 @@ fun WearAppScreen(
             isMobileConnected = isMobileConnected,
             hourlySyncOn = hourlySyncOn,
             intervalMode = intervalMode,
+            exerciseActive = exerciseActive,
+            exerciseCoolDown = exerciseCoolDown,
             hardwareState = currentPacket.hardwareState,
             lastSession = lastSession,
             lastPacket = currentPacket,
@@ -180,6 +186,8 @@ private fun IdleWatchHomeScreen(
     isMobileConnected: Boolean,
     hourlySyncOn: Boolean,
     intervalMode: String,
+    exerciseActive: Boolean,
+    exerciseCoolDown: Boolean,
     hardwareState: String,
     lastSession: MeasurementSession?,
     lastPacket: TelemetryPacket,
@@ -321,20 +329,28 @@ private fun IdleWatchHomeScreen(
             }
 
             // Exercise mode: continuous measuring until stopped, then a 1-minute cool-down.
-            var exercising by remember { mutableStateOf(false) }
+            // Follows the service, so a session started or stopped from the phone shows here too.
+            var pending by remember { mutableStateOf<Boolean?>(null) }
+            LaunchedEffect(exerciseActive, exerciseCoolDown) { pending = null }
+            LaunchedEffect(pending) { if (pending != null) { delay(8000L); pending = null } }
+            val exercising = pending ?: exerciseActive
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(20.dp))
                     .background(if (exercising) Color(0xFF8E1B22) else Color(0xFF1F2933))
-                    .clickable(enabled = canMeasure || exercising) {
-                        exercising = !exercising
-                        onExercise(exercising)
+                    .clickable(enabled = (canMeasure || exercising) && !exerciseCoolDown) {
+                        pending = !exercising
+                        onExercise(!exercising)
                     }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (exercising) "Stop exercise" else "Start exercise",
+                    text = when {
+                        exerciseCoolDown && pending == null -> "Cooling down…"
+                        exercising -> "Stop exercise"
+                        else -> "Start exercise"
+                    },
                     color = Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold

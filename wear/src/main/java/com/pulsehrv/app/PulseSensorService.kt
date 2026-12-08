@@ -69,6 +69,10 @@ class PulseSensorService : Service(), SensorEventListener {
     private val connectedClients = mutableListOf<Socket>()
 
     companion object {
+        /** Exercise state for the watch UI and the phone (sent in every telemetry packet). */
+        @Volatile var exerciseActive = false
+        @Volatile var exerciseCoolDown = false
+        @Volatile var exerciseStartMs = 0L
         const val ACTION_INIT = "com.pulsehrv.app.INIT"
         const val ACTION_START_MANUAL_180S = "com.pulsehrv.app.START_MANUAL_180S"
         const val ACTION_CANCEL_180S = "com.pulsehrv.app.CANCEL_180S"
@@ -449,7 +453,10 @@ class PulseSensorService : Service(), SensorEventListener {
             isOnBody = effectiveOnBody,
             isCharging = isCharging,
             hardwareState = hardwareState,
-            isMobileConnected = isMobileConnected
+            isMobileConnected = isMobileConnected,
+            isExercising = exerciseActive,
+            exerciseElapsedSec = if (exerciseActive) ((System.currentTimeMillis() - exerciseStartMs) / 1000).toInt() else 0,
+            exerciseCoolDown = exerciseCoolDown
         )
 
         lastPacket = packet
@@ -710,6 +717,10 @@ class PulseSensorService : Service(), SensorEventListener {
         }
         isExercising = true
         exerciseStopRequested = false
+        exerciseActive = true
+        exerciseCoolDown = false
+        exerciseStartMs = System.currentTimeMillis()
+        dispatchCurrentTelemetry()
         wakeLock?.acquire(3 * 60 * 60 * 1000L) // up to 3 hours
         registerSensors()
         bringAppToFront()
@@ -736,6 +747,8 @@ class PulseSensorService : Service(), SensorEventListener {
             }
             // One-minute cool-down for heart-rate recovery (skipped if charging / off wrist).
             if (!isCharging && computeCurrentOnBody()) {
+                exerciseCoolDown = true
+                dispatchCurrentTelemetry()
                 hrvEngine.clear()
                 sessionHeartRates.clear()
                 var t = 0
@@ -750,6 +763,9 @@ class PulseSensorService : Service(), SensorEventListener {
                 }
             }
             isExercising = false
+            exerciseActive = false
+            exerciseCoolDown = false
+            dispatchCurrentTelemetry()
             stopServiceCleanly()
         }
     }

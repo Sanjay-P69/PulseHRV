@@ -151,8 +151,10 @@ fun FeedView(
         // One score card replaces the old overview (waveform + rings) so the summary isn't repeated
         item { ScoreHeroCard(lastSession = lastSession) }
         item {
-            ExerciseControl(
-                enabled = isConnected && packet.isOnBody && !isCharging,
+            ExerciseSection(
+                packet = packet,
+                canStart = isConnected && packet.isOnBody && !isCharging,
+                sessions = todayExercise,
                 onStart = { TelemetryRepository.triggerWatchExercise(context, true) },
                 onStop = { TelemetryRepository.triggerWatchExercise(context, false) }
             )
@@ -161,9 +163,6 @@ fun FeedView(
         // SECTION 2: DAILY EXECUTIVE SUMMARY (night recovery first) + PROGRESS STATUS (day curve)
         item { SectionTitle("Today's Summary") }
         item { HealthConnectDayCard() }
-        if (todayExercise.isNotEmpty()) {
-            item { ExerciseSummaryCard(todayExercise) }
-        }
         item {
             DailySummaryProgressCard(
                 todayMeasurements = todayMeasurements,
