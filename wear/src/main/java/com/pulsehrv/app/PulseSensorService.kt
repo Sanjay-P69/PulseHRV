@@ -668,6 +668,7 @@ class PulseSensorService : Service(), SensorEventListener {
 
         val session = buildSessionFromEngine(measurementLengthSec, currentTriggerType)
         if (currentTriggerType == MorningReading.TRIGGER) MorningReading.markDone(this)
+        if (!session.isLowQuality) LatestScore.save(this, session.energyWelltory, session.rmssdStandard.toInt(), session.timestamp)
         lastSession = session
         val sessionJson = session.toJson()
 

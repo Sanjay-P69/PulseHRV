@@ -38,9 +38,28 @@ import java.util.Date
 import java.util.Locale
 
 class WearMainActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_START_READING = "start_reading"
+    }
+
+    /** Tile and complication taps open the app with this extra to start a reading at once. */
+    private fun handleStartExtra(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_START_READING, false) == true) {
+            intent.removeExtra(EXTRA_START_READING)
+            startForegroundService(Intent(this, PulseSensorService::class.java).apply {
+                action = PulseSensorService.ACTION_START_MANUAL_180S
+            })
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleStartExtra(intent)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) handleStartExtra(intent)
 
         setContent {
             MaterialTheme {
