@@ -64,10 +64,20 @@ fun ExerciseSection(
     packet: TelemetryPacket,
     canStart: Boolean,
     sessions: List<ExerciseSession>,
+    allSessions: List<MeasurementSession>,
     onStart: () -> Unit,
     onStop: () -> Unit
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val workouts by HealthConnectRepository.workouts.collectAsState()
+    val profile by HealthConnectRepository.profile.collectAsState()
+    val baseline = remember(allSessions) { ReadingInsights.baseline(allSessions) }
+    val dayStart = remember {
+        Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+    }
+    val todayWorkouts = remember(workouts) { workouts.filter { it.start >= dayStart }.sortedBy { it.start } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val userProfile = remember(profile) { UserProfile.load(context, profile) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // A packet older than 20 s means the watch went quiet, so don't keep showing "running".
     val fresh = now - packet.timestamp < 20_000L
@@ -123,12 +133,26 @@ fun ExerciseSection(
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) { Text(if (running) "Stop" else "Start", fontWeight = FontWeight.SemiBold) }
                     }
+                    if (todayWorkouts.isNotEmpty()) {
+                        val tf = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+                        Text("Health Connect workouts today", color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        todayWorkouts.forEach { w ->
+                            Row {
+                                Text(w.title ?: w.type, color = HealthColors.bodyColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                Text("${tf.format(Date(w.start))} · ${w.durationMin} min", color = HealthColors.subtitleColor, fontSize = 13.sp)
+                            }
+                        }
+                        HorizontalDivider(color = HealthColors.divider)
+                    }
                     if (sessions.isEmpty()) {
-                        Text("No exercise recorded today.", color = HealthColors.bodyColor, fontSize = 14.sp)
+                        Text("No exercise measured with the watch today.", color = HealthColors.bodyColor, fontSize = 14.sp)
                     } else {
                         sessions.forEachIndexed { i, e ->
                             if (i > 0) HorizontalDivider(color = HealthColors.divider)
-                            ExerciseSessionDetails(e)
+                            val hc = todayWorkouts.firstOrNull { it.start < e.end && it.end > e.start }
+                            val pre = allSessions.filter { !it.isExercise && !it.isLowQuality && it.rmssdStandard > 0f && it.timestamp < e.start && e.start - it.timestamp < 3 * 3600_000L }
+                                .maxByOrNull { it.timestamp }
+                            ExerciseSessionDetails(e, hc?.let { it.title ?: it.type } ?: "Exercise", pre?.rmssdStandard, baseline.rmssd, userProfile.caloriesKeytel(e.avgHr, e.durationMin))
                         }
                         Text("HRV during exercise is less precise than at rest, so these readings are left out of your daily averages.", color = HealthColors.captionColor, fontSize = 12.sp)
                     }
@@ -139,10 +163,11 @@ fun ExerciseSection(
 }
 
 @Composable
-private fun ExerciseSessionDetails(e: ExerciseSession) {
+private fun ExerciseSessionDetails(e: ExerciseSession, type: String, preRmssd: Float?, baselineRmssd: Float, calories: Int?) {
     val fmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("${fmt.format(Date(e.start))}–${fmt.format(Date(e.end))} · ${e.segments.size} segments", color = HealthColors.subtitleColor, fontSize = 13.sp)
+        Text(type, color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text("${fmt.format(Date(e.start))}–${fmt.format(Date(e.end))} · ${e.segments.size} segments" + (calories?.let { " · about $it kcal" } ?: ""), color = HealthColors.subtitleColor, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ExStat("Duration", "${e.durationMin} min", Modifier.weight(1f))
             ExStat("Avg HR", "${e.avgHr}", Modifier.weight(1f))
@@ -163,6 +188,17 @@ private fun ExerciseSessionDetails(e: ExerciseSession) {
                 }
                 Text(" ${min.roundToInt()} min", color = HealthColors.bodyColor, fontSize = 13.sp, modifier = Modifier.width(56.dp))
             }
+        }
+        val coolRmssd = e.cooldown?.rmssdStandard?.takeIf { it > 0f }
+        if (coolRmssd != null) {
+            val ref = preRmssd ?: baselineRmssd
+            val refName = if (preRmssd != null) "your reading before exercise" else "your normal"
+            val pct = if (ref > 0f) ((coolRmssd - ref) / ref * 100).roundToInt() else 0
+            Text(
+                "HRV recovery: cool-down RMSSD ${coolRmssd.roundToInt()} ms, ${if (pct >= 0) "+" else ""}$pct% vs $refName (${ref.roundToInt()} ms). " +
+                    if (pct >= -30) "Your nervous system is bouncing back well." else "Still suppressed, as expected right after hard effort; check again in an hour.",
+                color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp
+            )
         }
         val drop = e.recoveryDrop
         Text(

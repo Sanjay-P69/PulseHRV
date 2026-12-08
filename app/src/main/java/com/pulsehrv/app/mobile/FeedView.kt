@@ -153,6 +153,7 @@ fun FeedView(
                 packet = packet,
                 canStart = isConnected && packet.isOnBody && !isCharging,
                 sessions = todayExercise,
+                allSessions = sessions,
                 onStart = { TelemetryRepository.triggerWatchExercise(context, true) },
                 onStop = { TelemetryRepository.triggerWatchExercise(context, false) }
             )

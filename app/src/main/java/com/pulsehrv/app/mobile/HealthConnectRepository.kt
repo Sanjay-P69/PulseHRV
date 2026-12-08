@@ -6,6 +6,8 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -28,10 +30,23 @@ object HealthConnectRepository {
         val durationMin: Long get() = (end - start) / 60000
     }
 
-    val permissions = setOf(
+    /** Body measurements from Health Connect, for calorie estimates. */
+    data class Profile(val weightKg: Float? = null, val heightCm: Float? = null)
+
+    /** Needed for the sleep and workout card. */
+    private val corePermissions = setOf(
         HealthPermission.getReadPermission(SleepSessionRecord::class),
         HealthPermission.getReadPermission(ExerciseSessionRecord::class)
     )
+    private val bodyPermissions = setOf(
+        HealthPermission.getReadPermission(WeightRecord::class),
+        HealthPermission.getReadPermission(HeightRecord::class)
+    )
+    /** Everything the Connect button asks for; weight and height are optional. */
+    val permissions = corePermissions + bodyPermissions
+
+    private val _profile = MutableStateFlow(Profile())
+    val profile: StateFlow<Profile> = _profile.asStateFlow()
 
     private val _sleep = MutableStateFlow<List<Sleep>>(emptyList())
     val sleep: StateFlow<List<Sleep>> = _sleep.asStateFlow()
@@ -51,7 +66,7 @@ object HealthConnectRepository {
         try {
             val client = HealthConnectClient.getOrCreate(context)
             val granted = client.permissionController.getGrantedPermissions()
-            _connected.value = granted.containsAll(permissions)
+            _connected.value = granted.containsAll(corePermissions)
             if (!_connected.value) return
             val end = Instant.now()
             val start = end.minusSeconds(7L * 24 * 3600)
@@ -64,9 +79,20 @@ object HealthConnectRepository {
             _workouts.value = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records.map { r ->
                 Workout(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), exerciseName(r.exerciseType), r.title)
             }.sortedByDescending { it.start }
+            readProfile(client, granted)
         } catch (e: Exception) {
             Log.w(TAG, "Health Connect read failed", e)
         }
+    }
+
+    /** Latest weight and height (last 2 years), if those permissions were granted. */
+    private suspend fun readProfile(client: HealthConnectClient, granted: Set<String>) {
+        val range = TimeRangeFilter.between(Instant.now().minusSeconds(730L * 24 * 3600), Instant.now())
+        val w = if (HealthPermission.getReadPermission(WeightRecord::class) in granted)
+            client.readRecords(ReadRecordsRequest(WeightRecord::class, range)).records.maxByOrNull { it.time }?.weight?.inKilograms?.toFloat() else null
+        val h = if (HealthPermission.getReadPermission(HeightRecord::class) in granted)
+            client.readRecords(ReadRecordsRequest(HeightRecord::class, range)).records.maxByOrNull { it.time }?.height?.inMeters?.let { (it * 100).toFloat() } else null
+        _profile.value = Profile(w, h)
     }
 
     /** Last night's main sleep: the longest session ending between 18:00 yesterday and 14:00 on [dayStart]'s day. */
