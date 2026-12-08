@@ -1,11 +1,15 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 android {
+    // Beat filter and breathing estimator shared by phone and watch (plain Kotlin, no Android).
+    sourceSets { getByName("main") { kotlin.srcDir("../shared/hrv") } }
+
     namespace = "com.pulsehrv.app.mobile"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.pulsehrv.app"
@@ -45,8 +49,15 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.health.connect)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.play.services.wearable)
     implementation(libs.play.services.auth)
     implementation(libs.google.gson)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
+    testImplementation(libs.junit)
 }

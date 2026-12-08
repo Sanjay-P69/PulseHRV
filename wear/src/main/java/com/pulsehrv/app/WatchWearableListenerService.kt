@@ -32,16 +32,32 @@ class WatchWearableListenerService : WearableListenerService() {
                 }
             }
             "/set_hourly_trigger_source" -> {
+                // Stored for reference only. The watch always owns the auto-reading
+                // schedule (the phone never schedules readings), so we no longer
+                // cancel the alarm when "MOBILE" is selected.
                 val src = String(messageEvent.data ?: ByteArray(0)).ifEmpty { "MOBILE" }
                 getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE)
                     .edit()
                     .putString("hourly_trigger_source", src)
                     .apply()
-                if (src == "MOBILE") {
-                    HourlyMeasurementReceiver.cancelHourlyAlarm(this)
-                } else if (PulseSensorService.hourlySyncEnabled) {
+            }
+            "/set_auto_interval" -> {
+                val mode = String(messageEvent.data ?: ByteArray(0))
+                    .takeIf { it in HourlyMeasurementReceiver.VALID_MODES } ?: "1H"
+                val prefs = getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE)
+                prefs.edit().putString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, mode).apply()
+                Log.i(tag, "Auto-reading interval set to $mode")
+                if (prefs.getBoolean("hourly_sync_enabled", true)) {
                     HourlyMeasurementReceiver.scheduleNextHourlyAlarm(this)
                 }
+            }
+            "/set_beat_filter" -> {
+                val payload = String(messageEvent.data ?: ByteArray(0))
+                BeatFilterSettings.save(this, payload)
+                Log.i(tag, "Beat filter set to $payload")
+            }
+            "/set_morning" -> {
+                MorningReading.save(this, String(messageEvent.data ?: ByteArray(0)))
             }
             "/pulse_command_connect" -> {
                 // Ensure service is running and sensors are streaming
@@ -53,6 +69,14 @@ class WatchWearableListenerService : WearableListenerService() {
                 } else {
                     startService(intent)
                 }
+            }
+            "/pulse_command_start_exercise", "/pulse_command_stop_exercise" -> {
+                val start = path.endsWith("start_exercise")
+                if (start) bringAppToFront()
+                val intent = Intent(this, PulseSensorService::class.java).apply {
+                    action = if (start) PulseSensorService.ACTION_START_EXERCISE else PulseSensorService.ACTION_STOP_EXERCISE
+                }
+                if (start && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
             }
             "/pulse_command_cancel_180s" -> {
                 val intent = Intent(this, PulseSensorService::class.java).apply {
