@@ -32,8 +32,9 @@ Template:
   (`.gitignore` ignored `*.png`, so launcher icons were missing). All real work sits in
   4 open PRs that form one stack: #1 ⊂ #2 ⊂ #4 ⊂ #3. PR #3
   (`claude/project-thread-24ljn1`) contains everything. Recommended: merge #3, close
-  #1/#2/#4 as included in #3. 78 MB `SamsungWatch.zip` (old build outputs) is committed
-  at the repo root and should be removed.
+  #1/#2/#4 as included in #3. 78 MB `SamsungWatch.zip` (old build outputs) was committed
+  at the repo root: removed in this PR and `*.zip` ignored. It still sits in the first
+  commit's history; ~150 MB of phone APKs live on the orphan branch `claude/apk-fadf65c`.
 - Sources: chrisbanes/skills, hamen/material-3-skill, heydamir/unslop,
   android/nowinandroid, android/wear-os-samples, google/horologist.
   Family repos Devasy/RepForge (CI/CD, changelog, superpowers specs/plans folders) and
