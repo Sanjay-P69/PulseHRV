@@ -24,7 +24,7 @@ Effort: S = under 2 h, M = half a day to 2 days, L = more than 2 days.
    - The phone can only save a reading if the app's main screen has been opened since the phone process started.
 3. Leftover "direct Wi-Fi" code and a 4-second ping loop still run on the phone. They wake the watch, use battery and accept unauthenticated data from the local network.
 4. Two features cannot work as designed:
-   - The 60-second **morning reading** fails the quality gate at any resting heart rate below 100 bpm (it needs at least 100 clean beats), so in practice the morning baseline never forms.
+   - The 60-second **morning reading** typically fails the quality gate at resting heart rates (it needs at least 100 clean beats), so in practice the morning baseline never forms.
    - The phone never receives the "watch is charging / not on wrist" message, because that path is missing from the phone manifest.
 5. The HRV maths:
    - RMSSD and pNN50 are now standard.
@@ -84,7 +84,7 @@ Ordered by impact. C1–C3 can lose health data; C4–C6 waste battery or let ot
   - `shared/hrv/com/pulsehrv/app/IbiArtifactFilter.kt:51,103` sets `MIN_VALID_IBI_COUNT = 100`.
   - `PSS:688` only updates the tile score for good readings.
   - `app/src/main/java/com/pulsehrv/app/mobile/ReadingInsights.kt:46-48,65` filters out low-quality readings before picking morning ones.
-- **What's wrong:** 60 s at a resting 55–70 bpm gives 55–70 beats, below the 100-beat minimum, so at any resting rate below 100 bpm the reading is `isLowQuality = true` (only a clean reading above 100 bpm can pass, which is not a resting morning value). As a result, for normal mornings:
+- **What's wrong:** 60 s at a resting 55–70 bpm gives 55–70 beats, below the 100-beat minimum, so at typical resting rates the reading is `isLowQuality = true`. (The countdown can run slightly past 60 s, so a clean reading near 100 bpm may just pass, but that is not a resting morning value.) As a result, for normal mornings:
   - it is excluded from the baseline, the widget, Health Connect, the PDF averages and the tile;
   - `fromMorning` (3 morning readings needed) practically never becomes true.
 - **Same problem for exercise:** the 30 s segments (`PSS:96, 757`) are always low quality. That matters less, because exercise readings are already excluded.
