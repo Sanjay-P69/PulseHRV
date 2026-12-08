@@ -731,15 +731,15 @@ fun FeedView(
         item { ScoreHeroCard(lastSession = lastSession) }
 
         // SECTION 2: DAILY EXECUTIVE SUMMARY (night recovery first) + PROGRESS STATUS (day curve)
+        item { SectionTitle("Daily Summary & Progress") }
         item {
-            DailyBriefingCard(
+            DailySummaryProgressCard(
                 todayMeasurements = todayMeasurements,
                 onExportDayPdf = {
                     PdfReportGenerator.generateFullDaySummaryReport(context, todayMeasurements, packet)
                 }
             )
         }
-        item { ProgressDayCurveCard(todayMeasurements = todayMeasurements) }
 
         // SECTION 3: MEASUREMENTS OF THE DAY (Header + Stacked Reading Cards)
         item {
@@ -757,7 +757,7 @@ fun FeedView(
                 ) {
                     Text(
                         text = "Measurements of the Day",
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
                         color = HealthColors.titleColor,
                         maxLines = 1,
                         softWrap = false,

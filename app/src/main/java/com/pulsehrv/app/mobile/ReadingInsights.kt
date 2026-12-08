@@ -189,6 +189,35 @@ object ReadingInsights {
         )
     )
 
+    data class Quality(val label: String, val cleanPct: Int, val short: String, val explain: String)
+
+    /**
+     * How trustworthy a reading is, from the watch's beat-to-beat (IBI) quality gate:
+     * share of beats kept after artifact filtering, and how many clean beats there were.
+     */
+    fun quality(s: MeasurementSession): Quality {
+        val clean = ((1f - s.artifactRatio.coerceIn(0f, 1f)) * 100f).roundToInt()
+        val beats = s.validIbiCount
+        val label = when {
+            s.isLowQuality -> "Low"
+            beats == 0 -> "Unknown"
+            clean >= 95 && beats >= 150 -> "High"
+            clean >= 85 -> "Good"
+            else -> "Fair"
+        }
+        val short = if (label == "Unknown") "Quality n/a" else "Quality $label"
+        val explain = when (label) {
+            "Unknown" -> "This reading was saved before quality tracking was added."
+            "Low" -> "Only $clean% of beats were clean ($beats usable). Too few for reliable HRV, so it is left out of averages. Re-measure sitting still with the watch snug."
+            else -> "$clean% of beats were clean ($beats usable beats). " + when (label) {
+                "High" -> "Precise enough to trust every number."
+                "Good" -> "Reliable; small movements removed a few beats."
+                else -> "Usable, but RMSSD and pNN50 may be a little off. Keep still for the next one."
+            }
+        }
+        return Quality(label, clean, short, explain)
+    }
+
     // ---------------------------------------------------------------- Night recovery and daily briefing
 
     data class NightRecovery(

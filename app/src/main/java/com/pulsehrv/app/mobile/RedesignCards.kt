@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -120,7 +121,10 @@ fun StoryReadingCardContent(
 fun ReadingWriteUp(session: MeasurementSession, b: ReadingInsights.Baseline) {
     val state = ReadingInsights.state(session, b)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Executive summary", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        val q = ReadingInsights.quality(session)
+        Text("Reading precision · ${q.label}", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(q.explain, color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp)
+        Text("Summary", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(ReadingInsights.executiveSummary(session, b), color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp)
         Text("Recommended", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(ReadingInsights.recommendation(state), color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp)
@@ -240,7 +244,7 @@ fun DailyBriefingCard(todayMeasurements: List<MeasurementSession>, onExportDayPd
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Executive summary · $date", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text("Daily summary · $date", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 IconButton(onClick = onExportDayPdf, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.Download, contentDescription = "Export day PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(18.dp))
                 }
@@ -255,3 +259,106 @@ fun DailyBriefingCard(todayMeasurements: List<MeasurementSession>, onExportDayPd
 
 @Composable
 private fun BriefPara(label: String, text: String) = NoteLine(label, text)
+
+/** Two parameters charted together; the progress view lets the user pick a pair. */
+private data class MetricPair(val label: String, val a: Series, val b: Series)
+private data class Series(val name: String, val unit: String, val value: (MeasurementSession) -> Float, val base: (ReadingInsights.Baseline) -> Float)
+
+private val metricPairs = listOf(
+    MetricPair("RMSSD & SDNN", Series("RMSSD", "ms", { it.rmssdStandard }, { it.rmssd }), Series("SDNN", "ms", { it.sdnnStandard }, { it.sdnn })),
+    MetricPair("Heart rate & Breathing", Series("Heart rate", "bpm", { it.heartRateAvg.toFloat() }, { it.hr }), Series("Breathing", "/min", { it.breathingRateAvg }, { it.breathing })),
+    MetricPair("Stress & Stress index", Series("Stress", "%", { it.stressBaevsky.toFloat() }, { it.stress }), Series("Baevsky SI", "", { it.baevskySi }, { it.si })),
+    MetricPair("pNN50 & LF/HF", Series("pNN50", "%", { it.pnn50Standard }, { it.pnn50 }), Series("LF/HF", "", { it.lfHfRatio }, { 0f })),
+    MetricPair("Energy & Coherence", Series("Energy", "/100", { it.energyWelltory.toFloat() }, { 0f }), Series("Coherence", "", { it.coherenceScore.toFloat() }, { 0f }))
+)
+
+/** Daily summary text and progress charts in one section. */
+@Composable
+fun DailySummaryProgressCard(todayMeasurements: List<MeasurementSession>, onExportDayPdf: () -> Unit) {
+    val all by MeasurementHistoryRepository.sessions.collectAsState()
+    val b = remember(all) { ReadingInsights.baseline(all) }
+    val brief = remember(all, todayMeasurements, b) { ReadingInsights.dailyBriefing(todayMeasurements, all, b) }
+    var pairIdx by remember { mutableIntStateOf(0) }
+    val pts = remember(todayMeasurements) { todayMeasurements.sortedBy { it.timestamp } }
+    val date = remember { SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date()) }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
+        border = BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Daily summary · $date", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                IconButton(onClick = onExportDayPdf, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Rounded.Download, contentDescription = "Export day PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(20.dp))
+                }
+            }
+            Text(brief.headline, color = HealthColors.titleColor, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
+            BriefPara("Night recovery", brief.night)
+            BriefPara("Daytime", brief.day)
+            BriefPara("Recommended", brief.recommended)
+            HorizontalDivider(color = HealthColors.divider)
+            Text("Progress", color = HealthColors.titleColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                metricPairs.forEachIndexed { i, p ->
+                    val sel = i == pairIdx
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(if (sel) HealthColors.teal else HealthColors.innerSurface)
+                            .clickable { pairIdx = i }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Text(p.label, color = if (sel) HealthColors.onAccent else HealthColors.subtitleColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+            }
+            val pair = metricPairs[pairIdx]
+            MiniSeriesChart(pts, pair.a, b, HealthColors.teal)
+            MiniSeriesChart(pts, pair.b, b, HealthColors.neutral)
+            Text("Shaded band = your normal range. Grey dots = low-quality readings.", color = HealthColors.captionColor, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: ReadingInsights.Baseline, lineColor: Color) {
+    val pts = all.filter { series.value(it) > 0f }
+    val fmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val base = series.base(b)
+    val latest = pts.lastOrNull()?.let(series.value)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row {
+            Text(series.name, color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(
+                (latest?.let { if (it >= 10f) "${it.roundToInt()}" else "%.1f".format(it) } ?: "–") + " ${series.unit}" +
+                    if (base > 0f) "  ·  normal ${(base * 0.9f).roundToInt()}–${(base * 1.1f).roundToInt()}" else "",
+                color = HealthColors.subtitleColor, fontSize = 13.sp
+            )
+        }
+        if (pts.size < 2) {
+            Text("Two or more readings today will draw this chart.", color = HealthColors.captionColor, fontSize = 13.sp)
+            return@Column
+        }
+        val vals = pts.map(series.value)
+        val hi = maxOf(vals.max(), base * 1.1f) * 1.08f
+        val lo = (minOf(vals.min(), if (base > 0f) base * 0.9f else vals.min()) * 0.92f).coerceAtLeast(0f)
+        val t0 = pts.first().timestamp
+        val t1 = maxOf(pts.last().timestamp, t0 + 1)
+        Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+            fun x(t: Long) = (t - t0).toFloat() / (t1 - t0) * size.width
+            fun y(v: Float) = size.height - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * size.height
+            if (base > 0f) drawRect(HealthColors.optimal.copy(alpha = 0.14f), Offset(0f, y(base * 1.1f)), Size(size.width, y(base * 0.9f) - y(base * 1.1f)))
+            val path = Path()
+            pts.forEachIndexed { i, s -> if (i == 0) path.moveTo(x(s.timestamp), y(series.value(s))) else path.lineTo(x(s.timestamp), y(series.value(s))) }
+            drawPath(path, lineColor, style = Stroke(width = 2.5.dp.toPx()))
+            pts.forEach { s -> drawCircle(if (s.isLowQuality) HealthColors.captionColor else lineColor, 3.5.dp.toPx(), Offset(x(s.timestamp), y(series.value(s)))) }
+        }
+        Row {
+            Text(fmt.format(Date(t0)), color = HealthColors.captionColor, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(fmt.format(Date(t1)), color = HealthColors.captionColor, fontSize = 12.sp)
+        }
+    }
+}

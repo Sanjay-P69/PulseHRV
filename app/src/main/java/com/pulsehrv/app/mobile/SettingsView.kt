@@ -134,7 +134,7 @@ fun SettingsView(
                 Text(
                     text = "Settings",
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 20.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = HealthColors.titleColor,

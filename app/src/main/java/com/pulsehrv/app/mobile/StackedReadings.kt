@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import java.text.SimpleDateFormat
 import java.util.*
+import kotlinx.coroutines.launch
 
 private fun stateColor(s: MeasurementSession, b: ReadingInsights.Baseline): Color = when (ReadingInsights.state(s, b).tone) {
     ReadingInsights.Tone.GOOD -> HealthColors.optimal
@@ -65,25 +66,30 @@ fun StackedReadings(
                 }
             }
         } else {
-            // Wallet-style stack: featured reading as a full gradient card, every other reading as an
-            // overlapping full-width card showing its top band. Tap any band to bring that reading forward.
-            WalletCard(featured, b, timeFmt, expanded = true, onClick = {
-                val i = readings.indexOfFirst { it.id == featured.id }
-                featuredId = readings[(i + 1) % readings.size].id
-            }, onExportPdf = onExportPdf, onDelete = onDelete)
-            if (rest.isNotEmpty()) {
-                val peek = 46.dp
-                Box(Modifier.fillMaxWidth().height(peek * (rest.size - 1) + 78.dp)) {
-                    rest.forEachIndexed { i, s ->
-                        Box(Modifier.padding(top = peek * i).zIndex(i.toFloat())) {
-                            WalletCard(s, b, timeFmt, expanded = false, onClick = { featuredId = s.id }, onExportPdf = onExportPdf, onDelete = onDelete)
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tap a card to open it", color = HealthColors.captionColor, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            // Wallet cards in a horizontal pager: swipe sideways, or tap a card to jump to the next one.
+            // The next card peeks in from the right so it's clear there are more.
+            val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { readings.size })
+            val scope = rememberCoroutineScope()
+            androidx.compose.foundation.pager.HorizontalPager(
+                state = pager,
+                contentPadding = PaddingValues(end = 36.dp),
+                pageSpacing = 10.dp,
+                key = { readings[it].id },
+                modifier = Modifier.fillMaxWidth()
+            ) { page ->
+                val s = readings[page]
+                WalletCard(s, b, timeFmt, expanded = true, onClick = {
+                    scope.launch { pager.animateScrollToPage((page + 1) % readings.size) }
+                }, onExportPdf = onExportPdf, onDelete = onDelete)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${pager.currentPage + 1} of ${readings.size} · swipe or tap for the next reading",
+                    color = HealthColors.captionColor, fontSize = 12.sp, modifier = Modifier.weight(1f)
+                )
+                if (readings.size > 1) {
                     TextButton(onClick = { fanned = true }) {
-                        Text("Show all ${readings.size}", color = HealthColors.teal, fontWeight = FontWeight.SemiBold)
+                        Text("Show all", color = HealthColors.teal, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -123,7 +129,7 @@ private fun WalletCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text(s.getTriggerLabel(), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                Text("${s.getTriggerLabel()} · ${ReadingInsights.quality(s).short}", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)

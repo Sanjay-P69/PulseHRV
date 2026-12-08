@@ -96,7 +96,7 @@ fun InsightView(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("Data Insight", color = HealthColors.titleColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            PageTitle("Data Insight")
             Text(
                 if (selectedDay == today) "Today" else titleFmt.format(Date(selectedDay)),
                 color = HealthColors.subtitleColor, fontSize = 14.sp
@@ -133,7 +133,7 @@ fun InsightView(
         item {
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (night) "Night recovery" else "Executive summary", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(if (night) "Night recovery" else "Daily summary", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     if (dayAll.isNotEmpty()) {
                         IconButton(onClick = { PdfReportGenerator.generateFullDaySummaryReport(context, dayAll, packet) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Rounded.Download, contentDescription = "Download day PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(20.dp))
@@ -175,9 +175,9 @@ fun InsightView(
         // Readings
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (selectMode) "${selectedIds.size} selected" else "Readings (${inWindow.size})",
-                    color = HealthColors.titleColor, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)
+                SectionTitle(
+                    if (selectMode) "${selectedIds.size} selected" else "Measurements (${inWindow.size})",
+                    Modifier.weight(1f)
                 )
                 if (inWindow.isNotEmpty()) {
                     if (selectMode) {

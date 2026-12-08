@@ -41,7 +41,7 @@ fun SlimHeader(
         else -> "Watch connected" to HealthColors.optimal
     }
     Row(Modifier.fillMaxWidth().padding(vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-        Text("PulseHRV", color = HealthColors.titleColor, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        PageTitle("Measurements: A Day", Modifier.weight(1f))
         Surface(
             onClick = if (isMeasuring) onStopMeasuring else onConnect,
             shape = RoundedCornerShape(50), color = color.copy(alpha = 0.14f),
@@ -104,6 +104,10 @@ fun ScoreHeroCard(lastSession: MeasurementSession?) {
             }
             Spacer(Modifier.width(Space.l))
             Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Text(
+                    "Latest reading · " + java.text.SimpleDateFormat("h:mm a, d MMM", java.util.Locale.getDefault()).format(java.util.Date(lastSession.timestamp)) + " · " + lastSession.getTriggerLabel(),
+                    color = HealthColors.subtitleColor, fontSize = 13.sp
+                )
                 Text("Energy · ${state.title}", color = color, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(
                     "RMSSD ${lastSession.rmssdStandard.roundToInt()} ms (${if (d >= 0) "+" else ""}$d% vs normal) · HR ${lastSession.heartRateAvg}",
@@ -147,3 +151,12 @@ fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, onCancel: () -> Unit
         }
     }
 }
+
+/** One title style per level, used on every screen. */
+@Composable
+fun PageTitle(text: String, modifier: Modifier = Modifier) =
+    Text(text, color = HealthColors.titleColor, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = modifier)
+
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) =
+    Text(text, color = HealthColors.titleColor, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = modifier.padding(top = Space.s))
