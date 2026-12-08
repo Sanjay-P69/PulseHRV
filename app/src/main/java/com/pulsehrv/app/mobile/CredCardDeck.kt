@@ -36,10 +36,10 @@ private data class LuxuryCardStyle(
 )
 
 private val luxuryCardPalette = listOf(
-    LuxuryCardStyle(listOf(Color(0xFF0F3D3E), Color(0xFF081F21)), Color(0xFF2DD4BF)), // 0: Deep Emerald-Teal
+    LuxuryCardStyle(listOf(Color(0xFF0F3D3E), Color(0xFF081F21)), HealthColors.teal), // 0: Deep Emerald-Teal
     LuxuryCardStyle(listOf(Color(0xFF172554), Color(0xFF0B132B)), Color(0xFF60A5FA)), // 1: Royal Sapphire-Indigo
-    LuxuryCardStyle(listOf(Color(0xFF3F2E18), Color(0xFF1F160A)), Color(0xFFFBBF24)), // 2: Warm Smoked Bronze-Gold
-    LuxuryCardStyle(listOf(Color(0xFF27303F), Color(0xFF131820)), Color(0xFF94A3B8)), // 3: Brushed Titanium-Slate
+    LuxuryCardStyle(listOf(Color(0xFF3F2E18), Color(0xFF1F160A)), HealthColors.moderate), // 2: Warm Smoked Bronze-Gold
+    LuxuryCardStyle(listOf(Color(0xFF27303F), Color(0xFF131820)), HealthColors.subtitleColor), // 3: Brushed Titanium-Slate
     LuxuryCardStyle(listOf(Color(0xFF2E1642), Color(0xFF170A22)), Color(0xFFC084FC))  // 4: Deep Plum-Amethyst
 )
 
@@ -86,7 +86,7 @@ fun <T> CredCardDeck(
                 Text(
                     text = "ALL (${items.size})",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = HealthColors.titleColor,
@@ -123,7 +123,7 @@ fun <T> CredCardDeck(
                         Text(
                             text = chipLabel(item),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             ),
                             color = if (isSelected) HealthColors.neutral else HealthColors.subtitleColor,
@@ -190,7 +190,7 @@ fun <T> CredCardDeck(
                                 Text(
                                     text = viewDetailsLabel,
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold
                                     ),
                                     color = Color.White,

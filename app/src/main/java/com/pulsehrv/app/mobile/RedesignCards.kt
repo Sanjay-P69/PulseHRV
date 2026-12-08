@@ -76,10 +76,10 @@ fun StoryReadingCardContent(
                 color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f)
             )
             Chip(state.title, color)
-            IconButton(onClick = onExportPdf, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onExportPdf, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Rounded.Download, contentDescription = "Export PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(18.dp))
             }
-            IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete reading", tint = HealthColors.subtitleColor, modifier = Modifier.size(18.dp))
             }
         }
@@ -241,7 +241,7 @@ fun DailyBriefingCard(todayMeasurements: List<MeasurementSession>, onExportDayPd
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Executive summary · $date", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                IconButton(onClick = onExportDayPdf, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onExportDayPdf, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.Download, contentDescription = "Export day PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(18.dp))
                 }
             }

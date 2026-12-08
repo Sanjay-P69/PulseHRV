@@ -92,7 +92,7 @@ fun InsightView(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 120.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 160.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -135,7 +135,7 @@ fun InsightView(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (night) "Night recovery" else "Executive summary", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     if (dayAll.isNotEmpty()) {
-                        IconButton(onClick = { PdfReportGenerator.generateFullDaySummaryReport(context, dayAll, packet) }, modifier = Modifier.size(40.dp)) {
+                        IconButton(onClick = { PdfReportGenerator.generateFullDaySummaryReport(context, dayAll, packet) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Rounded.Download, contentDescription = "Download day PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(20.dp))
                         }
                     }
@@ -250,7 +250,7 @@ private fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Text(text, color = if (selected) Color(0xFF0D1117) else HealthColors.subtitleColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(text, color = if (selected) HealthColors.onAccent else HealthColors.subtitleColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

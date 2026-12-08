@@ -72,32 +72,44 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Semantic colour tokens. Every screen reads colours from here (or MaterialTheme), never raw hex.
+ * Values follow the system light/dark setting through [isDark], which PulseHrvTheme keeps in sync.
+ */
 object HealthColors {
-    // Material 3 Dark-First Slate-Obsidian Palette
-    val optimal = Color(0xFF34D399)        // Semantic Emerald (balanced, recovery, good vagus tone)
-    val moderate = Color(0xFFFBBF24)       // Semantic Amber (caution, off-body, mild strain)
-    val strained = Color(0xFFF87171)       // Soft Coral / Rose (heart rate, elevated strain)
-    val neutral = Color(0xFF38BDF8)        // Muted Cyan Primary Accent
-    val teal = Color(0xFF2DD4BF)           // Muted Teal Accent
-    val accent = Color(0xFFA78BFA)         // Soft Lavender (nocturnal)
+    var isDark by mutableStateOf(true)
+    private fun pick(dark: Long, light: Long) = Color(if (isDark) dark else light)
 
-    // Unified Typography Colors
-    val titleColor = Color(0xFFF1F5F9)     // Primary Title (#F1F5F9)
-    val subtitleColor = Color(0xFF94A3B8)  // Subtitle / Metadata (#94A3B8)
-    val bodyColor = Color(0xFFCBD5E1)      // Body Text (#CBD5E1)
-    val captionColor = Color(0xFF64748B)   // Muted Captions
+    // Status (same hue in both themes, darker shade in light for 4.5:1 text contrast)
+    val optimal get() = pick(0xFF34D399, 0xFF0B7A5C)
+    val moderate get() = pick(0xFFFBBF24, 0xFF9A5B00)
+    val strained get() = pick(0xFFF87171, 0xFFC03A2B)
+    val neutral get() = pick(0xFF38BDF8, 0xFF0369A1)
+    val teal get() = pick(0xFF2DD4BF, 0xFF0F766E)
+    val accent get() = pick(0xFFA78BFA, 0xFF6D28D9)
 
-    // Surface Elevation & Hairline Border Hierarchy
-    val background = Color(0xFF0D1117)           // Deep Slate-Obsidian Canvas
-    val surface = Color(0xFF0D1117)              // Base Surface
-    val cardBackground = Color(0xFF161B22)       // Elevated Card Container
-    val innerSurface = Color(0xFF1C222B)         // Nested / Inset Container
-    val cardBorder = Color(0xFF2D3643)           // 1.dp Hairline Outline Border
-    val divider = Color(0xFF26303D)              // Subtle Hairline Divider
-    val onSurface = Color(0xFFF1F5F9)            // Primary Text
-    val onSurfaceVariant = Color(0xFF94A3B8)     // Secondary Text
-    val onSurfaceMuted = Color(0xFF64748B)       // Low-prominence Captions
+    // Text
+    val titleColor get() = pick(0xFFF1F5F9, 0xFF0F172A)
+    val subtitleColor get() = pick(0xFFA3B1C2, 0xFF475569)
+    val bodyColor get() = pick(0xFFCBD5E1, 0xFF1E293B)
+    val captionColor get() = pick(0xFF94A3B8, 0xFF5B6778)   // >= 4.5:1 on cards in both themes
+
+    // Surfaces
+    val background get() = pick(0xFF0D1117, 0xFFF4F6F8)
+    val surface get() = background
+    val cardBackground get() = pick(0xFF161B22, 0xFFFFFFFF)
+    val innerSurface get() = pick(0xFF1C222B, 0xFFEEF1F4)
+    val cardBorder get() = pick(0xFF2D3643, 0xFFDCE1E7)
+    val divider get() = pick(0xFF26303D, 0xFFE3E7EC)
+    val onSurface get() = titleColor
+    val onSurfaceVariant get() = subtitleColor
+    val onSurfaceMuted get() = captionColor
+    val onAccent get() = pick(0xFF0D1117, 0xFFFFFFFF)
 }
+
+/** Spacing scale (4 dp base) and corner radii, so screens share one rhythm. */
+object Space { val xs = 4.dp; val s = 8.dp; val m = 12.dp; val l = 16.dp; val xl = 24.dp }
+object Corners { val small = RoundedCornerShape(12.dp); val large = RoundedCornerShape(16.dp) }
 
 private val PulseHrvFontFamily = FontFamily.SansSerif
 
@@ -156,7 +168,7 @@ private val PulseHrvTypography = Typography(
     ),
     labelSmall = TextStyle(
         fontFamily = PulseHrvFontFamily,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
         color = HealthColors.subtitleColor
     )
@@ -164,7 +176,21 @@ private val PulseHrvTypography = Typography(
 
 @Composable
 fun PulseHrvTheme(content: @Composable () -> Unit) {
-    val darkColors = darkColorScheme(
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    SideEffect { HealthColors.isDark = systemDark }
+    val darkColors = if (!systemDark) lightColorScheme(
+        primary = HealthColors.neutral,
+        secondary = HealthColors.teal,
+        tertiary = HealthColors.moderate,
+        error = HealthColors.strained,
+        background = HealthColors.background,
+        onBackground = HealthColors.onSurface,
+        surface = HealthColors.surface,
+        onSurface = HealthColors.onSurface,
+        surfaceVariant = HealthColors.cardBackground,
+        onSurfaceVariant = HealthColors.onSurfaceVariant,
+        outlineVariant = HealthColors.cardBorder
+    ) else darkColorScheme(
         primary = HealthColors.neutral,
         onPrimary = Color(0xFF042F4B),
         primaryContainer = Color(0xFF1E3A5F),
@@ -447,7 +473,14 @@ fun PulseHrvMainScreen() {
                             sessionPendingDelete = null
                             coroutineScope.launch {
                                 snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar("Deleted reading from $timeStr")
+                                val result = snackbarHostState.showSnackbar(
+                                    message = "Deleted reading from $timeStr",
+                                    actionLabel = "Undo",
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (result == SnackbarResult.ActionPerformed) {
+                                    MeasurementHistoryRepository.addSession(targetSession)
+                                }
                             }
                         }
                     ) {
@@ -462,6 +495,19 @@ fun PulseHrvMainScreen() {
                     TextButton(onClick = { sessionPendingDelete = null }) {
                         Text("Cancel", color = HealthColors.subtitleColor)
                     }
+                }
+            )
+        }
+
+        // Full-screen progress while a 3-minute reading runs
+        if (localMeasuring || packet.isMeasuring180s) {
+            MeasuringOverlay(
+                remainingSeconds = if (packet.isMeasuring180s && packet.remainingSeconds180s > 0) packet.remainingSeconds180s else localRemainingSeconds,
+                heartRate = packet.heartRate,
+                onCancel = {
+                    localMeasuring = false
+                    localRemainingSeconds = 0
+                    TelemetryRepository.cancelWatch180sTest(context)
                 }
             )
         }
@@ -587,7 +633,7 @@ fun ActivityPromptDialog(
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = desc,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                                         color = HealthColors.bodyColor
                                     )
                                 }
@@ -663,44 +709,26 @@ fun FeedView(
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 160.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Top App Bar
+        // Header: title + one status chip (details live in Settings)
         item {
-            TopHeaderRow(
+            SlimHeader(
                 isConnected = isConnected,
-                blinkAlpha = blinkAlpha,
                 isMeasuring = isMeasuring,
                 remainingSeconds = remainingSeconds,
                 isOnBody = packet.isOnBody,
                 isCharging = isCharging,
-                hourlySyncEnabled = packet.hourlySyncEnabled,
                 onStopMeasuring = onStopMeasuring,
-                onPlusClicked = onConnectClicked
+                onConnect = onConnectClicked
             )
         }
-
-        // SECTION 1: RECENT HRV OVERVIEW (Waveform Graphic + Key Metrics + Short Insight)
-        item {
-            RecentHrvOverviewCard(
-                packet = packet,
-                lastSession = lastSession,
-                history = history,
-                useModel1 = useModel1,
-                wavePhase = wavePhase,
-                isConnected = isConnected,
-                isOnBody = packet.isOnBody,
-                isCharging = isCharging,
-                hourlySyncEnabled = packet.hourlySyncEnabled,
-                lastCaptureTimeStr = lastCaptureTimeStr,
-                onExportLatest = {
-                    val target = lastSession ?: buildSessionFromPacket(packet)
-                    PdfReportGenerator.generateAndShareReport(context, target, todayMeasurements)
-                },
-                onOpenDetails = { onOpenAllParameters(0) }
-            )
+        if (!isConnected) {
+            item { OfflineBanner(onReconnect = onConnectClicked) }
         }
+        // One score card replaces the old overview (waveform + rings) so the summary isn't repeated
+        item { ScoreHeroCard(lastSession = lastSession) }
 
         // SECTION 2: DAILY EXECUTIVE SUMMARY (night recovery first) + PROGRESS STATUS (day curve)
         item {
@@ -745,7 +773,7 @@ fun FeedView(
                     ) {
                         Text(
                             text = "${todayMeasurements.size}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                             color = HealthColors.neutral,
                             maxLines = 1,
                             softWrap = false
@@ -775,7 +803,7 @@ fun FeedView(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Export PDF",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                         color = HealthColors.titleColor,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -942,14 +970,14 @@ fun RecentHrvOverviewCard(
                             .background(if (isLive) Color(0x33EF4444) else HealthColors.innerSurface)
                             .border(
                                 1.dp,
-                                if (isLive) Color(0xFFEF4444) else HealthColors.cardBorder,
+                                if (isLive) HealthColors.strained else HealthColors.cardBorder,
                                 RoundedCornerShape(50)
                             )
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
                             text = if (isLive) "● Reading Live" else lastCaptureTimeStr,
-                            fontSize = 10.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isLive) Color(0xFFFCA5A5) else HealthColors.subtitleColor,
                             maxLines = 1,
@@ -985,19 +1013,19 @@ fun RecentHrvOverviewCard(
                         label = "Energy",
                         valueText = "${energy}%",
                         progress = energy / 100f,
-                        ringColor = Color(0xFF2DD4BF)
+                        ringColor = HealthColors.teal
                     )
                     OverviewRingMetric(
                         label = "Stress",
                         valueText = "${stress}%",
                         progress = stress / 100f,
-                        ringColor = Color(0xFFF59E0B)
+                        ringColor = HealthColors.moderate
                     )
                     OverviewRingMetric(
                         label = "Recovery",
                         valueText = "${recoveryMs}ms",
                         progress = (recoveryMs / 120f).coerceIn(0.08f, 1f),
-                        ringColor = Color(0xFF38BDF8)
+                        ringColor = HealthColors.neutral
                     )
                 }
 
@@ -1057,7 +1085,7 @@ private fun OverviewRingMetric(
         ) {
             Text(
                 text = label,
-                fontSize = 8.5.sp,
+                fontSize = 12.sp,
                 lineHeight = 10.sp,
                 color = HealthColors.subtitleColor,
                 maxLines = 1,
@@ -1065,7 +1093,7 @@ private fun OverviewRingMetric(
             )
             Text(
                 text = valueText,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 lineHeight = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = ringColor,
@@ -1140,7 +1168,7 @@ fun DayOverallStatusCard(
                     )
                     Text(
                         text = if (useModel1) "Model 1: Baevsky SI & Standard HRV" else "Model 2: RSA & Autonomic Peak",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = HealthColors.subtitleColor,
                         maxLines = 1,
                         softWrap = false,
@@ -1161,7 +1189,7 @@ fun DayOverallStatusCard(
                     ) {
                         Text(
                             text = "M1 ⇄ M2",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = HealthColors.neutral,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -1177,7 +1205,7 @@ fun DayOverallStatusCard(
                     ) {
                         Text(
                             text = "Today",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = HealthColors.subtitleColor,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
@@ -1203,7 +1231,7 @@ fun DayOverallStatusCard(
                             .background(if (isSelected) Color(0xFF1F6F5B) else HealthColors.innerSurface)
                             .border(
                                 1.dp,
-                                if (isSelected) Color(0xFF2DD4BF) else HealthColors.cardBorder,
+                                if (isSelected) HealthColors.teal else HealthColors.cardBorder,
                                 RoundedCornerShape(50)
                             )
                             .clickable {
@@ -1216,7 +1244,7 @@ fun DayOverallStatusCard(
                     ) {
                         Text(
                             text = label,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (isSelected) Color.White else HealthColors.subtitleColor,
                             maxLines = 1,
@@ -1251,13 +1279,13 @@ fun DayOverallStatusCard(
                             .padding(horizontal = 3.dp)
                             .size(if (active) 7.dp else 5.dp)
                             .clip(CircleShape)
-                            .background(if (active) Color(0xFF2DD4BF) else HealthColors.cardBorder)
+                            .background(if (active) HealthColors.teal else HealthColors.cardBorder)
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "${pagerState.currentPage + 1} / 4",
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = HealthColors.subtitleColor,
                     maxLines = 1,
                     softWrap = false
@@ -1315,10 +1343,10 @@ private fun ProgressiveChartPage(
     sessions: List<MeasurementSession>
 ) {
     val (titleA, colorA, titleB, colorB) = when (page) {
-        0 -> listOf("Pulse (BPM)", Color(0xFFEF4444), "RSA (br/min)", Color(0xFF38BDF8))
-        1 -> listOf("SDNN (ms)", Color(0xFF2DD4BF), "RMSSD (ms)", Color(0xFF818CF8))
-        2 -> listOf("Stress (%)", Color(0xFFF59E0B), "Battery (%)", Color(0xFF34D399))
-        else -> listOf("pNN50 (%)", Color(0xFF38BDF8), "LF/HF", Color(0xFFF472B6))
+        0 -> listOf("Pulse (BPM)", HealthColors.strained, "RSA (br/min)", HealthColors.neutral)
+        1 -> listOf("SDNN (ms)", HealthColors.teal, "RMSSD (ms)", Color(0xFF818CF8))
+        2 -> listOf("Stress (%)", HealthColors.moderate, "Battery (%)", HealthColors.optimal)
+        else -> listOf("pNN50 (%)", HealthColors.neutral, "LF/HF", Color(0xFFF472B6))
     }
 
     val valsA = sessions.map {
@@ -1354,12 +1382,12 @@ private fun ProgressiveChartPage(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(colorA as Color))
                 Spacer(modifier = Modifier.width(5.dp))
-                Text(text = titleA as String, fontSize = 10.sp, color = HealthColors.subtitleColor, maxLines = 1, softWrap = false)
+                Text(text = titleA as String, fontSize = 12.sp, color = HealthColors.subtitleColor, maxLines = 1, softWrap = false)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(colorB as Color))
                 Spacer(modifier = Modifier.width(5.dp))
-                Text(text = titleB as String, fontSize = 10.sp, color = HealthColors.subtitleColor, maxLines = 1, softWrap = false)
+                Text(text = titleB as String, fontSize = 12.sp, color = HealthColors.subtitleColor, maxLines = 1, softWrap = false)
             }
         }
 
@@ -1394,7 +1422,7 @@ private fun ProgressiveChartPage(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             listOf("12 AM", "6 AM", "12 PM", "6 PM", "11:59 PM").forEach { t ->
-                Text(text = t, fontSize = 9.sp, color = HealthColors.subtitleColor, maxLines = 1, softWrap = false)
+                Text(text = t, fontSize = 12.sp, color = HealthColors.subtitleColor, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -1432,7 +1460,7 @@ private fun BaselineGridTile(
         )
         Text(
             text = subtext,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
             color = HealthColors.captionColor,
             maxLines = 1,
             softWrap = false,
@@ -1554,7 +1582,7 @@ fun ReadingPeekingHeader(
             )
             Text(
                 text = formattedTime,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                 color = HealthColors.subtitleColor,
                 maxLines = 1,
                 softWrap = false
@@ -1577,7 +1605,7 @@ fun ReadingPeekingHeader(
                 Text(
                     text = "${session.heartRateAvg} BPM",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         fontFeatureSettings = "tnum"
                     ),
@@ -1630,7 +1658,7 @@ fun ReadingHeaderActionButtons(
             Icon(
                 imageVector = Icons.Rounded.DeleteOutline,
                 contentDescription = "Delete reading",
-                tint = Color(0xFFF87171),
+                tint = HealthColors.strained,
                 modifier = Modifier.size(16.dp)
             )
         }
@@ -1826,7 +1854,7 @@ private fun SessionMetricTile(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
             color = HealthColors.subtitleColor,
             maxLines = 1,
             softWrap = false,
@@ -1845,7 +1873,7 @@ private fun SessionMetricTile(
         )
         Text(
             text = status,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
             color = accentColor,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -2000,7 +2028,7 @@ fun TopHeaderRow(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = chipText,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                         color = chipDotColor,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -2028,7 +2056,7 @@ fun TopHeaderRow(
                     Text(
                         text = "Stop",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         color = HealthColors.strained,
@@ -2095,7 +2123,7 @@ fun PhysiologicalParameterRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(statusColor))
             Spacer(modifier = Modifier.width(6.dp))
-            Text(text = status, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = statusColor, fontWeight = FontWeight.Medium)
+            Text(text = status, style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp), color = statusColor, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -2321,7 +2349,7 @@ fun AllParametersAndDailyRecordsDialog(
                                     )
                                     Text(
                                         text = "${s.heartRateAvg} BPM",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                                         color = if (isSelected) HealthColors.neutral else HealthColors.onSurfaceMuted
                                     )
                                 }
@@ -2500,7 +2528,7 @@ fun ParameterCard(title: String, primaryVal: String, subtitle: String, accentCol
             Spacer(modifier = Modifier.height(2.dp))
             Text(text = primaryVal, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = accentColor)
             Spacer(modifier = Modifier.height(2.dp))
-            Text(text = subtitle, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = HealthColors.onSurfaceMuted)
+            Text(text = subtitle, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = HealthColors.onSurfaceMuted)
         }
     }
 }
@@ -2586,7 +2614,7 @@ fun DataDeepDiveView(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 160.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
 
@@ -2643,7 +2671,7 @@ fun DataDeepDiveView(
                         ) {
                             Text(
                                 text = "Delete (${selectedIds.size})",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = HealthColors.strained,
                                 maxLines = 1,
@@ -2689,7 +2717,7 @@ fun DataDeepDiveView(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Select All",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = HealthColors.subtitleColor,
                             maxLines = 1,
                             softWrap = false
@@ -2714,10 +2742,10 @@ fun DataDeepDiveView(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(if (isSelected) Color(0xFF2DD4BF) else HealthColors.innerSurface)
+                            .background(if (isSelected) HealthColors.teal else HealthColors.innerSurface)
                             .border(
                                 1.dp,
-                                if (isSelected) Color(0xFF2DD4BF) else HealthColors.cardBorder,
+                                if (isSelected) HealthColors.teal else HealthColors.cardBorder,
                                 RoundedCornerShape(50)
                             )
                             .clickable { selectedParam = idx }
@@ -2725,9 +2753,9 @@ fun DataDeepDiveView(
                     ) {
                         Text(
                             text = label,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) Color(0xFF0D1117) else HealthColors.subtitleColor,
+                            color = if (isSelected) HealthColors.onAccent else HealthColors.subtitleColor,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -2763,9 +2791,9 @@ fun DataDeepDiveView(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "DAILY EXECUTIVE SUMMARY",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF2DD4BF),
+                        color = HealthColors.teal,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -2842,7 +2870,7 @@ fun DataDeepDiveView(
                                 text = nightSummary,
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp,
-                                color = Color(0xFFD1D5DB),
+                                color = HealthColors.bodyColor,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -2859,19 +2887,19 @@ fun DataDeepDiveView(
                             }
                         },
                         shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.2.dp, Color(0xFF2DD4BF)),
+                        border = BorderStroke(1.2.dp, HealthColors.teal),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Download,
                             contentDescription = "Download Day PDF",
-                            tint = Color(0xFF2DD4BF),
+                            tint = HealthColors.teal,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Download Day PDF",
-                            color = Color(0xFF2DD4BF),
+                            color = HealthColors.teal,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
@@ -2956,7 +2984,7 @@ fun DataDeepDiveView(
                         ) {
                             Text(
                                 text = "Delete Day (${activeDay.dateSessions.size})",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = HealthColors.strained,
                                 maxLines = 1,
@@ -3232,7 +3260,7 @@ fun PulseHrvSessionTimelineItem(session: MeasurementSession) {
         ) {
             Text(
                 text = formattedDate,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                 color = HealthColors.titleColor,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -3240,7 +3268,7 @@ fun PulseHrvSessionTimelineItem(session: MeasurementSession) {
             )
             Text(
                 text = formattedTime,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                 color = HealthColors.captionColor,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -3301,7 +3329,7 @@ fun PulseHrvSessionTimelineItem(session: MeasurementSession) {
                             )
                             Text(
                                 text = "$formattedDate, $formattedTime",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                                 color = HealthColors.onSurfaceMuted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -3323,7 +3351,7 @@ fun PulseHrvSessionTimelineItem(session: MeasurementSession) {
                         Text(
                             text = "SDNN ${session.sdnnStandard.toInt()} ms",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontFeatureSettings = "tnum"
                             ),
                             color = HealthColors.optimal,
@@ -3342,7 +3370,7 @@ fun PulseHrvSessionTimelineItem(session: MeasurementSession) {
                 ) {
                     Text(
                         text = "Stress: M1 ${session.stressBaevsky}% | M2 ${session.stressVagal}%",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                         color = HealthColors.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
@@ -3351,7 +3379,7 @@ fun PulseHrvSessionTimelineItem(session: MeasurementSession) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Energy: M1 ${session.energyWelltory}%",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                         color = HealthColors.neutral,
                         maxLines = 1,
                         softWrap = false
@@ -3435,7 +3463,7 @@ fun PulseHrvBottomNavigation(
     val itemColors = NavigationBarItemDefaults.colors(
         selectedIconColor = HealthColors.onSurface,
         selectedTextColor = HealthColors.onSurface,
-        indicatorColor = HealthColors.innerSurface,
+        indicatorColor = HealthColors.teal.copy(alpha = 0.22f),
         unselectedIconColor = HealthColors.onSurfaceMuted,
         unselectedTextColor = HealthColors.onSurfaceMuted
     )
@@ -3528,7 +3556,7 @@ fun NavButton(
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
             color = if (isSelected) HealthColors.onSurface else HealthColors.onSurfaceMuted,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,

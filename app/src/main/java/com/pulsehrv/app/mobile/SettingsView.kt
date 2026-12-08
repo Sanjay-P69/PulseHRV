@@ -126,13 +126,13 @@ fun SettingsView(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 160.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Column {
                 Text(
-                    text = "Settings & Cloud Backup",
+                    text = "Settings",
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
@@ -144,7 +144,7 @@ fun SettingsView(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Google Drive sync, account management & local archive",
+                    text = "Measurement, sync and backup, about",
                     style = MaterialTheme.typography.labelMedium,
                     color = HealthColors.subtitleColor,
                     maxLines = 1,
@@ -154,6 +154,9 @@ fun SettingsView(
             }
         }
 
+        item {
+            Text("Measurement", color = HealthColors.teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        }
         // 0A. AUTO-READING INTERVAL SELECTOR
         item {
             val prefs = remember { context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE) }
@@ -205,7 +208,7 @@ fun SettingsView(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (selected) Color(0xFF1F6F5B) else HealthColors.innerSurface)
-                                    .border(1.dp, if (selected) Color(0xFF2DD4BF) else HealthColors.cardBorder, RoundedCornerShape(10.dp))
+                                    .border(1.dp, if (selected) HealthColors.teal else HealthColors.cardBorder, RoundedCornerShape(10.dp))
                                     .clickable {
                                         intervalMode = key
                                         prefs.edit().putString("auto_interval_mode", key).apply()
@@ -221,7 +224,7 @@ fun SettingsView(
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (selected) Color.White else HealthColors.subtitleColor,
                                     maxLines = 1,
@@ -285,14 +288,14 @@ fun SettingsView(
                                     .weight(1f)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (selected) Color(0xFF1F6F5B) else HealthColors.innerSurface)
-                                    .border(1.dp, if (selected) Color(0xFF2DD4BF) else HealthColors.cardBorder, RoundedCornerShape(10.dp))
+                                    .border(1.dp, if (selected) HealthColors.teal else HealthColors.cardBorder, RoundedCornerShape(10.dp))
                                     .clickable { sendSourceToWatch(key) }
                                     .padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (selected) Color.White else HealthColors.subtitleColor,
                                     maxLines = 1,
@@ -306,6 +309,9 @@ fun SettingsView(
         }
 
         // 1. GOOGLE ACCOUNT SIGN-IN CARD
+        item {
+            Text("Sync and backup", color = HealthColors.teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        }
         item {
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -412,7 +418,7 @@ fun SettingsView(
                                     ) {
                                         Text(
                                             text = "Connected",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                                             color = HealthColors.optimal,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
@@ -718,6 +724,18 @@ fun SettingsView(
                             )
                         }
                     }
+                }
+            }
+        }
+        item {
+            Text("About", color = HealthColors.teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        }
+        item {
+            Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("PulseHRV", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text("Heart rate variability from your Galaxy Watch, compared with your own 7‑day normal.", color = HealthColors.bodyColor, fontSize = 14.sp)
+                    Text("Wellness guidance, not a medical device. See a doctor about symptoms.", color = HealthColors.captionColor, fontSize = 13.sp)
                 }
             }
         }
