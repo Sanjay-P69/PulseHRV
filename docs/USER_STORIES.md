@@ -25,7 +25,7 @@ The main user is the owner: a person who wears a Galaxy Watch, wants regular HRV
 | F7 | Automatic readings every 30 min / 1 h / 2 h / nights only | `wear/.../HourlyMeasurementReceiver.kt`, `SettingsView.kt:200-215` | OK (watch must have received the setting, A7) |
 | F8 | Auto readings skipped below 15% battery | `HourlyMeasurementReceiver.kt:29-39` | OK |
 | F9 | Auto readings on/off from the watch | `PulseSensorService.kt:217-226`, `WearMainActivity.kt` | OK |
-| F10 | Morning reading (1 min, once a day in a time window) | `wear/.../MorningReading.kt`, `PulseSensorService.kt:178-181, 862-871`, `SettingsView.kt:292-330` | BUGGY (low quality at any resting rate below 100 bpm, C3) |
+| F10 | Morning reading (1 min, once a day in a time window) | `wear/.../MorningReading.kt`, `PulseSensorService.kt:178-181, 862-871`, `SettingsView.kt:292-330` | BUGGY (typically low quality at resting rates, C3) |
 | F11 | Exercise mode: 30 s segments + 1-minute cool-down, HR recovery | `PulseSensorService.kt:718-795`, `app/.../ExerciseSummary.kt` | PARTIAL (no live data on phone during exercise) |
 | F12 | Watch → phone transfer of readings and live data | `PulseSensorService.kt:926-941`, `app/.../MobileWearableListenerService.kt` | BUGGY (lost when out of range or app closed, C1, C2) |
 | F13 | "Disconnect from phone" battery saver on the watch | `PulseSensorService.kt:199-213` | PARTIAL (readings dropped, not queued; reset on app open, U3) |
