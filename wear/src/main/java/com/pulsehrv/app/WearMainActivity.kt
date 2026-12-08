@@ -154,7 +154,9 @@ fun WearAppScreen(
         ActiveMeasurementScreen(
             bpm = currentPacket.heartRate,
             remainingSec = remainingSec,
-            onStop = onCancel180s
+            onStop = onCancel180s,
+            totalSec = PulseSensorService.measurementTotalSec,
+            signalWeak = currentPacket.signalWeak
         )
     } else if (showRecentSheet) {
         RecentReadingDetailSheet(
@@ -402,9 +404,11 @@ private fun IdleWatchHomeScreen(
 private fun ActiveMeasurementScreen(
     bpm: Int,
     remainingSec: Int,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    totalSec: Int = 180,
+    signalWeak: Boolean = false
 ) {
-    val progress = ((180 - remainingSec).coerceIn(0, 180)) / 180f
+    val progress = ((totalSec - remainingSec).coerceIn(0, totalSec)) / totalSec.toFloat()
     val mins = (remainingSec.coerceAtLeast(0)) / 60
     val secs = (remainingSec.coerceAtLeast(0)) % 60
     val countdownText = String.format(Locale.US, "%02d:%02d", mins, secs)
@@ -484,6 +488,17 @@ private fun ActiveMeasurementScreen(
                 maxLines = 1,
                 softWrap = false
             )
+
+            if (signalWeak) {
+                Text(
+                    text = "⚠ Signal weak — tighten strap",
+                    color = Color(0xFFFFB74D),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
 
             Box(
                 modifier = Modifier

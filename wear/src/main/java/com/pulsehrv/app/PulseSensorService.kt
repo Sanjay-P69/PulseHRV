@@ -73,6 +73,10 @@ class PulseSensorService : Service(), SensorEventListener {
         /** Exercise state for the watch UI and the phone (sent in every telemetry packet). */
         @Volatile var exerciseActive = false
         @Volatile var exerciseCoolDown = false
+        /** Live hint for the watch screen: too many rejected beats in the current reading. */
+        @Volatile var signalWeak = false
+        /** Length of the running reading: 180 s, or 60 s for the morning reading. */
+        @Volatile var measurementTotalSec = 180
         @Volatile var exerciseStartMs = 0L
         const val ACTION_INIT = "com.pulsehrv.app.INIT"
         const val ACTION_START_MANUAL_180S = "com.pulsehrv.app.START_MANUAL_180S"
@@ -479,6 +483,7 @@ class PulseSensorService : Service(), SensorEventListener {
         isMeasuring180s = true
         measurementLengthSec = if (currentTriggerType == MorningReading.TRIGGER) MorningReading.DURATION_SEC else 180
         remainingSeconds = measurementLengthSec
+        measurementTotalSec = measurementLengthSec
 
         updateNotification(formatCountdownNotification(remainingSeconds, currentHeartRate), activeSession = true)
 
@@ -506,6 +511,11 @@ class PulseSensorService : Service(), SensorEventListener {
                 if (currentHeartRate > 0) {
                     sessionHeartRates.add(currentHeartRate)
                 }
+
+                // Signal hint: after 20 s, more than 20 % rejected beats means a loose strap or movement.
+                val fr = hrvEngine.getFilteredResult()
+                signalWeak = (measurementLengthSec - remainingSeconds) >= 20 &&
+                    fr.totalBeatCount >= 15 && fr.artifactRatio > 0.20
 
                 val hardwareState = computeHardwareState()
                 val packet = TelemetryPacket(
@@ -543,7 +553,8 @@ class PulseSensorService : Service(), SensorEventListener {
                     isOnBody = (hardwareState == "ON_BODY"),
                     isCharging = isCharging,
                     hardwareState = hardwareState,
-                    isMobileConnected = isMobileConnected
+                    isMobileConnected = isMobileConnected,
+                    signalWeak = signalWeak
                 )
 
                 lastPacket = packet
@@ -653,6 +664,7 @@ class PulseSensorService : Service(), SensorEventListener {
 
     private fun finishMeasurementSession() {
         Log.i(tag, "180s Measurement Finished! Finalizing and dispatching to phone...")
+        signalWeak = false
 
         val session = buildSessionFromEngine(measurementLengthSec, currentTriggerType)
         if (currentTriggerType == MorningReading.TRIGGER) MorningReading.markDone(this)
@@ -765,6 +777,7 @@ class PulseSensorService : Service(), SensorEventListener {
     }
 
     private fun cancelMeasurement180s() {
+        signalWeak = false
         countdownJob?.cancel()
         isMeasuring180s = false
         remainingSeconds = 0

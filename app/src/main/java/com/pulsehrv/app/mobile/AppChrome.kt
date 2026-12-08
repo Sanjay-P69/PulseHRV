@@ -118,7 +118,7 @@ fun ScoreHeroCard(lastSession: MeasurementSession?) {
 
 /** Full-screen progress while a 3-minute reading runs, with live heart rate and Cancel. */
 @Composable
-fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, rmssd: Float, onCancel: () -> Unit, onHide: () -> Unit = {}) {
+fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, rmssd: Float, onCancel: () -> Unit, onHide: () -> Unit = {}, signalWeak: Boolean = false) {
     val trace = remember { mutableStateListOf<Float>() }
     LaunchedEffect(remainingSeconds) { if (rmssd > 0f) trace.add(rmssd) }
     Dialog(onDismissRequest = onHide, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, dismissOnBackPress = true)) {
@@ -140,6 +140,14 @@ fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, rmssd: Float, onCanc
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("${remainingSeconds / 60}:${"%02d".format(remainingSeconds % 60)}", color = HealthColors.titleColor, fontSize = 44.sp, fontWeight = FontWeight.Bold)
                         Text(if (heartRate > 0) "$heartRate bpm" else "Finding pulse…", color = HealthColors.subtitleColor, fontSize = 15.sp)
+                    }
+                }
+                if (signalWeak) {
+                    Spacer(Modifier.height(Space.s))
+                    Surface(shape = RoundedCornerShape(12.dp), color = HealthColors.moderate.copy(alpha = 0.15f)) {
+                        Text("⚠ Signal weak — tighten strap and keep your arm still",
+                            color = HealthColors.moderate, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                     }
                 }
                 Spacer(Modifier.height(Space.l))

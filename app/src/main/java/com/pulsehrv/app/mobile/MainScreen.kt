@@ -343,6 +343,7 @@ fun PulseHrvMainScreen() {
                 remainingSeconds = if (packet.isMeasuring180s && packet.remainingSeconds180s > 0) packet.remainingSeconds180s else localRemainingSeconds,
                 heartRate = packet.heartRate,
                 rmssd = packet.rmssdStandard,
+                signalWeak = packet.signalWeak,
                 onHide = { overlayHidden = true },
                 onCancel = {
                     localMeasuring = false

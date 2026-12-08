@@ -54,7 +54,9 @@ data class TelemetryPacket(
     // Exercise mode, so phone and watch show the same state
     val isExercising: Boolean = false,
     val exerciseElapsedSec: Int = 0,
-    val exerciseCoolDown: Boolean = false
+    val exerciseCoolDown: Boolean = false,
+    /** True while measuring when too many beats are being rejected (loose strap / movement). */
+    val signalWeak: Boolean = false
 ) {
     fun toJson(): String = Gson().toJson(this)
 
