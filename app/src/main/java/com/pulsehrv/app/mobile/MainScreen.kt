@@ -343,11 +343,11 @@ fun PulseHrvMainScreen() {
         // Overlay follows the local countdown only, so a stale watch packet can't keep it on screen;
         // Back hides it (the reading continues and the header chip still shows the countdown).
         if (localMeasuring && !overlayHidden) {
-            androidx.activity.compose.BackHandler { overlayHidden = true }
             MeasuringOverlay(
                 remainingSeconds = if (packet.isMeasuring180s && packet.remainingSeconds180s > 0) packet.remainingSeconds180s else localRemainingSeconds,
                 heartRate = packet.heartRate,
                 rmssd = packet.rmssdStandard,
+                onHide = { overlayHidden = true },
                 onCancel = {
                     localMeasuring = false
                     localRemainingSeconds = 0

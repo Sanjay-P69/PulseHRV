@@ -48,17 +48,17 @@ data class MeasurementSession(
     /** Auto-reading schedule that produced this session: "30M", "1H", "2H", "NIGHT"; "" for manual or old data. */
     val intervalMode: String = ""
 ) {
-    /** Card/report label: "Manual", "Auto Â· 30 min", "Auto Â· 1 hr", "Auto Â· 2 hr", "Auto Â· Night"; "Auto" for old data. */
+    /** Card/report label: "Manual", "Auto · 30 min", "Auto · 1 hr", "Auto · 2 hr", "Auto · Night"; "Auto" for old data. */
     val isExercise: Boolean get() = triggerType == "EXERCISE"
 
     fun getTriggerLabel(): String {
         if (triggerType == "EXERCISE") return if (stageTag == "EXERCISE_COOLDOWN") "Cool-down" else "Exercise"
         if (!triggerType.contains("HOURLY")) return "Manual"
         return when (intervalMode) {
-            "30M" -> "Auto Â· 30 min"
-            "1H" -> "Auto Â· 1 hr"
-            "2H" -> "Auto Â· 2 hr"
-            "NIGHT" -> "Auto Â· Night"
+            "30M" -> "Auto · 30 min"
+            "1H" -> "Auto · 1 hr"
+            "2H" -> "Auto · 2 hr"
+            "NIGHT" -> "Auto · Night"
             else -> "Auto"
         }
     }

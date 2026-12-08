@@ -261,7 +261,7 @@ fun SettingsView(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Hourly Trigger Source",
+                        text = "Auto-Reading Trigger",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = HealthColors.titleColor,
                         maxLines = 1,

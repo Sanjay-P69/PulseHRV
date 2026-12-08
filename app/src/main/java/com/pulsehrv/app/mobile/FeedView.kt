@@ -80,6 +80,9 @@ fun FeedView(
     onDeleteSession: (MeasurementSession) -> Unit = {},
     onConnectClicked: () -> Unit
 ) {
+    var selectMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val lastSession = sessions.filter { !it.isExercise }.maxByOrNull { it.timestamp }
     val lastCaptureTimeStr = if (lastSession != null) {
         val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
@@ -185,7 +188,7 @@ fun FeedView(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "Today's Readings",
+                        text = if (selectMode) "${selectedIds.size} selected" else "Today's Readings",
                         maxLines = 1,
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
                         color = HealthColors.titleColor,
@@ -210,6 +213,21 @@ fun FeedView(
 
                 Spacer(modifier = Modifier.width(6.dp))
 
+                if (selectMode) {
+                    val allSel = todayMeasurements.isNotEmpty() && todayMeasurements.all { it.id in selectedIds }
+                    TextButton(onClick = { selectedIds = if (allSel) emptySet() else todayMeasurements.map { it.id }.toSet() }) {
+                        Text(if (allSel) "Clear" else "Select all", color = HealthColors.teal)
+                    }
+                    TextButton(onClick = { confirmDelete = true }, enabled = selectedIds.isNotEmpty()) {
+                        Text("Delete", color = if (selectedIds.isNotEmpty()) HealthColors.strained else HealthColors.captionColor)
+                    }
+                    TextButton(onClick = { selectMode = false; selectedIds = emptySet() }) {
+                        Text("Done", color = HealthColors.subtitleColor)
+                    }
+                } else {
+                if (todayMeasurements.isNotEmpty()) {
+                    TextButton(onClick = { selectMode = true }) { Text("Select", color = HealthColors.teal) }
+                }
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
@@ -237,6 +255,21 @@ fun FeedView(
                         softWrap = false
                     )
                 }
+                }
+            }
+            if (confirmDelete) {
+                AlertDialog(
+                    onDismissRequest = { confirmDelete = false },
+                    title = { Text("Delete ${selectedIds.size} ${if (selectedIds.size == 1) "reading" else "readings"}?") },
+                    text = { Text("This permanently removes them from your history.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            todayMeasurements.filter { it.id in selectedIds }.forEach { MeasurementHistoryRepository.deleteSession(it.id) }
+                            selectedIds = emptySet(); selectMode = false; confirmDelete = false
+                        }) { Text("Delete", color = HealthColors.strained) }
+                    },
+                    dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+                )
             }
         }
 
@@ -266,7 +299,7 @@ fun FeedView(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Wear your Galaxy Watch 7 snugly and tap the heart button below to record a 3-minute reading.",
+                            text = "Wear your watch snugly and tap the heart button below to record a 3-minute reading.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = HealthColors.subtitleColor,
                             textAlign = TextAlign.Center
@@ -279,7 +312,10 @@ fun FeedView(
                 StackedReadings(
                     readings = todayMeasurements,
                     onExportPdf = { session -> PdfReportGenerator.generateAndShareReport(context, session, emptyList()) },
-                    onDelete = { session -> onDeleteSession(session) }
+                    onDelete = { session -> onDeleteSession(session) },
+                    selectMode = selectMode,
+                    selectedIds = selectedIds,
+                    onToggleSelect = { s -> selectedIds = if (s.id in selectedIds) selectedIds - s.id else selectedIds + s.id }
                 )
             }
         }
@@ -443,7 +479,7 @@ fun AllParametersAndDailyRecordsDialog(
                     item {
                         val sessionTitle = selectedSession?.let {
                             val timeStr = timeFormat.format(Date(it.timestamp))
-                            "${if (it.triggerType.contains("HOURLY")) "Hourly Sync" else "180s Test"} • $timeStr"
+                            "${it.getTriggerLabel()} • $timeStr"
                         } ?: "Live Telemetry"
 
                         Text(

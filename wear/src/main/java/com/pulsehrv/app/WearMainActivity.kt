@@ -96,6 +96,7 @@ fun WearAppScreen(
     var lastSession by remember { mutableStateOf(PulseSensorService.lastSession) }
     var hourlySyncOn by remember { mutableStateOf(PulseSensorService.hourlySyncEnabled) }
     var isMobileConnected by remember { mutableStateOf(PulseSensorService.isMobileConnected) }
+    var intervalMode by remember { mutableStateOf("1H") }
     var showRecentSheet by remember { mutableStateOf(false) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -140,6 +141,8 @@ fun WearAppScreen(
             lastSession = PulseSensorService.lastSession
             hourlySyncOn = PulseSensorService.hourlySyncEnabled
             isMobileConnected = PulseSensorService.isMobileConnected
+            intervalMode = context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE)
+                .getString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, "1H") ?: "1H"
         }
     }
 
@@ -159,6 +162,7 @@ fun WearAppScreen(
         IdleWatchHomeScreen(
             isMobileConnected = isMobileConnected,
             hourlySyncOn = hourlySyncOn,
+            intervalMode = intervalMode,
             hardwareState = currentPacket.hardwareState,
             lastSession = lastSession,
             lastPacket = currentPacket,
@@ -175,6 +179,7 @@ fun WearAppScreen(
 private fun IdleWatchHomeScreen(
     isMobileConnected: Boolean,
     hourlySyncOn: Boolean,
+    intervalMode: String,
     hardwareState: String,
     lastSession: MeasurementSession?,
     lastPacket: TelemetryPacket,
@@ -242,7 +247,7 @@ private fun IdleWatchHomeScreen(
                 )
             }
 
-            // 2. Hourly Reading Sync Toggle Switch
+            // 2. Auto-reading toggle, labelled with the interval chosen on the phone
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -255,7 +260,12 @@ private fun IdleWatchHomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Hourly Sync",
+                    text = when (intervalMode) {
+                        "30M" -> "Auto · 30 min"
+                        "2H" -> "Auto · 2 hr"
+                        "NIGHT" -> "Auto · Night"
+                        else -> "Auto · 1 hr"
+                    },
                     color = Color(0xFFE6EDF3),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,

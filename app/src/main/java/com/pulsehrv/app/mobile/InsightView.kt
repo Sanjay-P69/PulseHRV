@@ -93,6 +93,7 @@ fun InsightView(
         ReadingInsights.dailyBriefing(dayAll, sessions, b, now = selectedDay + 12 * HOUR_MS)
     }
     val chipFmt = remember { SimpleDateFormat("EEE d", Locale.getDefault()) }
+    val monthFmt = remember { SimpleDateFormat("MMM yyyy", Locale.getDefault()) }
     val titleFmt = remember { SimpleDateFormat("EEEE d MMMM", Locale.getDefault()) }
 
     LazyColumn(
@@ -109,8 +110,20 @@ fun InsightView(
         }
         // Date picker
         item {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Days grouped by month: a month label ("Dec 2026") starts each month's run of day chips.
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                var lastMonth = ""
                 dates.forEach { d ->
+                    val month = monthFmt.format(Date(d))
+                    if (month != lastMonth) {
+                        if (lastMonth.isNotEmpty()) Spacer(Modifier.width(6.dp))
+                        Text(month, color = HealthColors.captionColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        lastMonth = month
+                    }
                     Pill(if (d == today) "Today" else chipFmt.format(Date(d)), d == selectedDay) { selectedDay = d }
                 }
             }

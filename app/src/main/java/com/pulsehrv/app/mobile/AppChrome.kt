@@ -118,10 +118,10 @@ fun ScoreHeroCard(lastSession: MeasurementSession?) {
 
 /** Full-screen progress while a 3-minute reading runs, with live heart rate and Cancel. */
 @Composable
-fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, rmssd: Float, onCancel: () -> Unit) {
+fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, rmssd: Float, onCancel: () -> Unit, onHide: () -> Unit = {}) {
     val trace = remember { mutableStateListOf<Float>() }
     LaunchedEffect(remainingSeconds) { if (rmssd > 0f) trace.add(rmssd) }
-    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+    Dialog(onDismissRequest = onHide, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, dismissOnBackPress = true)) {
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.padding(Space.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text("Measuring HRV", color = HealthColors.titleColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
