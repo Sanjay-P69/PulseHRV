@@ -191,7 +191,8 @@ private val metricPairs = listOf(
 fun DailySummaryProgressCard(todayMeasurements: List<MeasurementSession>, onExportDayPdf: () -> Unit, footer: @Composable () -> Unit = {}) {
     val all by MeasurementHistoryRepository.sessions.collectAsState()
     val b = remember(all) { ReadingInsights.baseline(all) }
-    val brief = remember(all, todayMeasurements, b) { ReadingInsights.dailyBriefing(todayMeasurements, all, b) }
+    val hcSleep by HealthConnectRepository.sleep.collectAsState() // re-run when sleep arrives from Health Connect
+    val brief = remember(all, todayMeasurements, b, hcSleep) { ReadingInsights.dailyBriefing(todayMeasurements, all, b) }
     val pager = androidx.compose.foundation.pager.rememberPagerState { metricPairs.size }
     val pairIdx = pager.currentPage
     val scope = rememberCoroutineScope()
