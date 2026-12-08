@@ -51,6 +51,14 @@ class WatchWearableListenerService : WearableListenerService() {
                     HourlyMeasurementReceiver.scheduleNextHourlyAlarm(this)
                 }
             }
+            "/set_beat_filter" -> {
+                val payload = String(messageEvent.data ?: ByteArray(0))
+                BeatFilterSettings.save(this, payload)
+                Log.i(tag, "Beat filter set to $payload")
+            }
+            "/set_morning" -> {
+                MorningReading.save(this, String(messageEvent.data ?: ByteArray(0)))
+            }
             "/pulse_command_connect" -> {
                 // Ensure service is running and sensors are streaming
                 val intent = Intent(this, PulseSensorService::class.java).apply {
@@ -61,6 +69,14 @@ class WatchWearableListenerService : WearableListenerService() {
                 } else {
                     startService(intent)
                 }
+            }
+            "/pulse_command_start_exercise", "/pulse_command_stop_exercise" -> {
+                val start = path.endsWith("start_exercise")
+                if (start) bringAppToFront()
+                val intent = Intent(this, PulseSensorService::class.java).apply {
+                    action = if (start) PulseSensorService.ACTION_START_EXERCISE else PulseSensorService.ACTION_STOP_EXERCISE
+                }
+                if (start && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
             }
             "/pulse_command_cancel_180s" -> {
                 val intent = Intent(this, PulseSensorService::class.java).apply {

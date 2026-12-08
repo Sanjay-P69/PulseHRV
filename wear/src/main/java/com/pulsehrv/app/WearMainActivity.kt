@@ -38,9 +38,28 @@ import java.util.Date
 import java.util.Locale
 
 class WearMainActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_START_READING = "start_reading"
+    }
+
+    /** Tile and complication taps open the app with this extra to start a reading at once. */
+    private fun handleStartExtra(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_START_READING, false) == true) {
+            intent.removeExtra(EXTRA_START_READING)
+            startForegroundService(Intent(this, PulseSensorService::class.java).apply {
+                action = PulseSensorService.ACTION_START_MANUAL_180S
+            })
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleStartExtra(intent)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) handleStartExtra(intent)
 
         setContent {
             MaterialTheme {
@@ -50,6 +69,12 @@ class WearMainActivity : ComponentActivity() {
                             action = PulseSensorService.ACTION_START_MANUAL_180S
                         }
                         startForegroundService(intent)
+                    },
+                    onExercise = { start ->
+                        val intent = Intent(this, PulseSensorService::class.java).apply {
+                            action = if (start) PulseSensorService.ACTION_START_EXERCISE else PulseSensorService.ACTION_STOP_EXERCISE
+                        }
+                        if (start) startForegroundService(intent) else startService(intent)
                     },
                     onCancel180s = {
                         val intent = Intent(this, PulseSensorService::class.java).apply {
@@ -78,6 +103,7 @@ class WearMainActivity : ComponentActivity() {
 @Composable
 fun WearAppScreen(
     onStartManual180s: () -> Unit,
+    onExercise: (Boolean) -> Unit,
     onCancel180s: () -> Unit,
     onToggleHourlySync: () -> Unit,
     onToggleMobileConnection: () -> Unit
@@ -89,6 +115,10 @@ fun WearAppScreen(
     var lastSession by remember { mutableStateOf(PulseSensorService.lastSession) }
     var hourlySyncOn by remember { mutableStateOf(PulseSensorService.hourlySyncEnabled) }
     var isMobileConnected by remember { mutableStateOf(PulseSensorService.isMobileConnected) }
+    var intervalMode by remember { mutableStateOf("1H") }
+    var exerciseActive by remember { mutableStateOf(PulseSensorService.exerciseActive) }
+    var exerciseCoolDown by remember { mutableStateOf(false) }
+    var rejectMsg by remember { mutableStateOf("") }
     var showRecentSheet by remember { mutableStateOf(false) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -133,14 +163,29 @@ fun WearAppScreen(
             lastSession = PulseSensorService.lastSession
             hourlySyncOn = PulseSensorService.hourlySyncEnabled
             isMobileConnected = PulseSensorService.isMobileConnected
+            exerciseActive = PulseSensorService.exerciseActive
+            exerciseCoolDown = PulseSensorService.exerciseCoolDown
+            rejectMsg = if (System.currentTimeMillis() - PulseSensorService.startRejectedAtMs < 3000L) {
+                if (PulseSensorService.startRejectedReason == "CHARGING") "Watch charging\nUnplug to measure" else "Not on wrist\nWear the watch snugly"
+            } else ""
+            intervalMode = context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE)
+                .getString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, "1H") ?: "1H"
         }
     }
 
-    if (isMeasuring) {
+    if (rejectMsg.isNotEmpty()) {
+        // Blocked or stopped reading: show why for ~3 s, then the home screen returns by itself.
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            Text(rejectMsg, color = Color(0xFFFFB74D), fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    } else if (isMeasuring) {
         ActiveMeasurementScreen(
             bpm = currentPacket.heartRate,
             remainingSec = remainingSec,
-            onStop = onCancel180s
+            onStop = onCancel180s,
+            totalSec = PulseSensorService.measurementTotalSec,
+            signalWeak = currentPacket.signalWeak
         )
     } else if (showRecentSheet) {
         RecentReadingDetailSheet(
@@ -152,12 +197,16 @@ fun WearAppScreen(
         IdleWatchHomeScreen(
             isMobileConnected = isMobileConnected,
             hourlySyncOn = hourlySyncOn,
+            intervalMode = intervalMode,
+            exerciseActive = exerciseActive,
+            exerciseCoolDown = exerciseCoolDown,
             hardwareState = currentPacket.hardwareState,
             lastSession = lastSession,
             lastPacket = currentPacket,
             onToggleMobileConnection = onToggleMobileConnection,
             onToggleHourlySync = onToggleHourlySync,
             onStartManual180s = onStartManual180s,
+            onExercise = onExercise,
             onOpenRecentSheet = { showRecentSheet = true }
         )
     }
@@ -167,11 +216,15 @@ fun WearAppScreen(
 private fun IdleWatchHomeScreen(
     isMobileConnected: Boolean,
     hourlySyncOn: Boolean,
+    intervalMode: String,
+    exerciseActive: Boolean,
+    exerciseCoolDown: Boolean,
     hardwareState: String,
     lastSession: MeasurementSession?,
     lastPacket: TelemetryPacket,
     onToggleMobileConnection: () -> Unit,
     onToggleHourlySync: () -> Unit,
+    onExercise: (Boolean) -> Unit,
     onStartManual180s: () -> Unit,
     onOpenRecentSheet: () -> Unit
 ) {
@@ -233,7 +286,7 @@ private fun IdleWatchHomeScreen(
                 )
             }
 
-            // 2. Hourly Reading Sync Toggle Switch
+            // 2. Auto-reading toggle, labelled with the interval chosen on the phone
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -246,7 +299,12 @@ private fun IdleWatchHomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Hourly Sync",
+                    text = when (intervalMode) {
+                        "30M" -> "Auto · 30 min"
+                        "2H" -> "Auto · 2 hr"
+                        "NIGHT" -> "Auto · Night"
+                        else -> "Auto · 1 hr"
+                    },
                     color = Color(0xFFE6EDF3),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -301,6 +359,35 @@ private fun IdleWatchHomeScreen(
                 }
             }
 
+            // Exercise mode: continuous measuring until stopped, then a 1-minute cool-down.
+            // Follows the service, so a session started or stopped from the phone shows here too.
+            var pending by remember { mutableStateOf<Boolean?>(null) }
+            LaunchedEffect(exerciseActive, exerciseCoolDown) { pending = null }
+            LaunchedEffect(pending) { if (pending != null) { delay(8000L); pending = null } }
+            val exercising = pending ?: exerciseActive
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (exercising) Color(0xFF8E1B22) else Color(0xFF1F2933))
+                    .clickable(enabled = (canMeasure || exercising) && !exerciseCoolDown) {
+                        pending = !exercising
+                        onExercise(!exercising)
+                    }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = when {
+                        exerciseCoolDown && pending == null -> "Cooling down…"
+                        exercising -> "Stop exercise"
+                        else -> "Start exercise"
+                    },
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
             if (!canMeasure) {
                 Text(
                     text = if (isCharging) "Charging • Unplug to measure" else "Wear watch on wrist",
@@ -346,9 +433,11 @@ private fun IdleWatchHomeScreen(
 private fun ActiveMeasurementScreen(
     bpm: Int,
     remainingSec: Int,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    totalSec: Int = 180,
+    signalWeak: Boolean = false
 ) {
-    val progress = ((180 - remainingSec).coerceIn(0, 180)) / 180f
+    val progress = ((totalSec - remainingSec).coerceIn(0, totalSec)) / totalSec.toFloat()
     val mins = (remainingSec.coerceAtLeast(0)) / 60
     val secs = (remainingSec.coerceAtLeast(0)) % 60
     val countdownText = String.format(Locale.US, "%02d:%02d", mins, secs)
@@ -428,6 +517,17 @@ private fun ActiveMeasurementScreen(
                 maxLines = 1,
                 softWrap = false
             )
+
+            if (signalWeak) {
+                Text(
+                    text = "⚠ Signal weak — tighten strap",
+                    color = Color(0xFFFFB74D),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
 
             Box(
                 modifier = Modifier

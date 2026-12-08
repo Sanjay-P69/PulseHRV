@@ -126,34 +126,33 @@ fun SettingsView(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 160.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Column {
                 Text(
-                    text = "Settings & Cloud Backup",
+                    text = "Settings",
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 20.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = HealthColors.titleColor,
-                    maxLines = 1,
-                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Google Drive sync, account management & local archive",
+                    text = "Measurement, sync and backup, about",
                     style = MaterialTheme.typography.labelMedium,
                     color = HealthColors.subtitleColor,
-                    maxLines = 1,
-                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
+        item {
+            Text("Measurement", color = HealthColors.teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        }
         // 0A. AUTO-READING INTERVAL SELECTOR
         item {
             val prefs = remember { context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE) }
@@ -174,9 +173,7 @@ fun SettingsView(
                     Text(
                         text = "Auto-Reading Interval",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = HealthColors.titleColor,
-                        maxLines = 1,
-                        softWrap = false
+                        color = HealthColors.titleColor
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -188,8 +185,6 @@ fun SettingsView(
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = HealthColors.subtitleColor,
-                        maxLines = 1,
-                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -205,7 +200,7 @@ fun SettingsView(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (selected) Color(0xFF1F6F5B) else HealthColors.innerSurface)
-                                    .border(1.dp, if (selected) Color(0xFF2DD4BF) else HealthColors.cardBorder, RoundedCornerShape(10.dp))
+                                    .border(1.dp, if (selected) HealthColors.teal else HealthColors.cardBorder, RoundedCornerShape(10.dp))
                                     .clickable {
                                         intervalMode = key
                                         prefs.edit().putString("auto_interval_mode", key).apply()
@@ -221,14 +216,115 @@ fun SettingsView(
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) Color.White else HealthColors.subtitleColor,
-                                    maxLines = 1,
-                                    softWrap = false
+                                    color = if (selected) Color.White else HealthColors.subtitleColor
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // 0A2. BEAT FILTER (advanced): artifact tolerance and successive-difference cap, sent to the watch
+        item {
+            val prefs = remember { context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE) }
+            var tolerance by remember { mutableStateOf(prefs.getInt("beat_filter_tolerance_pct", 25)) }
+            var cap by remember { mutableStateOf(prefs.getInt("beat_filter_cap_ms", 0)) }
+            fun push(t: Int, c: Int) {
+                tolerance = t; cap = c
+                prefs.edit().putInt("beat_filter_tolerance_pct", t).putInt("beat_filter_cap_ms", c).apply()
+                com.google.android.gms.wearable.Wearable.getNodeClient(context).connectedNodes
+                    .addOnSuccessListener { nodes ->
+                        nodes.forEach { node ->
+                            com.google.android.gms.wearable.Wearable.getMessageClient(context)
+                                .sendMessage(node.id, "/set_beat_filter", "$t|$c".toByteArray())
+                        }
+                    }
+            }
+            @Composable
+            fun ChipRow(options: List<Pair<Int, String>>, selected: Int, onPick: (Int) -> Unit) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.forEach { (v, label) ->
+                        val sel = v == selected
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (sel) Color(0xFF1F6F5B) else HealthColors.innerSurface)
+                                .border(1.dp, if (sel) HealthColors.teal else HealthColors.cardBorder, RoundedCornerShape(10.dp))
+                                .clickable { onPick(v) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(label, fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                color = if (sel) Color.White else HealthColors.subtitleColor)
+                        }
+                    }
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = HealthColors.cardBackground,
+                border = BorderStroke(1.dp, HealthColors.cardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Beat filter (advanced)", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = HealthColors.titleColor)
+                    Text("Filter tolerance", color = HealthColors.bodyColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    ChipRow(listOf(20 to "20%", 25 to "25% (default)", 30 to "30%"), tolerance) { push(it, cap) }
+                    Text("Higher keeps more natural beat-to-beat swings; lower removes more noise.", color = HealthColors.subtitleColor, fontSize = 12.sp)
+                    Text("Beat-difference cap", color = HealthColors.bodyColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    ChipRow(listOf(150 to "150 ms", 250 to "250 ms", 0 to "Off (default)"), cap) { push(tolerance, it) }
+                    Text("A cap limits how much one big beat jump can raise RMSSD; Off counts every jump that passed the filter.", color = HealthColors.subtitleColor, fontSize = 12.sp)
+                }
+            }
+        }
+
+        // 0A3. MORNING READING: optional 1-minute reading on waking, inside a time window
+        item {
+            val prefs = remember { context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE) }
+            var enabled by remember { mutableStateOf(prefs.getBoolean("morning_enabled", false)) }
+            var start by remember { mutableStateOf(prefs.getInt("morning_start_hour", 6)) }
+            var end by remember { mutableStateOf(prefs.getInt("morning_end_hour", 9)) }
+            fun push(e: Boolean, s: Int, en: Int) {
+                enabled = e; start = s; end = en
+                prefs.edit().putBoolean("morning_enabled", e).putInt("morning_start_hour", s).putInt("morning_end_hour", en).apply()
+                com.google.android.gms.wearable.Wearable.getNodeClient(context).connectedNodes
+                    .addOnSuccessListener { nodes ->
+                        nodes.forEach { node ->
+                            com.google.android.gms.wearable.Wearable.getMessageClient(context)
+                                .sendMessage(node.id, "/set_morning", "${if (e) 1 else 0}|$s|$en".toByteArray())
+                        }
+                    }
+            }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = HealthColors.cardBackground,
+                border = BorderStroke(1.dp, HealthColors.cardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Morning reading", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = HealthColors.titleColor)
+                            Text("A 1-minute reading the first time you put the watch on after waking. Once you have 3 or more, your baseline uses morning readings.",
+                                color = HealthColors.subtitleColor, fontSize = 12.sp)
+                        }
+                        Switch(checked = enabled, onCheckedChange = { push(it, start, end) })
+                    }
+                    if (enabled) {
+                        Text("Window", color = HealthColors.bodyColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        @Composable
+                        fun Stepper(label: String, value: Int, onMinus: () -> Unit, onPlus: () -> Unit) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(label, color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.width(48.dp))
+                                TextButton(onClick = onMinus) { Text("−", fontSize = 18.sp) }
+                                Text("%02d:00".format(value), color = HealthColors.bodyColor, fontWeight = FontWeight.SemiBold)
+                                TextButton(onClick = onPlus) { Text("+", fontSize = 18.sp) }
+                            }
+                        }
+                        Stepper("From", start, { if (start > 0) push(enabled, start - 1, end) }, { if (start + 1 < end) push(enabled, start + 1, end) })
+                        Stepper("To", end, { if (end - 1 > start) push(enabled, start, end - 1) }, { if (end < 24) push(enabled, start, end + 1) })
                     }
                 }
             }
@@ -258,19 +354,15 @@ fun SettingsView(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Hourly Trigger Source",
+                        text = "Auto-Reading Trigger",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = HealthColors.titleColor,
-                        maxLines = 1,
-                        softWrap = false
+                        color = HealthColors.titleColor
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (triggerSource == "MOBILE") "Mobile governs Watch (max Watch battery)" else "Watch triggers standalone (works offline)",
                         style = MaterialTheme.typography.bodySmall,
                         color = HealthColors.subtitleColor,
-                        maxLines = 1,
-                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -285,18 +377,16 @@ fun SettingsView(
                                     .weight(1f)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (selected) Color(0xFF1F6F5B) else HealthColors.innerSurface)
-                                    .border(1.dp, if (selected) Color(0xFF2DD4BF) else HealthColors.cardBorder, RoundedCornerShape(10.dp))
+                                    .border(1.dp, if (selected) HealthColors.teal else HealthColors.cardBorder, RoundedCornerShape(10.dp))
                                     .clickable { sendSourceToWatch(key) }
                                     .padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) Color.White else HealthColors.subtitleColor,
-                                    maxLines = 1,
-                                    softWrap = false
+                                    color = if (selected) Color.White else HealthColors.subtitleColor
                                 )
                             }
                         }
@@ -306,6 +396,103 @@ fun SettingsView(
         }
 
         // 1. GOOGLE ACCOUNT SIGN-IN CARD
+        item {
+            Text("Health Connect", color = HealthColors.teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        }
+        item {
+            val hcConnected by HealthConnectRepository.connected.collectAsState()
+            val hcScope = rememberCoroutineScope()
+            val hcAvailable = remember { HealthConnectRepository.isAvailable(context) }
+            val hcLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                HealthConnectRepository.permissionContract()
+            ) { _ -> hcScope.launch { HealthConnectRepository.refresh(context) } }
+            LaunchedEffect(Unit) { HealthConnectRepository.refresh(context) }
+            Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Sleep and workouts from Samsung Health", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(
+                        when {
+                            !hcAvailable -> "Health Connect isn't installed or needs an update on this phone. Install it from the Play Store, then come back."
+                            hcConnected -> "Connected. Night recovery uses your real sleep times and workouts appear in the daily summary. In Samsung Health, turn on sharing to Health Connect for Sleep and Exercise."
+                            else -> "Let PulseHRV read sleep and exercise sessions, and optionally save each reading's HRV (RMSSD). In Samsung Health, also turn on sharing to Health Connect."
+                        },
+                        color = HealthColors.bodyColor, fontSize = 14.sp
+                    )
+                    if (hcAvailable && !hcConnected) {
+                        Button(
+                            onClick = { hcLauncher.launch(HealthConnectRepository.permissions) },
+                            colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Connect Health Connect", fontWeight = FontWeight.SemiBold) }
+                    }
+                    val hrvWrite by HealthConnectRepository.hrvWriteAllowed.collectAsState()
+                    if (hcAvailable && hcConnected) {
+                        Text(
+                            if (hrvWrite) "✓ New readings save their HRV (RMSSD) to Health Connect."
+                            else "Save HRV: new readings can also store their RMSSD in Health Connect, so other health apps can use it.",
+                            color = HealthColors.subtitleColor, fontSize = 13.sp
+                        )
+                        if (!hrvWrite) {
+                            OutlinedButton(
+                                onClick = { hcLauncher.launch(HealthConnectRepository.permissions) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text("Allow saving HRV", color = HealthColors.teal) }
+                        }
+                    }
+                }
+            }
+        }
+        // Profile for calorie estimates: weight and height from Health Connect, age and sex entered once here
+        item {
+            val hcConnected by HealthConnectRepository.connected.collectAsState()
+            val hcProfile by HealthConnectRepository.profile.collectAsState()
+            val pScope = rememberCoroutineScope()
+            val bodyLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                HealthConnectRepository.permissionContract()
+            ) { _ -> pScope.launch { HealthConnectRepository.refresh(context) } }
+            val prefs = remember { context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE) }
+            var ageText by remember { mutableStateOf(prefs.getInt(UserProfile.PREF_AGE, 0).takeIf { it > 0 }?.toString() ?: "") }
+            var sex by remember { mutableStateOf(prefs.getString(UserProfile.PREF_SEX, "") ?: "") }
+            Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your profile (for exercise calories)", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(
+                        "Weight: ${hcProfile.weightKg?.let { "%.1f kg".format(it) + " · from Health Connect" } ?: "not available"}\n" +
+                            "Height: ${hcProfile.heightCm?.let { "${it.toInt()} cm · from Health Connect" } ?: "not available"}",
+                        color = HealthColors.bodyColor, fontSize = 14.sp
+                    )
+                    if (hcConnected && (hcProfile.weightKg == null || hcProfile.heightCm == null)) {
+                        OutlinedButton(onClick = { bodyLauncher.launch(HealthConnectRepository.permissions) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Allow weight and height", color = HealthColors.teal)
+                        }
+                    }
+                    Text("Health Connect has no age or sex, so enter them once:", color = HealthColors.subtitleColor, fontSize = 13.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = ageText,
+                            onValueChange = { v ->
+                                ageText = v.filter { it.isDigit() }.take(3)
+                                prefs.edit().putInt(UserProfile.PREF_AGE, ageText.toIntOrNull() ?: 0).apply()
+                            },
+                            label = { Text("Age") },
+                            singleLine = true,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                            modifier = Modifier.width(96.dp)
+                        )
+                        listOf("M" to "Male", "F" to "Female").forEach { (key, label) ->
+                            FilterChip(
+                                selected = sex == key,
+                                onClick = { sex = key; prefs.edit().putString(UserProfile.PREF_SEX, key).apply() },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Text("Sync and backup", color = HealthColors.teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        }
         item {
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -317,9 +504,7 @@ fun SettingsView(
                     Text(
                         text = "Google Account",
                         style = MaterialTheme.typography.titleMedium,
-                        color = HealthColors.titleColor,
-                        maxLines = 1,
-                        softWrap = false
+                        color = HealthColors.titleColor
                     )
                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -350,9 +535,7 @@ fun SettingsView(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Sign in with Google",
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     } else {
@@ -399,8 +582,6 @@ fun SettingsView(
                                         text = currentAcc.displayName ?: "Google User",
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = HealthColors.titleColor,
-                                        maxLines = 1,
-                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
@@ -412,11 +593,9 @@ fun SettingsView(
                                     ) {
                                         Text(
                                             text = "Connected",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                                             color = HealthColors.optimal,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            softWrap = false
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }
@@ -424,8 +603,6 @@ fun SettingsView(
                                     text = currentAcc.email ?: "",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = HealthColors.subtitleColor,
-                                    maxLines = 1,
-                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -445,9 +622,7 @@ fun SettingsView(
                                 Text(
                                     text = "Sign Out",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = HealthColors.strained,
-                                    maxLines = 1,
-                                    softWrap = false
+                                    color = HealthColors.strained
                                 )
                             }
                         }
@@ -475,16 +650,12 @@ fun SettingsView(
                                 text = "Google Drive Sync & Backup",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = HealthColors.titleColor,
-                                maxLines = 1,
-                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Last synced: $syncTimeStr • ${if (lastSyncedAtMs > 0L) lastSyncedCount else sessionsCount} sessions",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = HealthColors.subtitleColor,
-                                maxLines = 1,
-                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -520,16 +691,12 @@ fun SettingsView(
                             Text(
                                 text = "Auto-Sync",
                                 style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
-                                color = HealthColors.titleColor,
-                                maxLines = 1,
-                                softWrap = false
+                                color = HealthColors.titleColor
                             )
                             Text(
                                 text = "Auto-backup new readings to Google Drive",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = HealthColors.subtitleColor,
-                                maxLines = 1,
-                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -575,9 +742,7 @@ fun SettingsView(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (isSyncing) "Backing Up..." else "Back Up Now",
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -596,9 +761,7 @@ fun SettingsView(
                     Text(
                         text = "Data Restore & Local Fallback",
                         style = MaterialTheme.typography.titleMedium,
-                        color = HealthColors.titleColor,
-                        maxLines = 1,
-                        softWrap = false
+                        color = HealthColors.titleColor
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -641,9 +804,7 @@ fun SettingsView(
                         Text(
                             text = "Restore from Google Drive",
                             color = HealthColors.neutral,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
 
@@ -678,8 +839,6 @@ fun SettingsView(
                                 text = "Export Local JSON",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = HealthColors.titleColor,
-                                maxLines = 1,
-                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -712,12 +871,22 @@ fun SettingsView(
                                 text = "Import Local JSON",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = HealthColors.titleColor,
-                                maxLines = 1,
-                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
+                }
+            }
+        }
+        item {
+            Text("About", color = HealthColors.teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        }
+        item {
+            Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("PulseHRV", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text("Heart rate variability from your Galaxy Watch, compared with your own 7‑day normal.", color = HealthColors.bodyColor, fontSize = 14.sp)
+                    Text("Wellness guidance, not a medical device. See a doctor about symptoms.", color = HealthColors.captionColor, fontSize = 13.sp)
                 }
             }
         }
@@ -772,16 +941,12 @@ fun SettingsView(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = HealthColors.titleColor,
                                         fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = "${item.deviceModel} • ${item.sessionCount} sessions • ${item.createdTime.take(16).replace('T', ' ')}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = HealthColors.subtitleColor,
-                                        maxLines = 1,
-                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }

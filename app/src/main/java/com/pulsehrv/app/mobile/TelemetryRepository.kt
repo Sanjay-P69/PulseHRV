@@ -39,6 +39,28 @@ object TelemetryRepository {
         Log.i(tag, "Set pending manual activity context: $activity")
     }
 
+    /** Last reading the watch refused or stopped: reason ("CHARGING" / "OFF_BODY") and when. */
+    private val _startRejected = MutableStateFlow<Pair<String, Long>?>(null)
+    val startRejected: StateFlow<Pair<String, Long>?> = _startRejected.asStateFlow()
+    fun onStartRejected(reason: String) { _startRejected.value = reason to System.currentTimeMillis() }
+
+    /** Tags chosen in the activity prompt, applied to the next manual reading that arrives. */
+    @Volatile private var pendingTags: String = ""
+    fun setPendingTags(tags: String) { pendingTags = tags }
+
+    /** Applies the pending activity and tags (if any) to a reading that just arrived from the watch. */
+    fun applyPending(session: MeasurementSession): MeasurementSession {
+        // The same reading can arrive twice (message and Wi-Fi); keep what the first copy got.
+        MeasurementHistoryRepository.sessions.value.firstOrNull { it.id == session.id }?.let { old ->
+            return session.copy(tags = old.tags, activityContext = old.activityContext)
+        }
+        val activity = consumePendingActivityContext()
+        val tags = pendingTags; pendingTags = ""
+        var s = if (activity != "REST") session.copy(activityContext = activity) else session
+        if (tags.isNotEmpty() && !s.triggerType.contains("HOURLY") && !s.isMorning) s = s.copy(tags = tags)
+        return s
+    }
+
     fun consumePendingActivityContext(): String {
         val act = pendingManualActivityContext
         pendingManualActivityContext = "REST"
@@ -237,10 +259,11 @@ object TelemetryRepository {
                             break
                         } else if (trimmed.startsWith("SESSION_RECORD:")) {
                             val json = trimmed.removePrefix("SESSION_RECORD:")
-                            MeasurementSession.fromJson(json)?.let { session ->
-                                val activity = consumePendingActivityContext()
-                                val finalSession = if (activity != "REST") session.copy(activityContext = activity) else session
-                                MeasurementHistoryRepository.addSession(finalSession)
+                            MeasurementSession.fromJson(json)?.let { received ->
+                                if (received.ibiRaw.isNotEmpty()) {
+                                    MeasurementHistoryRepository.saveIbis(received.id, received.ibiRaw, received.ibiTotalBeats, received.ibiSensorHr)
+                                }
+                                MeasurementHistoryRepository.addFromWatch(applyPending(received.copy(ibiRaw = "")))
                             }
                         } else {
                             TelemetryPacket.fromJson(trimmed)?.let { packet ->
@@ -324,6 +347,22 @@ object TelemetryRepository {
                 writer.println("CANCEL_180S")
                 socket.close()
             } catch (_: Exception) {}
+        }
+    }
+
+    /** Starts or stops Exercise mode on the watch (continuous readings, then a 1-minute cool-down). */
+    fun triggerWatchExercise(context: Context, start: Boolean) {
+        scope.launch {
+            try {
+                val nodeClient = com.google.android.gms.wearable.Wearable.getNodeClient(context)
+                nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+                    val messageClient = com.google.android.gms.wearable.Wearable.getMessageClient(context)
+                    val path = if (start) "/pulse_command_start_exercise" else "/pulse_command_stop_exercise"
+                    for (node in nodes) messageClient.sendMessage(node.id, path, byteArrayOf())
+                }
+            } catch (e: Exception) {
+                Log.e(tag, "Exercise trigger error: ${e.message}")
+            }
         }
     }
 }

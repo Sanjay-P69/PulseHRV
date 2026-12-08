@@ -24,15 +24,14 @@ data class TelemetryPacket(
     val ibiCount: Int = 0,
     val sensorSource: String = "BioActive PPG",
 
-    // Dual Model Additions:
-    // Model 1 (Welltory / Baevsky Standards)
+    // HRV metrics
     val sdnnStandard: Float = 0f,
     val rmssdStandard: Float = 0f,
     val pnn50Standard: Float = 0f,
     val stressBaevsky: Int = 0,
     val energyWelltory: Int = 0,
 
-    // Model 2 (RSA / Autonomic Standards)
+    // Retired second model: no longer computed; kept only so older saved data still loads
     val sdnnRsa: Float = 0f,
     val rmssdPeak: Float = 0f,
     val pnn50Rsa: Float = 0f,
@@ -50,7 +49,14 @@ data class TelemetryPacket(
     val hardwareState: String = "ON_BODY",
 
     // Mobile Connection & Battery Saver Status
-    val isMobileConnected: Boolean = true
+    val isMobileConnected: Boolean = true,
+
+    // Exercise mode, so phone and watch show the same state
+    val isExercising: Boolean = false,
+    val exerciseElapsedSec: Int = 0,
+    val exerciseCoolDown: Boolean = false,
+    /** True while measuring when too many beats are being rejected (loose strap / movement). */
+    val signalWeak: Boolean = false
 ) {
     companion object {
         fun fromJson(json: String): TelemetryPacket? {

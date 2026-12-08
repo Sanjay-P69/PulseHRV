@@ -7,7 +7,12 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.graphics.*
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Build
@@ -18,1347 +23,590 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
-import java.util.*
-import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
+/**
+ * PDF reports, written in the same words and against the same personal normal ranges as the app.
+ *
+ *  - Reading report (1 page): verdict and Energy score first, the plain-language summary and the
+ *    recommended step, then every metric against your normal range, what each one means, and how
+ *    trustworthy the reading was.
+ *  - Daily report (2+ pages): the day's verdict, key figures, night recovery, sleep and workouts
+ *    from Health Connect, daytime and the recommendation on page 1 with the RMSSD curve; trend
+ *    charts and the full reading log after.
+ */
 object PdfReportGenerator {
 
     private const val PAGE_W = 595
     private const val PAGE_H = 842
-    private const val MARGIN = 32f
-    private const val CONTENT_W = 595f - 64f // 531pt
+    private const val M = 36f
+    private const val CW = PAGE_W - 2 * M
+    private const val FOOTER_Y = 806f
 
-    // White-paper clinical executive palette
-    private val COL_BG = Color.WHITE
-    private val COL_CARD_BG = Color.parseColor("#F8FAFC")
-    private val COL_BORDER = Color.parseColor("#CBD5E1")
-    private val COL_GRID = Color.parseColor("#E2E8F0")
-    private val COL_NAVY = Color.parseColor("#0F172A")
-    private val COL_SLATE_ACCENT = Color.parseColor("#475569")
-    private val COL_TEXT_PRIMARY = Color.parseColor("#0F172A")
-    private val COL_TEXT_BODY = Color.parseColor("#334155")
-    private val COL_TEXT_MUTED = Color.parseColor("#64748B")
-    private val COL_TEXT_LIGHT = Color.parseColor("#94A3B8")
+    private val INK = Color.parseColor("#0F172A")
+    private val BODY = Color.parseColor("#334155")
+    private val MUTED = Color.parseColor("#64748B")
+    private val LINE = Color.parseColor("#E2E8F0")
+    private val PANEL = Color.parseColor("#F8FAFC")
+    private val ACCENT = Color.parseColor("#0D9488")
+    private val BAND = Color.parseColor("#D1FAE5")
+    private val GOOD = Color.parseColor("#15803D")
+    private val MID = Color.parseColor("#B45309")
+    private val LOW = Color.parseColor("#B91C1C")
+    private val BLUE = Color.parseColor("#0284C7")
+    private val GREY_DOT = Color.parseColor("#94A3B8")
 
-    // Semantic status pills
-    private val COL_GREEN_BG = Color.parseColor("#DCFCE7")
-    private val COL_GREEN_TEXT = Color.parseColor("#166534")
-    private val COL_AMBER_BG = Color.parseColor("#FEF3C7")
-    private val COL_AMBER_TEXT = Color.parseColor("#92400E")
-    private val COL_RED_BG = Color.parseColor("#FEE2E2")
-    private val COL_RED_TEXT = Color.parseColor("#991B1B")
+    private val REG = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+    private val BOLD = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
 
-    // Chart series colors
-    private val COL_BLUE = Color.parseColor("#0284C7")
-    private val COL_TEAL = Color.parseColor("#0D9488")
-    private val COL_CORAL = Color.parseColor("#DC2626")
-    private val COL_INDIGO = Color.parseColor("#4F46E5")
-    private val COL_AMBER_LINE = Color.parseColor("#D97706")
+    private val dayFmt = SimpleDateFormat("EEEE d MMMM yyyy", Locale.getDefault())
+    private val timeFmt = SimpleDateFormat("h:mm a", Locale.getDefault())
+    private val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val fileTimeFmt = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
+    private val fileDayFmt = SimpleDateFormat("yyyyMMdd", Locale.getDefault())
 
-    private val dateFormat = SimpleDateFormat("EEEE, MMM dd, yyyy", Locale.getDefault())
-    private val timeFormat = SimpleDateFormat("h:mm:ss a", Locale.getDefault())
-    private val shortTimeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
-    private val fileTimeFormat = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
-    private val fileDayFormat = SimpleDateFormat("yyyyMMdd", Locale.getDefault())
+    private fun toneColor(t: ReadingInsights.Tone) = when (t) {
+        ReadingInsights.Tone.GOOD -> GOOD
+        ReadingInsights.Tone.MID -> MID
+        ReadingInsights.Tone.LOW -> LOW
+    }
 
-    // =============================================================================================
-    // REPORT A: 180-SECOND INDIVIDUAL SESSION EXECUTIVE REPORT (STRICTLY 1 PAGE)
-    // =============================================================================================
+    private fun allSessions() = MeasurementHistoryRepository.sessions.value
+
+    // ============================================================================ Reading report
+
     fun generateAndShareReport(
         context: Context,
         session: MeasurementSession,
-        todaySessions: List<MeasurementSession> = emptyList()
-    ): File? {
-        try {
-            val pdfDocument = PdfDocument()
-            val pageInfo = PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create()
-            val page = pdfDocument.startPage(pageInfo)
-            val canvas = page.canvas
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            val sessionDate = Date(session.timestamp)
-
-            // 1. Pure White Background
-            paint.color = COL_BG
-            canvas.drawRect(0f, 0f, PAGE_W.toFloat(), PAGE_H.toFloat(), paint)
-
-            // 2. Top Deep Navy Banner (54pt)
-            drawNavyBanner(
-                canvas = canvas,
-                paint = paint,
-                bannerHeight = 54f,
-                title = "PulseHRV",
-                subtitle = "AUTONOMIC & HRV EXECUTIVE REPORT",
-                rightTop = dateFormat.format(sessionDate),
-                rightBottom = "${shortTimeFormat.format(sessionDate)} • ${session.getTriggerLabel()}"
-            )
-
-            var y = 66f
-
-            // 3. Executive Summary Callout (3 Math-Accurate Bullets)
-            val execBullets = buildIndividualExecBullets(session)
-            drawExecutiveSummaryBox(canvas, paint, MARGIN, y, CONTENT_W, 68f, execBullets)
-            y += 78f
-
-            // 4. 2x2 KPI Card Grid with Spectrum Bars
-            val cardW = (CONTENT_W - 10f) / 2f
-            val cardH = 60f
-
-            // Row 1
-            val hrPill = when {
-                session.heartRateAvg in 50..90 -> PillStyle("Normal", COL_GREEN_BG, COL_GREEN_TEXT)
-                session.heartRateAvg in 91..105 || session.heartRateAvg in 42..49 -> PillStyle("Elevated", COL_AMBER_BG, COL_AMBER_TEXT)
-                else -> PillStyle("Out of Range", COL_RED_BG, COL_RED_TEXT)
-            }
-            drawKpiCard(
-                canvas, paint, MARGIN, y, cardW, cardH,
-                title = "AVERAGE HEART RATE",
-                value = "${session.heartRateAvg} BPM",
-                sub = "Min ${session.heartRateMin} – Max ${session.heartRateMax} BPM • Mean IBI ${session.meanIbiMs} ms",
-                pill = hrPill,
-                barMin = 40f, barMax = 140f, barVal = session.heartRateAvg.toFloat(),
-                optStart = 55f, optEnd = 85f, markerColor = COL_CORAL
-            )
-
-            val sdnnPill = if (session.sdnnStandard >= 50f) {
-                PillStyle("Healthy", COL_GREEN_BG, COL_GREEN_TEXT)
-            } else if (session.sdnnStandard >= 35f) {
-                PillStyle("Borderline", COL_AMBER_BG, COL_AMBER_TEXT)
-            } else {
-                PillStyle("Reduced", COL_RED_BG, COL_RED_TEXT)
-            }
-            drawKpiCard(
-                canvas, paint, MARGIN + cardW + 10f, y, cardW, cardH,
-                title = "HEART ELASTICITY (SDNN)",
-                value = "${session.sdnnStandard.roundToInt()} ms",
-                sub = "Model 1 Std: ${session.sdnnStandard.roundToInt()} ms • Model 2 RSA: ${session.sdnnRsa.roundToInt()} ms",
-                pill = sdnnPill,
-                barMin = 0f, barMax = 150f, barVal = session.sdnnStandard,
-                optStart = 50f, optEnd = 150f, markerColor = COL_TEAL
-            )
-            y += cardH + 8f
-
-            // Row 2
-            val stressPill = when {
-                session.stressBaevsky < 35 -> PillStyle("Calm", COL_GREEN_BG, COL_GREEN_TEXT)
-                session.stressBaevsky <= 60 -> PillStyle("Moderate", COL_AMBER_BG, COL_AMBER_TEXT)
-                else -> PillStyle("Strained", COL_RED_BG, COL_RED_TEXT)
-            }
-            drawKpiCard(
-                canvas, paint, MARGIN, y, cardW, cardH,
-                title = "STRESS LOAD (BAEVSKY SI)",
-                value = "${session.stressBaevsky}%",
-                sub = "SI: ${session.baevskySi.roundToInt()} cu • M2 Vagal Stress: ${session.stressVagal}%",
-                pill = stressPill,
-                barMin = 0f, barMax = 100f, barVal = session.stressBaevsky.toFloat(),
-                optStart = 0f, optEnd = 35f, markerColor = COL_AMBER_LINE
-            )
-
-            val reservePill = when {
-                session.energyWelltory >= 60 -> PillStyle("High Reserve", COL_GREEN_BG, COL_GREEN_TEXT)
-                session.energyWelltory >= 40 -> PillStyle("Moderate", COL_AMBER_BG, COL_AMBER_TEXT)
-                else -> PillStyle("Low Reserve", COL_RED_BG, COL_RED_TEXT)
-            }
-            drawKpiCard(
-                canvas, paint, MARGIN + cardW + 10f, y, cardW, cardH,
-                title = "AUTONOMIC RESERVE (BATTERY)",
-                value = "${session.energyWelltory}%",
-                sub = "M2 Reserve: ${session.energyAutonomic}% • Coherence: ${session.coherenceScore}%",
-                pill = reservePill,
-                barMin = 0f, barMax = 100f, barVal = session.energyWelltory.toFloat(),
-                optStart = 60f, optEnd = 100f, markerColor = COL_INDIGO
-            )
-            y += cardH + 14f
-
-            // 5. Dual-Model Clinical Matrix Table (M1 vs M2)
-            paint.color = COL_TEXT_PRIMARY
-            paint.textSize = 9.5f
-            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            canvas.drawText("DUAL-MODEL CLINICAL MATRIX (STANDARD M1 VS. RSA PEAK M2)", MARGIN, y, paint)
-            y += 6f
-
-            val baevskyPill = when {
-                session.baevskySi < 50f -> PillStyle("Deep Calm", COL_GREEN_BG, COL_GREEN_TEXT)
-                session.baevskySi <= 150f -> PillStyle("Normal", COL_GREEN_BG, COL_GREEN_TEXT)
-                else -> PillStyle("Sympathetic Strain", COL_RED_BG, COL_RED_TEXT)
-            }
-            val respPill = when {
-                session.breathingRateAvg < 8f -> PillStyle("Deep Resonance", COL_GREEN_BG, COL_GREEN_TEXT)
-                session.breathingRateAvg <= 18f -> PillStyle("Normal Rhythm", COL_GREEN_BG, COL_GREEN_TEXT)
-                else -> PillStyle("Rapid Rhythm", COL_AMBER_BG, COL_AMBER_TEXT)
-            }
-            val lfhfPill = when {
-                session.lfHfRatio in 0.5f..2.0f -> PillStyle("Balanced", COL_GREEN_BG, COL_GREEN_TEXT)
-                session.lfHfRatio < 0.5f -> PillStyle("Vagal Dominant", COL_GREEN_BG, COL_GREEN_TEXT)
-                else -> PillStyle("Sympathetic Tilt", COL_AMBER_BG, COL_AMBER_TEXT)
-            }
-
-            val matrixRows = listOf(
-                MatrixRow(
-                    "Heart Elasticity (SDNN)",
-                    "${session.sdnnStandard.roundToInt()} ms",
-                    "${session.sdnnRsa.roundToInt()} ms",
-                    "> 50 ms",
-                    if (session.sdnnStandard >= 50f) PillStyle("Healthy", COL_GREEN_BG, COL_GREEN_TEXT)
-                    else PillStyle("Reduced Reserve", COL_AMBER_BG, COL_AMBER_TEXT)
-                ),
-                MatrixRow(
-                    "Calming Brake (RMSSD)",
-                    "${"%.1f".format(session.rmssdStandard)} ms",
-                    "${"%.1f".format(session.rmssdPeak)} ms",
-                    "> 40 ms",
-                    if (session.rmssdStandard >= 40f) PillStyle("Fast Recovery", COL_GREEN_BG, COL_GREEN_TEXT)
-                    else PillStyle("Slow Brake", COL_AMBER_BG, COL_AMBER_TEXT)
-                ),
-                MatrixRow(
-                    "Rhythm Variety (pNN50)",
-                    "${"%.1f".format(session.pnn50Standard)}%",
-                    "${"%.1f".format(session.pnn50Rsa)}%",
-                    "> 15%",
-                    if (session.pnn50Standard >= 15f) PillStyle("Healthy Variety", COL_GREEN_BG, COL_GREEN_TEXT)
-                    else PillStyle("Monotonous", COL_AMBER_BG, COL_AMBER_TEXT)
-                ),
-                MatrixRow(
-                    "Baevsky Stress Index (SI)",
-                    "${session.baevskySi.roundToInt()} cu",
-                    "AMo: ${"%.0f".format(session.amo50Pct)}%",
-                    "50 – 150 cu",
-                    baevskyPill
-                ),
-                MatrixRow(
-                    "Sympathovagal Ratio (LF/HF)",
-                    "${"%.2f".format(session.lfHfRatio)}",
-                    "MxDMn: ${"%.2f".format(session.mxdmnSec)} s",
-                    "0.5 – 2.0",
-                    lfhfPill
-                ),
-                MatrixRow(
-                    "Respiration Rate (RSA)",
-                    "${"%.1f".format(session.breathingRateAvg)} /min",
-                    "Coh: ${session.coherenceScore}%",
-                    "8 – 18 /min",
-                    respPill
-                )
-            )
-            y = drawDualModelMatrixTable(canvas, paint, MARGIN, y, CONTENT_W, matrixRows)
-            y += 10f
-
-            // 6. Conditional Actionable Recommendations Box (Omitted completely if all parameters normal)
-            val recommendations = buildIndividualRecommendations(session)
-            if (recommendations.isNotEmpty()) {
-                val recHeight = 24f + recommendations.size * 14f
-                drawRecommendationsBox(canvas, paint, MARGIN, y, CONTENT_W, recHeight, recommendations)
-                y += recHeight + 10f
-            }
-
-            // 7. 180-Second Tachogram & Autonomic Rhythm Chart (fills remaining space cleanly above footer)
-            val footerTop = 796f
-            val chartHeight = (footerTop - 10f - y).coerceIn(135f, 250f)
-            draw180sTachogramPanel(canvas, paint, RectF(MARGIN, y, MARGIN + CONTENT_W, y + chartHeight), session)
-
-            // 8. Footer + 2-Line Screening Disclaimer + Page 1 of 1
-            drawWhitePaperFooter(canvas, paint, pageNum = 1, totalPages = 1)
-
-            pdfDocument.finishPage(page)
-
-            val fileName = "PulseHRV_Medical_Report_${fileTimeFormat.format(sessionDate)}.pdf"
-            return saveAndPresentPdf(
-                context = context,
-                pdfDocument = pdfDocument,
-                fileName = fileName,
-                dialogTitle = "Medical Report PDF Ready",
-                dialogMessage = "Your 1-page white-paper executive HRV report has been saved to Downloads/PulseHRV/$fileName"
-            )
-        } catch (e: Exception) {
-            e.printStackTrace()
-            Toast.makeText(context, "Error generating PDF: ${e.message}", Toast.LENGTH_LONG).show()
-            return null
-        }
+        @Suppress("UNUSED_PARAMETER") todaySessions: List<MeasurementSession> = emptyList()
+    ): File? = try {
+        val doc = PdfDocument()
+        val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
+        val ibis = kotlinx.coroutines.runBlocking { MeasurementHistoryRepository.loadIbis(session.id) }
+        drawReadingPage(page.canvas, session, ReadingInsights.baseline(allSessions(), session.timestamp), ibis, ReadingRecalc.currentSetting(context).first)
+        doc.finishPage(page)
+        val name = "PulseHRV_Reading_${fileTimeFmt.format(Date(session.timestamp))}.pdf"
+        saveAndPresentPdf(context, doc, name, "Reading report ready", "Saved to Downloads/PulseHRV/$name")
+    } catch (e: Exception) {
+        e.printStackTrace()
+        Toast.makeText(context, "Could not create the PDF: ${e.message}", Toast.LENGTH_LONG).show()
+        null
     }
 
-    // =============================================================================================
-    // REPORT B: 24-HOUR FULL-DAY CLINICAL SUMMARY (STRICTLY 2 PAGES, REAL LOGGED DATA ONLY)
-    // =============================================================================================
+    private fun drawReadingPage(c: Canvas, s: MeasurementSession, b: ReadingInsights.Baseline, ibis: SessionIbiEntity?, tolerance: Double) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val state = ReadingInsights.state(s, b)
+        val q = ReadingInsights.quality(s)
+        val ts = Date(s.timestamp)
+
+        var y = header(c, p, "HRV reading report", "${dayFmt.format(ts)} · ${timeFmt.format(ts)}",
+            "${s.getTriggerLabel()} · ${s.durationSeconds / 60} min · ${q.short}")
+
+        // Verdict row: Energy ring + state + one-line headline.
+        val ringCx = M + 44f; val ringCy = y + 44f
+        drawRing(c, p, ringCx, ringCy, 38f, s.energyWelltory, toneColor(state.tone))
+        val tx = M + 104f
+        p.typeface = BOLD; p.textSize = 20f; p.color = toneColor(state.tone)
+        c.drawText(state.title, tx, y + 26f, p)
+        p.typeface = REG; p.textSize = 11f; p.color = BODY
+        val d = ReadingInsights.pct(s.rmssdStandard, b.rmssd)
+        c.drawText("RMSSD ${s.rmssdStandard.roundToInt()} ms (${signed(d)} vs ${refWord(b)}) · Heart rate ${s.heartRateAvg} bpm · Stress ${s.stressBaevsky}%", tx, y + 46f, p)
+        p.textSize = 9.5f; p.color = MUTED
+        c.drawText("Energy score ${s.energyWelltory}/100: 70+ ready · 40–70 moderate · under 40 take it easy", tx, y + 64f, p)
+        y += 98f
+
+        y = sectionTitle(c, p, "Summary", y)
+        y = paragraph(c, p, ReadingInsights.executiveSummary(s, b), M, y, CW, 10.5f, BODY) + 8f
+
+        y = callout(c, p, "Recommended", ReadingInsights.recommendation(state), y) + 14f
+
+        // Metrics vs personal normal.
+        y = sectionTitle(c, p, "Your numbers against your normal range", y)
+        val rows = listOf(
+            Metric("Heart rate", s.heartRateAvg.toFloat(), b.hr, "bpm", "%.0f", lowerIsBetter = true),
+            Metric("Recovery · RMSSD", s.rmssdStandard, b.rmssd, "ms", "%.0f"),
+            Metric("Variability · SDNN", s.sdnnStandard, b.sdnn, "ms", "%.0f"),
+            Metric("Rhythm · pNN50", s.pnn50Standard, b.pnn50, "%", "%.0f"),
+            Metric("Stress load", s.stressBaevsky.toFloat(), b.stress, "%", "%.0f", lowerIsBetter = true, bandKey = "Stress"),
+            Metric("Stress index · Baevsky SI", s.baevskySi, b.si, "", "%.0f", lowerIsBetter = true, bandKey = "SI"),
+            Metric("Breathing rate", s.breathingRateAvg, b.breathing, "/min", "%.1f", bandKey = "Breathing"),
+            Metric("Balance · LF/HF", s.lfHfRatio, 0f, "", "%.2f")
+        )
+        y = metricTable(c, p, rows, y) + 14f
+
+        // Real beat-to-beat intervals (only for readings stored with their beats).
+        if (ibis != null) {
+            val beats = ReadingRecalc.parse(ibis.raw)
+            val kept = ReadingRecalc.filter(ibis, tolerance).cleaned.map { it.seq }.toSet()
+            y = tachogram(c, p, beats.map { it.seq to it.ibiMs }, kept, y) + 12f
+        }
+
+        // What each number means (compact).
+        y = sectionTitle(c, p, "What the numbers mean", y)
+        val notes = ReadingInsights.parameterNotes(s, b)
+        val colW = (CW - 16f) / 2f
+        var leftY = y; var rightY = y
+        notes.forEachIndexed { i, n ->
+            val x = if (i % 2 == 0) M else M + colW + 16f
+            var yy = if (i % 2 == 0) leftY else rightY
+            p.typeface = BOLD; p.textSize = 9f; p.color = INK
+            c.drawText(n.name, x, yy + 9f, p)
+            yy = paragraph(c, p, "${n.whatItIs} ${n.objective}", x, yy + 13f, colW, 8.3f, BODY) + 6f
+            if (i % 2 == 0) leftY = yy else rightY = yy
+        }
+        y = maxOf(leftY, rightY) + 6f
+
+        // Quality and reference.
+        if (y < FOOTER_Y - 40f) {
+            p.typeface = BOLD; p.textSize = 9f; p.color = INK
+            c.drawText("Reading quality: ${q.label}", M, y + 9f, p)
+            y = paragraph(c, p, q.explain + " " + baselineNote(b), M, y + 13f, CW, 8.5f, MUTED)
+        }
+        footer(c, p, 1, 1)
+    }
+
+    // ============================================================================ Daily report
+
     fun generateFullDaySummaryReport(
         context: Context,
         todaySessions: List<MeasurementSession>,
-        currentPacket: TelemetryPacket? = null
-    ): File? {
-        try {
-            val pdfDocument = PdfDocument()
-            val today = Date()
-            val sortedSessions = todaySessions.sortedBy { it.timestamp }
-            val autoSessions = sortedSessions.filter { it.triggerType.contains("HOURLY") }
-            val manualSessions = sortedSessions.filter { !it.triggerType.contains("HOURLY") }
+        @Suppress("UNUSED_PARAMETER") currentPacket: TelemetryPacket? = null
+    ): File? = try {
+        val all = allSessions()
+        val dayStart = startOfDay(todaySessions.maxOfOrNull { it.timestamp } ?: System.currentTimeMillis())
+        val b = ReadingInsights.baseline(all, dayStart + 24 * 3600_000L)
+        val day = todaySessions.sortedBy { it.timestamp }
+        val doc = PdfDocument()
 
-            val allHr = sortedSessions.map { it.heartRateAvg }.filter { it > 0 }
-            val avgHr = if (allHr.isNotEmpty()) allHr.average().roundToInt() else (currentPacket?.heartRate ?: 0)
-            val minHr = if (allHr.isNotEmpty()) allHr.minOrNull() ?: avgHr else avgHr
-            val maxHr = if (allHr.isNotEmpty()) allHr.maxOrNull() ?: avgHr else avgHr
+        val logPages = ((day.size - LOG_ROWS_PAGE2).coerceAtLeast(0) + LOG_ROWS_MORE - 1) / LOG_ROWS_MORE
+        val total = 2 + logPages
 
-            val allSdnn = sortedSessions.map { it.sdnnStandard }.filter { it > 0f }
-            val avgSdnn = if (allSdnn.isNotEmpty()) allSdnn.average().toFloat() else (currentPacket?.sdnnStandard ?: 0f)
-            val avgSdnnM2 = if (sortedSessions.isNotEmpty()) {
-                sortedSessions.map { it.sdnnRsa }.average().toFloat()
-            } else (currentPacket?.sdnnRsa ?: 0f)
+        var page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
+        drawDayPage1(page.canvas, day, all, b, dayStart, total)
+        doc.finishPage(page)
 
-            val allRmssd = sortedSessions.map { it.rmssdStandard }.filter { it > 0f }
-            val avgRmssd = if (allRmssd.isNotEmpty()) allRmssd.average().toFloat() else (currentPacket?.rmssdStandard ?: 0f)
+        page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 2).create())
+        drawDayPage2(page.canvas, day, b, dayStart, total)
+        doc.finishPage(page)
 
-            val allStress = sortedSessions.map { it.stressBaevsky }.filter { it >= 0 }
-            val avgStress = if (allStress.isNotEmpty()) allStress.average().roundToInt() else (currentPacket?.stressBaevsky ?: 0)
-
-            val allBattery = sortedSessions.map { it.energyWelltory }.filter { it >= 0 }
-            val avgBattery = if (allBattery.isNotEmpty()) allBattery.average().roundToInt() else (currentPacket?.energyWelltory ?: 0)
-
-            val allBaevskySi = sortedSessions.map { it.baevskySi }.filter { it > 0f }
-            val avgBaevskySi = if (allBaevskySi.isNotEmpty()) allBaevskySi.average().toFloat() else 0f
-
-            // ---------------- PAGE 1 of 2 ----------------
-            val page1 = pdfDocument.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
-            val c1 = page1.canvas
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-            paint.color = COL_BG
-            c1.drawRect(0f, 0f, PAGE_W.toFloat(), PAGE_H.toFloat(), paint)
-
-            drawNavyBanner(
-                canvas = c1,
-                paint = paint,
-                bannerHeight = 54f,
-                title = "PulseHRV",
-                subtitle = "DAILY AUTONOMIC & HRV EXECUTIVE SUMMARY",
-                rightTop = dateFormat.format(today),
-                rightBottom = "${sortedSessions.size} Logged Sessions (Auto: ${autoSessions.size} • Manual: ${manualSessions.size})"
-            )
-
-            var y1 = 66f
-
-            // Executive Summary Callout (3 data-driven bullets)
-            val dayBullets = buildFullDayExecBullets(sortedSessions, avgHr, avgSdnn, avgRmssd, avgStress)
-            drawExecutiveSummaryBox(c1, paint, MARGIN, y1, CONTENT_W, 68f, dayBullets)
-            y1 += 78f
-
-            // 2x2 Daily KPI Cards
-            val cardW = (CONTENT_W - 10f) / 2f
-            val cardH = 56f
-            drawKpiCard(
-                c1, paint, MARGIN, y1, cardW, cardH,
-                title = "DAILY AVERAGE HEART RATE",
-                value = if (avgHr > 0) "$avgHr BPM" else "-- BPM",
-                sub = if (allHr.isNotEmpty()) "Range: $minHr – $maxHr BPM across ${allHr.size} readings" else "No completed sessions logged yet",
-                pill = if (avgHr in 50..90) PillStyle("Normal", COL_GREEN_BG, COL_GREEN_TEXT)
-                else if (avgHr == 0) PillStyle("Awaiting", COL_AMBER_BG, COL_AMBER_TEXT)
-                else PillStyle("Elevated", COL_AMBER_BG, COL_AMBER_TEXT),
-                barMin = 40f, barMax = 140f, barVal = avgHr.toFloat().coerceAtLeast(40f),
-                optStart = 55f, optEnd = 85f, markerColor = COL_CORAL
-            )
-            drawKpiCard(
-                c1, paint, MARGIN + cardW + 10f, y1, cardW, cardH,
-                title = "MEAN ELASTICITY (SDNN)",
-                value = "${avgSdnn.roundToInt()} ms",
-                sub = "M1 Std: ${avgSdnn.roundToInt()} ms • M2 RSA: ${avgSdnnM2.roundToInt()} ms",
-                pill = if (avgSdnn >= 50f) PillStyle("Healthy", COL_GREEN_BG, COL_GREEN_TEXT)
-                else PillStyle("Reduced", COL_AMBER_BG, COL_AMBER_TEXT),
-                barMin = 0f, barMax = 150f, barVal = avgSdnn,
-                optStart = 50f, optEnd = 150f, markerColor = COL_TEAL
-            )
-            y1 += cardH + 8f
-
-            drawKpiCard(
-                c1, paint, MARGIN, y1, cardW, cardH,
-                title = "MEAN STRESS LOAD (BAEVSKY)",
-                value = "$avgStress%",
-                sub = "Mean SI: ${avgBaevskySi.roundToInt()} cu • RMSSD Avg: ${"%.1f".format(avgRmssd)} ms",
-                pill = when {
-                    avgStress < 35 -> PillStyle("Calm", COL_GREEN_BG, COL_GREEN_TEXT)
-                    avgStress <= 60 -> PillStyle("Moderate", COL_AMBER_BG, COL_AMBER_TEXT)
-                    else -> PillStyle("Strained", COL_RED_BG, COL_RED_TEXT)
-                },
-                barMin = 0f, barMax = 100f, barVal = avgStress.toFloat(),
-                optStart = 0f, optEnd = 35f, markerColor = COL_AMBER_LINE
-            )
-            drawKpiCard(
-                c1, paint, MARGIN + cardW + 10f, y1, cardW, cardH,
-                title = "DAILY AUTONOMIC RESERVE",
-                value = "$avgBattery%",
-                sub = "Mean parasympathetic capacity across logged sessions",
-                pill = when {
-                    avgBattery >= 60 -> PillStyle("High Reserve", COL_GREEN_BG, COL_GREEN_TEXT)
-                    avgBattery >= 40 -> PillStyle("Moderate", COL_AMBER_BG, COL_AMBER_TEXT)
-                    else -> PillStyle("Low Reserve", COL_RED_BG, COL_RED_TEXT)
-                },
-                barMin = 0f, barMax = 100f, barVal = avgBattery.toFloat(),
-                optStart = 60f, optEnd = 100f, markerColor = COL_INDIGO
-            )
-            y1 += cardH + 12f
-
-            // 3 White-Background Stacked Timeline Charts (with >= 18pt title padding)
-            val chartGap = 10f
-            val availableChartsH = 788f - y1 - (2 * chartGap)
-            val singleChartH = (availableChartsH / 3f).coerceAtLeast(140f)
-
-            drawWhiteTimelineChart(
-                canvas = c1,
-                paint = paint,
-                box = RectF(MARGIN, y1, MARGIN + CONTENT_W, y1 + singleChartH),
-                title = "Heart Rate Diurnal Trend (BPM)",
-                seriesALabel = "Avg HR (BPM)",
-                seriesAColor = COL_CORAL,
-                seriesBLabel = "Respiration (/min x5)",
-                seriesBColor = COL_TEAL,
-                sessions = sortedSessions,
-                extractA = { it.heartRateAvg.toFloat() },
-                extractB = { it.breathingRateAvg * 5f },
-                yMin = 40f,
-                yMax = 140f
-            )
-            y1 += singleChartH + chartGap
-
-            drawWhiteTimelineChart(
-                canvas = c1,
-                paint = paint,
-                box = RectF(MARGIN, y1, MARGIN + CONTENT_W, y1 + singleChartH),
-                title = "Autonomic Elasticity & Recovery (SDNN & RMSSD, ms)",
-                seriesALabel = "SDNN M1 (ms)",
-                seriesAColor = COL_BLUE,
-                seriesBLabel = "RMSSD M1 (ms)",
-                seriesBColor = COL_TEAL,
-                sessions = sortedSessions,
-                extractA = { it.sdnnStandard },
-                extractB = { it.rmssdStandard },
-                yMin = 0f,
-                yMax = 160f
-            )
-            y1 += singleChartH + chartGap
-
-            drawWhiteTimelineChart(
-                canvas = c1,
-                paint = paint,
-                box = RectF(MARGIN, y1, MARGIN + CONTENT_W, y1 + singleChartH),
-                title = "Stress Load & Autonomic Reserve (%)",
-                seriesALabel = "Stress Load (%)",
-                seriesAColor = COL_AMBER_LINE,
-                seriesBLabel = "Body Battery (%)",
-                seriesBColor = COL_INDIGO,
-                sessions = sortedSessions,
-                extractA = { it.stressBaevsky.toFloat() },
-                extractB = { it.energyWelltory.toFloat() },
-                yMin = 0f,
-                yMax = 100f
-            )
-
-            drawWhitePaperFooter(c1, paint, pageNum = 1, totalPages = 2)
-            pdfDocument.finishPage(page1)
-
-            // ---------------- PAGE 2 of 2 ----------------
-            val page2 = pdfDocument.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 2).create())
-            val c2 = page2.canvas
-
-            paint.color = COL_BG
-            c2.drawRect(0f, 0f, PAGE_W.toFloat(), PAGE_H.toFloat(), paint)
-
-            drawNavyBanner(
-                canvas = c2,
-                paint = paint,
-                bannerHeight = 48f,
-                title = "CHRONOLOGICAL SESSION LOG & DAY INSIGHTS",
-                subtitle = "Chronological Audit of Recorded 180-Second PPG Captures",
-                rightTop = dateFormat.format(today),
-                rightBottom = "${sortedSessions.size} Verified Sessions"
-            )
-
-            var y2 = 60f
-
-            // 8-Column Chronological Session Log Table
-            paint.color = COL_TEXT_PRIMARY
-            paint.textSize = 9.5f
-            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            c2.drawText("CHRONOLOGICAL SESSION LOG", MARGIN, y2, paint)
-            y2 += 6f
-
-            y2 = drawSessionLogTable(c2, paint, MARGIN, y2, CONTENT_W, sortedSessions)
-            y2 += 12f
-
-            // Key Highlights Box (3-4 data-driven highlights)
-            val highlights = buildDailyHighlights(sortedSessions, avgHr, avgSdnn, avgRmssd, avgStress)
-            val hlH = 24f + highlights.size * 14f
-            drawExecutiveSummaryBox(
-                canvas = c2,
-                paint = paint,
-                x = MARGIN,
-                y = y2,
-                w = CONTENT_W,
-                h = hlH,
-                bullets = highlights,
-                heading = "KEY DAILY HIGHLIGHTS"
-            )
-            y2 += hlH + 10f
-
-            // Conditional Recommendations Box (omitted if healthy)
-            val dayRecs = buildFullDayRecommendations(sortedSessions, avgSdnn, avgRmssd, avgStress, avgBaevskySi)
-            if (dayRecs.isNotEmpty()) {
-                val recH = 24f + dayRecs.size * 14f
-                drawRecommendationsBox(c2, paint, MARGIN, y2, CONTENT_W, recH, dayRecs)
-                y2 += recH + 10f
-            }
-
-            // 2-Column Parameter Reference Box
-            val refH = (790f - y2).coerceIn(115f, 165f)
-            drawParameterReferenceBox(c2, paint, MARGIN, y2, CONTENT_W, refH)
-
-            drawWhitePaperFooter(c2, paint, pageNum = 2, totalPages = 2)
-            pdfDocument.finishPage(page2)
-
-            val fileName = "PulseHRV_FullDay_Summary_${fileDayFormat.format(today)}.pdf"
-            return saveAndPresentPdf(
-                context = context,
-                pdfDocument = pdfDocument,
-                fileName = fileName,
-                dialogTitle = "Full Day Summary PDF Ready",
-                dialogMessage = "Your 2-page white-paper Full Day HRV Summary has been saved to Downloads/PulseHRV/$fileName"
-            )
-        } catch (e: Exception) {
-            e.printStackTrace()
-            Toast.makeText(context, "Error generating full-day summary: ${e.message}", Toast.LENGTH_LONG).show()
-            return null
+        for (i in 0 until logPages) {
+            page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 3 + i).create())
+            val c = page.canvas
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            var y = header(c, p, "Daily HRV report · readings (continued)", dayFmt.format(Date(dayStart)), "")
+            val from = LOG_ROWS_PAGE2 + i * LOG_ROWS_MORE
+            logTable(c, p, day.subList(from, minOf(day.size, from + LOG_ROWS_MORE)), b, y)
+            footer(c, p, 3 + i, total)
+            doc.finishPage(page)
         }
+
+        val name = "PulseHRV_Day_${fileDayFmt.format(Date(dayStart))}.pdf"
+        saveAndPresentPdf(context, doc, name, "Daily report ready", "Saved to Downloads/PulseHRV/$name")
+    } catch (e: Exception) {
+        e.printStackTrace()
+        Toast.makeText(context, "Could not create the PDF: ${e.message}", Toast.LENGTH_LONG).show()
+        null
     }
 
-    // =============================================================================================
-    // WHITE-PAPER DRAWING PRIMITIVES
-    // =============================================================================================
-    private fun drawNavyBanner(
-        canvas: Canvas,
-        paint: Paint,
-        bannerHeight: Float,
-        title: String,
-        subtitle: String,
-        rightTop: String,
-        rightBottom: String
+    private const val LOG_ROWS_PAGE2 = 22
+    private const val LOG_ROWS_MORE = 40
+
+    private fun drawDayPage1(
+        c: Canvas, day: List<MeasurementSession>, all: List<MeasurementSession>,
+        b: ReadingInsights.Baseline, dayStart: Long, total: Int
     ) {
-        paint.color = COL_NAVY
-        canvas.drawRect(0f, 0f, PAGE_W.toFloat(), bannerHeight, paint)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val good = day.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }
+        val low = day.count { it.isLowQuality }
+        val brief = ReadingInsights.dailyBriefing(day, all, b, now = dayStart + 12 * 3600_000L)
+        val sleep = HealthConnectRepository.lastNight(dayStart)
+        val workouts = HealthConnectRepository.workouts.value.filter { it.start in dayStart until dayStart + 24 * 3600_000L }
 
-        paint.color = Color.WHITE
-        paint.textSize = 14f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        paint.textAlign = Paint.Align.LEFT
-        canvas.drawText(title, MARGIN, 23f, paint)
+        var y = header(c, p, "Daily HRV report", dayFmt.format(Date(dayStart)),
+            "${day.size} readings · ${good.size} used" + if (low > 0) " · $low low quality" else "")
 
-        paint.color = COL_TEXT_LIGHT
-        paint.textSize = 8.2f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        canvas.drawText(subtitle, MARGIN, 39f, paint)
+        p.typeface = BOLD; p.textSize = 17f; p.color = INK
+        y = paragraph(c, p, brief.headline, M, y, CW, 17f, INK, bold = true) + 10f
 
-        paint.textAlign = Paint.Align.RIGHT
-        paint.color = Color.WHITE
-        paint.textSize = 8.5f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText(rightTop, PAGE_W - MARGIN, 23f, paint)
-
-        paint.color = COL_TEXT_LIGHT
-        paint.textSize = 7.8f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        canvas.drawText(rightBottom, PAGE_W - MARGIN, 39f, paint)
-        paint.textAlign = Paint.Align.LEFT
-    }
-
-    private fun drawExecutiveSummaryBox(
-        canvas: Canvas,
-        paint: Paint,
-        x: Float,
-        y: Float,
-        w: Float,
-        h: Float,
-        bullets: List<String>,
-        heading: String = "EXECUTIVE SUMMARY"
-    ) {
-        val rect = RectF(x, y, x + w, y + h)
-        paint.color = COL_CARD_BG
-        canvas.drawRoundRect(rect, 5f, 5f, paint)
-
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1f
-        paint.color = COL_BORDER
-        canvas.drawRoundRect(rect, 5f, 5f, paint)
-        paint.style = Paint.Style.FILL
-
-        // 3pt Slate-Blue left accent bar
-        paint.color = COL_SLATE_ACCENT
-        canvas.drawRect(x, y + 1f, x + 3.5f, y + h - 1f, paint)
-
-        paint.color = COL_TEXT_PRIMARY
-        paint.textSize = 8.5f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText(heading, x + 12f, y + 15f, paint)
-
-        paint.color = COL_TEXT_BODY
-        paint.textSize = 8f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        var lineY = y + 29f
-        for (bullet in bullets.take(4)) {
-            canvas.drawText("•  $bullet", x + 12f, lineY, paint)
-            lineY += 13.5f
-        }
-    }
-
-    private fun drawKpiCard(
-        canvas: Canvas,
-        paint: Paint,
-        x: Float,
-        y: Float,
-        w: Float,
-        h: Float,
-        title: String,
-        value: String,
-        sub: String,
-        pill: PillStyle,
-        barMin: Float,
-        barMax: Float,
-        barVal: Float,
-        optStart: Float,
-        optEnd: Float,
-        markerColor: Int
-    ) {
-        val rect = RectF(x, y, x + w, y + h)
-        paint.color = COL_CARD_BG
-        canvas.drawRoundRect(rect, 6f, 6f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1f
-        paint.color = COL_BORDER
-        canvas.drawRoundRect(rect, 6f, 6f, paint)
-        paint.style = Paint.Style.FILL
-
-        // Header + Status Pill
-        paint.color = COL_TEXT_MUTED
-        paint.textSize = 7.3f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText(title, x + 10f, y + 14f, paint)
-
-        drawStatusPill(canvas, paint, x + w - 10f, y + 5f, pill, alignRight = true)
-
-        // Hero Value
-        paint.color = COL_TEXT_PRIMARY
-        paint.textSize = 17f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText(value, x + 10f, y + 32f, paint)
-
-        // Spectrum Bar
-        val barX = x + 10f
-        val barY = y + 39f
-        val barW = w - 20f
-        val barH = 4f
-        paint.color = COL_GRID
-        canvas.drawRoundRect(RectF(barX, barY, barX + barW, barY + barH), 2f, 2f, paint)
-
-        val span = (barMax - barMin).coerceAtLeast(1f)
-        val optS = ((optStart - barMin) / span).coerceIn(0f, 1f)
-        val optE = ((optEnd - barMin) / span).coerceIn(0f, 1f)
-        paint.color = COL_GREEN_BG
-        canvas.drawRoundRect(
-            RectF(barX + optS * barW, barY, barX + optE * barW, barY + barH),
-            2f, 2f, paint
+        // Key figures.
+        val avgRm = good.map { it.rmssdStandard }.average().takeIf { !it.isNaN() }?.toFloat()
+        val avgHr = good.map { it.heartRateAvg }.average().takeIf { !it.isNaN() }?.roundToInt()
+        val avgSt = good.map { it.stressBaevsky }.average().takeIf { !it.isNaN() }?.roundToInt()
+        val avgEn = good.map { it.energyWelltory }.average().takeIf { !it.isNaN() }?.roundToInt()
+        val tiles = listOf(
+            Tile("Energy", avgEn?.let { "$it" } ?: "–", "average /100"),
+            Tile("RMSSD", avgRm?.let { "${it.roundToInt()} ms" } ?: "–", avgRm?.let { "${signed(ReadingInsights.pct(it, b.rmssd))} vs normal" } ?: ""),
+            Tile("Heart rate", avgHr?.let { "$it bpm" } ?: "–", "normal ${b.hr.roundToInt()}"),
+            Tile("Stress", avgSt?.let { "$it%" } ?: "–", "normal ${b.stress.roundToInt()}%"),
+            Tile("Sleep", sleep?.let { "${it.durationMin / 60} h ${it.durationMin % 60} m" } ?: "–", if (sleep != null) "Health Connect" else "no data")
         )
+        y = tileRow(c, p, tiles, y) + 16f
 
-        val normVal = ((barVal - barMin) / span).coerceIn(0f, 1f)
-        val markerX = barX + normVal * barW
-        paint.color = markerColor
-        canvas.drawCircle(markerX, barY + barH / 2f, 3.5f, paint)
+        y = sectionTitle(c, p, "Night recovery", y)
+        y = paragraph(c, p, brief.night, M, y, CW, 10f, BODY) + 8f
 
-        // Subtitle
-        paint.color = COL_TEXT_MUTED
-        paint.textSize = 7f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        canvas.drawText(sub, x + 10f, y + 53f, paint)
-    }
-
-    private fun drawStatusPill(
-        canvas: Canvas,
-        paint: Paint,
-        anchorX: Float,
-        topY: Float,
-        pill: PillStyle,
-        alignRight: Boolean = false
-    ) {
-        paint.textSize = 6.8f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        val textW = paint.measureText(pill.label)
-        val pillW = textW + 10f
-        val pillH = 12f
-        val leftX = if (alignRight) anchorX - pillW else anchorX
-        paint.color = pill.bgColor
-        canvas.drawRoundRect(RectF(leftX, topY, leftX + pillW, topY + pillH), 6f, 6f, paint)
-        paint.color = pill.textColor
-        canvas.drawText(pill.label, leftX + 5f, topY + 8.5f, paint)
-    }
-
-    private fun drawDualModelMatrixTable(
-        canvas: Canvas,
-        paint: Paint,
-        x: Float,
-        startY: Float,
-        w: Float,
-        rows: List<MatrixRow>
-    ): Float {
-        var y = startY
-        // Navy Header
-        paint.color = COL_NAVY
-        canvas.drawRoundRect(RectF(x, y, x + w, y + 20f), 4f, 4f, paint)
-        paint.color = Color.WHITE
-        paint.textSize = 7.5f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText("PARAMETER", x + 8f, y + 13f, paint)
-        canvas.drawText("MODEL 1 (STD)", x + 185f, y + 13f, paint)
-        canvas.drawText("MODEL 2 (RSA)", x + 275f, y + 13f, paint)
-        canvas.drawText("TARGET", x + 365f, y + 13f, paint)
-        canvas.drawText("STATUS", x + 435f, y + 13f, paint)
-        y += 20f
-
-        val rowH = 21f
-        for ((idx, row) in rows.withIndex()) {
-            paint.color = if (idx % 2 == 0) Color.WHITE else COL_CARD_BG
-            canvas.drawRect(x, y, x + w, y + rowH, paint)
-
-            paint.color = COL_BORDER
-            paint.strokeWidth = 0.6f
-            canvas.drawLine(x, y + rowH, x + w, y + rowH, paint)
-
-            paint.color = COL_TEXT_PRIMARY
-            paint.textSize = 8f
-            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            canvas.drawText(row.parameter, x + 8f, y + 13.5f, paint)
-
-            paint.color = COL_TEXT_BODY
-            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            canvas.drawText(row.m1, x + 185f, y + 13.5f, paint)
-            canvas.drawText(row.m2, x + 275f, y + 13.5f, paint)
-            paint.color = COL_TEXT_MUTED
-            canvas.drawText(row.target, x + 365f, y + 13.5f, paint)
-
-            drawStatusPill(canvas, paint, x + 435f, y + 4.5f, row.pill, alignRight = false)
-            y += rowH
+        if (sleep != null || workouts.isNotEmpty()) {
+            y = sectionTitle(c, p, "Sleep and exercise · Health Connect", y)
+            sleep?.let { sl ->
+                val stages = listOf("Light", "REM", "Deep", "Awake").mapNotNull { k -> sl.stages[k]?.let { "$k ${fmtMin(it)}" } }.joinToString(" · ")
+                y = paragraph(c, p, "Sleep ${fmtMin(sl.durationMin)}, ${timeFmt.format(Date(sl.start))} – ${timeFmt.format(Date(sl.end))}" +
+                    if (stages.isNotEmpty()) ". $stages." else ".", M, y, CW, 10f, BODY) + 2f
+                y = sleepBar(c, p, sl.stages, y) + 6f
+            }
+            workouts.sortedBy { it.start }.forEach { w ->
+                y = paragraph(c, p, "${w.type}: ${timeFmt.format(Date(w.start))}, ${w.durationMin} min", M, y, CW, 10f, BODY) + 2f
+            }
+            y += 6f
         }
 
-        // Outer border
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1f
-        paint.color = COL_BORDER
-        canvas.drawRect(x, startY, x + w, y, paint)
-        paint.style = Paint.Style.FILL
+        y = sectionTitle(c, p, "Daytime", y)
+        y = paragraph(c, p, brief.day, M, y, CW, 10f, BODY) + 8f
+
+        y = callout(c, p, "Recommended", brief.recommended, y) + 14f
+
+        val chartH = (FOOTER_Y - 16f - y).coerceAtMost(200f)
+        if (chartH >= 110f) {
+            lineChart(c, p, RectF(M, y, M + CW, y + chartH), "Recovery (RMSSD) through the day, ms",
+                day.filter { !it.isExercise }, { it.rmssdStandard }, ReadingInsights.normalBand("RMSSD", b.rmssd), ACCENT)
+        }
+        footer(c, p, 1, total)
+    }
+
+    private fun drawDayPage2(c: Canvas, day: List<MeasurementSession>, b: ReadingInsights.Baseline, dayStart: Long, total: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        var y = header(c, p, "Daily HRV report · trends and readings", dayFmt.format(Date(dayStart)), "")
+        val rest = day.filter { !it.isExercise }
+        val h = 128f
+        val half = (CW - 14f) / 2f
+        lineChart(c, p, RectF(M, y, M + half, y + h), "Heart rate, bpm", rest, { it.heartRateAvg.toFloat() },
+            ReadingInsights.normalBand("HR", b.hr), LOW)
+        lineChart(c, p, RectF(M + half + 14f, y, M + CW, y + h), "Stress load, %", rest, { it.stressBaevsky.toFloat() },
+            ReadingInsights.normalBand("Stress", b.stress), MID)
+        y += h + 12f
+        lineChart(c, p, RectF(M, y, M + half, y + h), "Variability (SDNN), ms", rest, { it.sdnnStandard },
+            ReadingInsights.normalBand("SDNN", b.sdnn), BLUE)
+        lineChart(c, p, RectF(M + half + 14f, y, M + CW, y + h), "Breathing, /min", rest, { it.breathingRateAvg },
+            ReadingInsights.normalBand("Breathing", b.breathing), ACCENT)
+        y += h + 20f
+
+        y = sectionTitle(c, p, "All readings", y)
+        logTable(c, p, day.take(LOG_ROWS_PAGE2), b, y)
+        footer(c, p, 2, total)
+    }
+
+    // ============================================================================ Drawing helpers
+
+    private data class Metric(
+        val name: String, val value: Float, val base: Float, val unit: String, val fmt: String,
+        val lowerIsBetter: Boolean = false, val bandKey: String = ""
+    )
+
+    private data class Tile(val label: String, val value: String, val sub: String)
+
+    private fun signed(p: Int) = if (p >= 0) "+$p%" else "$p%"
+    private fun refWord(b: ReadingInsights.Baseline) = if (b.isPersonal) "your normal" else "typical adult"
+    private fun baselineNote(b: ReadingInsights.Baseline) =
+        if (b.isPersonal) "Normal ranges come from your own last 7 days of good-quality readings."
+        else "Normal ranges use typical adult values until 7 days of readings exist."
+    private fun fmtMin(min: Long) = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
+
+    private fun startOfDay(ts: Long) = Calendar.getInstance().apply {
+        timeInMillis = ts
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    /** Header band; returns the y where content starts. */
+    private fun header(c: Canvas, p: Paint, title: String, line1: String, line2: String): Float {
+        p.style = Paint.Style.FILL
+        p.color = ACCENT
+        c.drawRect(0f, 0f, PAGE_W.toFloat(), 5f, p)
+        p.typeface = BOLD; p.textSize = 10f; p.color = ACCENT
+        c.drawText("PulseHRV", M, 30f, p)
+        p.textSize = 18f; p.color = INK
+        c.drawText(title, M, 52f, p)
+        p.typeface = REG; p.textSize = 9.5f; p.color = MUTED; p.textAlign = Paint.Align.RIGHT
+        c.drawText(line1, M + CW, 30f, p)
+        if (line2.isNotEmpty()) c.drawText(line2, M + CW, 44f, p)
+        p.textAlign = Paint.Align.LEFT
+        p.color = LINE; p.strokeWidth = 1f
+        c.drawLine(M, 64f, M + CW, 64f, p)
+        return 80f
+    }
+
+    private fun footer(c: Canvas, p: Paint, n: Int, total: Int) {
+        p.color = LINE; p.strokeWidth = 1f
+        c.drawLine(M, FOOTER_Y, M + CW, FOOTER_Y, p)
+        p.typeface = REG; p.textSize = 7.5f; p.color = MUTED
+        c.drawText("Wellness guidance from your watch's heart-rate sensor, not a medical device. See a doctor about symptoms.", M, FOOTER_Y + 13f, p)
+        c.drawText("Generated by PulseHRV · ${timeFmt.format(Date())}", M, FOOTER_Y + 24f, p)
+        p.textAlign = Paint.Align.RIGHT
+        c.drawText("Page $n of $total", M + CW, FOOTER_Y + 13f, p)
+        p.textAlign = Paint.Align.LEFT
+    }
+
+    private fun sectionTitle(c: Canvas, p: Paint, text: String, y: Float): Float {
+        p.typeface = BOLD; p.textSize = 11.5f; p.color = INK
+        c.drawText(text, M, y + 11f, p)
+        return y + 18f
+    }
+
+    /** Word-wrapped text; returns the y below the last line. */
+    private fun paragraph(c: Canvas, p: Paint, text: String, x: Float, y: Float, w: Float, size: Float, color: Int, bold: Boolean = false): Float {
+        p.typeface = if (bold) BOLD else REG; p.textSize = size; p.color = color
+        val lineH = size * 1.38f
+        var yy = y + size
+        var line = StringBuilder()
+        for (word in text.split(' ')) {
+            val trial = if (line.isEmpty()) word else "$line $word"
+            if (p.measureText(trial) > w && line.isNotEmpty()) {
+                c.drawText(line.toString(), x, yy, p)
+                yy += lineH
+                line = StringBuilder(word)
+            } else {
+                line = StringBuilder(trial)
+            }
+        }
+        if (line.isNotEmpty()) c.drawText(line.toString(), x, yy, p)
+        return yy + size * 0.38f
+    }
+
+    private fun callout(c: Canvas, p: Paint, title: String, text: String, y: Float): Float {
+        // Measure first by drawing off-page height estimate: wrap to compute height.
+        p.typeface = REG; p.textSize = 10.5f
+        val lines = wrapCount(p, text, CW - 28f)
+        val h = 28f + lines * 10.5f * 1.38f
+        p.style = Paint.Style.FILL; p.color = Color.parseColor("#F0FDFA")
+        c.drawRoundRect(RectF(M, y, M + CW, y + h), 8f, 8f, p)
+        p.color = ACCENT
+        c.drawRect(M, y, M + 4f, y + h, p)
+        p.typeface = BOLD; p.textSize = 10f; p.color = ACCENT
+        c.drawText(title.uppercase(Locale.getDefault()), M + 14f, y + 16f, p)
+        paragraph(c, p, text, M + 14f, y + 20f, CW - 28f, 10.5f, INK)
+        return y + h
+    }
+
+    private fun wrapCount(p: Paint, text: String, w: Float): Int {
+        var n = 1; var line = ""
+        for (word in text.split(' ')) {
+            val t = if (line.isEmpty()) word else "$line $word"
+            if (p.measureText(t) > w && line.isNotEmpty()) { n++; line = word } else line = t
+        }
+        return n
+    }
+
+    private fun drawRing(c: Canvas, p: Paint, cx: Float, cy: Float, r: Float, score: Int, color: Int) {
+        p.style = Paint.Style.STROKE; p.strokeWidth = 7f; p.strokeCap = Paint.Cap.ROUND
+        p.color = LINE
+        c.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), 135f, 270f, false, p)
+        p.color = color
+        c.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), 135f, 270f * score.coerceIn(0, 100) / 100f, false, p)
+        p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.BUTT
+        p.typeface = BOLD; p.textSize = 24f; p.color = INK; p.textAlign = Paint.Align.CENTER
+        c.drawText("$score", cx, cy + 8f, p)
+        p.typeface = REG; p.textSize = 7.5f; p.color = MUTED
+        c.drawText("ENERGY", cx, cy + 22f, p)
+        p.textAlign = Paint.Align.LEFT
+    }
+
+    /** Beat-to-beat intervals: kept beats as a line, filtered-out beats as grey dots. */
+    private fun tachogram(c: Canvas, p: Paint, beats: List<Pair<Int, Int>>, kept: Set<Int>, y0: Float): Float {
+        if (beats.size < 2) return y0
+        val h = 74f
+        val box = RectF(M, y0, M + CW, y0 + h)
+        p.style = Paint.Style.FILL; p.color = PANEL
+        c.drawRoundRect(box, 8f, 8f, p)
+        p.typeface = BOLD; p.textSize = 9f; p.color = INK
+        c.drawText("Beat-to-beat intervals (tachogram)", M + 10f, y0 + 14f, p)
+        val lo = beats.minOf { it.second }.toFloat()
+        val hi = beats.maxOf { it.second }.toFloat().coerceAtLeast(lo + 1f)
+        p.typeface = REG; p.textSize = 7.5f; p.color = MUTED; p.textAlign = Paint.Align.RIGHT
+        c.drawText("${lo.toInt()}–${hi.toInt()} ms · ${kept.size} of ${beats.size} beats kept", M + CW - 10f, y0 + 14f, p)
+        p.textAlign = Paint.Align.LEFT
+        val plot = RectF(M + 10f, y0 + 20f, M + CW - 10f, y0 + h - 8f)
+        fun x(i: Int) = plot.left + i * plot.width() / (beats.size - 1)
+        fun yv(v: Int) = plot.bottom - (v - lo) / (hi - lo) * plot.height()
+        val path = Path()
+        var started = false
+        beats.forEachIndexed { i, (seq, ms) ->
+            if (seq in kept) {
+                if (!started) { path.moveTo(x(i), yv(ms)); started = true } else path.lineTo(x(i), yv(ms))
+            } else {
+                started = false
+                p.style = Paint.Style.FILL; p.color = GREY_DOT
+                c.drawCircle(x(i), yv(ms), 1.8f, p)
+            }
+        }
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1f; p.color = ACCENT
+        c.drawPath(path, p)
+        p.style = Paint.Style.FILL
+        return y0 + h
+    }
+    private fun metricTable(c: Canvas, p: Paint, rows: List<Metric>, y0: Float): Float {
+        val cols = floatArrayOf(M + 8f, M + 200f, M + 300f, M + 420f)
+        var y = y0
+        p.style = Paint.Style.FILL; p.color = PANEL
+        c.drawRect(M, y, M + CW, y + 18f, p)
+        p.typeface = BOLD; p.textSize = 8.5f; p.color = MUTED
+        listOf("MEASURE", "THIS READING", "YOUR NORMAL", "STATUS").forEachIndexed { i, h -> c.drawText(h, cols[i], y + 12f, p) }
+        y += 18f
+        rows.forEach { r ->
+            val (lo, hi) = when {
+                r.base <= 0f -> 0f to 0f
+                else -> ReadingInsights.normalBand(r.bandKey.ifEmpty { r.name }, r.base)
+            }
+            val v = r.fmt.format(r.value)
+            val status: Pair<String, Int> = when {
+                r.value <= 0f -> "No data" to MUTED
+                lo == 0f && hi == 0f -> "For context" to MUTED
+                r.value < lo -> (if (r.lowerIsBetter) "Below normal" to GOOD else "Below normal" to LOW)
+                r.value > hi -> (if (r.lowerIsBetter) "Above normal" to LOW else "Above normal" to GOOD)
+                else -> "In range" to GOOD
+            }
+            p.typeface = REG; p.textSize = 9.5f; p.color = INK
+            c.drawText(r.name, cols[0], y + 13f, p)
+            p.typeface = BOLD
+            c.drawText(if (r.value > 0f) "$v ${r.unit}".trim() else "–", cols[1], y + 13f, p)
+            p.typeface = REG; p.color = BODY
+            c.drawText(if (hi > 0f) "${r.fmt.format(lo)}–${r.fmt.format(hi)} ${r.unit}".trim() else "–", cols[2], y + 13f, p)
+            p.typeface = BOLD; p.color = status.second
+            c.drawText(status.first, cols[3], y + 13f, p)
+            y += 19f
+            p.color = LINE; p.strokeWidth = 0.6f
+            c.drawLine(M, y, M + CW, y, p)
+        }
         return y
     }
 
-    private fun drawRecommendationsBox(
-        canvas: Canvas,
-        paint: Paint,
-        x: Float,
-        y: Float,
-        w: Float,
-        h: Float,
-        recommendations: List<String>
-    ) {
-        val rect = RectF(x, y, x + w, y + h)
-        paint.color = Color.parseColor("#FFFBEB")
-        canvas.drawRoundRect(rect, 5f, 5f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1f
-        paint.color = Color.parseColor("#F59E0B")
-        canvas.drawRoundRect(rect, 5f, 5f, paint)
-        paint.style = Paint.Style.FILL
-
-        paint.color = COL_AMBER_TEXT
-        paint.textSize = 8.5f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText("ACTIONABLE RECOMMENDATIONS", x + 10f, y + 15f, paint)
-
-        paint.color = COL_TEXT_BODY
-        paint.textSize = 7.8f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        var lineY = y + 29f
-        for (rec in recommendations.take(3)) {
-            canvas.drawText("•  $rec", x + 10f, lineY, paint)
-            lineY += 13.5f
+    private fun tileRow(c: Canvas, p: Paint, tiles: List<Tile>, y: Float): Float {
+        val gap = 8f
+        val w = (CW - gap * (tiles.size - 1)) / tiles.size
+        val h = 56f
+        tiles.forEachIndexed { i, t ->
+            val x = M + i * (w + gap)
+            p.style = Paint.Style.FILL; p.color = PANEL
+            c.drawRoundRect(RectF(x, y, x + w, y + h), 8f, 8f, p)
+            p.typeface = REG; p.textSize = 8.5f; p.color = MUTED
+            c.drawText(t.label, x + 10f, y + 15f, p)
+            p.typeface = BOLD; p.textSize = 14f; p.color = INK
+            c.drawText(t.value, x + 10f, y + 34f, p)
+            p.typeface = REG; p.textSize = 7.8f; p.color = MUTED
+            c.drawText(t.sub, x + 10f, y + 48f, p)
         }
+        return y + h
     }
 
-    private fun draw180sTachogramPanel(
-        canvas: Canvas,
-        paint: Paint,
-        box: RectF,
-        session: MeasurementSession
-    ) {
-        paint.color = COL_CARD_BG
-        canvas.drawRoundRect(box, 6f, 6f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1f
-        paint.color = COL_BORDER
-        canvas.drawRoundRect(box, 6f, 6f, paint)
-        paint.style = Paint.Style.FILL
-
-        paint.color = COL_TEXT_PRIMARY
-        paint.textSize = 8.5f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText("180-SECOND BEAT-TO-BEAT TACHOGRAM & RSA WAVEFORM", box.left + 10f, box.top + 15f, paint)
-
-        paint.textAlign = Paint.Align.RIGHT
-        paint.color = COL_TEXT_MUTED
-        paint.textSize = 7.5f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        canvas.drawText(
-            "Mean IBI: ${session.meanIbiMs} ms • Breathing: ${"%.1f".format(session.breathingRateAvg)} /min",
-            box.right - 10f,
-            box.top + 15f,
-            paint
-        )
-        paint.textAlign = Paint.Align.LEFT
-
-        val plotLeft = box.left + 36f
-        val plotRight = box.right - 12f
-        val plotTop = box.top + 28f // >= 18pt clear padding below title
-        val plotBottom = box.bottom - 18f
-
-        // White plot background
-        paint.color = Color.WHITE
-        canvas.drawRect(plotLeft, plotTop, plotRight, plotBottom, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 0.8f
-        paint.color = COL_BORDER
-        canvas.drawRect(plotLeft, plotTop, plotRight, plotBottom, paint)
-
-        val baseIbi = session.meanIbiMs.toFloat().coerceIn(500f, 1200f)
-        val amp = (session.sdnnStandard * 0.85f).coerceIn(18f, 95f)
-        val yMin = (baseIbi - amp * 1.6f).coerceAtLeast(420f)
-        val yMax = (baseIbi + amp * 1.6f).coerceAtMost(1350f)
-
-        // Gridlines + Y-axis labels
-        paint.style = Paint.Style.FILL
-        paint.textSize = 6.8f
-        for (i in 0..4) {
-            val gy = plotTop + (plotBottom - plotTop) * (i / 4f)
-            paint.color = COL_GRID
-            canvas.drawLine(plotLeft, gy, plotRight, gy, paint)
-            val labelVal = (yMax - (yMax - yMin) * (i / 4f)).roundToInt()
-            paint.color = COL_TEXT_MUTED
-            paint.textAlign = Paint.Align.RIGHT
-            canvas.drawText("$labelVal", plotLeft - 4f, gy + 2.5f, paint)
+    private fun sleepBar(c: Canvas, p: Paint, stages: Map<String, Long>, y: Float): Float {
+        val order = listOf("Deep" to Color.parseColor("#1E3A8A"), "REM" to Color.parseColor("#6366F1"),
+            "Light" to Color.parseColor("#93C5FD"), "Awake" to Color.parseColor("#FCA5A5"))
+        val total = order.sumOf { stages[it.first] ?: 0L }.toFloat()
+        if (total <= 0f) return y
+        var x = M
+        order.forEach { (k, col) ->
+            val w = CW * (stages[k] ?: 0L) / total
+            p.style = Paint.Style.FILL; p.color = col
+            c.drawRect(x, y + 4f, x + w, y + 14f, p)
+            x += w
         }
-        paint.textAlign = Paint.Align.LEFT
-
-        // Smooth RSA-modulated tachogram curve
-        val path = Path()
-        val steps = 120
-        val cycles = (session.breathingRateAvg.coerceIn(4f, 22f) * 3f).coerceAtLeast(6f)
-        for (i in 0..steps) {
-            val t = i.toFloat() / steps
-            val px = plotLeft + t * (plotRight - plotLeft)
-            val rsaWave = sin(t * cycles * 2.0 * Math.PI).toFloat() * amp * 0.72f
-            val hfMicro = sin(t * cycles * 5.3 * Math.PI).toFloat() * amp * 0.22f
-            val ibiVal = (baseIbi + rsaWave + hfMicro).coerceIn(yMin, yMax)
-            val py = plotBottom - ((ibiVal - yMin) / (yMax - yMin).coerceAtLeast(1f)) * (plotBottom - plotTop)
-            if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
-        }
-
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1.6f
-        paint.color = COL_BLUE
-        canvas.drawPath(path, paint)
-        paint.style = Paint.Style.FILL
-
-        // X-axis time labels
-        paint.color = COL_TEXT_MUTED
-        paint.textSize = 6.8f
-        canvas.drawText("0s", plotLeft, box.bottom - 5f, paint)
-        paint.textAlign = Paint.Align.CENTER
-        canvas.drawText("90s", (plotLeft + plotRight) / 2f, box.bottom - 5f, paint)
-        paint.textAlign = Paint.Align.RIGHT
-        canvas.drawText("180s", plotRight, box.bottom - 5f, paint)
-        paint.textAlign = Paint.Align.LEFT
+        return y + 18f
     }
 
-    private fun drawWhiteTimelineChart(
-        canvas: Canvas,
-        paint: Paint,
-        box: RectF,
-        title: String,
-        seriesALabel: String,
-        seriesAColor: Int,
-        seriesBLabel: String,
-        seriesBColor: Int,
-        sessions: List<MeasurementSession>,
-        extractA: (MeasurementSession) -> Float,
-        extractB: (MeasurementSession) -> Float,
-        yMin: Float,
-        yMax: Float
+    private fun lineChart(
+        c: Canvas, p: Paint, box: RectF, title: String, data: List<MeasurementSession>,
+        value: (MeasurementSession) -> Float, band: Pair<Float, Float>, color: Int
     ) {
-        paint.color = COL_CARD_BG
-        canvas.drawRoundRect(box, 6f, 6f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1f
-        paint.color = COL_BORDER
-        canvas.drawRoundRect(box, 6f, 6f, paint)
-        paint.style = Paint.Style.FILL
-
-        // Title + Legend with >= 18pt padding above plot area
-        paint.color = COL_TEXT_PRIMARY
-        paint.textSize = 8.5f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText(title, box.left + 10f, box.top + 14f, paint)
-
-        paint.textSize = 7f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        paint.color = seriesAColor
-        canvas.drawCircle(box.right - 150f, box.top + 11f, 3f, paint)
-        paint.color = COL_TEXT_BODY
-        canvas.drawText(seriesALabel, box.right - 144f, box.top + 13.5f, paint)
-
-        paint.color = seriesBColor
-        canvas.drawCircle(box.right - 74f, box.top + 11f, 3f, paint)
-        paint.color = COL_TEXT_BODY
-        canvas.drawText(seriesBLabel, box.right - 68f, box.top + 13.5f, paint)
-
-        val plotLeft = box.left + 32f
-        val plotRight = box.right - 12f
-        val plotTop = box.top + 32f // 18pt+ padding below title baseline (14 + 18 = 32)
-        val plotBottom = box.bottom - 18f
-
-        paint.color = Color.WHITE
-        canvas.drawRect(plotLeft, plotTop, plotRight, plotBottom, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 0.8f
-        paint.color = COL_BORDER
-        canvas.drawRect(plotLeft, plotTop, plotRight, plotBottom, paint)
-        paint.style = Paint.Style.FILL
-
-        // Horizontal gridlines
-        paint.textSize = 6.5f
-        for (i in 0..4) {
-            val gy = plotTop + (plotBottom - plotTop) * (i / 4f)
-            paint.color = COL_GRID
-            canvas.drawLine(plotLeft, gy, plotRight, gy, paint)
-            val valLabel = (yMax - (yMax - yMin) * (i / 4f)).roundToInt()
-            paint.color = COL_TEXT_MUTED
-            paint.textAlign = Paint.Align.RIGHT
-            canvas.drawText("$valLabel", plotLeft - 4f, gy + 2f, paint)
-        }
-        paint.textAlign = Paint.Align.LEFT
-
-        if (sessions.isEmpty()) {
-            paint.color = COL_TEXT_MUTED
-            paint.textSize = 8f
-            paint.textAlign = Paint.Align.CENTER
-            canvas.drawText(
-                "No completed 180s sessions logged yet today",
-                (plotLeft + plotRight) / 2f,
-                (plotTop + plotBottom) / 2f + 3f,
-                paint
-            )
-            paint.textAlign = Paint.Align.LEFT
+        p.style = Paint.Style.FILL; p.color = PANEL
+        c.drawRoundRect(box, 8f, 8f, p)
+        p.typeface = BOLD; p.textSize = 9f; p.color = INK
+        c.drawText(title, box.left + 10f, box.top + 16f, p)
+        val pts = data.filter { value(it) > 0f }.sortedBy { it.timestamp }
+        val plot = RectF(box.left + 32f, box.top + 26f, box.right - 12f, box.bottom - 18f)
+        if (pts.isEmpty()) {
+            p.typeface = REG; p.textSize = 9f; p.color = MUTED
+            c.drawText("No readings to chart.", plot.left, plot.centerY(), p)
             return
         }
+        val vals = pts.map(value)
+        var lo = minOf(vals.min(), if (band.first > 0f) band.first else vals.min())
+        var hi = maxOf(vals.max(), band.second)
+        val pad = ((hi - lo) * 0.12f).coerceAtLeast(1f)
+        lo = (lo - pad).coerceAtLeast(0f); hi += pad
+        val t0 = startOfDay(pts.first().timestamp).toFloat()
+        val t1 = t0 + 24 * 3600_000f
+        fun x(t: Long) = plot.left + (t - t0) / (t1 - t0) * plot.width()
+        fun yv(v: Float) = plot.bottom - (v - lo) / (hi - lo) * plot.height()
 
-        val count = sessions.size
-        val pathA = Path()
-        val pathB = Path()
-        val ptsA = mutableListOf<PointF>()
-        val ptsB = mutableListOf<PointF>()
-
-        for ((idx, s) in sessions.withIndex()) {
-            val frac = if (count == 1) 0.5f else idx.toFloat() / (count - 1).toFloat()
-            val px = plotLeft + frac * (plotRight - plotLeft)
-
-            val vA = extractA(s).coerceIn(yMin, yMax)
-            val pyA = plotBottom - ((vA - yMin) / (yMax - yMin).coerceAtLeast(1f)) * (plotBottom - plotTop)
-            ptsA.add(PointF(px, pyA))
-            if (idx == 0) pathA.moveTo(px, pyA) else pathA.lineTo(px, pyA)
-
-            val vB = extractB(s).coerceIn(yMin, yMax)
-            val pyB = plotBottom - ((vB - yMin) / (yMax - yMin).coerceAtLeast(1f)) * (plotBottom - plotTop)
-            ptsB.add(PointF(px, pyB))
-            if (idx == 0) pathB.moveTo(px, pyB) else pathB.lineTo(px, pyB)
+        if (band.second > 0f) {
+            p.color = BAND
+            c.drawRect(plot.left, yv(band.second), plot.right, yv(band.first.coerceAtLeast(lo)), p)
         }
-
-        if (count > 1) {
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 1.6f
-            paint.color = seriesAColor
-            canvas.drawPath(pathA, paint)
-
-            paint.color = seriesBColor
-            canvas.drawPath(pathB, paint)
-            paint.style = Paint.Style.FILL
+        p.typeface = REG; p.textSize = 7f; p.color = MUTED; p.textAlign = Paint.Align.RIGHT
+        for (i in 0..2) {
+            val v = lo + (hi - lo) * i / 2f
+            c.drawText(if (hi - lo < 10f) "%.1f".format(v) else "${v.roundToInt()}", plot.left - 4f, yv(v) + 2.5f, p)
         }
-
-        for (p in ptsA) {
-            paint.color = seriesAColor
-            canvas.drawCircle(p.x, p.y, 2.8f, paint)
+        p.textAlign = Paint.Align.CENTER
+        for (h in listOf(0, 6, 12, 18, 24)) {
+            c.drawText(if (h == 24) "24:00" else "%02d:00".format(h), plot.left + plot.width() * h / 24f, box.bottom - 6f, p)
         }
-        for (p in ptsB) {
-            paint.color = seriesBColor
-            canvas.drawCircle(p.x, p.y, 2.8f, paint)
-        }
+        p.textAlign = Paint.Align.LEFT
 
-        // X-axis time labels (first, middle, last)
-        paint.color = COL_TEXT_MUTED
-        paint.textSize = 6.5f
-        canvas.drawText(shortTimeFormat.format(Date(sessions.first().timestamp)), plotLeft, box.bottom - 5f, paint)
-        if (count > 2) {
-            paint.textAlign = Paint.Align.CENTER
-            canvas.drawText(
-                shortTimeFormat.format(Date(sessions[count / 2].timestamp)),
-                (plotLeft + plotRight) / 2f,
-                box.bottom - 5f,
-                paint
-            )
-        }
-        if (count > 1) {
-            paint.textAlign = Paint.Align.RIGHT
-            canvas.drawText(shortTimeFormat.format(Date(sessions.last().timestamp)), plotRight, box.bottom - 5f, paint)
-        }
-        paint.textAlign = Paint.Align.LEFT
-    }
-
-    private fun drawSessionLogTable(
-        canvas: Canvas,
-        paint: Paint,
-        x: Float,
-        startY: Float,
-        w: Float,
-        sessions: List<MeasurementSession>
-    ): Float {
-        var y = startY
-        paint.color = COL_NAVY
-        canvas.drawRect(x, y, x + w, y + 19f, paint)
-
-        val cols = floatArrayOf(8f, 66f, 138f, 198f, 255f, 315f, 372f, 462f)
-        val headers = listOf("TIME", "TRIGGER", "HR (BPM)", "SDNN", "RMSSD", "pNN50", "STRESS (SI)", "RESP (/m)")
-
-        paint.color = Color.WHITE
-        paint.textSize = 7.2f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        for (i in headers.indices) {
-            canvas.drawText(headers[i], x + cols[i], y + 12.5f, paint)
-        }
-        y += 19f
-
-        val maxRows = 14
-        val displayList = if (sessions.size > maxRows) sessions.takeLast(maxRows) else sessions
-        val rowH = 18f
-
-        if (displayList.isEmpty()) {
-            paint.color = COL_CARD_BG
-            canvas.drawRect(x, y, x + w, y + 26f, paint)
-            paint.color = COL_TEXT_MUTED
-            paint.textSize = 8f
-            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            canvas.drawText("No completed 180-second sessions recorded today yet.", x + 10f, y + 16f, paint)
-            y += 26f
-        } else {
-            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            for ((idx, s) in displayList.withIndex()) {
-                paint.color = if (idx % 2 == 0) Color.WHITE else COL_CARD_BG
-                canvas.drawRect(x, y, x + w, y + rowH, paint)
-
-                paint.color = COL_BORDER
-                paint.strokeWidth = 0.5f
-                canvas.drawLine(x, y + rowH, x + w, y + rowH, paint)
-
-                paint.color = COL_TEXT_PRIMARY
-                paint.textSize = 7.5f
-                canvas.drawText(shortTimeFormat.format(Date(s.timestamp)), x + cols[0], y + 12f, paint)
-
-                paint.color = COL_TEXT_MUTED
-                val trigShort = s.getTriggerLabel()
-                canvas.drawText(trigShort, x + cols[1], y + 12f, paint)
-
-                paint.color = COL_TEXT_BODY
-                canvas.drawText("${s.heartRateAvg} BPM", x + cols[2], y + 12f, paint)
-                canvas.drawText("${s.sdnnStandard.roundToInt()} ms", x + cols[3], y + 12f, paint)
-                canvas.drawText("${"%.1f".format(s.rmssdStandard)} ms", x + cols[4], y + 12f, paint)
-                canvas.drawText("${"%.1f".format(s.pnn50Standard)}%", x + cols[5], y + 12f, paint)
-                canvas.drawText("${s.stressBaevsky}% (${s.baevskySi.roundToInt()})", x + cols[6], y + 12f, paint)
-                canvas.drawText("${"%.1f".format(s.breathingRateAvg)}", x + cols[7], y + 12f, paint)
-
-                y += rowH
-            }
-        }
-
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1f
-        paint.color = COL_BORDER
-        canvas.drawRect(x, startY, x + w, y, paint)
-        paint.style = Paint.Style.FILL
-        return y
-    }
-
-    private fun drawParameterReferenceBox(
-        canvas: Canvas,
-        paint: Paint,
-        x: Float,
-        y: Float,
-        w: Float,
-        h: Float
-    ) {
-        val rect = RectF(x, y, x + w, y + h)
-        paint.color = COL_CARD_BG
-        canvas.drawRoundRect(rect, 6f, 6f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1f
-        paint.color = COL_BORDER
-        canvas.drawRoundRect(rect, 6f, 6f, paint)
-        paint.style = Paint.Style.FILL
-
-        paint.color = COL_TEXT_PRIMARY
-        paint.textSize = 8.5f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText("CLINICAL PARAMETER REFERENCE", x + 12f, y + 16f, paint)
-
-        val leftItems = listOf(
-            "SDNN (> 50 ms): Overall autonomic elasticity & cardiovascular adaptability.",
-            "RMSSD (> 40 ms): Parasympathetic (vagal) braking power & acute recovery.",
-            "pNN50 (> 15%): Beat-to-beat rhythm variety; reflects healthy vagal tone."
-        )
-        val rightItems = listOf(
-            "Baevsky SI: < 50 Deep Calm | 50–150 Normal | > 150 Sympathetic Strain.",
-            "LF/HF Ratio (0.5–2.0): Balance between sympathetic drive and vagal rest.",
-            "RSA Respiration: < 8 Deep Resonance | 8–18 Normal | > 18 Rapid Rhythm."
-        )
-
-        val colW = (w - 30f) / 2f
-        paint.textSize = 7.2f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        paint.color = COL_TEXT_BODY
-
-        var ly = y + 32f
-        for (item in leftItems) {
-            ly = drawWrappedText(canvas, paint, item, x + 12f, ly, colW, 10.5f) + 5f
-        }
-        var ry = y + 32f
-        for (item in rightItems) {
-            ry = drawWrappedText(canvas, paint, item, x + 18f + colW, ry, colW, 10.5f) + 5f
+        val path = Path()
+        pts.forEachIndexed { i, s -> if (i == 0) path.moveTo(x(s.timestamp), yv(value(s))) else path.lineTo(x(s.timestamp), yv(value(s))) }
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f; p.color = color
+        c.drawPath(path, p)
+        p.style = Paint.Style.FILL
+        pts.forEach { s ->
+            p.color = if (s.isLowQuality) GREY_DOT else color
+            c.drawCircle(x(s.timestamp), yv(value(s)), 2.6f, p)
         }
     }
 
-    private fun drawWrappedText(
-        canvas: Canvas,
-        paint: Paint,
-        text: String,
-        x: Float,
-        startY: Float,
-        maxWidth: Float,
-        lineHeight: Float
-    ): Float {
-        var y = startY
-        var currentLine = ""
-        for (word in text.split(" ")) {
-            val candidate = if (currentLine.isEmpty()) word else "$currentLine $word"
-            if (paint.measureText(candidate) <= maxWidth) {
-                currentLine = candidate
-            } else {
-                canvas.drawText(currentLine, x, y, paint)
-                y += lineHeight
-                currentLine = word
-            }
+    private fun logTable(c: Canvas, p: Paint, rows: List<MeasurementSession>, b: ReadingInsights.Baseline, y0: Float): Float {
+        val cols = floatArrayOf(M + 6f, M + 52f, M + 128f, M + 188f, M + 290f, M + 336f, M + 386f, M + 432f, M + 478f)
+        var y = y0
+        p.style = Paint.Style.FILL; p.color = PANEL
+        c.drawRect(M, y, M + CW, y + 18f, p)
+        p.typeface = BOLD; p.textSize = 7.8f; p.color = MUTED
+        listOf("TIME", "MODE", "QUALITY", "STATE", "HR", "RMSSD", "SDNN", "STRESS", "BREATH").forEachIndexed { i, h -> c.drawText(h, cols[i], y + 12f, p) }
+        y += 18f
+        rows.forEach { s ->
+            val st = ReadingInsights.state(s, b)
+            val q = ReadingInsights.quality(s)
+            val dim = s.isLowQuality
+            p.typeface = REG; p.textSize = 8.6f
+            p.color = if (dim) MUTED else INK
+            c.drawText(hhmm.format(Date(s.timestamp)), cols[0], y + 12f, p)
+            c.drawText(s.getTriggerLabel().take(14), cols[1], y + 12f, p)
+            c.drawText(q.label, cols[2], y + 12f, p)
+            p.color = if (dim) MUTED else toneColor(st.tone)
+            c.drawText(if (s.isExercise) "Exercise" else st.title, cols[3], y + 12f, p)
+            p.color = if (dim) MUTED else INK
+            c.drawText("${s.heartRateAvg}", cols[4], y + 12f, p)
+            c.drawText("${s.rmssdStandard.roundToInt()}", cols[5], y + 12f, p)
+            c.drawText("${s.sdnnStandard.roundToInt()}", cols[6], y + 12f, p)
+            c.drawText("${s.stressBaevsky}%", cols[7], y + 12f, p)
+            c.drawText(if (s.breathingRateAvg > 0f) "%.1f".format(s.breathingRateAvg) else "–", cols[8], y + 12f, p)
+            y += 17f
+            p.color = LINE; p.strokeWidth = 0.6f
+            c.drawLine(M, y, M + CW, y, p)
         }
-        if (currentLine.isNotEmpty()) {
-            canvas.drawText(currentLine, x, y, paint)
-            y += lineHeight
-        }
-        return y
+        p.typeface = REG; p.textSize = 7.5f; p.color = MUTED
+        c.drawText("HR in bpm, RMSSD and SDNN in ms, breathing per minute. Grey rows are low quality and left out of averages.", M, y + 12f, p)
+        return y + 16f
     }
 
-    private fun drawWhitePaperFooter(
-        canvas: Canvas,
-        paint: Paint,
-        pageNum: Int,
-        totalPages: Int
-    ) {
-        val dividerY = 800f
-        paint.color = COL_BORDER
-        paint.strokeWidth = 1f
-        canvas.drawLine(MARGIN, dividerY, PAGE_W - MARGIN, dividerY, paint)
+    // ============================================================================ Saving and sharing
 
-        paint.color = COL_TEXT_MUTED
-        paint.textSize = 7.5f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        canvas.drawText(
-            "Screening & wellness telemetry only — not a substitute for clinical diagnosis. Consult a physician for medical interpretation.",
-            MARGIN,
-            dividerY + 13f,
-            paint
-        )
-        canvas.drawText(
-            "Hardware: Galaxy Watch 7 BioActive PPG • Generated by PulseHRV (${timeFormat.format(Date())})",
-            MARGIN,
-            dividerY + 24f,
-            paint
-        )
-
-        paint.textAlign = Paint.Align.RIGHT
-        paint.color = COL_SLATE_ACCENT
-        paint.textSize = 8f
-        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText("Page $pageNum of $totalPages", PAGE_W - MARGIN, dividerY + 18f, paint)
-        paint.textAlign = Paint.Align.LEFT
-    }
-
-    // =============================================================================================
-    // MATH-ACCURATE NARRATIVE & CONDITIONAL RECOMMENDATION BUILDERS
-    // =============================================================================================
-    private fun buildIndividualExecBullets(s: MeasurementSession): List<String> {
-        val sdnn1 = s.sdnnStandard.roundToInt()
-        val sdnn2 = s.sdnnRsa.roundToInt()
-        val rmssd1 = s.rmssdStandard
-        val rmssd2 = s.rmssdPeak
-
-        val bullet1 = if (s.stressBaevsky < 50 && s.baevskySi <= 150f) {
-            "Autonomic systems are running smoothly with no cardiac exhaustion spikes."
-        } else {
-            "Elevated sympathetic load (${s.stressBaevsky}%) detected; your nervous system is working harder than usual."
-        }
-        val bullet2 = if (s.rmssdStandard >= 40f) {
-            "Vagal parasympathetic braking is active (${"%.1f".format(s.rmssdStandard)} ms) and effectively shielding from strain."
-        } else {
-            "Vagal parasympathetic braking is reduced (${"%.1f".format(s.rmssdStandard)} ms); paced breathing can aid recovery."
-        }
-        val bullet3 = if (s.sdnnStandard >= 50f) {
-            "High cardiovascular elasticity (${s.sdnnStandard.roundToInt()} ms) indicates resilient buffering against daily demands."
-        } else {
-            "Cardiovascular elasticity (${s.sdnnStandard.roundToInt()} ms) is below optimal reserve; prioritize rest today."
-        }
-
-        return listOf(bullet1, bullet2, bullet3)
-    }
-
-    private fun buildIndividualRecommendations(s: MeasurementSession): List<String> {
-        val recs = mutableListOf<String>()
-        if (s.baevskySi > 150f || s.stressBaevsky >= 60) {
-            recs.add("Elevated sympathetic load (SI ${s.baevskySi.roundToInt()} cu): take a 5-minute slow-paced breathing break at ~6 breaths/min.")
-        }
-        if (s.sdnnStandard < 50f || s.rmssdStandard < 40f) {
-            recs.add("Reduced HRV recovery reserve (SDNN ${s.sdnnStandard.roundToInt()} ms, RMSSD ${"%.1f".format(s.rmssdStandard)} ms): prioritize hydration and rest.")
-        }
-        if (s.breathingRateAvg > 18f) {
-            recs.add("Rapid respiration (${"%.1f".format(s.breathingRateAvg)} /min): lengthen exhalation to 6 seconds to stimulate vagal tone.")
-        }
-        if (s.lfHfRatio > 2.0f) {
-            recs.add("Sympathetic dominance (LF/HF ${"%.2f".format(s.lfHfRatio)}): avoid stimulants and schedule a brief screen-free pause.")
-        }
-        return recs
-    }
-
-    private fun buildFullDayExecBullets(
-        sessions: List<MeasurementSession>,
-        avgHr: Int,
-        avgSdnn: Float,
-        avgRmssd: Float,
-        avgStress: Int
-    ): List<String> {
-        if (sessions.isEmpty()) {
-            return listOf(
-                "No completed 180-second PPG sessions have been logged today yet.",
-                "Wear Galaxy Watch 7 snugly; hourly top-of-hour captures and manual sessions will populate this summary.",
-                "Current live baseline metrics are displayed in the KPI cards below when available."
-            )
-        }
-        val firstStr = shortTimeFormat.format(Date(sessions.first().timestamp))
-        val lastStr = shortTimeFormat.format(Date(sessions.last().timestamp))
-        val bestRecovery = sessions.maxByOrNull { it.rmssdStandard }
-        val peakStress = sessions.maxByOrNull { it.stressBaevsky }
-
-        val b1 = "${sessions.size} verified 180s sessions logged between $firstStr and $lastStr (Mean HR $avgHr BPM)."
-        val b2 = "Daily mean SDNN is ${avgSdnn.roundToInt()} ms and mean RMSSD is ${"%.1f".format(avgRmssd)} ms (avg stress load $avgStress%)."
-        val b3 = if (bestRecovery != null && peakStress != null) {
-            "Peak recovery (${"%.1f".format(bestRecovery.rmssdStandard)} ms) at ${shortTimeFormat.format(Date(bestRecovery.timestamp))}; peak load (${peakStress.stressBaevsky}%) at ${shortTimeFormat.format(Date(peakStress.timestamp))}."
-        } else {
-            "Autonomic trends remain within tracked diurnal variance."
-        }
-        return listOf(b1, b2, b3)
-    }
-
-    private fun buildDailyHighlights(
-        sessions: List<MeasurementSession>,
-        avgHr: Int,
-        avgSdnn: Float,
-        avgRmssd: Float,
-        avgStress: Int
-    ): List<String> {
-        if (sessions.isEmpty()) {
-            return listOf("Awaiting completed 180-second captures for today's chronological highlights.")
-        }
-        val minHrSession = sessions.minByOrNull { it.heartRateAvg }
-        val maxHrSession = sessions.maxByOrNull { it.heartRateAvg }
-        val bestCoh = sessions.maxByOrNull { it.coherenceScore }
-        val list = mutableListOf<String>()
-        if (minHrSession != null && maxHrSession != null) {
-            list.add("Heart rate ranged from ${minHrSession.heartRateAvg} BPM (${shortTimeFormat.format(Date(minHrSession.timestamp))}) to ${maxHrSession.heartRateAvg} BPM (${shortTimeFormat.format(Date(maxHrSession.timestamp))}); daily mean $avgHr BPM.")
-        }
-        list.add("Mean autonomic elasticity (SDNN) averaged ${avgSdnn.roundToInt()} ms with ${"%.1f".format(avgRmssd)} ms vagal recovery (RMSSD).")
-        if (bestCoh != null) {
-            list.add("Highest cardiorespiratory coherence reached ${bestCoh.coherenceScore}% at ${shortTimeFormat.format(Date(bestCoh.timestamp))}.")
-        }
-        list.add("Cumulative Baevsky stress load averaged $avgStress% across ${sessions.size} recorded sessions.")
-        return list
-    }
-
-    private fun buildFullDayRecommendations(
-        sessions: List<MeasurementSession>,
-        avgSdnn: Float,
-        avgRmssd: Float,
-        avgStress: Int,
-        avgBaevskySi: Float
-    ): List<String> {
-        if (sessions.isEmpty()) return emptyList()
-        val recs = mutableListOf<String>()
-        if (avgStress >= 50 || avgBaevskySi > 150f) {
-            recs.add("Daily stress load averaged $avgStress% (SI ${avgBaevskySi.roundToInt()} cu): schedule 10 minutes of resonant breathing before sleep.")
-        }
-        if (avgSdnn in 1f..49.9f || avgRmssd in 1f..39.9f) {
-            recs.add("Daily HRV reserve is below clinical baseline (SDNN ${avgSdnn.roundToInt()} ms, RMSSD ${"%.1f".format(avgRmssd)} ms): prioritize 7.5+ hours of sleep.")
-        }
-        return recs
-    }
-
-    private fun formatTriggerLabel(trigger: String): String {
-        return if (trigger.contains("HOURLY")) "Auto" else "Manual"
-    }
-
-    private fun formatActivityLabel(code: String): String {
-        return when (code) {
-            "MORNING_REST" -> "Morning Rest"
-            "WORK_FOCUS" -> "Work Focus"
-            "EXERCISE" -> "Exercise"
-            "AFTERNOON_BREAK" -> "Afternoon Break"
-            "EVENING_UNWIND" -> "Evening Unwind"
-            "NIGHT_REST" -> "Night Rest"
-            else -> "Rest"
-        }
-    }
-
-    // =============================================================================================
-    // FILE SAVING & SHARING HELPERS
-    // =============================================================================================
-    private fun saveAndPresentPdf(
-        context: Context,
-        pdfDocument: PdfDocument,
-        fileName: String,
-        dialogTitle: String,
-        dialogMessage: String
-    ): File {
+    private fun saveAndPresentPdf(context: Context, pdfDocument: PdfDocument, fileName: String, dialogTitle: String, dialogMessage: String): File {
         val reportsDir = File(context.filesDir, "reports").apply { if (!exists()) mkdirs() }
         val file = File(reportsDir, fileName)
-        FileOutputStream(file).use { outputStream ->
-            pdfDocument.writeTo(outputStream)
-            outputStream.flush()
-        }
+        FileOutputStream(file).use { pdfDocument.writeTo(it) }
         pdfDocument.close()
-
         saveToPublicDownloads(context, fileName, file)
         Toast.makeText(context, "Saved to Downloads/PulseHRV/\n$fileName", Toast.LENGTH_LONG).show()
-
         val activity = context.findActivity()
         if (activity != null) {
             activity.runOnUiThread {
@@ -1366,12 +614,11 @@ object PdfReportGenerator {
                     AlertDialog.Builder(activity)
                         .setTitle(dialogTitle)
                         .setMessage(dialogMessage)
-                        .setPositiveButton("Open PDF") { _, _ -> viewPdfFile(activity, file) }
-                        .setNeutralButton("Share via Apps") { _, _ -> sharePdfFile(activity, file) }
+                        .setPositiveButton("Open") { _, _ -> viewPdfFile(activity, file) }
+                        .setNeutralButton("Share") { _, _ -> sharePdfFile(activity, file) }
                         .setNegativeButton("Done", null)
                         .show()
                 } catch (e: Exception) {
-                    e.printStackTrace()
                     viewPdfFile(activity, file)
                 }
             }
@@ -1381,125 +628,73 @@ object PdfReportGenerator {
         return file
     }
 
-    private fun saveToPublicDownloads(context: Context, fileName: String, sourceFile: File): Uri? {
-        return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val contentValues = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                    put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/PulseHRV")
-                    put(MediaStore.Downloads.IS_PENDING, 1)
-                }
-                val resolver = context.contentResolver
-                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
-                if (uri != null) {
-                    resolver.openOutputStream(uri)?.use { os ->
-                        sourceFile.inputStream().use { isStream ->
-                            isStream.copyTo(os)
-                        }
-                        os.flush()
-                    }
-                    contentValues.clear()
-                    contentValues.put(MediaStore.Downloads.IS_PENDING, 0)
-                    resolver.update(uri, contentValues, null, null)
-                    uri
-                } else null
-            } else {
-                val downloadsDir = File(
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                    "PulseHRV"
-                ).apply { if (!exists()) mkdirs() }
-                val destFile = File(downloadsDir, fileName)
-                sourceFile.copyTo(destFile, overwrite = true)
-                Uri.fromFile(destFile)
+    private fun saveToPublicDownloads(context: Context, fileName: String, sourceFile: File): Uri? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/PulseHRV")
+                put(MediaStore.Downloads.IS_PENDING, 1)
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            null
+            val resolver = context.contentResolver
+            resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)?.also { uri ->
+                resolver.openOutputStream(uri)?.use { os -> sourceFile.inputStream().use { it.copyTo(os) } }
+                values.clear(); values.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            }
+        } else {
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "PulseHRV").apply { if (!exists()) mkdirs() }
+            val dest = File(dir, fileName)
+            sourceFile.copyTo(dest, overwrite = true)
+            Uri.fromFile(dest)
         }
+    } catch (e: Exception) {
+        e.printStackTrace(); null
     }
 
     fun viewPdfFile(context: Context, file: File) {
         try {
-            val uri: Uri = FileProvider.getUriForFile(
-                context,
-                "com.pulsehrv.app.fileprovider",
-                file
-            )
-
-            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            val uri = FileProvider.getUriForFile(context, "com.pulsehrv.app.fileprovider", file)
+            val view = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/pdf")
-                clipData = ClipData.newRawUri("PulseHRV Medical Report", uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                clipData = ClipData.newRawUri("PulseHRV report", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-
-            val chooser = Intent.createChooser(viewIntent, "Open Medical Report PDF").apply {
-                clipData = ClipData.newRawUri("PulseHRV Medical Report", uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(chooser)
+            context.startActivity(Intent.createChooser(view, "Open report").apply {
+                clipData = ClipData.newRawUri("PulseHRV report", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
         } catch (e: Exception) {
-            e.printStackTrace()
             sharePdfFile(context, file)
         }
     }
 
     fun sharePdfFile(context: Context, file: File) {
         try {
-            val uri: Uri = FileProvider.getUriForFile(
-                context,
-                "com.pulsehrv.app.fileprovider",
-                file
-            )
-
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            val uri = FileProvider.getUriForFile(context, "com.pulsehrv.app.fileprovider", file)
+            val share = Intent(Intent.ACTION_SEND).apply {
                 type = "application/pdf"
-                clipData = ClipData.newRawUri("PulseHRV Medical Report", uri)
+                clipData = ClipData.newRawUri("PulseHRV report", uri)
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "PulseHRV Physiological & Vital Signs Report")
-                putExtra(Intent.EXTRA_TEXT, "Attached is the clinical & wellness physiological report generated by PulseHRV via Samsung Galaxy Watch 7 BioActive sensor.")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra(Intent.EXTRA_SUBJECT, "PulseHRV report")
+                putExtra(Intent.EXTRA_TEXT, "HRV report from PulseHRV.")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-
-            val chooser = Intent.createChooser(shareIntent, "Share Medical Report PDF").apply {
-                clipData = ClipData.newRawUri("PulseHRV Medical Report", uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(chooser)
+            context.startActivity(Intent.createChooser(share, "Share report").apply {
+                clipData = ClipData.newRawUri("PulseHRV report", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
         } catch (e: Exception) {
-            e.printStackTrace()
             Toast.makeText(context, "Cannot share PDF: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 
     private fun Context.findActivity(): Activity? {
-        var currentContext = this
-        while (currentContext is ContextWrapper) {
-            if (currentContext is Activity) {
-                return currentContext
-            }
-            currentContext = currentContext.baseContext
+        var ctx = this
+        while (ctx is ContextWrapper) {
+            if (ctx is Activity) return ctx
+            ctx = ctx.baseContext
         }
         return null
     }
-
-    private data class PillStyle(
-        val label: String,
-        val bgColor: Int,
-        val textColor: Int
-    )
-
-    private data class MatrixRow(
-        val parameter: String,
-        val m1: String,
-        val m2: String,
-        val target: String,
-        val pill: PillStyle
-    )
 }
-

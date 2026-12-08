@@ -50,7 +50,10 @@ object MeasurementHistoryRepository {
     val latestSession: StateFlow<MeasurementSession?> = _latestSession.asStateFlow()
 
     private var appContext: Context? = null
-    private val scope = CoroutineScope(Dispatchers.IO)
+    // One writer at a time so database writes keep their order.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val scope = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
+    private fun dao() = appContext?.let { PulseDatabase.get(it).sessions() }
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -68,8 +71,17 @@ object MeasurementHistoryRepository {
         _latestSession.value = sorted.firstOrNull()
 
         Log.i(tag, "Added new 180s session: ${session.triggerType} at ${session.timestamp}. Total: ${sorted.size}")
-        saveSessions(sorted)
+        scope.launch {
+            dao()?.upsert(session.toEntity())
+            appContext?.let { PulseWidget.refresh(it) }
+        }
         appContext?.let { GoogleDriveBackupManager.queueAutoSyncIfEnabled(it) }
+    }
+
+    /** A new reading from the watch: store it, then save its RMSSD to Health Connect if allowed. */
+    fun addFromWatch(session: MeasurementSession) {
+        addSession(session)
+        appContext?.let { ctx -> scope.launch { HealthConnectRepository.writeHrv(ctx, session) } }
     }
 
     fun deleteSession(sessionId: String) {
@@ -82,24 +94,13 @@ object MeasurementHistoryRepository {
         _latestSession.value = sorted.firstOrNull()
 
         Log.i(tag, "Deleted session $sessionId. Remaining: ${sorted.size}")
-        saveSessions(sorted)
+        scope.launch {
+            dao()?.delete(sessionId); dao()?.deleteIbis(sessionId)
+            appContext?.let { PulseWidget.refresh(it) }
+        }
         appContext?.let { GoogleDriveBackupManager.queueAutoSyncIfEnabled(it) }
     }
 
-    fun updateSessionActivity(sessionId: String, newActivity: String) {
-        val currentList = _sessions.value.toMutableList()
-        val index = currentList.indexOfFirst { it.id == sessionId }
-        if (index != -1) {
-            val updated = currentList[index].copy(activityContext = newActivity)
-            currentList[index] = updated
-            _sessions.value = currentList
-            if (index == 0) {
-                _latestSession.value = updated
-            }
-            Log.i(tag, "Updated session $sessionId activity to $newActivity")
-            saveSessions(currentList)
-        }
-    }
 
     fun createBackupSnapshotJson(deviceModel: String = "${Build.MANUFACTURER} ${Build.MODEL}".trim()): String {
         val allSessions = _sessions.value.sortedByDescending { it.timestamp }
@@ -170,7 +171,11 @@ object MeasurementHistoryRepository {
         }
         _sessions.value = resultList
         _latestSession.value = resultList.firstOrNull()
-        saveSessions(resultList)
+        scope.launch {
+            val d = dao() ?: return@launch
+            if (!merge) d.clear()
+            d.upsertAll(resultList.map { it.toEntity() })
+        }
         return incoming.size
     }
 
@@ -237,37 +242,46 @@ object MeasurementHistoryRepository {
         return result.sortedByDescending { it.lastModified() }
     }
 
+    private fun MeasurementSession.toEntity() = SessionEntity(id, timestamp, Gson().toJson(this))
+
+    /**
+     * Loads readings from the Room database. On the first run after the update, readings from the
+     * old JSON file are copied in once, and the file is kept as pulse_sessions.pre_room_backup.json.
+     */
     private fun loadSessions() {
         val ctx = appContext ?: return
         scope.launch {
             try {
-                val file = File(ctx.filesDir, FILE_NAME)
-                if (file.exists()) {
-                    val json = file.readText()
+                val d = PulseDatabase.get(ctx).sessions()
+                val legacy = File(ctx.filesDir, FILE_NAME)
+                if (legacy.exists()) {
                     val type = object : TypeToken<List<MeasurementSession>>() {}.type
-                    val list: List<MeasurementSession> = (Gson().fromJson<List<MeasurementSession>>(json, type) ?: emptyList())
-                        .sortedByDescending { it.timestamp }
-                    _sessions.value = list
-                    _latestSession.value = list.firstOrNull()
-                    Log.i(tag, "Loaded ${list.size} measurement sessions from disk.")
+                    val old: List<MeasurementSession> = Gson().fromJson<List<MeasurementSession>>(legacy.readText(), type) ?: emptyList()
+                    val existing = d.all().map { it.id }.toSet()
+                    d.upsertAll(old.filter { it.id !in existing }.map { it.toEntity() })
+                    val backup = File(ctx.filesDir, "pulse_sessions.pre_room_backup.json")
+                    if (d.count() >= old.size) {
+                        legacy.copyTo(backup, overwrite = true)
+                        legacy.delete()
+                        Log.i(tag, "Migrated ${old.size} sessions to Room; old file kept as ${backup.name}")
+                    }
                 }
+                val gson = Gson()
+                val list = d.all().mapNotNull { runCatching { gson.fromJson(it.json, MeasurementSession::class.java) }.getOrNull() }
+                    .sortedByDescending { it.timestamp }
+                _sessions.value = list
+                _latestSession.value = list.firstOrNull()
+                Log.i(tag, "Loaded ${list.size} measurement sessions from the database.")
             } catch (e: Exception) {
                 Log.e(tag, "Error loading sessions: ${e.message}")
             }
         }
     }
 
-    private fun saveSessions(list: List<MeasurementSession>) {
-        val ctx = appContext ?: return
-        scope.launch {
-            try {
-                val file = File(ctx.filesDir, FILE_NAME)
-                val json = Gson().toJson(list)
-                file.writeText(json)
-                Log.i(tag, "Persisted ${list.size} measurement sessions to ${file.absolutePath}")
-            } catch (e: Exception) {
-                Log.e(tag, "Error persisting sessions: ${e.message}")
-            }
-        }
+    /** Stores the beat intervals of a reading so it can be recalculated and drawn later. */
+    fun saveIbis(sessionId: String, raw: String, totalBeats: Int, sensorHrAvg: Int) {
+        scope.launch { dao()?.upsertIbis(SessionIbiEntity(sessionId, raw, totalBeats, sensorHrAvg)) }
     }
+
+    suspend fun loadIbis(sessionId: String): SessionIbiEntity? = dao()?.ibis(sessionId)
 }

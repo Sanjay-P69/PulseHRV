@@ -1,0 +1,210 @@
+package com.pulsehrv.app.mobile
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlinx.coroutines.launch
+
+private fun stateColor(s: MeasurementSession, b: ReadingInsights.Baseline): Color = when (ReadingInsights.state(s, b).tone) {
+    ReadingInsights.Tone.GOOD -> HealthColors.optimal
+    ReadingInsights.Tone.MID -> HealthColors.moderate
+    ReadingInsights.Tone.LOW -> HealthColors.strained
+}
+
+/**
+ * Day's readings as a stack: the selected reading is shown in full, the next readings sit
+ * behind it as a layered stack showing only their top edge. Tap the stack to bring the front
+ * reading forward; "Show all" fans the stack out into a plain list.
+ * With [selectMode], every reading shows a checkbox and the list is always fanned out.
+ */
+@Composable
+fun StackedReadings(
+    readings: List<MeasurementSession>,
+    onExportPdf: (MeasurementSession) -> Unit,
+    onDelete: (MeasurementSession) -> Unit,
+    selectMode: Boolean = false,
+    selectedIds: Set<String> = emptySet(),
+    onToggleSelect: (MeasurementSession) -> Unit = {}
+) {
+    if (readings.isEmpty()) return
+    val b = rememberBaseline()
+    var featuredId by remember { mutableStateOf<String?>(null) }
+    var fanned by remember { mutableStateOf(false) }
+    val featured = readings.firstOrNull { it.id == featuredId } ?: readings.first()
+    val rest = readings.filter { it.id != featured.id }
+    val timeFmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+
+    Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (fanned || selectMode) {
+            readings.forEach { s ->
+                ReadingSurface(s, onExportPdf, onDelete, selectMode, s.id in selectedIds, onToggleSelect)
+            }
+            if (!selectMode && readings.size > 1) {
+                TextButton(onClick = { fanned = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text("Stack readings", color = HealthColors.teal, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        } else {
+            // Wallet cards in a horizontal pager: swipe sideways, or tap a card to jump to the next one.
+            // The next card peeks in from the right so it's clear there are more.
+            val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { readings.size })
+            val scope = rememberCoroutineScope()
+            androidx.compose.foundation.pager.HorizontalPager(
+                state = pager,
+                contentPadding = PaddingValues(end = 36.dp),
+                pageSpacing = 10.dp,
+                key = { readings[it].id },
+                modifier = Modifier.fillMaxWidth()
+            ) { page ->
+                val s = readings[page]
+                WalletCard(s, b, timeFmt, expanded = true, onClick = {
+                    scope.launch { pager.animateScrollToPage((page + 1) % readings.size) }
+                }, onExportPdf = onExportPdf, onDelete = onDelete)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${pager.currentPage + 1} of ${readings.size} · swipe or tap for the next reading",
+                    color = HealthColors.captionColor, fontSize = 12.sp, modifier = Modifier.weight(1f)
+                )
+                if (readings.size > 1) {
+                    TextButton(onClick = { fanned = true }) {
+                        Text("Show all", color = HealthColors.teal, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun walletGradient(state: ReadingInsights.State): List<Color> = when (state) {
+    ReadingInsights.State.CALM -> listOf(Color(0xFF0F5E57), Color(0xFF07332F))
+    ReadingInsights.State.BALANCED -> listOf(Color(0xFF2B3A8C), Color(0xFF161F52))
+    ReadingInsights.State.BUSY -> listOf(Color(0xFF8A5A12), Color(0xFF4A2F08))
+    ReadingInsights.State.STRAINED -> listOf(Color(0xFF8E1B22), Color(0xFF4B0B10))
+    ReadingInsights.State.LOW_RECOVERY -> listOf(Color(0xFF4A4F57), Color(0xFF23262B))
+}
+
+@Composable
+private fun WalletCard(
+    s: MeasurementSession,
+    b: ReadingInsights.Baseline,
+    timeFmt: SimpleDateFormat,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    onExportPdf: (MeasurementSession) -> Unit,
+    onDelete: (MeasurementSession) -> Unit
+) {
+    val state = ReadingInsights.state(s, b)
+    var showDetail by remember(s.id) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth()
+            .shadow(10.dp, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(walletGradient(state)))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("${s.getTriggerLabel()} · ${ReadingInsights.quality(s).short}", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("${toneSymbol(state.tone)} ${state.title.uppercase()}", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.sp)
+            }
+        }
+        if (expanded) {
+            Spacer(Modifier.height(18.dp))
+            Text(storyLine(state), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("HR ${s.heartRateAvg}  ·  Stress ${s.stressBaevsky}%  ·  SDNN ${s.sdnnStandard.roundToInt()}",
+                    color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White)
+                        .clickable { showDetail = true }.padding(horizontal = 14.dp, vertical = 9.dp)
+                ) { Text("View details", color = Color(0xFF111111), fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+            }
+        }
+    }
+    if (showDetail) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showDetail = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.88f)) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${timeFmt.format(Date(s.timestamp))} · ${s.getTriggerLabel()}", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { onExportPdf(s) }) { Text("PDF", color = HealthColors.teal) }
+                        TextButton(onClick = { showDetail = false; onDelete(s) }) { Text("Delete", color = HealthColors.strained) }
+                        TextButton(onClick = { showDetail = false }) { Text("Close", color = HealthColors.teal) }
+                    }
+                    ReadingWriteUp(s, b)
+                    HorizontalDivider(color = HealthColors.divider)
+                    ReadingExtras(s)
+                }
+            }
+        }
+    }
+}
+
+private fun storyLine(state: ReadingInsights.State) = when (state) {
+    ReadingInsights.State.CALM -> "Calm and recovered. Your nervous system is in rest mode."
+    ReadingInsights.State.BALANCED -> "Balanced. Calm and alert systems are in step."
+    ReadingInsights.State.BUSY -> "Mildly busy. A little more alert than your usual."
+    ReadingInsights.State.STRAINED -> "Strained. Your body is in fight-or-flight mode."
+    ReadingInsights.State.LOW_RECOVERY -> "Low recovery. Your system is still catching up."
+}
+
+@Composable
+private fun ReadingSurface(
+    s: MeasurementSession,
+    onExportPdf: (MeasurementSession) -> Unit,
+    onDelete: (MeasurementSession) -> Unit,
+    selectMode: Boolean,
+    selected: Boolean,
+    onToggleSelect: (MeasurementSession) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) HealthColors.teal else HealthColors.cardBorder),
+        modifier = Modifier.fillMaxWidth().then(if (selectMode) Modifier.clickable { onToggleSelect(s) } else Modifier)
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            if (selectMode) {
+                Checkbox(
+                    checked = selected, onCheckedChange = { onToggleSelect(s) },
+                    colors = CheckboxDefaults.colors(checkedColor = HealthColors.teal),
+                    modifier = Modifier.padding(start = 6.dp, top = 6.dp)
+                )
+            }
+            Box(Modifier.weight(1f)) {
+                StoryReadingCardContent(session = s, onExportPdf = { onExportPdf(s) }, onDelete = { onDelete(s) })
+            }
+        }
+    }
+}

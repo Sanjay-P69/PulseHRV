@@ -38,15 +38,37 @@ class IbiArtifactFilterTest {
     @Test
     fun medianFilter_rejectsBeatsMoreThan20PercentFromLocalMedian() {
         // 1000 passes the HR gate (anchor 800 -> up to 1040) but is +25% vs local median 800
-        val r = IbiArtifactFilter.filter(seqOf(800, 790, 810, 1000, 805, 795, 800), 7, 75)
+        val r = IbiArtifactFilter.filter(seqOf(800, 790, 810, 1000, 805, 795, 800), 7, 75, tolerance = 0.20)
         assertFalse(r.cleanedIbis.contains(1000))
         assertEquals(6, r.validIbiCount)
     }
 
     @Test
+    fun medianFilter_toleranceSettingControlsWhatIsKept() {
+        // 1020 is +27.5% vs local median 800: removed at 20% and 25%, kept at 30%
+        val ibis = seqOf(800, 790, 810, 1020, 805, 795, 800)
+        assertFalse(IbiArtifactFilter.filter(ibis, 7, 75, tolerance = 0.20).cleanedIbis.contains(1020))
+        assertFalse(IbiArtifactFilter.filter(ibis, 7, 75, tolerance = 0.25).cleanedIbis.contains(1020))
+        assertTrue(IbiArtifactFilter.filter(ibis, 7, 75, tolerance = 0.30).cleanedIbis.contains(1020))
+    }
+
+    @Test
+    fun defaultTolerance_is25Percent() {
+        assertEquals(0.25, IbiArtifactFilter.DEFAULT_MEDIAN_TOLERANCE, 1e-9)
+    }
+
+    @Test
+    fun rmssd_clipCapsLargeSuccessiveDifferences() {
+        val pairs = listOf(800 to 1000, 1000 to 800) // differences of 200 ms
+        assertEquals(200f, IbiArtifactFilter.rmssd(pairs), 0.001f)
+        assertEquals(150f, IbiArtifactFilter.rmssd(pairs, clipMs = 150.0), 0.001f)
+        assertEquals(200f, IbiArtifactFilter.rmssd(pairs, clipMs = 250.0), 0.001f)
+    }
+
+    @Test
     fun rmssd_neverBridgesARemovedArtifact() {
         // 1000 is removed; 810 -> 805 are NOT originally consecutive and must not form a pair
-        val r = IbiArtifactFilter.filter(seqOf(800, 790, 810, 1000, 805, 795, 800), 7, 75)
+        val r = IbiArtifactFilter.filter(seqOf(800, 790, 810, 1000, 805, 795, 800), 7, 75, tolerance = 0.20)
         val expectedPairs = listOf(800 to 790, 790 to 810, 805 to 795, 795 to 800)
         assertEquals(expectedPairs, r.consecutivePairs)
         val diffs = listOf(-10.0, 20.0, -10.0, 5.0)

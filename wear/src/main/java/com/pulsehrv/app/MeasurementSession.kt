@@ -21,14 +21,14 @@ data class MeasurementSession(
     val artifactRatio: Float = 0f,
     val isLowQuality: Boolean = false,
 
-    // Model 1 (Welltory / Baevsky Standards)
+    // HRV metrics
     val sdnnStandard: Float = 0f,
     val rmssdStandard: Float = 0f,
     val pnn50Standard: Float = 0f,
     val stressBaevsky: Int = 0,
     val energyWelltory: Int = 0,
 
-    // Model 2 (RSA / Autonomic Standards)
+    // Retired second model: no longer computed; kept only so older saved data still loads
     val sdnnRsa: Float = 0f,
     val rmssdPeak: Float = 0f,
     val pnn50Rsa: Float = 0f,
@@ -46,7 +46,11 @@ data class MeasurementSession(
     val activityContext: String = "REST",
     val stageTag: String = "AUTO",
     /** Auto-reading schedule that produced this session: "30M", "1H", "2H", "NIGHT"; "" for manual or old data. */
-    val intervalMode: String = ""
+    val intervalMode: String = "",
+    /** Beat intervals ("seq:ms,..."), sent once by the watch; the phone moves them to their own table. */
+    val ibiRaw: String = "",
+    val ibiTotalBeats: Int = 0,
+    val ibiSensorHr: Int = 0
 ) {
     fun toJson(): String = Gson().toJson(this)
 

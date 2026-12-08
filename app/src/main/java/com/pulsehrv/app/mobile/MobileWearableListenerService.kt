@@ -27,11 +27,16 @@ class MobileWearableListenerService : WearableListenerService() {
             "/pulse_session_record" -> {
                 val json = String(messageEvent.data, Charsets.UTF_8)
                 Log.i(tag, "Received /pulse_session_record from watch!")
-                MeasurementSession.fromJson(json)?.let { session ->
-                    val activity = TelemetryRepository.consumePendingActivityContext()
-                    val finalSession = if (activity != "REST") session.copy(activityContext = activity) else session
-                    MeasurementHistoryRepository.addSession(finalSession)
+                MeasurementSession.fromJson(json)?.let { received ->
+                    // Beat intervals go to their own table; the reading row stays small.
+                    if (received.ibiRaw.isNotEmpty()) {
+                        MeasurementHistoryRepository.saveIbis(received.id, received.ibiRaw, received.ibiTotalBeats, received.ibiSensorHr)
+                    }
+                    MeasurementHistoryRepository.addFromWatch(TelemetryRepository.applyPending(received.copy(ibiRaw = "")))
                 }
+            }
+            "/pulse_start_rejected" -> {
+                TelemetryRepository.onStartRejected(String(messageEvent.data, Charsets.UTF_8))
             }
             "/pulse_disconnect" -> {
                 Log.i(tag, "Received /pulse_disconnect from watch (battery saver)")
