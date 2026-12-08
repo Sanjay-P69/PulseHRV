@@ -118,6 +118,7 @@ fun WearAppScreen(
     var intervalMode by remember { mutableStateOf("1H") }
     var exerciseActive by remember { mutableStateOf(PulseSensorService.exerciseActive) }
     var exerciseCoolDown by remember { mutableStateOf(false) }
+    var rejectMsg by remember { mutableStateOf("") }
     var showRecentSheet by remember { mutableStateOf(false) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -164,12 +165,21 @@ fun WearAppScreen(
             isMobileConnected = PulseSensorService.isMobileConnected
             exerciseActive = PulseSensorService.exerciseActive
             exerciseCoolDown = PulseSensorService.exerciseCoolDown
+            rejectMsg = if (System.currentTimeMillis() - PulseSensorService.startRejectedAtMs < 3000L) {
+                if (PulseSensorService.startRejectedReason == "CHARGING") "Watch charging\nUnplug to measure" else "Not on wrist\nWear the watch snugly"
+            } else ""
             intervalMode = context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE)
                 .getString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, "1H") ?: "1H"
         }
     }
 
-    if (isMeasuring) {
+    if (rejectMsg.isNotEmpty()) {
+        // Blocked or stopped reading: show why for ~3 s, then the home screen returns by itself.
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            Text(rejectMsg, color = Color(0xFFFFB74D), fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    } else if (isMeasuring) {
         ActiveMeasurementScreen(
             bpm = currentPacket.heartRate,
             remainingSec = remainingSec,

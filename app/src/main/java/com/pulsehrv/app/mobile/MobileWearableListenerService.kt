@@ -35,6 +35,9 @@ class MobileWearableListenerService : WearableListenerService() {
                     MeasurementHistoryRepository.addFromWatch(TelemetryRepository.applyPending(received.copy(ibiRaw = "")))
                 }
             }
+            "/pulse_start_rejected" -> {
+                TelemetryRepository.onStartRejected(String(messageEvent.data, Charsets.UTF_8))
+            }
             "/pulse_disconnect" -> {
                 Log.i(tag, "Received /pulse_disconnect from watch (battery saver)")
                 TelemetryRepository.onWatchDisconnectedByBatterySaver()

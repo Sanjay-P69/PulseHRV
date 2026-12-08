@@ -87,8 +87,38 @@ fun PulseHrvMainScreen() {
     var overlayHidden by remember { mutableStateOf(false) }
     LaunchedEffect(localMeasuring) { if (localMeasuring) overlayHidden = false }
 
+    // Start requested from the phone, not yet confirmed by the watch.
+    var awaitingStart by remember { mutableStateOf(false) }
+    LaunchedEffect(awaitingStart) {
+        if (awaitingStart) {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            launch { snackbarHostState.showSnackbar("Starting reading on the watch…") }
+            delay(15_000L)
+            if (awaitingStart) {
+                awaitingStart = false
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar("The watch didn't start a reading. Check it is connected and on your wrist.")
+            }
+        }
+    }
+    // The watch refused or stopped a reading (charging / not on wrist).
+    val rejection by TelemetryRepository.startRejected.collectAsState()
+    LaunchedEffect(rejection) {
+        val r = rejection ?: return@LaunchedEffect
+        if (System.currentTimeMillis() - r.second > 20_000L) return@LaunchedEffect
+        awaitingStart = false
+        localMeasuring = false
+        localRemainingSeconds = 0
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(
+            if (r.first == "CHARGING") "Watch charging — unplug it and wear it to measure."
+            else "Watch not on wrist — wear it snugly to measure."
+        )
+    }
+
     LaunchedEffect(packet.isMeasuring180s, packet.remainingSeconds180s) {
         if (packet.isMeasuring180s) {
+            awaitingStart = false
             localMeasuring = true
             if (packet.remainingSeconds180s > 0) {
                 localRemainingSeconds = packet.remainingSeconds180s
@@ -360,8 +390,8 @@ fun PulseHrvMainScreen() {
                 onActivitySelected = { selectedActivity ->
                     showActivityPromptDialog = false
                     TelemetryRepository.setPendingActivityContext(selectedActivity)
-                    localMeasuring = true
-                    localRemainingSeconds = 180
+                    // The measuring screen opens only when the watch confirms the reading started.
+                    awaitingStart = true
                     activeTab = PulseHrvNavTab.FEED
                     coroutineScope.launch { feedListState.animateScrollToItem(1) }
                     TelemetryRepository.triggerWatch180sTest(context)

@@ -77,6 +77,9 @@ class PulseSensorService : Service(), SensorEventListener {
         @Volatile var signalWeak = false
         /** Length of the running reading: 180 s, or 60 s for the morning reading. */
         @Volatile var measurementTotalSec = 180
+        /** Last blocked or aborted reading: "CHARGING" / "OFF_BODY", and when. The watch screen shows it for 3 s. */
+        @Volatile var startRejectedReason = ""
+        @Volatile var startRejectedAtMs = 0L
         @Volatile var exerciseStartMs = 0L
         const val ACTION_INIT = "com.pulsehrv.app.INIT"
         const val ACTION_START_MANUAL_180S = "com.pulsehrv.app.START_MANUAL_180S"
@@ -168,17 +171,9 @@ class PulseSensorService : Service(), SensorEventListener {
             }
             ACTION_START_MANUAL_180S -> {
                 currentTriggerType = "MANUAL_180S"
-                isOnBody = true
-                // Plugged in counts as charging even when the battery reports NOT_CHARGING (battery protection on the dock).
-                updateChargingStateFromIntent(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
-                if (isCharging) {
-                    Log.w(tag, "Manual 180s blocked: Watch is CHARGING")
-                    broadcastHardwareState(force = true)
-                    stopServiceCleanly()
-                } else {
-                    bringAppToFront()
-                    startMeasurement180s()
-                }
+                // Same checks as auto readings: charger (plugged counts) and a fresh off-body check
+                // before anything starts; a blocked start is reported to the watch screen and phone.
+                runPointInTimeCheckAndMeasure(bringToFront = true)
             }
             ACTION_START_HOURLY_180S, ACTION_START_HOURLY_PRECHECK -> {
                 // The first auto reading inside the morning window becomes the 1-minute morning reading.
@@ -256,8 +251,10 @@ class PulseSensorService : Service(), SensorEventListener {
                 // 1. Instant Sticky Battery Check (< 1 ms, zero listener registration)
                 // Plugged in counts as charging even when the battery reports NOT_CHARGING (battery protection on the dock).
                 updateChargingStateFromIntent(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
-                if (isCharging) {
+                if (isCharging || isPluggedNow()) {
+                    isCharging = true
                     Log.i(tag, "Point-in-time check aborted: Watch is CHARGING")
+                    rejectStart("CHARGING")
                     broadcastHardwareState(force = true)
                     stopServiceCleanly()
                     return@launch
@@ -270,10 +267,12 @@ class PulseSensorService : Service(), SensorEventListener {
 
                 if (!isOnBody) {
                     Log.i(tag, "Point-in-time check aborted: Watch is OFF_BODY")
+                    rejectStart("OFF_BODY")
                     broadcastHardwareState(force = true)
                     stopServiceCleanly()
                     return@launch
                 }
+                hardwareOffBodyExplicit = true
 
                 if (bringToFront) bringAppToFront()
                 startMeasurement180s()
@@ -285,6 +284,21 @@ class PulseSensorService : Service(), SensorEventListener {
         }
     }
 
+
+    /** Plugged in to any charger right now (battery protection can report NOT_CHARGING while docked). */
+    private fun isPluggedNow(): Boolean =
+        (registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+
+    /**
+     * A reading could not start (or stopped): tell the watch screen (shown ~3 s, then home) and the
+     * phone, which shows the same text and closes its measuring screen. [reason]: CHARGING or OFF_BODY.
+     */
+    private fun rejectStart(reason: String) {
+        startRejectedReason = reason
+        startRejectedAtMs = System.currentTimeMillis()
+        if (currentTriggerType == "MANUAL_180S") bringAppToFront()
+        if (isMobileConnected) sendWearableMessage("/pulse_start_rejected", reason)
+    }
 
     @Synchronized
     private fun updateChargingStateFromIntent(intent: Intent?) {
@@ -302,6 +316,7 @@ class PulseSensorService : Service(), SensorEventListener {
             Log.i(tag, "Charging state changed: isCharging=$isCharging (status=$status, plugged=$plugged)")
             if (isCharging) {
                 // Charging Override Rule: immediately abort PPG streaming/sessions and clear buffers
+                if (isMeasuring180s) rejectStart("CHARGING")
                 countdownJob?.cancel()
                 isMeasuring180s = false
                 remainingSeconds = 0
@@ -471,6 +486,7 @@ class PulseSensorService : Service(), SensorEventListener {
         }
         if (isCharging || !computeCurrentOnBody()) {
             Log.w(tag, "180s measurement blocked: hardwareState=${computeHardwareState()}")
+            rejectStart(if (isCharging) "CHARGING" else "OFF_BODY")
             broadcastHardwareState(force = true)
             return
         }
@@ -492,6 +508,7 @@ class PulseSensorService : Service(), SensorEventListener {
                 delay(1000L)
                 if (isCharging || !computeCurrentOnBody()) {
                     Log.w(tag, "180s measurement aborted mid-session: state=${computeHardwareState()}")
+                    rejectStart(if (isCharging) "CHARGING" else "OFF_BODY")
                     cancelMeasurement180s()
                     broadcastHardwareState(force = true)
                     return@launch
@@ -860,6 +877,7 @@ class PulseSensorService : Service(), SensorEventListener {
                     unregisterPpgSensors()
                     discardBuffersForOffBodyOrCharging()
                     if (isMeasuring180s) {
+                        rejectStart("OFF_BODY")
                         cancelMeasurement180s()
                     }
                 }

@@ -39,6 +39,11 @@ object TelemetryRepository {
         Log.i(tag, "Set pending manual activity context: $activity")
     }
 
+    /** Last reading the watch refused or stopped: reason ("CHARGING" / "OFF_BODY") and when. */
+    private val _startRejected = MutableStateFlow<Pair<String, Long>?>(null)
+    val startRejected: StateFlow<Pair<String, Long>?> = _startRejected.asStateFlow()
+    fun onStartRejected(reason: String) { _startRejected.value = reason to System.currentTimeMillis() }
+
     /** Tags chosen in the activity prompt, applied to the next manual reading that arrives. */
     @Volatile private var pendingTags: String = ""
     fun setPendingTags(tags: String) { pendingTags = tags }
