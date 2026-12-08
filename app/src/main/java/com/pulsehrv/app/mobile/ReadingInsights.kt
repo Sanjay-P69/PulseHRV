@@ -64,6 +64,14 @@ object ReadingInsights {
     /** Percent change of [value] against [ref]; 0 when there is no reference. */
     fun pct(value: Float, ref: Float): Int = if (ref <= 0f) 0 else ((value - ref) / ref * 100f).roundToInt()
 
+    /** Label that matches the Energy score shown in the hero ring. */
+    fun scoreState(score: Int): State = when {
+        score >= 80 -> State.CALM
+        score >= 65 -> State.BALANCED
+        score >= 45 -> State.BUSY
+        else -> State.STRAINED
+    }
+
     fun state(s: MeasurementSession, b: Baseline): State {
         val d = pct(s.rmssdStandard, b.rmssd)
         val stress = s.stressBaevsky

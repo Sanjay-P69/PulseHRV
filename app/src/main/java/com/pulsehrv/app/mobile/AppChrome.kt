@@ -84,7 +84,7 @@ fun ScoreHeroCard(lastSession: MeasurementSession?) {
             }
             return@Surface
         }
-        val state = ReadingInsights.state(lastSession, b)
+        val state = ReadingInsights.scoreState(lastSession.energyWelltory.coerceIn(0, 100))
         val color = when (state.tone) {
             ReadingInsights.Tone.GOOD -> HealthColors.optimal
             ReadingInsights.Tone.MID -> HealthColors.moderate
