@@ -504,6 +504,7 @@ fun PulseHrvMainScreen() {
             MeasuringOverlay(
                 remainingSeconds = if (packet.isMeasuring180s && packet.remainingSeconds180s > 0) packet.remainingSeconds180s else localRemainingSeconds,
                 heartRate = packet.heartRate,
+                rmssd = packet.rmssdStandard,
                 onCancel = {
                     localMeasuring = false
                     localRemainingSeconds = 0
@@ -729,11 +730,19 @@ fun FeedView(
         if (!isConnected) {
             item { OfflineBanner(onReconnect = onConnectClicked) }
         }
+        item { SectionTitle("Current Insight") }
         // One score card replaces the old overview (waveform + rings) so the summary isn't repeated
         item { ScoreHeroCard(lastSession = lastSession) }
+        item {
+            ExerciseControl(
+                enabled = isConnected && packet.isOnBody && !isCharging,
+                onStart = { TelemetryRepository.triggerWatchExercise(context, true) },
+                onStop = { TelemetryRepository.triggerWatchExercise(context, false) }
+            )
+        }
 
         // SECTION 2: DAILY EXECUTIVE SUMMARY (night recovery first) + PROGRESS STATUS (day curve)
-        item { SectionTitle("Daily Summary & Progress") }
+        item { SectionTitle("Today's Summary") }
         if (todayExercise.isNotEmpty()) {
             item { ExerciseSummaryCard(todayExercise) }
         }
@@ -761,12 +770,9 @@ fun FeedView(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "Measurements of the Day",
+                        text = "Measurement of the Day",
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
                         color = HealthColors.titleColor,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     Box(

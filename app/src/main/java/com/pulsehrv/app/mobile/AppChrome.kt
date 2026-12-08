@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,7 +42,7 @@ fun SlimHeader(
         else -> "Watch connected" to HealthColors.optimal
     }
     Row(Modifier.fillMaxWidth().padding(vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-        PageTitle("Measurements: A Day", Modifier.weight(1f))
+        PageTitle("PulseHRV", Modifier.weight(1f))
         Surface(
             onClick = if (isMeasuring) onStopMeasuring else onConnect,
             shape = RoundedCornerShape(50), color = color.copy(alpha = 0.14f),
@@ -121,7 +122,9 @@ fun ScoreHeroCard(lastSession: MeasurementSession?) {
 
 /** Full-screen progress while a 3-minute reading runs, with live heart rate and Cancel. */
 @Composable
-fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, onCancel: () -> Unit) {
+fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, rmssd: Float, onCancel: () -> Unit) {
+    val trace = remember { mutableStateListOf<Float>() }
+    LaunchedEffect(remainingSeconds) { if (rmssd > 0f) trace.add(rmssd) }
     Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.padding(Space.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -143,6 +146,26 @@ fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, onCancel: () -> Unit
                         Text(if (heartRate > 0) "$heartRate bpm" else "Finding pulse…", color = HealthColors.subtitleColor, fontSize = 15.sp)
                     }
                 }
+                Spacer(Modifier.height(Space.l))
+                // Live RMSSD: settles as beats accumulate; the final value is computed when the reading ends.
+                Text(
+                    if (trace.isEmpty()) "RMSSD appears after the first beats" else "RMSSD now ${trace.last().roundToInt()} ms",
+                    color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                )
+                if (trace.size >= 2) {
+                    val line = HealthColors.teal
+                    Canvas(Modifier.fillMaxWidth().height(90.dp).padding(horizontal = Space.s)) {
+                        val hi = trace.max() * 1.1f; val lo = (trace.min() * 0.9f).coerceAtLeast(0f)
+                        val step = size.width / 179f
+                        val path = androidx.compose.ui.graphics.Path()
+                        trace.forEachIndexed { i, v ->
+                            val x = i * step; val y = size.height - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * size.height
+                            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                        }
+                        drawPath(path, line, style = Stroke(2.5.dp.toPx()))
+                    }
+                    Text("Early values swing; they steady after about a minute.", color = HealthColors.captionColor, fontSize = 12.sp)
+                }
                 Spacer(Modifier.height(Space.xl))
                 OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp).fillMaxWidth(0.6f)) {
                     Text("Cancel reading", color = HealthColors.strained)
@@ -160,3 +183,29 @@ fun PageTitle(text: String, modifier: Modifier = Modifier) =
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) =
     Text(text, color = HealthColors.titleColor, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = modifier.padding(top = Space.s))
+
+
+/** Starts or stops Exercise mode on the watch from the phone. */
+@Composable
+fun ExerciseControl(enabled: Boolean, onStart: () -> Unit, onStop: () -> Unit) {
+    var running by rememberSaveable { mutableStateOf(false) }
+    Surface(shape = Corners.large, color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = Space.l, end = Space.s, top = Space.s, bottom = Space.s), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (running) "Exercise in progress" else "Exercise mode", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(
+                    if (running) "Readings every 30 s on the watch. Tap Stop, then stay still for 1 minute."
+                    else if (enabled) "Measure continuously on the watch during a workout."
+                    else "Needs the watch connected, on your wrist and off the charger.",
+                    color = HealthColors.subtitleColor, fontSize = 13.sp
+                )
+            }
+            Button(
+                onClick = { if (running) { running = false; onStop() } else { running = true; onStart() } },
+                enabled = running || enabled,
+                colors = ButtonDefaults.buttonColors(containerColor = if (running) HealthColors.strained else HealthColors.teal, contentColor = HealthColors.onAccent),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text(if (running) "Stop" else "Start", fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}

@@ -326,4 +326,20 @@ object TelemetryRepository {
             } catch (_: Exception) {}
         }
     }
+
+    /** Starts or stops Exercise mode on the watch (continuous readings, then a 1-minute cool-down). */
+    fun triggerWatchExercise(context: Context, start: Boolean) {
+        scope.launch {
+            try {
+                val nodeClient = com.google.android.gms.wearable.Wearable.getNodeClient(context)
+                nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+                    val messageClient = com.google.android.gms.wearable.Wearable.getMessageClient(context)
+                    val path = if (start) "/pulse_command_start_exercise" else "/pulse_command_stop_exercise"
+                    for (node in nodes) messageClient.sendMessage(node.id, path, byteArrayOf())
+                }
+            } catch (e: Exception) {
+                Log.e(tag, "Exercise trigger error: ${e.message}")
+            }
+        }
+    }
 }

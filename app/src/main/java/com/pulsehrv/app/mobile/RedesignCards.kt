@@ -22,6 +22,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -347,18 +349,26 @@ private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: Re
         val lo = (minOf(vals.min(), if (base > 0f) base * 0.9f else vals.min()) * 0.92f).coerceAtLeast(0f)
         val t0 = pts.first().timestamp
         val t1 = maxOf(pts.last().timestamp, t0 + 1)
-        Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+        val chartScroll = rememberScrollState()
+        val chartW = maxOf(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 64.dp, 44.dp * pts.size)
+        LaunchedEffect(pts.size) { chartScroll.scrollTo(chartScroll.maxValue) }
+        val labelColor = HealthColors.captionColor.toArgb()
+        Box(Modifier.fillMaxWidth().horizontalScroll(chartScroll)) {
+        Canvas(Modifier.width(chartW).height(114.dp)) {
+            val plotH = size.height - 18.dp.toPx()
             fun x(t: Long) = (t - t0).toFloat() / (t1 - t0) * size.width
-            fun y(v: Float) = size.height - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * size.height
+            fun y(v: Float) = plotH - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * plotH
             if (base > 0f) drawRect(HealthColors.optimal.copy(alpha = 0.14f), Offset(0f, y(base * 1.1f)), Size(size.width, y(base * 0.9f) - y(base * 1.1f)))
             val path = Path()
             pts.forEachIndexed { i, s -> if (i == 0) path.moveTo(x(s.timestamp), y(series.value(s))) else path.lineTo(x(s.timestamp), y(series.value(s))) }
             drawPath(path, lineColor, style = Stroke(width = 2.5.dp.toPx()))
             pts.forEach { s -> drawCircle(if (s.isLowQuality) HealthColors.captionColor else lineColor, 3.5.dp.toPx(), Offset(x(s.timestamp), y(series.value(s)))) }
+            // Time under every reading so the scrolled chart stays readable
+            val paint = android.graphics.Paint().apply { color = labelColor; textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.CENTER; isAntiAlias = true }
+            val tf = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            var lastX = -1000f
+            pts.forEach { s -> val xx = x(s.timestamp); if (xx - lastX > 40.dp.toPx()) { drawContext.canvas.nativeCanvas.drawText(tf.format(java.util.Date(s.timestamp)), xx.coerceIn(16.dp.toPx(), size.width - 16.dp.toPx()), size.height - 2.dp.toPx(), paint); lastX = xx } }
         }
-        Row {
-            Text(fmt.format(Date(t0)), color = HealthColors.captionColor, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text(fmt.format(Date(t1)), color = HealthColors.captionColor, fontSize = 12.sp)
         }
     }
 }
