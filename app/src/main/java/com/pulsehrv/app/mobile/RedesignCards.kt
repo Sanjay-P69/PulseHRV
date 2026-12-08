@@ -350,7 +350,7 @@ private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: Re
         val t0 = pts.first().timestamp
         val t1 = maxOf(pts.last().timestamp, t0 + 1)
         val chartScroll = rememberScrollState()
-        val chartW = maxOf(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 64.dp, 44.dp * pts.size)
+        val chartW = maxOf((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 64.dp) * 2, 72.dp * pts.size)
         LaunchedEffect(pts.size) { chartScroll.scrollTo(chartScroll.maxValue) }
         val labelColor = HealthColors.captionColor.toArgb()
         Box(Modifier.fillMaxWidth().horizontalScroll(chartScroll)) {
