@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.pulsehrv.app.mobile"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.pulsehrv.app"
