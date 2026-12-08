@@ -50,8 +50,12 @@ data class MeasurementSession(
     /** Beat intervals ("seq:ms,..."), sent once by the watch; the phone moves them to their own table. */
     val ibiRaw: String = "",
     val ibiTotalBeats: Int = 0,
-    val ibiSensorHr: Int = 0
+    val ibiSensorHr: Int = 0,
+    /** User tags, comma-separated: "coffee,alcohol,stress,meditation,exercise,poor sleep" or custom words. Phone only. */
+    val tags: String = ""
 ) {
+    val tagList: List<String> get() = tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
     /** Card/report label: "Manual", "Auto · 30 min", "Auto · 1 hr", "Auto · 2 hr", "Auto · Night"; "Auto" for old data. */
     val isExercise: Boolean get() = triggerType == "EXERCISE"
 

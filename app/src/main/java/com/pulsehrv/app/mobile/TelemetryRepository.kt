@@ -39,6 +39,23 @@ object TelemetryRepository {
         Log.i(tag, "Set pending manual activity context: $activity")
     }
 
+    /** Tags chosen in the activity prompt, applied to the next manual reading that arrives. */
+    @Volatile private var pendingTags: String = ""
+    fun setPendingTags(tags: String) { pendingTags = tags }
+
+    /** Applies the pending activity and tags (if any) to a reading that just arrived from the watch. */
+    fun applyPending(session: MeasurementSession): MeasurementSession {
+        // The same reading can arrive twice (message and Wi-Fi); keep what the first copy got.
+        MeasurementHistoryRepository.sessions.value.firstOrNull { it.id == session.id }?.let { old ->
+            return session.copy(tags = old.tags, activityContext = old.activityContext)
+        }
+        val activity = consumePendingActivityContext()
+        val tags = pendingTags; pendingTags = ""
+        var s = if (activity != "REST") session.copy(activityContext = activity) else session
+        if (tags.isNotEmpty() && !s.triggerType.contains("HOURLY") && !s.isMorning) s = s.copy(tags = tags)
+        return s
+    }
+
     fun consumePendingActivityContext(): String {
         val act = pendingManualActivityContext
         pendingManualActivityContext = "REST"
@@ -237,10 +254,11 @@ object TelemetryRepository {
                             break
                         } else if (trimmed.startsWith("SESSION_RECORD:")) {
                             val json = trimmed.removePrefix("SESSION_RECORD:")
-                            MeasurementSession.fromJson(json)?.let { session ->
-                                val activity = consumePendingActivityContext()
-                                val finalSession = if (activity != "REST") session.copy(activityContext = activity) else session
-                                MeasurementHistoryRepository.addSession(finalSession)
+                            MeasurementSession.fromJson(json)?.let { received ->
+                                if (received.ibiRaw.isNotEmpty()) {
+                                    MeasurementHistoryRepository.saveIbis(received.id, received.ibiRaw, received.ibiTotalBeats, received.ibiSensorHr)
+                                }
+                                MeasurementHistoryRepository.addSession(applyPending(received.copy(ibiRaw = "")))
                             }
                         } else {
                             TelemetryPacket.fromJson(trimmed)?.let { packet ->

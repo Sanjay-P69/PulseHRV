@@ -130,6 +130,7 @@ fun InsightView(
         }
         if (trends) {
             item { TrendsSection(sessions, b) }
+            item { TagEffectsCard(sessions) }
         } else {
         // Date picker
         item {

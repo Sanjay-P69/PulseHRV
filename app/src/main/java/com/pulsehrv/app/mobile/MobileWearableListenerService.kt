@@ -32,10 +32,7 @@ class MobileWearableListenerService : WearableListenerService() {
                     if (received.ibiRaw.isNotEmpty()) {
                         MeasurementHistoryRepository.saveIbis(received.id, received.ibiRaw, received.ibiTotalBeats, received.ibiSensorHr)
                     }
-                    val session = received.copy(ibiRaw = "")
-                    val activity = TelemetryRepository.consumePendingActivityContext()
-                    val finalSession = if (activity != "REST") session.copy(activityContext = activity) else session
-                    MeasurementHistoryRepository.addSession(finalSession)
+                    MeasurementHistoryRepository.addSession(TelemetryRepository.applyPending(received.copy(ibiRaw = "")))
                 }
             }
             "/pulse_disconnect" -> {

@@ -93,6 +93,9 @@ fun StoryReadingCardContent(
             "RMSSD ${session.rmssdStandard.roundToInt()} ms · HR ${session.heartRateAvg} · Stress ${session.stressBaevsky}%",
             color = HealthColors.bodyColor, fontSize = 14.sp
         )
+        if (session.tagList.isNotEmpty()) {
+            Text("Tags: " + session.tagList.joinToString(" · "), color = HealthColors.subtitleColor, fontSize = 13.sp)
+        }
         TextButton(onClick = { expanded = true }, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) {
             Text("Read more", color = HealthColors.teal, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
@@ -114,6 +117,14 @@ fun StoryReadingCardContent(
                             TextButton(onClick = { expanded = false }) { Text("Close", color = HealthColors.teal) }
                         }
                         ReadingWriteUp(session, b)
+                        HorizontalDivider(color = HealthColors.divider)
+                        var tags by remember(session.id) { mutableStateOf(session.tagList.toSet()) }
+                        Text("Tags", color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        TagPicker(tags) {
+                            tags = it
+                            val latest = MeasurementHistoryRepository.sessions.value.firstOrNull { s -> s.id == session.id } ?: session
+                            MeasurementHistoryRepository.addSession(latest.copy(tags = ReadingTags.join(it)))
+                        }
                         HorizontalDivider(color = HealthColors.divider)
                         BeatDetailSection(session)
                     }

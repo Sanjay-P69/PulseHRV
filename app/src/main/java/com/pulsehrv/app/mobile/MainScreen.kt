@@ -398,6 +398,8 @@ fun ActivityPromptDialog(
         Triple("NIGHT_REST", "🌙 Night / Bedtime Rest", "Pre-sleep quiet time or resting in bed"),
         Triple("REST", "🧘 General Rest / Spot Check", "Standard seated resting measurement")
     )
+    var tags by remember { mutableStateOf(setOf<String>()) }
+    LaunchedEffect(Unit) { TelemetryRepository.setPendingTags("") }
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Box(
@@ -408,7 +410,7 @@ fun ActivityPromptDialog(
                 .border(1.dp, HealthColors.cardBorder, RoundedCornerShape(24.dp))
                 .padding(20.dp)
         ) {
-            Column {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -445,6 +447,12 @@ fun ActivityPromptDialog(
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
+                Text("Tags (optional)", color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(6.dp))
+                TagPicker(tags) { tags = it; TelemetryRepository.setPendingTags(ReadingTags.join(it)) }
+                Spacer(modifier = Modifier.height(14.dp))
+                Text("Then pick what you're doing to start", color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(6.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     activities.forEach { (code, title, desc) ->
