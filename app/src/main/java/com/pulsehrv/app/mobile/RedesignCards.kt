@@ -40,6 +40,13 @@ private fun toneColor(t: ReadingInsights.Tone) = when (t) {
     ReadingInsights.Tone.LOW -> HealthColors.strained
 }
 
+/** Shape that goes with each tone, so status never depends on colour alone. */
+fun toneSymbol(t: ReadingInsights.Tone) = when (t) {
+    ReadingInsights.Tone.GOOD -> "●"
+    ReadingInsights.Tone.MID -> "◆"
+    ReadingInsights.Tone.LOW -> "▲"
+}
+
 @Composable
 fun rememberBaseline(): ReadingInsights.Baseline {
     val all by MeasurementHistoryRepository.sessions.collectAsState()
@@ -80,7 +87,7 @@ fun StoryReadingCardContent(
                 "$time · ${session.getTriggerLabel()}" + if (session.isLowQuality) " · Low quality" else "",
                 color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f)
             )
-            Chip(state.title, color)
+            Chip("${toneSymbol(state.tone)} ${state.title}", color)
             IconButton(onClick = onExportPdf, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Rounded.Download, contentDescription = "Export PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(18.dp))
             }

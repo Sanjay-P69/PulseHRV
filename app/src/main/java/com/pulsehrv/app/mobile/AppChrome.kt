@@ -49,6 +49,7 @@ fun SlimHeader(
             modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (isMeasuring) "$label. Tap to stop" else label }
         ) {
             Row(Modifier.padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                // The words carry the state; the dot is decoration, so colour is never the only cue.
                 Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(color))
                 Spacer(Modifier.width(Space.s))
                 Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -105,7 +106,7 @@ fun ScoreHeroCard(lastSession: MeasurementSession?) {
             }
             Spacer(Modifier.width(Space.l))
             Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Text("Energy · ${state.title}", color = color, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("${toneSymbol(state.tone)} Energy · ${state.title}", color = color, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(
                     "RMSSD ${lastSession.rmssdStandard.roundToInt()} ms (${if (d >= 0) "+" else ""}$d% vs normal) · HR ${lastSession.heartRateAvg}",
                     color = HealthColors.bodyColor, fontSize = 14.sp

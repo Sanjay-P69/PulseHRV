@@ -204,8 +204,7 @@ fun FeedView(
                             text = "${todayMeasurements.size}",
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                             color = HealthColors.neutral,
-                            maxLines = 1,
-                            softWrap = false
+                            maxLines = 1
                         )
                     }
                 }
@@ -250,8 +249,7 @@ fun FeedView(
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                         color = HealthColors.titleColor,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false
+                        maxLines = 1
                     )
                 }
                 }

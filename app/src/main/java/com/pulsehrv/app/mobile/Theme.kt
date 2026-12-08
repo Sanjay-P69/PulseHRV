@@ -65,10 +65,13 @@ object HealthColors {
     var isDark by mutableStateOf(true)
     private fun pick(dark: Long, light: Long) = Color(if (isDark) dark else light)
 
-    // Status (same hue in both themes, darker shade in light for 4.5:1 text contrast)
+    // Status (same hue in both themes, darker shade in light for 4.5:1 text contrast).
+    // Colour-blind safe: bluish green / amber / vermillion follow the Okabe-Ito hues, which stay
+    // apart for red-green colour blindness, and every status also carries a word and a symbol
+    // (● ◆ ▲), never colour alone. PaletteContrastTest checks 4.5:1 text contrast on cards.
     val optimal get() = pick(0xFF34D399, 0xFF0B7A5C)
     val moderate get() = pick(0xFFFBBF24, 0xFF9A5B00)
-    val strained get() = pick(0xFFF87171, 0xFFC03A2B)
+    val strained get() = pick(0xFFFF8A5B, 0xFFB43C0C)
     val neutral get() = pick(0xFF38BDF8, 0xFF0369A1)
     val teal get() = pick(0xFF2DD4BF, 0xFF0F766E)
     val accent get() = pick(0xFFA78BFA, 0xFF6D28D9)

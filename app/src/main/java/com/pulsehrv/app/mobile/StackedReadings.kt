@@ -133,7 +133,7 @@ private fun WalletCard(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(state.title.uppercase(), color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.sp)
+                Text("${toneSymbol(state.tone)} ${state.title.uppercase()}", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.sp)
             }
         }
         if (expanded) {

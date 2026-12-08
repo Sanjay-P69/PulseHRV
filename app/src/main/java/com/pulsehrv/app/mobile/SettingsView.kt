@@ -138,8 +138,6 @@ fun SettingsView(
                         fontWeight = FontWeight.Bold
                     ),
                     color = HealthColors.titleColor,
-                    maxLines = 1,
-                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -147,8 +145,6 @@ fun SettingsView(
                     text = "Measurement, sync and backup, about",
                     style = MaterialTheme.typography.labelMedium,
                     color = HealthColors.subtitleColor,
-                    maxLines = 1,
-                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -177,9 +173,7 @@ fun SettingsView(
                     Text(
                         text = "Auto-Reading Interval",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = HealthColors.titleColor,
-                        maxLines = 1,
-                        softWrap = false
+                        color = HealthColors.titleColor
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -191,8 +185,6 @@ fun SettingsView(
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = HealthColors.subtitleColor,
-                        maxLines = 1,
-                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -226,9 +218,7 @@ fun SettingsView(
                                     text = label,
                                     fontSize = 12.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) Color.White else HealthColors.subtitleColor,
-                                    maxLines = 1,
-                                    softWrap = false
+                                    color = if (selected) Color.White else HealthColors.subtitleColor
                                 )
                             }
                         }
@@ -366,17 +356,13 @@ fun SettingsView(
                     Text(
                         text = "Auto-Reading Trigger",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = HealthColors.titleColor,
-                        maxLines = 1,
-                        softWrap = false
+                        color = HealthColors.titleColor
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (triggerSource == "MOBILE") "Mobile governs Watch (max Watch battery)" else "Watch triggers standalone (works offline)",
                         style = MaterialTheme.typography.bodySmall,
                         color = HealthColors.subtitleColor,
-                        maxLines = 1,
-                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -400,9 +386,7 @@ fun SettingsView(
                                     text = label,
                                     fontSize = 12.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) Color.White else HealthColors.subtitleColor,
-                                    maxLines = 1,
-                                    softWrap = false
+                                    color = if (selected) Color.White else HealthColors.subtitleColor
                                 )
                             }
                         }
@@ -506,9 +490,7 @@ fun SettingsView(
                     Text(
                         text = "Google Account",
                         style = MaterialTheme.typography.titleMedium,
-                        color = HealthColors.titleColor,
-                        maxLines = 1,
-                        softWrap = false
+                        color = HealthColors.titleColor
                     )
                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -539,9 +521,7 @@ fun SettingsView(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Sign in with Google",
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     } else {
@@ -588,8 +568,6 @@ fun SettingsView(
                                         text = currentAcc.displayName ?: "Google User",
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = HealthColors.titleColor,
-                                        maxLines = 1,
-                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
@@ -603,9 +581,7 @@ fun SettingsView(
                                             text = "Connected",
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                                             color = HealthColors.optimal,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            softWrap = false
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }
@@ -613,8 +589,6 @@ fun SettingsView(
                                     text = currentAcc.email ?: "",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = HealthColors.subtitleColor,
-                                    maxLines = 1,
-                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -634,9 +608,7 @@ fun SettingsView(
                                 Text(
                                     text = "Sign Out",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = HealthColors.strained,
-                                    maxLines = 1,
-                                    softWrap = false
+                                    color = HealthColors.strained
                                 )
                             }
                         }
@@ -664,16 +636,12 @@ fun SettingsView(
                                 text = "Google Drive Sync & Backup",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = HealthColors.titleColor,
-                                maxLines = 1,
-                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Last synced: $syncTimeStr • ${if (lastSyncedAtMs > 0L) lastSyncedCount else sessionsCount} sessions",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = HealthColors.subtitleColor,
-                                maxLines = 1,
-                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -709,16 +677,12 @@ fun SettingsView(
                             Text(
                                 text = "Auto-Sync",
                                 style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
-                                color = HealthColors.titleColor,
-                                maxLines = 1,
-                                softWrap = false
+                                color = HealthColors.titleColor
                             )
                             Text(
                                 text = "Auto-backup new readings to Google Drive",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = HealthColors.subtitleColor,
-                                maxLines = 1,
-                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -764,9 +728,7 @@ fun SettingsView(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (isSyncing) "Backing Up..." else "Back Up Now",
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -785,9 +747,7 @@ fun SettingsView(
                     Text(
                         text = "Data Restore & Local Fallback",
                         style = MaterialTheme.typography.titleMedium,
-                        color = HealthColors.titleColor,
-                        maxLines = 1,
-                        softWrap = false
+                        color = HealthColors.titleColor
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -830,9 +790,7 @@ fun SettingsView(
                         Text(
                             text = "Restore from Google Drive",
                             color = HealthColors.neutral,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
 
@@ -867,8 +825,6 @@ fun SettingsView(
                                 text = "Export Local JSON",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = HealthColors.titleColor,
-                                maxLines = 1,
-                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -901,8 +857,6 @@ fun SettingsView(
                                 text = "Import Local JSON",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = HealthColors.titleColor,
-                                maxLines = 1,
-                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -973,16 +927,12 @@ fun SettingsView(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = HealthColors.titleColor,
                                         fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = "${item.deviceModel} • ${item.sessionCount} sessions • ${item.createdTime.take(16).replace('T', ' ')}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = HealthColors.subtitleColor,
-                                        maxLines = 1,
-                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
