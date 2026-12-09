@@ -74,7 +74,8 @@ object SampleSessions {
     val baseline: ReadingInsights.Baseline = ReadingInsights.baseline(history, today + 12 * HOUR)
 
     val skips: List<SkippedReadings.Skip> = listOf(
-        SkippedReadings.Skip(today + 2 * HOUR, "Watch was charging"),
-        SkippedReadings.Skip(today + 4 * HOUR, "Watch was off the wrist"),
+        // Production reason codes, so the picture shows the real wording from SkippedReadings.describe().
+        SkippedReadings.Skip(today + 2 * HOUR, "CHARGING"),
+        SkippedReadings.Skip(today + 4 * HOUR, "OFF_BODY"),
     )
 }

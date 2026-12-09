@@ -21,9 +21,15 @@ jobs:
     if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # One publisher per PR branch at a time, oldest first. A run that waited is then rejected by
+    # the head-SHA check below if a newer push exists, so old pictures never replace new ones.
+    concurrency:
+      group: screenshots-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       # Missing when the phone job failed (no pictures to post): then the job stops here quietly.
       - id: dl
@@ -43,7 +49,10 @@ jobs:
           [ -n "$pr" ] || { echo "No PR number"; exit 1; }
           # The PR number must belong to the PR that triggered the run.
           head=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)
-          [ "$head" = "${{ github.event.workflow_run.head_sha }}" ] || { echo "PR number does not match this run"; exit 1; }
+          if [ "$head" != "$HEAD_SHA" ]; then
+            echo "A newer push exists or the PR number does not match this run; not publishing."
+            echo "stale=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           python3 - <<'EOF'
           import json, re, pathlib
@@ -54,7 +63,7 @@ jobs:
           EOF
 
       - name: Store pictures on the screenshots branch
-        if: steps.dl.outcome == 'success'
+        if: steps.dl.outcome == 'success' && steps.check.outputs.stale != 'true'
         id: store
         env:
           PR: ${{ steps.check.outputs.pr }}
@@ -73,7 +82,7 @@ jobs:
           fi
 
       - name: Post or update the comment
-        if: steps.dl.outcome == 'success'
+        if: steps.dl.outcome == 'success' && steps.check.outputs.stale != 'true'
         env:
           PR: ${{ steps.check.outputs.pr }}
           SHA: ${{ steps.store.outputs.sha }}
@@ -85,7 +94,8 @@ jobs:
           url = lambda f: f"https://github.com/{repo}/blob/{sha}/{f}?raw=true"
           title = lambda n: n.replace('_', ' ').replace('font130', '(large text)')
           by = {s: [e for e in m if e['status'] == s] for s in ('changed', 'new', 'removed', 'unchanged')}
-          out = ['<!-- pulsehrv-screenshots -->', '## PulseHRV screen changes', '']
+          out = ['<!-- pulsehrv-screenshots -->', '## PulseHRV screen changes', '',
+                 f"<sub>For commit {os.environ['HEAD_SHA'][:7]}.</sub>", '']
           if not by['changed'] and not by['new'] and not by['removed']:
               out.append('No screen changes. Every covered phone screen looks the same as before.')
           else:
@@ -112,6 +122,34 @@ jobs:
           else
             gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@body.md >/dev/null
           fi
+
+  # When a newer push fails (no pictures), mark the existing comment as out of date instead of
+  # leaving older pictures looking current. Uses only data from GitHub, nothing from the PR's files.
+  stale:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    concurrency:
+      group: screenshots-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+    steps:
+      - run: |
+          [ -n "$PR" ] || exit 0
+          [ "$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)" = "$HEAD_SHA" ] || exit 0
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[] | select(.user.login=="github-actions[bot]" and (.body|startswith("<!-- pulsehrv-screenshots -->"))) | .id' | head -1)
+          [ -n "$id" ] || exit 0
+          {
+            echo '<!-- pulsehrv-screenshots -->'
+            echo '## PulseHRV screen changes'
+            echo
+            echo "**Out of date:** the build for commit ${HEAD_SHA:0:7} failed, so no new pictures were drawn. The earlier pictures were removed so they are not mistaken for this version."
+          } > body.md
+          gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@body.md >/dev/null
 
   cleanup:
     # Deletes the PR's picture branch once the PR is merged or closed. Does not check out PR code.

@@ -23,8 +23,13 @@ def composite(before: Image.Image, after: Image.Image) -> tuple[Image.Image, int
     w, h = max(before.width, after.width), max(before.height, after.height)
     b = Image.new("RGB", (w, h), "white"); b.paste(before, (0, 0))
     a = Image.new("RGB", (w, h), "white"); a.paste(after, (0, 0))
-    mask = ImageChops.difference(b, a).convert("L").point(lambda v: 255 if v else 0)
+    # Threshold each colour channel separately: a change of 1 in one channel still counts.
+    r, g, bl = (ch.point(lambda v: 255 if v else 0) for ch in ImageChops.difference(b, a).split())
+    mask = ImageChops.lighter(ImageChops.lighter(r, g), bl)
     changed = sum(1 for v in mask.getdata() if v)
+    if before.size != after.size:
+        # A size change is a change even if the added or removed area happens to be white.
+        changed = max(changed, 1)
     faded = Image.blend(a, Image.new("RGB", (w, h), "white"), 0.7)
     diff = Image.composite(Image.new("RGB", (w, h), (220, 38, 38)), faded, mask)
     out = Image.new("RGB", (w * 3 + GAP * 2, h), (230, 230, 230))
