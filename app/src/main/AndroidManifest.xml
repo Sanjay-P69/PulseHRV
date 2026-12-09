@@ -96,6 +96,28 @@
                     android:pathPrefix="/pulse_hardware_state"
                     android:scheme="wear" />
             </intent-filter>
+            <!-- Readings and skip notes the watch keeps until the phone has them -->
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/pulse_session/"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/pulse_skips"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/pulse_start_rejected"
+                    android:scheme="wear" />
+            </intent-filter>
         </service>
 
         <provider

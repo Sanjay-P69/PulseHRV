@@ -243,8 +243,10 @@ class PulseSensorService : Service(), SensorEventListener {
     private fun runPointInTimeCheckAndMeasure(bringToFront: Boolean, trigger: String) {
         if (isMeasuring180s || isExercising) {
             Log.i(tag, "Point-in-time check skipped: 180s measurement already active")
+            if (!bringToFront) SkipLog.record(this, "BUSY")
             return
         }
+        Log.i(tag, "Point-in-time check starting: trigger=$trigger")
         // Set only once the start is accepted, so a running reading keeps its own trigger.
         currentTriggerType = trigger
         hourlyPrecheckJob?.cancel()
@@ -267,6 +269,7 @@ class PulseSensorService : Service(), SensorEventListener {
                 registerOffBodySensorOnly()
                 delay(2000L)
                 unregisterSensors()
+                Log.i(tag, "Point-in-time check: isOnBody=$isOnBody charging=$isCharging")
 
                 if (!isOnBody) {
                     Log.i(tag, "Point-in-time check aborted: Watch is OFF_BODY")
@@ -299,6 +302,7 @@ class PulseSensorService : Service(), SensorEventListener {
     private fun rejectStart(reason: String) {
         startRejectedReason = reason
         startRejectedAtMs = System.currentTimeMillis()
+        if (currentTriggerType != "MANUAL_180S") SkipLog.record(this, reason)
         if (currentTriggerType == "MANUAL_180S") bringAppToFront()
         if (isMobileConnected) sendWearableMessage("/pulse_start_rejected", reason)
     }
@@ -693,7 +697,10 @@ class PulseSensorService : Service(), SensorEventListener {
         lastSession = session
         val sessionJson = session.toJson()
 
-        // 1. Send session record to mobile via Google Play Services Wearable
+        // 1. Send session record to mobile via Google Play Services Wearable. The message is lost if
+        // the phone is out of reach at that moment (e.g. at night), so the reading is also stored in
+        // the Data Layer, which delivers it when the phone is next connected.
+        SkipLog.storeSession(this, session.id, sessionJson)
         if (isMobileConnected) {
             sendWearableMessage("/pulse_session_record", sessionJson)
             broadcastToTcpClients("SESSION_RECORD:$sessionJson")
@@ -791,6 +798,7 @@ class PulseSensorService : Service(), SensorEventListener {
 
     private fun dispatchSession(session: MeasurementSession) {
         lastSession = session
+        SkipLog.storeSession(this, session.id, session.toJson())
         if (isMobileConnected) {
             val json = session.toJson()
             sendWearableMessage("/pulse_session_record", json)

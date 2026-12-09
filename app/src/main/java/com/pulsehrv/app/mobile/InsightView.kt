@@ -132,6 +132,13 @@ fun InsightView(
             item { TrendsSection(sessions, b) }
             item { TagEffectsCard(sessions) }
         } else {
+        // Auto readings the watch skipped in the shown window, with the reason.
+        item {
+            val allSkips by SkippedReadings.all.collectAsState()
+            LaunchedEffect(Unit) { SkippedReadings.load(context) }
+            val skips = SkippedReadings.inRange(allSkips, windowStart, windowEnd)
+            if (skips.isNotEmpty()) Card { SkippedReadingsCard(skips) }
+        }
         // Date picker
         item {
             // Days grouped by month: a month label ("Dec 2026") starts each month's run of day chips.
