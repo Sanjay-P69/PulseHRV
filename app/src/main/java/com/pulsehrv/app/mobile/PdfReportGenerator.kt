@@ -129,7 +129,7 @@ object PdfReportGenerator {
             Metric("Heart rate", s.heartRateAvg.toFloat(), b.hr, "bpm", "%.0f", lowerIsBetter = true),
             Metric("Recovery · RMSSD", s.rmssdStandard, b.rmssd, "ms", "%.0f"),
             Metric("Variability · SDNN", s.sdnnStandard, b.sdnn, "ms", "%.0f"),
-            Metric("Rhythm · pNN50", s.pnn50Standard, b.pnn50, "%", "%.0f"),
+            Metric("Rhythm · pNN50", s.pnn50Standard, b.pnn50, "%", "%.0f", zeroValid = true),
             Metric("Stress load", s.stressBaevsky.toFloat(), b.stress, "%", "%.0f", lowerIsBetter = true, bandKey = "Stress"),
             Metric("Stress index · Baevsky SI", s.baevskySi, b.si, "", "%.0f", lowerIsBetter = true, bandKey = "SI"),
             Metric("Breathing rate", s.breathingRateAvg, b.breathing, "/min", "%.1f", bandKey = "Breathing"),
@@ -301,8 +301,12 @@ object PdfReportGenerator {
 
     private data class Metric(
         val name: String, val value: Float, val base: Float, val unit: String, val fmt: String,
-        val lowerIsBetter: Boolean = false, val bandKey: String = ""
-    )
+        val lowerIsBetter: Boolean = false, val bandKey: String = "",
+        /** A measured 0 is real (pNN50: no beat pair differed by >50 ms), not missing data. */
+        val zeroValid: Boolean = false
+    ) {
+        val hasValue get() = value > 0f || (zeroValid && value == 0f)
+    }
 
     private data class Tile(val label: String, val value: String, val sub: String)
 
@@ -459,7 +463,7 @@ object PdfReportGenerator {
             }
             val v = r.fmt.format(r.value)
             val status: Pair<String, Int> = when {
-                r.value <= 0f -> "No data" to MUTED
+                !r.hasValue -> "No data" to MUTED
                 lo == 0f && hi == 0f -> "For context" to MUTED
                 r.value < lo -> (if (r.lowerIsBetter) "Below normal" to GOOD else "Below normal" to LOW)
                 r.value > hi -> (if (r.lowerIsBetter) "Above normal" to LOW else "Above normal" to GOOD)
@@ -468,7 +472,7 @@ object PdfReportGenerator {
             p.typeface = REG; p.textSize = 9.5f; p.color = INK
             c.drawText(r.name, cols[0], y + 13f, p)
             p.typeface = BOLD
-            c.drawText(if (r.value > 0f) "$v ${r.unit}".trim() else "–", cols[1], y + 13f, p)
+            c.drawText(if (r.hasValue) "$v ${r.unit}".trim() else "–", cols[1], y + 13f, p)
             p.typeface = REG; p.color = BODY
             c.drawText(if (hi > 0f) "${r.fmt.format(lo)}–${r.fmt.format(hi)} ${r.unit}".trim() else "–", cols[2], y + 13f, p)
             p.typeface = BOLD; p.color = status.second
