@@ -96,6 +96,7 @@ fun PulseHrvMainScreen() {
             delay(15_000L)
             if (awaitingStart) {
                 awaitingStart = false
+                TelemetryRepository.clearUnconfirmedStart(context)
                 snackbarHostState.currentSnackbarData?.dismiss()
                 snackbarHostState.showSnackbar("The watch didn't start a reading. Check it is connected and on your wrist.")
             }
@@ -225,6 +226,8 @@ fun PulseHrvMainScreen() {
                             snackbarHostState.currentSnackbarData?.dismiss()
                             snackbarHostState.showSnackbar("Measurement session cancelled.")
                         }
+                    } else if (awaitingStart) {
+                        // A start is already on its way to the watch; ignore repeat taps.
                     } else if (isWatchCharging) {
                         coroutineScope.launch {
                             snackbarHostState.currentSnackbarData?.dismiss()
@@ -436,7 +439,7 @@ fun ActivityPromptDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF131720))
+                .background(HealthColors.cardBackground)
                 .border(1.dp, HealthColors.cardBorder, RoundedCornerShape(24.dp))
                 .padding(20.dp)
         ) {
@@ -479,7 +482,7 @@ fun ActivityPromptDialog(
                 Spacer(modifier = Modifier.height(14.dp))
                 Text("Tags (optional)", color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(6.dp))
-                TagPicker(tags) { tags = it; TelemetryRepository.setPendingTags(ReadingTags.join(it)) }
+                TagPicker(tags) { tags = it }
                 Spacer(modifier = Modifier.height(14.dp))
                 Text("Then pick what you're doing to start", color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(6.dp))
@@ -492,7 +495,11 @@ fun ActivityPromptDialog(
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(HealthColors.innerSurface)
                                 .border(1.dp, HealthColors.cardBorder, RoundedCornerShape(12.dp))
-                                .clickable { onActivitySelected(code) }
+                                .clickable {
+                                    // Tags are handed over only when a reading is actually requested.
+                                    TelemetryRepository.setPendingTags(ReadingTags.join(tags))
+                                    onActivitySelected(code)
+                                }
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
                             Row(
