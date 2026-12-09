@@ -40,4 +40,13 @@ class ReadingRecalcTest {
         assertEquals(0f, ReadingRecalc.detrendedSdnn(List(20) { 800 }), 0.001f)
         assertTrue(ReadingRecalc.detrendedSdnn(List(20) { if (it % 2 == 0) 780 else 820 }) > 0f)
     }
+
+    @Test
+    fun sdnn_isPlainSdAndKeepsSlowDrift() {
+        // Slow drift 700 -> 800 ms with no beat-to-beat change: standard SDNN must see it (~29 ms);
+        // the old 7-beat detrended version reported ~0.
+        assertEquals(29.3f, ReadingRecalc.detrendedSdnn(List(101) { 700 + it }), 0.2f)
+        // Sample SD of 2,4,4,4,5,5,7,9 is 2.14
+        assertEquals(2.1f, ReadingRecalc.detrendedSdnn(listOf(2, 4, 4, 4, 5, 5, 7, 9)), 0.05f)
+    }
 }

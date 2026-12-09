@@ -129,7 +129,7 @@ object PdfReportGenerator {
             Metric("Heart rate", s.heartRateAvg.toFloat(), b.hr, "bpm", "%.0f", lowerIsBetter = true),
             Metric("Recovery · RMSSD", s.rmssdStandard, b.rmssd, "ms", "%.0f"),
             Metric("Variability · SDNN", s.sdnnStandard, b.sdnn, "ms", "%.0f"),
-            Metric("Rhythm · pNN50", s.pnn50Standard, b.pnn50, "%", "%.0f"),
+            Metric("Rhythm · pNN50", s.pnn50Standard, b.pnn50, "%", "%.0f", zeroValid = true),
             Metric("Stress load", s.stressBaevsky.toFloat(), b.stress, "%", "%.0f", lowerIsBetter = true, bandKey = "Stress"),
             Metric("Stress index · Baevsky SI", s.baevskySi, b.si, "", "%.0f", lowerIsBetter = true, bandKey = "SI"),
             Metric("Breathing rate", s.breathingRateAvg, b.breathing, "/min", "%.1f", bandKey = "Breathing"),
@@ -209,6 +209,138 @@ object PdfReportGenerator {
         e.printStackTrace()
         Toast.makeText(context, "Could not create the PDF: ${e.message}", Toast.LENGTH_LONG).show()
         null
+    }
+
+    // ============================================================================ Period report
+
+    private val shortDateTime = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
+    private val rangeFmt = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
+
+    /** Cover with summary scores and learned insights, one section per metric, then every reading. */
+    fun generatePeriodReport(context: Context, all: List<MeasurementSession>, days: Int): File? = try {
+        val now = System.currentTimeMillis()
+        val b = ReadingInsights.baseline(all, now)
+        val start = now - days * 24 * 3600_000L
+        val rows = all.filter { it.timestamp in start..now }.sortedBy { it.timestamp }
+        val metrics = PeriodReport.Metric.values().map { PeriodReport.stats(all, it, days, b, now) }
+        val lastSleep = HealthConnectRepository.sleep.value.maxByOrNull { it.end }?.takeIf { it.end > now - 36 * 3600_000L }?.let { it.durationMin / 60f }
+        val scores = PeriodReport.summaryScores(all, days, b, lastSleep, now)
+        val learned = PersonalLearning.learn(all, HealthConnectRepository.sleep.value, HealthConnectRepository.workouts.value, now)
+        val range = "${rangeFmt.format(Date(start))} to ${rangeFmt.format(Date(now))}"
+        val perPage = 3
+        val metricPages = (metrics.size + perPage - 1) / perPage
+        val logPages = (rows.size + LOG_ROWS_MORE - 1) / LOG_ROWS_MORE
+        val total = 1 + metricPages + logPages
+        val doc = PdfDocument()
+        var n = 1
+        val title = "$days-day HRV report"
+
+        var page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, n).create())
+        run {
+            val c = page.canvas; val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            var y = header(c, p, title, range, "${rows.size} readings · ${rows.count { !it.isLowQuality && !it.isExercise }} used")
+            y = sectionTitle(c, p, "Summary scores", y)
+            if (scores != null) {
+                y = tileRow(c, p, scores.map { Tile(it.name, "${it.value} / 100", when { it.value >= 75 -> "Strong"; it.value >= 55 -> "Fair"; else -> "Low" }) }, y) + 10f
+                scores.forEach { y = paragraph(c, p, it.line, M, y, CW, 10f, BODY) }
+            } else y = paragraph(c, p, "No clean readings in this period.", M, y, CW, 10f, MUTED)
+            y += 10f
+            y = sectionTitle(c, p, "At a glance", y)
+            metrics.forEach { st ->
+                val v = st.verdict
+                p.typeface = BOLD; p.textSize = 10f; p.color = INK
+                c.drawText(st.metric.label, M, y + 10f, p)
+                p.color = v?.let { toneColor(it.tone) } ?: MUTED
+                c.drawText(v?.word ?: "-", M + 150f, y + 10f, p)
+                p.typeface = REG; p.color = BODY
+                c.drawText((st.average?.let { PeriodReport.fmt(it) + " " + st.metric.unit } ?: "-") +
+                    (st.changePct?.let { "   " + (if (it >= 0) "+$it%" else "$it%") + " vs previous $days days" } ?: ""), M + 210f, y + 10f, p)
+                y += 16f
+            }
+            y += 10f
+            y = sectionTitle(c, p, "What PulseHRV has learned about you", y)
+            if (!learned.ready) y = paragraph(c, p, "Still learning: ${learned.daysCollected} of ${PersonalLearning.MIN_DAYS} days collected, ${learned.daysNeeded} more needed.", M, y, CW, 10f, BODY)
+            else {
+                learned.normalRange?.let { y = paragraph(c, p, "Your normal RMSSD: ${it.first.roundToInt()} to ${it.second.roundToInt()} ms.", M, y, CW, 10f, BODY) }
+                (listOfNotNull(learned.outlook) + learned.insights).forEach { i ->
+                    if (y > FOOTER_Y - 60f) return@forEach
+                    y = paragraph(c, p, i.title, M, y + 4f, CW, 10f, toneColor(i.tone), bold = true)
+                    y = paragraph(c, p, i.text, M, y, CW, 9.5f, BODY)
+                }
+            }
+            footer(c, p, n, total)
+        }
+        doc.finishPage(page)
+
+        metrics.chunked(perPage).forEach { chunk ->
+            n++
+            page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, n).create())
+            val c = page.canvas; val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            var y = header(c, p, "$title · by measure", range, "")
+            chunk.forEach { st ->
+                y = sectionTitle(c, p, st.metric.label + (st.verdict?.let { " · " + it.word } ?: ""), y)
+                y = paragraph(c, p, st.metric.meaning, M, y, CW, 9f, MUTED)
+                val box = RectF(M, y + 4f, M + CW, y + 134f)
+                periodBars(c, p, box, st)
+                y = box.bottom + 6f
+                y = paragraph(c, p, st.sentence + (st.morningAverage?.let { " Morning average ${PeriodReport.fmt(it)} ${st.metric.unit}." } ?: ""), M, y, CW, 10f, BODY)
+                y += 12f
+            }
+            footer(c, p, n, total)
+            doc.finishPage(page)
+        }
+
+        rows.chunked(LOG_ROWS_MORE).forEachIndexed { i, part ->
+            n++
+            page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, n).create())
+            val c = page.canvas; val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            val y = header(c, p, "$title · all readings" + if (i > 0) " (continued)" else "", range, "")
+            logTable(c, p, part, b, y, withDate = true)
+            footer(c, p, n, total)
+            doc.finishPage(page)
+        }
+
+        val name = "PulseHRV_${days}days_${fileDayFmt.format(Date(now))}.pdf"
+        saveAndPresentPdf(context, doc, name, "$days-day report ready", "Saved to Downloads/PulseHRV/$name")
+    } catch (e: Exception) {
+        e.printStackTrace()
+        Toast.makeText(context, "Could not create the PDF: ${e.message}", Toast.LENGTH_LONG).show()
+        null
+    }
+
+    /** Bars coloured by verdict with a dashed average line and the best/lowest values labelled. */
+    private fun periodBars(c: Canvas, p: Paint, box: RectF, st: PeriodReport.MetricStats) {
+        p.style = Paint.Style.FILL; p.color = PANEL
+        c.drawRoundRect(box, 8f, 8f, p)
+        val pts = st.points
+        val plot = RectF(box.left + 30f, box.top + 14f, box.right - 10f, box.bottom - 10f)
+        if (pts.isEmpty()) {
+            p.typeface = REG; p.textSize = 9f; p.color = MUTED
+            c.drawText("No readings to chart.", plot.left, plot.centerY(), p); return
+        }
+        val hi = pts.maxOf { it.value } * 1.15f
+        fun yv(v: Float) = plot.bottom - v / hi * plot.height()
+        val slot = plot.width() / pts.size
+        val w = (slot * 0.7f).coerceIn(1f, 18f)
+        pts.forEachIndexed { i, pt ->
+            p.color = toneColor(pt.tone)
+            c.drawRect(plot.left + i * slot + (slot - w) / 2, yv(pt.value), plot.left + i * slot + (slot + w) / 2, plot.bottom, p)
+        }
+        p.typeface = REG; p.textSize = 7f; p.color = MUTED; p.textAlign = Paint.Align.RIGHT
+        c.drawText(PeriodReport.fmt(hi / 1.15f), plot.left - 4f, yv(hi / 1.15f) + 2.5f, p)
+        c.drawText("0", plot.left - 4f, plot.bottom, p)
+        p.textAlign = Paint.Align.LEFT
+        st.average?.let { a ->
+            p.color = INK; p.strokeWidth = 1f
+            var x = plot.left
+            while (x < plot.right) { c.drawLine(x, yv(a), minOf(x + 5f, plot.right), yv(a), p); x += 9f }
+        }
+        p.typeface = BOLD; p.textSize = 7.5f; p.color = INK; p.textAlign = Paint.Align.CENTER
+        listOf(st.best to "best ", st.worst to "low ").forEach { (pt, word) ->
+            val i = pts.indexOf(pt); if (i < 0 || pts.size < 2) return@forEach
+            c.drawText(word + PeriodReport.fmt(pt!!.value), plot.left + i * slot + slot / 2, (yv(pt.value) - 3f).coerceAtLeast(box.top + 9f), p)
+        }
+        p.textAlign = Paint.Align.LEFT
     }
 
     private const val LOG_ROWS_PAGE2 = 22
@@ -301,8 +433,12 @@ object PdfReportGenerator {
 
     private data class Metric(
         val name: String, val value: Float, val base: Float, val unit: String, val fmt: String,
-        val lowerIsBetter: Boolean = false, val bandKey: String = ""
-    )
+        val lowerIsBetter: Boolean = false, val bandKey: String = "",
+        /** A measured 0 is real (pNN50: no beat pair differed by >50 ms), not missing data. */
+        val zeroValid: Boolean = false
+    ) {
+        val hasValue get() = value > 0f || (zeroValid && value == 0f)
+    }
 
     private data class Tile(val label: String, val value: String, val sub: String)
 
@@ -459,7 +595,7 @@ object PdfReportGenerator {
             }
             val v = r.fmt.format(r.value)
             val status: Pair<String, Int> = when {
-                r.value <= 0f -> "No data" to MUTED
+                !r.hasValue -> "No data" to MUTED
                 lo == 0f && hi == 0f -> "For context" to MUTED
                 r.value < lo -> (if (r.lowerIsBetter) "Below normal" to GOOD else "Below normal" to LOW)
                 r.value > hi -> (if (r.lowerIsBetter) "Above normal" to LOW else "Above normal" to GOOD)
@@ -468,7 +604,7 @@ object PdfReportGenerator {
             p.typeface = REG; p.textSize = 9.5f; p.color = INK
             c.drawText(r.name, cols[0], y + 13f, p)
             p.typeface = BOLD
-            c.drawText(if (r.value > 0f) "$v ${r.unit}".trim() else "–", cols[1], y + 13f, p)
+            c.drawText(if (r.hasValue) "$v ${r.unit}".trim() else "–", cols[1], y + 13f, p)
             p.typeface = REG; p.color = BODY
             c.drawText(if (hi > 0f) "${r.fmt.format(lo)}–${r.fmt.format(hi)} ${r.unit}".trim() else "–", cols[2], y + 13f, p)
             p.typeface = BOLD; p.color = status.second
@@ -564,7 +700,7 @@ object PdfReportGenerator {
         }
     }
 
-    private fun logTable(c: Canvas, p: Paint, rows: List<MeasurementSession>, b: ReadingInsights.Baseline, y0: Float): Float {
+    private fun logTable(c: Canvas, p: Paint, rows: List<MeasurementSession>, b: ReadingInsights.Baseline, y0: Float, withDate: Boolean = false): Float {
         val cols = floatArrayOf(M + 6f, M + 52f, M + 128f, M + 188f, M + 290f, M + 336f, M + 386f, M + 432f, M + 478f)
         var y = y0
         p.style = Paint.Style.FILL; p.color = PANEL
@@ -578,7 +714,9 @@ object PdfReportGenerator {
             val dim = s.isLowQuality
             p.typeface = REG; p.textSize = 8.6f
             p.color = if (dim) MUTED else INK
-            c.drawText(hhmm.format(Date(s.timestamp)), cols[0], y + 12f, p)
+            if (withDate) p.textSize = 7.2f
+            c.drawText((if (withDate) shortDateTime else hhmm).format(Date(s.timestamp)), cols[0], y + 12f, p)
+            p.textSize = 8.6f
             c.drawText(s.getTriggerLabel().take(14), cols[1], y + 12f, p)
             c.drawText(q.label, cols[2], y + 12f, p)
             p.color = if (dim) MUTED else toneColor(st.tone)

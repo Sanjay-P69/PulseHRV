@@ -75,8 +75,10 @@ class PulseSensorService : Service(), SensorEventListener {
         @Volatile var exerciseCoolDown = false
         /** Live hint for the watch screen: too many rejected beats in the current reading. */
         @Volatile var signalWeak = false
-        /** Length of the running reading: 180 s, or 60 s for the morning reading. */
+        /** Length of the running reading: 180 s, or 120 s for the morning reading. */
         @Volatile var measurementTotalSec = 180
+        /** Kind of the running reading for the watch screen: MANUAL_180S, HOURLY_SCHEDULED or MORNING. */
+        @Volatile var activeTrigger = "MANUAL_180S"
         /** Last blocked or aborted reading: "CHARGING" / "OFF_BODY", and when. The watch screen shows it for 3 s. */
         @Volatile var startRejectedReason = ""
         @Volatile var startRejectedAtMs = 0L
@@ -170,19 +172,19 @@ class PulseSensorService : Service(), SensorEventListener {
                 if (!isMeasuring180s && !isExercising) stopServiceCleanly()
             }
             ACTION_START_MANUAL_180S -> {
-                currentTriggerType = "MANUAL_180S"
                 // Same checks as auto readings: charger (plugged counts) and a fresh off-body check
                 // before anything starts; a blocked start is reported to the watch screen and phone.
-                runPointInTimeCheckAndMeasure(bringToFront = true)
+                runPointInTimeCheckAndMeasure(bringToFront = true, trigger = "MANUAL_180S")
             }
             ACTION_START_HOURLY_180S, ACTION_START_HOURLY_PRECHECK -> {
-                // The first auto reading inside the morning window becomes the 1-minute morning reading.
-                currentTriggerType = if (MorningReading.isDue(this)) MorningReading.TRIGGER else "HOURLY_SCHEDULED"
-                runPointInTimeCheckAndMeasure(bringToFront = false)
+                // The first auto reading inside the morning window becomes the 2-minute morning reading.
+                runPointInTimeCheckAndMeasure(bringToFront = false,
+                    trigger = if (MorningReading.isDue(this)) MorningReading.TRIGGER else "HOURLY_SCHEDULED")
             }
             ACTION_START_EXERCISE -> {
                 updateChargingStateFromIntent(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
-                if (isCharging || isMeasuring180s || isExercising) {
+                // A precheck in its 2 s off-body wait also owns the sensors and wake lock.
+                if (isCharging || isMeasuring180s || isExercising || hourlyPrecheckJob?.isActive == true) {
                     Log.w(tag, "Exercise mode not started: charging=$isCharging measuring=$isMeasuring180s exercising=$isExercising")
                     broadcastHardwareState(force = true)
                 } else {
@@ -191,6 +193,7 @@ class PulseSensorService : Service(), SensorEventListener {
             }
             ACTION_STOP_EXERCISE -> {
                 if (isExercising) stopExerciseMode()
+                else if (!isMeasuring180s && hourlyPrecheckJob?.isActive != true) stopServiceCleanly()
             }
             ACTION_BRING_TO_FRONT -> {
                 bringAppToFront()
@@ -239,11 +242,15 @@ class PulseSensorService : Service(), SensorEventListener {
         stopSelf()
     }
 
-    private fun runPointInTimeCheckAndMeasure(bringToFront: Boolean) {
+    private fun runPointInTimeCheckAndMeasure(bringToFront: Boolean, trigger: String) {
         if (isMeasuring180s || isExercising) {
             Log.i(tag, "Point-in-time check skipped: 180s measurement already active")
+            if (!bringToFront) SkipLog.record(this, "BUSY")
             return
         }
+        Log.i(tag, "Point-in-time check starting: trigger=$trigger")
+        // Set only once the start is accepted, so a running reading keeps its own trigger.
+        currentTriggerType = trigger
         hourlyPrecheckJob?.cancel()
         hourlyPrecheckJob = serviceScope.launch(Dispatchers.Default) {
             wakeLock?.acquire(5_000L)
@@ -264,6 +271,7 @@ class PulseSensorService : Service(), SensorEventListener {
                 registerOffBodySensorOnly()
                 delay(2000L)
                 unregisterSensors()
+                Log.i(tag, "Point-in-time check: isOnBody=$isOnBody charging=$isCharging")
 
                 if (!isOnBody) {
                     Log.i(tag, "Point-in-time check aborted: Watch is OFF_BODY")
@@ -296,6 +304,7 @@ class PulseSensorService : Service(), SensorEventListener {
     private fun rejectStart(reason: String) {
         startRejectedReason = reason
         startRejectedAtMs = System.currentTimeMillis()
+        if (currentTriggerType != "MANUAL_180S") SkipLog.record(this, reason)
         if (currentTriggerType == "MANUAL_180S") bringAppToFront()
         if (isMobileConnected) sendWearableMessage("/pulse_start_rejected", reason)
     }
@@ -468,7 +477,8 @@ class PulseSensorService : Service(), SensorEventListener {
             isMobileConnected = isMobileConnected,
             isExercising = exerciseActive,
             exerciseElapsedSec = if (exerciseActive) ((System.currentTimeMillis() - exerciseStartMs) / 1000).toInt() else 0,
-            exerciseCoolDown = exerciseCoolDown
+            exerciseCoolDown = exerciseCoolDown,
+            signalWeak = isMeasuring180s && signalWeak
         )
 
         lastPacket = packet
@@ -495,11 +505,13 @@ class PulseSensorService : Service(), SensorEventListener {
         registerSensors()
 
         hrvEngine.clear()
+        ibiTracker.acceptFrom(System.currentTimeMillis())
         sessionHeartRates.clear()
         isMeasuring180s = true
         measurementLengthSec = if (currentTriggerType == MorningReading.TRIGGER) MorningReading.DURATION_SEC else 180
         remainingSeconds = measurementLengthSec
         measurementTotalSec = measurementLengthSec
+        activeTrigger = currentTriggerType
 
         updateNotification(formatCountdownNotification(remainingSeconds, currentHeartRate), activeSession = true)
 
@@ -689,7 +701,10 @@ class PulseSensorService : Service(), SensorEventListener {
         lastSession = session
         val sessionJson = session.toJson()
 
-        // 1. Send session record to mobile via Google Play Services Wearable
+        // 1. Send session record to mobile via Google Play Services Wearable. The message is lost if
+        // the phone is out of reach at that moment (e.g. at night), so the reading is also stored in
+        // the Data Layer, which delivers it when the phone is next connected.
+        SkipLog.storeSession(this, session.id, sessionJson)
         if (isMobileConnected) {
             sendWearableMessage("/pulse_session_record", sessionJson)
             broadcastToTcpClients("SESSION_RECORD:$sessionJson")
@@ -787,6 +802,7 @@ class PulseSensorService : Service(), SensorEventListener {
 
     private fun dispatchSession(session: MeasurementSession) {
         lastSession = session
+        SkipLog.storeSession(this, session.id, session.toJson())
         if (isMobileConnected) {
             val json = session.toJson()
             sendWearableMessage("/pulse_session_record", json)
@@ -989,18 +1005,20 @@ class PulseSensorService : Service(), SensorEventListener {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val builder = Notification.Builder(this, channelId)
-            .setContentTitle(if (activeSession) "PulseHRV • 180s Capture" else "PulseHRV")
+        val title = if (activeSession) (if (isExercising) "PulseHRV • Exercise" else "PulseHRV • Reading") else "PulseHRV"
+        val builder = androidx.core.app.NotificationCompat.Builder(this, channelId)
+            .setContentTitle(title)
             .setContentText(content)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_ongoing_heart)
             .setContentIntent(tapPendingIntent)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
 
         if (activeSession) {
-            builder.setCategory(Notification.CATEGORY_STOPWATCH)
+            builder.setCategory(androidx.core.app.NotificationCompat.CATEGORY_STOPWATCH)
             val stopIntent = Intent(this, PulseSensorService::class.java).apply {
-                action = ACTION_CANCEL_180S
+                // During exercise, Stop ends the workout properly (last segment + cool-down).
+                action = if (isExercising) ACTION_STOP_EXERCISE else ACTION_CANCEL_180S
             }
             val stopPendingIntent = PendingIntent.getService(
                 this,
@@ -1008,13 +1026,30 @@ class PulseSensorService : Service(), SensorEventListener {
                 stopIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            builder.addAction(
-                Notification.Action.Builder(
-                    android.R.drawable.ic_media_pause,
-                    "Stop",
-                    stopPendingIntent
-                ).build()
-            )
+            builder.addAction(android.R.drawable.ic_media_pause, "Stop", stopPendingIntent)
+
+            // Ongoing activity: while a reading or exercise runs, the watch face and app launcher show
+            // a PulseHRV indicator with the countdown / elapsed time (like a timer or a call);
+            // tapping it returns to the app. It goes away with this notification when the session ends.
+            try {
+                val now = android.os.SystemClock.elapsedRealtime()
+                val status = androidx.wear.ongoing.Status.Builder()
+                    .addTemplate(if (isExercising) "Exercise #t#" else "HRV #t#")
+                    .addPart("t", if (isExercising)
+                        androidx.wear.ongoing.Status.StopwatchPart(now - (System.currentTimeMillis() - exerciseStartMs))
+                    else
+                        androidx.wear.ongoing.Status.TimerPart(now + remainingSeconds * 1000L))
+                    .build()
+                androidx.wear.ongoing.OngoingActivity.Builder(applicationContext, notificationId, builder)
+                    .setStaticIcon(R.drawable.ic_ongoing_heart)
+                    .setTouchIntent(tapPendingIntent)
+                    .setCategory(androidx.core.app.NotificationCompat.CATEGORY_STOPWATCH)
+                    .setStatus(status)
+                    .build()
+                    .apply(applicationContext)
+            } catch (e: Exception) {
+                Log.e(tag, "Ongoing activity error: ${e.message}")
+            }
         }
 
         return builder.build()

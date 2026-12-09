@@ -9,7 +9,11 @@ import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +39,9 @@ data class PulseHrvBackupSnapshot(
     val deviceModel: String = Build.MODEL ?: "Android",
     val sessionCount: Int = 0,
     val dailySummaries: List<DailyBackupSummary> = emptyList(),
-    val sessions: List<MeasurementSession> = emptyList()
+    val sessions: List<MeasurementSession> = emptyList(),
+    /** Beat intervals per reading (added later; older backups have none). */
+    val ibis: List<SessionIbiEntity> = emptyList()
 )
 
 object MeasurementHistoryRepository {
@@ -51,11 +57,17 @@ object MeasurementHistoryRepository {
 
     private var appContext: Context? = null
     // One writer at a time so database writes keep their order.
+    // Supervisor + handler: a failed write (e.g. storage full) is logged and never cancels later writes
+    // or crashes the app.
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private val scope = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO.limitedParallelism(1) +
+            CoroutineExceptionHandler { _, e -> Log.e("HistoryRepo", "Database write failed: ${e.message}", e) }
+    )
     private fun dao() = appContext?.let { PulseDatabase.get(it).sessions() }
 
     fun init(context: Context) {
+        if (appContext != null) return
         appContext = context.applicationContext
         loadSessions()
         GoogleDriveBackupManager.init(context.applicationContext)
@@ -95,8 +107,13 @@ object MeasurementHistoryRepository {
 
         Log.i(tag, "Deleted session $sessionId. Remaining: ${sorted.size}")
         scope.launch {
-            dao()?.delete(sessionId); dao()?.deleteIbis(sessionId)
+            dao()?.delete(sessionId)
             appContext?.let { PulseWidget.refresh(it) }
+        }
+        // Beat intervals go only after the Undo window, so Undo brings the reading back whole.
+        scope.launch {
+            delay(15_000L)
+            if (_sessions.value.none { it.id == sessionId }) dao()?.deleteIbis(sessionId)
         }
         appContext?.let { GoogleDriveBackupManager.queueAutoSyncIfEnabled(it) }
     }
@@ -127,7 +144,9 @@ object MeasurementHistoryRepository {
             deviceModel = deviceModel,
             sessionCount = allSessions.size,
             dailySummaries = summaries,
-            sessions = allSessions
+            sessions = allSessions,
+            // Beat intervals travel with the backup so restored readings keep their tachogram and recalculation.
+            ibis = runCatching { runBlocking(Dispatchers.IO) { dao()?.allIbis() } }.getOrNull().orEmpty()
         )
         return GsonBuilder().setPrettyPrinting().create().toJson(snapshot)
     }
@@ -169,12 +188,18 @@ object MeasurementHistoryRepository {
         } else {
             incoming.sortedByDescending { it.timestamp }
         }
+        val ibis = snapshot.ibis.orEmpty().filter { i -> resultList.any { it.id == i.sessionId } }
         _sessions.value = resultList
         _latestSession.value = resultList.firstOrNull()
         scope.launch {
             val d = dao() ?: return@launch
-            if (!merge) d.clear()
-            d.upsertAll(resultList.map { it.toEntity() })
+            try {
+                d.importAll(resultList.map { it.toEntity() }, ibis, replace = !merge)
+            } catch (e: Exception) {
+                // The transaction rolled back: show what the database really holds.
+                Log.e(tag, "Restore failed, history unchanged: ${e.message}")
+                reloadFromDatabase(keepUnsaved = false)
+            }
         }
         return incoming.size
     }
@@ -260,22 +285,34 @@ object MeasurementHistoryRepository {
                     val existing = d.all().map { it.id }.toSet()
                     d.upsertAll(old.filter { it.id !in existing }.map { it.toEntity() })
                     val backup = File(ctx.filesDir, "pulse_sessions.pre_room_backup.json")
-                    if (d.count() >= old.size) {
+                    val inDb = d.all().map { it.id }.toSet()
+                    if (old.map { it.id }.toSet().all { it in inDb }) {
                         legacy.copyTo(backup, overwrite = true)
                         legacy.delete()
                         Log.i(tag, "Migrated ${old.size} sessions to Room; old file kept as ${backup.name}")
                     }
                 }
-                val gson = Gson()
-                val list = d.all().mapNotNull { runCatching { gson.fromJson(it.json, MeasurementSession::class.java) }.getOrNull() }
-                    .sortedByDescending { it.timestamp }
-                _sessions.value = list
-                _latestSession.value = list.firstOrNull()
-                Log.i(tag, "Loaded ${list.size} measurement sessions from the database.")
+                reloadFromDatabase()
             } catch (e: Exception) {
                 Log.e(tag, "Error loading sessions: ${e.message}")
             }
         }
+    }
+
+    /**
+     * Publishes the database contents. Readings added in memory meanwhile (their write is queued
+     * behind this one on the single writer) are kept, so a startup load never hides a new reading.
+     */
+    private suspend fun reloadFromDatabase(keepUnsaved: Boolean = true) {
+        val d = dao() ?: return
+        val gson = Gson()
+        val fromDb = d.all().mapNotNull { runCatching { gson.fromJson(it.json, MeasurementSession::class.java) }.getOrNull() }
+        val ids = fromDb.map { it.id }.toSet()
+        val extra = if (keepUnsaved) _sessions.value.filter { it.id !in ids } else emptyList()
+        val list = (fromDb + extra).sortedByDescending { it.timestamp }
+        _sessions.value = list
+        _latestSession.value = list.firstOrNull()
+        Log.i(tag, "Loaded ${list.size} measurement sessions from the database.")
     }
 
     /** Stores the beat intervals of a reading so it can be recalculated and drawn later. */
@@ -283,5 +320,20 @@ object MeasurementHistoryRepository {
         scope.launch { dao()?.upsertIbis(SessionIbiEntity(sessionId, raw, totalBeats, sensorHrAvg)) }
     }
 
-    suspend fun loadIbis(sessionId: String): SessionIbiEntity? = dao()?.ibis(sessionId)
+    suspend fun loadIbis(sessionId: String): SessionIbiEntity? =
+        try { dao()?.ibis(sessionId) } catch (e: Exception) { Log.e(tag, "Beat intervals unreadable: ${e.message}"); null }
+
+    /**
+     * Applies recalculated metrics to the reading as it is now (keeping tags or other edits made
+     * since the preview). Does nothing if the reading was deleted meanwhile.
+     */
+    fun applyRecalc(id: String, r: MeasurementSession) {
+        val cur = _sessions.value.firstOrNull { it.id == id } ?: return
+        addSession(cur.copy(
+            rmssdStandard = r.rmssdStandard, sdnnStandard = r.sdnnStandard, pnn50Standard = r.pnn50Standard,
+            meanIbiMs = r.meanIbiMs, heartRateAvg = r.heartRateAvg, breathingRateAvg = r.breathingRateAvg,
+            validIbiCount = r.validIbiCount, artifactRatio = r.artifactRatio, isLowQuality = r.isLowQuality,
+            energyWelltory = r.energyWelltory
+        ))
+    }
 }

@@ -11,6 +11,13 @@ class MobileWearableListenerService : WearableListenerService() {
 
     private val tag = "MobileWearableListener"
 
+    override fun onCreate() {
+        super.onCreate()
+        // When the phone app isn't open (e.g. at night), the watch's reading wakes only this service.
+        // Without this the history had no database, so the reading lived in memory and was lost.
+        MeasurementHistoryRepository.init(applicationContext)
+    }
+
     override fun onMessageReceived(messageEvent: MessageEvent) {
         when (messageEvent.path) {
             "/pulse_telemetry" -> {
@@ -25,15 +32,8 @@ class MobileWearableListenerService : WearableListenerService() {
                 TelemetryRepository.onHardwareStateReceived(state)
             }
             "/pulse_session_record" -> {
-                val json = String(messageEvent.data, Charsets.UTF_8)
                 Log.i(tag, "Received /pulse_session_record from watch!")
-                MeasurementSession.fromJson(json)?.let { received ->
-                    // Beat intervals go to their own table; the reading row stays small.
-                    if (received.ibiRaw.isNotEmpty()) {
-                        MeasurementHistoryRepository.saveIbis(received.id, received.ibiRaw, received.ibiTotalBeats, received.ibiSensorHr)
-                    }
-                    MeasurementHistoryRepository.addFromWatch(TelemetryRepository.applyPending(received.copy(ibiRaw = "")))
-                }
+                receiveSession(String(messageEvent.data, Charsets.UTF_8))
             }
             "/pulse_start_rejected" -> {
                 TelemetryRepository.onStartRejected(String(messageEvent.data, Charsets.UTF_8))
@@ -48,8 +48,35 @@ class MobileWearableListenerService : WearableListenerService() {
         }
     }
 
+    /** A reading from the watch (live message or the stored copy). The same reading twice is stored once. */
+    private fun receiveSession(json: String) {
+        MeasurementSession.fromJson(json)?.let { received ->
+            if (MeasurementHistoryRepository.sessions.value.any { it.id == received.id }) return
+            // Beat intervals go to their own table; the reading row stays small.
+            if (received.ibiRaw.isNotEmpty()) {
+                MeasurementHistoryRepository.saveIbis(received.id, received.ibiRaw, received.ibiTotalBeats, received.ibiSensorHr)
+            }
+            MeasurementHistoryRepository.addFromWatch(TelemetryRepository.applyPending(received.copy(ibiRaw = "")))
+            runCatching { WeeklyDigest.maybeNotify(applicationContext) }
+        }
+    }
+
     override fun onDataChanged(dataEvents: DataEventBuffer) {
         for (event in dataEvents) {
+            val path = event.dataItem.uri.path ?: continue
+            if (event.type == DataEvent.TYPE_CHANGED && path.startsWith("/pulse_session/")) {
+                val json = DataMapItem.fromDataItem(event.dataItem).dataMap.getString("json") ?: continue
+                Log.i(tag, "Stored reading from watch: $path")
+                receiveSession(json)
+                // Received: the watch's stored copy is no longer needed.
+                com.google.android.gms.wearable.Wearable.getDataClient(this).deleteDataItems(event.dataItem.uri)
+                continue
+            }
+            if (event.type == DataEvent.TYPE_CHANGED && path == "/pulse_skips") {
+                val log = DataMapItem.fromDataItem(event.dataItem).dataMap.getString("log") ?: continue
+                SkippedReadings.save(this, log)
+                continue
+            }
             if (event.type == DataEvent.TYPE_CHANGED && event.dataItem.uri.path == "/pulse_hardware_state") {
                 val dataMap = DataMapItem.fromDataItem(event.dataItem).dataMap
                 val state = dataMap.getString("state") ?: continue

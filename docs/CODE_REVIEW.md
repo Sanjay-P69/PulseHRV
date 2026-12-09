@@ -9,6 +9,11 @@ Abbreviations:
 
 Effort: S = under 2 h, M = half a day to 2 days, L = more than 2 days.
 
+**Status update 2026-12-09 (PR #8, branch `claude/project-thread-24ljn1`):** C1, C2, C3, C9 and
+the SDNN finding are **fixed on this branch** (commit ids below, as on the branch after its
+rebase onto `main`). Each is marked in place. They still need the on-device checks listed in
+`docs/LEDGER.md` (2026-12-09 entry). The rest of this review is unchanged.
+
 ---
 
 ## Summary (plain language)
@@ -19,16 +24,16 @@ Effort: S = under 2 h, M = half a day to 2 days, L = more than 2 days.
    - Data is stored in a Room database.
    - The fake chart data is gone.
    - There is CI and a few unit tests.
-2. The biggest remaining risk is **losing readings**:
+2. The biggest remaining risk is **losing readings** *(fixed on the PR #8 branch, see C1 and C2)*:
    - The watch sends each reading once and never stores it.
    - The phone can only save a reading if the app's main screen has been opened since the phone process started.
 3. Leftover "direct Wi-Fi" code and a 4-second ping loop still run on the phone. They wake the watch, use battery and accept unauthenticated data from the local network.
-4. Two features cannot work as designed:
+4. Two features cannot work as designed *(both fixed on the PR #8 branch, see C3 and C9)*:
    - The 60-second **morning reading** typically fails the quality gate at resting heart rates (it needs at least 100 clean beats), so in practice the morning baseline never forms.
    - The phone never receives the "watch is charging / not on wrist" message, because that path is missing from the phone manifest.
 5. The HRV maths:
    - RMSSD and pNN50 are now standard.
-   - "SDNN" is still not real SDNN.
+   - "SDNN" is still not real SDNN *(fixed on the PR #8 branch in `27e0251`)*.
    - LF/HF power is not in standard units.
    - Energy and Stress are invented scores and should be labelled that way.
 
@@ -39,6 +44,12 @@ Effort: S = under 2 h, M = half a day to 2 days, L = more than 2 days.
 Ordered by impact. C1–C3 can lose health data; C4–C6 waste battery or let other apps or devices act on the user's data.
 
 ### C1. The watch never stores a reading; if the send fails, the reading is gone
+> **FIXED on branch `claude/project-thread-24ljn1` (PR #8), commit `4e0f435`.** Every finished
+> reading is also stored as a Data Layer item `/pulse_session/<id>` (`SkipLog.storeSession`), which
+> Play Services delivers when the phone is next reachable, including in battery-saver mode. The
+> phone saves it once (by id) and deletes the item. Differs from the fix below: no separate file
+> outbox on the watch; the Data Layer item is the stored copy. On-device check still pending.
+
 - **Where:**
   - `PSS:682-716` (`finishMeasurementSession`), `PSS:788-795` (`dispatchSession`), `PSS:926-941` (`sendWearableMessage`).
   - `PSS:103`: `lastSession` exists only in memory.
@@ -59,6 +70,12 @@ Ordered by impact. C1–C3 can lose health data; C4–C6 waste battery or let ot
 - **Effort:** M
 
 ### C2. On the phone, readings are dropped unless MainActivity has run in the current process
+> **FIXED on branch `claude/project-thread-24ljn1` (PR #8), commit `96771dd`.**
+> `MobileWearableListenerService.onCreate` calls `MeasurementHistoryRepository.init`, so readings
+> that arrive while the app is closed are saved to Room. **Still open:** fix steps 1 (an
+> `Application` class, so `TelemetryRepository` also gets its context and the phone notification
+> works) and 2 (Flow-based repository, A6). On-device check still pending.
+
 - **Where:**
   - `app/src/main/java/com/pulsehrv/app/mobile/MainActivity.kt:63` is the only caller of `TelemetryRepository.init`, which in turn calls `MeasurementHistoryRepository.init` at `TR:70-75`.
   - `MHR:56`: `dao()` returns `null` when `appContext` is null.
@@ -79,6 +96,11 @@ Ordered by impact. C1–C3 can lose health data; C4–C6 waste battery or let ot
 - **Effort:** S (Application class); M (Flow-based repository)
 
 ### C3. Morning readings at resting heart rates fail the quality gate, so the morning baseline practically never forms
+> **FIXED on branch `claude/project-thread-24ljn1` (PR #8), commit `6600bc4`.** The morning reading
+> is now 120 s (`MorningReading.DURATION_SEC = 120`), the second fix option below. Not done: the
+> duration-aware gate and its unit test; exercise segments stay low quality (accepted). Below ~55 bpm
+> with several rejected beats, a reading can still fall under 100 beats. On-device check still pending.
+
 - **Where:**
   - `wear/src/main/java/com/pulsehrv/app/MorningReading.kt:15` sets `DURATION_SEC = 60`.
   - `shared/hrv/com/pulsehrv/app/IbiArtifactFilter.kt:51,103` sets `MIN_VALID_IBI_COUNT = 100`.
@@ -166,6 +188,9 @@ Ordered by impact. C1–C3 can lose health data; C4–C6 waste battery or let ot
 - **Effort:** S
 
 ### C9. Phone never receives "watch is charging / not on wrist"
+> **FIXED on branch `claude/project-thread-24ljn1` (PR #8), commit `4e0f435`:** the phone manifest
+> now has a `/pulse_start_rejected` filter. On-device check still pending.
+
 - **Where:**
   - The handler exists at `MobileWearableListenerService.kt:38-40`.
   - The manifest filters at `app/src/main/AndroidManifest.xml:64-98` list only `/pulse_telemetry`, `/pulse_session_record`, `/pulse_disconnect` and `/pulse_hardware_state`.
@@ -252,7 +277,7 @@ Code locations:
 
 | Metric | What the code does | Standard definition | Verdict / fix |
 |---|---|---|---|
-| **SDNN** (`HE:125-148`, duplicated in `ReadingRecalc.kt:62-76`) | Subtracts a 7-beat moving average from each beat, then RMS of the residuals (÷N) | SD of all NN intervals (÷N−1), **no detrending** | **Not SDNN.** Removing a 7-beat trend strips out most of the slow variation SDNN is meant to capture, so the value is closer to RMSSD. It is shown as "Heart Elasticity (SDNN)" (`FeedView.kt:508`) and in the PDF. It's only compared with the user's own baseline, which limits the harm, but it isn't comparable to any published norm. **Fix:** compute plain SDNN on the cleaned beats; if the detrended value is useful, keep it under a different name. Effort S. |
+| **SDNN** (`HE:125-148`, duplicated in `ReadingRecalc.kt:62-76`) | Subtracts a 7-beat moving average from each beat, then RMS of the residuals (÷N) | SD of all NN intervals (÷N−1), **no detrending** | **FIXED on branch `claude/project-thread-24ljn1` (PR #8), commit `27e0251`:** plain SD (÷N−1) of the cleaned beats in `HrvEngine` and `ReadingRecalc`, with a test in `ReadingRecalcTest`; old stored readings keep their old value until recalculated. *Original finding:* **Not SDNN.** Removing a 7-beat trend strips out most of the slow variation SDNN is meant to capture, so the value is closer to RMSSD. It is shown as "Heart Elasticity (SDNN)" (`FeedView.kt:508`) and in the PDF. It's only compared with the user's own baseline, which limits the harm, but it isn't comparable to any published norm. **Fix:** compute plain SDNN on the cleaned beats; if the detrended value is useful, keep it under a different name. Effort S. |
 | **RMSSD** (`HE:158-164`, `IAF:115-123`) | RMS of successive differences over pairs that were adjacent in the original stream and both survived the filter; optional cap 150/250 ms (default Off) | Same | **Correct** with the default setting. The optional cap clips instead of removing; label it "advanced". |
 | **pNN50** (`HE:174-181`) | Pairs with \|Δ\| > 50 ms and ≤ cap, divided by all pairs | Share of \|ΔNN\| > 50 ms | **Correct** with cap Off. With a cap on, big differences are dropped from the count but kept in the denominator. That's inconsistent; skip those pairs entirely. |
 | **Mean NN / HR** (`IAF:91-92`, `PSS:620`) | Mean of cleaned beats; HR = 60000 / mean | Same | **Correct.** Min/max HR still come from the 1 Hz sensor samples (`PSS:616-617`), which is acceptable. |
@@ -264,8 +289,8 @@ Code locations:
 | **Breathing rate** (`BRE`) | Builds a real time axis, resamples at 4 Hz, 10 s moving-average detrend, periodogram peak in 0.10–0.50 Hz | Standard RSA approach | **Good.** Returns 0 when there is too little data. Two notes: (1) 6 breaths/min sits exactly on the band edge, and slower paced breathing (4–5/min) can't be detected — lower `MIN_HZ` to 0.06 if that matters to the owner; (2) the 10 s detrend weakens frequencies below about 0.1 Hz, which is the same reason. |
 
 **Recommended next steps for the maths** (small PRs, each with golden tests):
-1. Real SDNN.
-2. Duration-aware quality gate (C3).
+1. ~~Real SDNN.~~ Done in `27e0251` (PR #8).
+2. Duration-aware quality gate (C3). The morning reading was lengthened to 120 s instead (`6600bc4`); a duration-aware gate is still worth doing for short readings.
 3. Spectral analysis on resampled data (4 Hz + Welch), giving ms² and "n/a" instead of 1.0.
 4. Golden tests: record 3–5 real IBI series (they are already stored in `session_ibis`), compute reference values with NeuroKit2 (`hrv_time`, `hrv_frequency`) or Kubios, and assert the Kotlin results match within ±1%.
 
@@ -352,12 +377,12 @@ Feature folders can start as packages inside `:app`. Only split them into Gradle
 | Phase | PR | What changes | Done when |
 |---|---|---|---|
 | 0 | **Merge PR #3 and clean the repo** | Merge `claude/project-thread-24ljn1` into `main`; `git rm SamsungWatch.zip`; add the AAR secret to GitHub so CI builds the watch | `main` builds in CI, including the watch job |
-| 1 | **Phone never drops a reading** (C2) | Add `PulseHrvApp : Application` that initialises the repositories; remove init from `MainActivity` | Kill the phone app, take a reading, open the app: it is there |
+| 1 | **Phone never drops a reading** (C2) — *saving fixed in `96771dd` (PR #8); `Application` class still to do* | Add `PulseHrvApp : Application` that initialises the repositories; remove init from `MainActivity` | Kill the phone app, take a reading, open the app: it is there |
 | 2 | **Small safety fixes** (C5, C8, C9, C11, U3) | `exported="false"`; register the battery receiver during readings; add the `/pulse_start_rejected` filter; confine service state to one thread; keep the battery-saver choice | Plugging in the charger mid-reading stops it and the phone shows why |
 | 3 | **Remove Wi-Fi/TCP and the ping loop** (C4, A10) | Delete the TCP client and server, the watchdog, the trigger-source setting and the dead PPG fields | No socket attempts in logcat; the watch is not woken every 4 s |
 | 4 | **`:core:hrv` + `:core:model` as real modules** (A2, A3, A4) | Move the shared code and the duplicated models unchanged; pass filter settings as parameters; move `IbiArtifactFilterTest`; add characterization tests for `HrvEngine` using stored IBI series | Phone CI runs the HRV tests without the Samsung AAR |
-| 5 | **Fix the morning reading** (C3) | Duration-aware quality gate, or a 2-minute morning reading; add a unit test | Three mornings in a row produce a "personal baseline from morning readings" |
-| 6 | **Reliable watch→phone delivery** (C1) | Watch outbox + `DataClient` + phone ack; battery-saver mode queues instead of dropping | A reading taken out of Bluetooth range arrives when the phone is back |
+| 5 | **Fix the morning reading** (C3) — *done as a 2-minute reading in `6600bc4` (PR #8)* | Duration-aware quality gate, or a 2-minute morning reading; add a unit test | Three mornings in a row produce a "personal baseline from morning readings" |
+| 6 | **Reliable watch→phone delivery** (C1) — *done with Data Layer items in `4e0f435` (PR #8)* | Watch outbox + `DataClient` + phone ack; battery-saver mode queues instead of dropping | A reading taken out of Bluetooth range arrives when the phone is back |
 | 7 | **Settings via DataClient** (A7) | One `/settings` data item replaces four messages | A setting changed while the watch is away applies when it reconnects |
 | 8 | **HRV maths, one metric per PR** | Real SDNN → spectral analysis on resampled data → coherence definition; golden tests vs NeuroKit2 | Golden tests pass within ±1% |
 | 9 | **Permissions** (C10, C12) | `BODY_SENSORS_BACKGROUND` step on the watch; `POST_NOTIFICATIONS` on the phone; phone notification only when visible | Night readings have beats; the notification shows on Android 13+ |
@@ -366,6 +391,33 @@ Feature folders can start as packages inside `:app`. Only split them into Gradle
 | 12 | **Room as the single source of truth** (A6) | `Flow` queries, `exportSchema = true`, schema committed | The screen updates when a reading is saved from the background |
 | 13 | **Split the big files and add ViewModels** (A1, A5) | Settings sections → `PSS` controllers → watch UI; move code only, then add ViewModels | No file above ~400 lines |
 | 14 | **Polish** | Watch face options (U10), `minSdk 34`, labels and score explanations (U9), R8 + `proguard-rules.pro` | Optional |
+
+---
+
+## Review of PRs #7/#8 against AGENTS.md (2026-12-09)
+
+Reviewed: the 12 app commits on `claude/project-thread-24ljn1` (`6600bc4`…`526d190`) against
+AGENTS.md §3, §5, §7, §8 and `docs/DESIGN_SPEC.md`. Planned fix order: `docs/LEDGER.md`, review entry.
+`MC` = `app/src/main/java/com/pulsehrv/app/mobile/`, `WA` = `wear/src/main/java/com/pulsehrv/app/`.
+
+| # | Finding | Where | Fix | Effort |
+|---|---|---|---|---|
+| R1 | Weekly digest never shows on Android 13+: `POST_NOTIFICATIONS` is declared but never requested, so `maybeNotify` returns early. Same root as C12. | `MC/WeeklyDigest.kt:31-32` | Request the permission once (Settings › Setup or first launch), fix C12 with it | S |
+| R2 | Reports use their own cut-offs (Energy verdict 70/50/40, summary tones 75/55) and their own "normal RMSSD" (30-day mean ± SD of daily medians), unlike `ReadingInsights.scoreState` (80/65/45) and `normalBand` used by hero, watch and tile. The screens can disagree. | `MC/PeriodReport.kt` (`verdict`, `summaryScores`), `MC/ReportSection.kt:83`, `MC/PersonalLearning.kt` (`range`) | One state + one normal-range function for every surface (DESIGN_SPEC principle 3, phase 1) | M |
+| R3 | Beat data of a deleted reading is removed by a coroutine after 15 s; if the process dies first it stays forever, and `exportSnapshot` includes all IBIs, so it reaches local and Drive backups. | `MC/MeasurementHistoryRepository.kt` (`deleteSession`, `allIbis` in snapshot) | Delete beats with the reading (Undo keeps them in memory); export only IBIs whose reading exists; clean orphans at start | S |
+| R4 | Main-thread work: period PDF built inside `onClick`; backup export calls `runBlocking(Dispatchers.IO)` from a Settings `onClick`. Long histories can stall or trigger ANR. | `MC/ReportSection.kt:75`, `MC/MeasurementHistoryRepository.kt:149`, `MC/SettingsView.kt:819` | Run in a coroutine on `Dispatchers.IO` with a progress state | S |
+| R5 | Countdown length is guessed from the first value seen (phone overlay) or from when the screen appeared (watch cool-down), so opening mid-session shows the wrong progress. | `MC/AppChrome.kt:132-135`, `WA/WearMainActivity.kt` (`ExerciseScreen`) | Send/read the real total and start time from the service | S |
+| R6 | Hard-coded colours: `WatchState` hex palette and `Color(0xFF…)` on watch screens; phone keeps the parallel `HealthColors`; wallet gradients retuned rather than removed. | `WA/WatchState.kt`, `WA/WearMainActivity.kt`, `MC/StackedReadings.kt` | Theme tokens (DESIGN_SPEC §6) | M |
+| R7 | Text below 14 sp (11–13 sp across Reports, 12–13 sp on watch) and caps labels ("AVERAGE", "ON/OFF", wallet `uppercase()` + letter-spacing). | `MC/ReportSection.kt`, `WA/WearMainActivity.kt`, `MC/StackedReadings.kt` | M3 type scale; sentence case; a switch instead of ON/OFF | S |
+| R8 | Emoji/glyphs as icons: ⌚ ⚡ ♥ ✓ ✕ ■. (State shapes ● ◆ ▲ are intended and fine.) | `WA/WearMainActivity.kt`, `MC/ReportSection.kt` | Material icons with content descriptions | S |
+| R9 | Touch targets: period chips ≈ 38 dp (phone, needs 48); watch Take reading / Stop / Back / phone link ≈ 32–40 dp (needs 52). | `MC/ReportSection.kt` (`PeriodChip`), `WA/WearMainActivity.kt` | M3 `FilterChip`/`SegmentedButton`; Wear M3 `EdgeButton`/`Button` | S |
+| R10 | Watch screens are custom `Box`/`Column` + `verticalScroll`, not Wear M3 (`EdgeButton`, `TransformingLazyColumn`) as AGENTS §7 and DESIGN_SPEC §5 require. | `WA/WearMainActivity.kt` | DESIGN_SPEC phase 5 | M |
+| R11 | Structure: Reports screen in the flat package, calls repositories and the PDF generator from Composables (no ViewModel); `PdfReportGenerator.kt` grew 686 → 838 lines and `PSS`/`SettingsView.kt` (1083 lines) were edited without extraction first; SDNN implemented twice (`HrvEngine.standardSdnn`, `ReadingRecalc.detrendedSdnn`, now misnamed). | `MC/ReportSection.kt`, `MC/PdfReportGenerator.kt`, `MC/ReadingRecalc.kt:62` | `ui/report/` + `ReportViewModel`; split the PDF generator; one SDNN in `shared/hrv` | M |
+| R12 | Process: PR #8 holds several outcomes (fixes, Reports, watch UI, card styling) instead of one. New dependency `wear-ongoing` had no ledger reason (now recorded). | PR #8 | One outcome per PR from now on | — |
+
+Also checked and fine: readings arriving twice (message + Data Layer item) are stored once and
+keep their tags; no raw readings logged; no new network or third-party upload; new pure logic
+has unit tests (`PeriodReportTest`, `SkipLogTest`, `IbiBatchWindowTest`, `WatchStateTest`, SDNN).
 
 ---
 

@@ -58,21 +58,13 @@ object ReadingRecalc {
         )
     }
 
-    /** Same detrended SDNN as the watch (7-beat moving-average residuals). */
+    /** Same standard SDNN as the watch: plain SD of the cleaned NN intervals (Task Force). */
     fun detrendedSdnn(ibis: List<Int>): Float {
         val n = ibis.size
         if (n < 5) return 0f
-        val half = 7.coerceAtMost(n) / 2
-        var ss = 0.0
-        for (i in 0 until n) {
-            val s = (i - half).coerceAtLeast(0)
-            val e = (i + half + 1).coerceAtMost(n)
-            var sum = 0.0
-            for (j in s until e) sum += ibis[j]
-            val res = ibis[i] - sum / (e - s)
-            ss += res * res
-        }
-        return round1(sqrt(ss / n).toFloat())
+        val mean = ibis.average()
+        val ss = ibis.sumOf { (it - mean) * (it - mean) }
+        return round1(sqrt(ss / (n - 1)).toFloat())
     }
 
     private fun round1(v: Float) = (v * 10).toInt() / 10f

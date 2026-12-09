@@ -26,6 +26,13 @@ class HourlyMeasurementReceiver : BroadcastReceiver() {
             return
         }
 
+        // Boot, app update or any other event only re-arms the schedule; only the alarm itself
+        // takes a reading. (Before, a BOOT_COMPLETED sent when the app restarted started a reading.)
+        if (intent.action != ACTION_HOURLY_ALARM) {
+            scheduleNextHourlyAlarm(context)
+            return
+        }
+
         // Battery guard: skip this reading when the watch battery is low and not charging.
         // (Charging is already rejected by the service pre-check.)
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -34,6 +41,7 @@ class HourlyMeasurementReceiver : BroadcastReceiver() {
         val pct = if (level >= 0 && scale > 0) level * 100 / scale else 100
         if (intent.action == ACTION_HOURLY_ALARM && pct < LOW_BATTERY_PCT) {
             Log.i(tag, "Battery at $pct% (< $LOW_BATTERY_PCT%). Skipping this auto reading.")
+            SkipLog.record(context, "LOW_BATTERY")
             scheduleNextHourlyAlarm(context)
             return
         }
@@ -42,14 +50,19 @@ class HourlyMeasurementReceiver : BroadcastReceiver() {
         val serviceIntent = Intent(context, PulseSensorService::class.java).apply {
             action = PulseSensorService.ACTION_START_HOURLY_PRECHECK
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.startForegroundService(serviceIntent)
-        } else {
-            context.startService(serviceIntent)
-        }
-
-        // Schedule next alarm based on the user-chosen interval
+        // Schedule the next alarm first: if starting the service fails, the chain of auto readings
+        // must not stop (before, a failed start crashed here and no further alarm was set).
         scheduleNextHourlyAlarm(context)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(serviceIntent)
+            } else {
+                context.startService(serviceIntent)
+            }
+        } catch (e: Exception) {
+            Log.e(tag, "Could not start the reading service: ${e.message}")
+            SkipLog.record(context, "START_BLOCKED")
+        }
     }
 
     companion object {

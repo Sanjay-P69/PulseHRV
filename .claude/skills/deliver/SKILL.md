@@ -24,7 +24,7 @@ Run and read the output — quote the final `BUILD SUCCESSFUL`/failure line:
 If the Samsung SDK AAR is missing, say plainly that the watch build was not checked
 locally. Fix failures before going on. Never weaken a test to pass.
 After pushing, check CI (`gh pr checks`) for the pushed commit; the change isn't done until
-it's green. CI only builds the watch when the `SAMSUNG_HEALTH_SENSOR_AAR_B64` secret is set:
+it's green. CI only builds the watch when the Samsung SDK secrets (`SAMSUNG_HEALTH_SENSOR_AAR_B64_1`/`_2`) are set:
 open that run's watch job log and confirm the "Watch unit tests and debug build" step ran.
 If it printed the skip message instead, report the watch tests and build as **unverified**.
 

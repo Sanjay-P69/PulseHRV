@@ -124,7 +124,7 @@ fun ManualMeasureFab(
         else -> "Manual reading"
     }
     val short = when {
-        running -> "${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}"
+        running -> "Stop\n${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}"
         disabled && isCharging -> "Charging"
         disabled && !isConnected -> "Offline"
         disabled -> "Wear\nwatch"

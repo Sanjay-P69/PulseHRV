@@ -118,33 +118,21 @@ class HrvEngine {
     // ==========================================
 
     /**
-     * Detrended SDNN
-     * Local moving-average detrending (7-beat window) to remove slow respiratory/calming drift.
-     * Reflects pure beat-to-beat variability (typically ~25 - 50 ms).
+     * Standard SDNN (Task Force 1996): SD of all cleaned NN intervals, matching Welltory/Kubios.
+     * (Was a 7-beat detrended SD, which removed slow variation and roughly halved the value.)
      */
     @Synchronized
-    fun calculateSdnnStandard(): Float {
-        val ibiBuffer = cleanedIbis()
-        if (ibiBuffer.size < 5) return 0f
-        val n = ibiBuffer.size
-        val trendWindow = 7.coerceAtMost(n)
-        val halfWin = trendWindow / 2
-        var sumSquares = 0.0
+    fun calculateSdnnStandard(): Float = standardSdnn(cleanedIbis())
 
-        for (i in 0 until n) {
-            val start = (i - halfWin).coerceAtLeast(0)
-            val end = (i + halfWin + 1).coerceAtMost(n)
-            var localSum = 0.0
-            for (j in start until end) {
-                localSum += ibiBuffer[j]
-            }
-            val localTrend = localSum / (end - start)
-            val residual = ibiBuffer[i] - localTrend
-            sumSquares += residual * residual
+    companion object {
+        /** Task Force SDNN: plain standard deviation of the cleaned NN intervals (no detrending). */
+        fun standardSdnn(ibis: List<Int>): Float {
+            val n = ibis.size
+            if (n < 5) return 0f
+            val mean = ibis.average()
+            val ss = ibis.sumOf { (it - mean) * (it - mean) }
+            return (sqrt(ss / (n - 1)).toFloat() * 10).toInt() / 10f
         }
-
-        val detrendedSdnn = sqrt(sumSquares / n).toFloat()
-        return (detrendedSdnn * 10).toInt() / 10f
     }
 
     // ==========================================

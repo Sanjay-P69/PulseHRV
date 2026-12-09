@@ -98,11 +98,11 @@ fun StackedReadings(
 }
 
 private fun walletGradient(state: ReadingInsights.State): List<Color> = when (state) {
-    ReadingInsights.State.CALM -> listOf(Color(0xFF0F5E57), Color(0xFF07332F))
-    ReadingInsights.State.BALANCED -> listOf(Color(0xFF2B3A8C), Color(0xFF161F52))
-    ReadingInsights.State.BUSY -> listOf(Color(0xFF8A5A12), Color(0xFF4A2F08))
-    ReadingInsights.State.STRAINED -> listOf(Color(0xFF8E1B22), Color(0xFF4B0B10))
-    ReadingInsights.State.LOW_RECOVERY -> listOf(Color(0xFF4A4F57), Color(0xFF23262B))
+    ReadingInsights.State.CALM -> listOf(Color(0xFF17796F), Color(0xFF0E4F49))
+    ReadingInsights.State.BALANCED -> listOf(Color(0xFF1F6F86), Color(0xFF144657))
+    ReadingInsights.State.BUSY -> listOf(Color(0xFF9A7139), Color(0xFF654823))
+    ReadingInsights.State.STRAINED -> listOf(Color(0xFFA2524B), Color(0xFF6B332E))
+    ReadingInsights.State.LOW_RECOVERY -> listOf(Color(0xFF55606E), Color(0xFF353C45))
 }
 
 @Composable
@@ -128,21 +128,22 @@ private fun WalletCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text("${s.getTriggerLabel()} · ${ReadingInsights.quality(s).short}", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
+                Text("${s.getTriggerLabel()} · ${ReadingInsights.quality(s).short}", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("${toneSymbol(state.tone)} ${state.title.uppercase()}", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.sp)
+                Text("${toneSymbol(state.tone)} ${state.title.uppercase()}", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.sp, maxLines = 1)
             }
         }
         if (expanded) {
             Spacer(Modifier.height(18.dp))
-            Text(storyLine(state), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
+            Text(storyLine(state), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp,
+                minLines = 2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("HR ${s.heartRateAvg}  ·  Stress ${s.stressBaevsky}%  ·  SDNN ${s.sdnnStandard.roundToInt()}",
-                    color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Box(
                     Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White)
                         .clickable { showDetail = true }.padding(horizontal = 14.dp, vertical = 9.dp)

@@ -171,7 +171,8 @@ JDK 17, Android SDK at `ANDROID_HOME`. Windows: use `.\gradlew.bat`.
   If it's missing locally, build the phone + watchface, say the watch build was skipped and why.
 - **CI** (`.github/workflows/build-apk.yml`) currently runs only `:app:testDebugUnitTest`
   + `:app:assembleDebug`, and `:wear:testDebugUnitTest` + `:wear:assembleDebug` **only when**
-  the `SAMSUNG_HEALTH_SENSOR_AAR_B64` secret is set (otherwise the watch job passes after a
+  the Samsung SDK secrets are set (`SAMSUNG_HEALTH_SENSOR_AAR_B64_1` + `_2`, the AAR's base64
+  split in two because one secret is limited to 48 KB; otherwise the watch job passes after a
   skip message, so a green check is not proof). It does **not** build `:watchface` or run
   `lint`; run those locally. A PR is not done until CI is green.
 - **Images**: launcher icons and other `res/` images must be committed (an old `.gitignore`
