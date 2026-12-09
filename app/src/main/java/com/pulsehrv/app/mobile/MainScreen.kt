@@ -1,6 +1,7 @@
 package com.pulsehrv.app.mobile
 
 import android.os.Bundle
+import com.pulsehrv.app.mobile.ui.settings.SettingsScreen
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -290,7 +291,7 @@ fun PulseHrvMainScreen() {
                 )
             }
             PulseHrvNavTab.SETTINGS -> {
-                SettingsView(
+                SettingsScreen(
                     modifier = Modifier.padding(innerPadding),
                     sessionsCount = sessions.size,
                     onShowMessage = { msg ->

@@ -17,6 +17,25 @@ Template:
 
 ---
 
+## 2026-12-09 — Settings screen split; its saving and watch syncing moved out of the screen
+- Type: refactor
+- What changed: `SettingsView.kt` (1,048 lines) → `ui/settings/` (SettingsScreen, MeasurementSettings,
+  HealthConnectSettings, BackupSettings, BackupDialogs: draw only) + `SettingsViewModel` + new
+  `data/SettingsRepository` (owns `pulse_prefs` for Settings and sends `/set_*` messages to the watch).
+  Keys, defaults, message paths and payloads unchanged. No new dependency.
+- Why: owner's goal that a UI-only change never touches the service layer (AGENTS §5, CODE_REVIEW A1/A5,
+  phase 13 started early at the owner's request). First of ~4 PRs: Settings → phone screens → watch UI → Drive/PDF.
+- Verified (automated): `:app:recordRoborazziDebug :app:assembleDebug` and `:watchface:assembleDebug`
+  green; 47 phone tests incl. new `SettingsRepositoryTest` (8) and `SettingsTextTest` (4). New Settings
+  screenshots (normal + 1.3x text) drawn on `main` before the change and after it are byte-identical,
+  as are all 13 existing phone screenshots. `:wear` not touched.
+- Verified (owner, on device): 1. Change the auto-reading interval on the phone; the watch uses the new
+  interval. 2. Turn the morning reading on and move its window; it stays after closing and reopening the app.
+  3. Back up to Drive and restore once.
+- Decisions: watch settings still use fire-and-forget messages (A7 is a separate PR); the
+  `/set_hourly_trigger_source` card stays until its removal PR (A10).
+- PR: (to open) | Follow-ups: phone screens (Feed/Insight/Trends) ViewModels; watch UI state; Drive avatar as Bitmap.
+
 ## 2026-12-09 — PR pictures now include the watch screens
 - Type: feat (CI)
 - What changed: `wear/src/test/.../screenshots/WatchScreensTest.kt` (9 pictures: home normal/
