@@ -29,6 +29,8 @@ Template:
   fixed times of day, so base and PR drawn minutes apart still match.
 - Verified: watch tests cannot run on this machine (no Samsung SDK here); verified only in CI
   on the PR. See the PR's own screenshot comment (first automatic one).
+- Also: the PR-closed cleanup (`pull_request_target`) hit a GitHub "startup failure" with no
+  details when #9 closed; replaced by a step that deletes closed PRs' picture branches on each run.
 - Follow-ups: none planned.
 
 ## 2026-12-09 — Every PR now shows pictures of the phone screens it changes

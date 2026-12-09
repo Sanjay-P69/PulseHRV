@@ -41,7 +41,8 @@ on an earlier day would never match. Instead `.github/workflows/build-apk.yml` d
 **base branch and the PR in the same run** (the phone job's test step records the PR's pictures
 for free; a parallel `base-screens` job draws the base, mostly from the Gradle build cache) and `scripts/screenshot_diff.py` compares them pixel by
 pixel. Nothing is stored between runs. `screenshots-comment.yml` (runs from `main` only, never
-runs PR code) posts one comment and keeps the pictures on `screenshots/pr-<n>`, deleted when the PR closes.
+runs PR code) posts one comment and keeps the pictures on `screenshots/pr-<n>`; each run deletes the branches of closed PRs
+(a separate `pull_request_target` cleanup trigger failed to start and was removed).
 
 ## Which screens (sample data, no repositories or Android services)
 These Composables already take plain data as input (checked on PR #8's branch):
