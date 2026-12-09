@@ -98,11 +98,11 @@ fun StackedReadings(
 }
 
 private fun walletGradient(state: ReadingInsights.State): List<Color> = when (state) {
-    ReadingInsights.State.CALM -> listOf(Color(0xFF0F5E57), Color(0xFF07332F))
-    ReadingInsights.State.BALANCED -> listOf(Color(0xFF2B3A8C), Color(0xFF161F52))
-    ReadingInsights.State.BUSY -> listOf(Color(0xFF8A5A12), Color(0xFF4A2F08))
-    ReadingInsights.State.STRAINED -> listOf(Color(0xFF8E1B22), Color(0xFF4B0B10))
-    ReadingInsights.State.LOW_RECOVERY -> listOf(Color(0xFF4A4F57), Color(0xFF23262B))
+    ReadingInsights.State.CALM -> listOf(Color(0xFF17796F), Color(0xFF0E4F49))
+    ReadingInsights.State.BALANCED -> listOf(Color(0xFF1F6F86), Color(0xFF144657))
+    ReadingInsights.State.BUSY -> listOf(Color(0xFF9A7139), Color(0xFF654823))
+    ReadingInsights.State.STRAINED -> listOf(Color(0xFFA2524B), Color(0xFF6B332E))
+    ReadingInsights.State.LOW_RECOVERY -> listOf(Color(0xFF55606E), Color(0xFF353C45))
 }
 
 @Composable
