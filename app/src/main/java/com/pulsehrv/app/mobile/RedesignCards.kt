@@ -176,6 +176,7 @@ fun ReadingWriteUp(session: MeasurementSession, b: ReadingInsights.Baseline) {
                 NoteLine("If low or off", p.ifOff)
             }
         }
+        AdvancedMeasures(session)
         Text(
             if (b.isPersonal) "Compared with your own 7‑day normal." else "Compared with typical adult values until 7 days of readings exist.",
             color = HealthColors.captionColor, fontSize = 12.sp
@@ -329,6 +330,44 @@ internal fun PagerDots(count: Int, current: Int) {
         repeat(count) { i ->
             Box(Modifier.padding(horizontal = 3.dp).size(if (i == current) 8.dp else 6.dp).clip(RoundedCornerShape(50))
                 .background(if (i == current) HealthColors.teal else HealthColors.captionColor.copy(alpha = 0.4f)))
+        }
+    }
+}
+
+
+/** Specialist measures, collapsed by default, each with one plain line. */
+@Composable
+fun AdvancedMeasures(s: MeasurementSession) {
+    var open by remember(s.id) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(HealthColors.innerSurface)) {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open }.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Advanced measures", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text(if (open) "Hide ▲" else "Show ▼", color = HealthColors.teal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        if (open) Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            fun f(v: Float, unit: String) = if (v > 0f) "%.1f".format(v) + unit else "n/a"
+            val cv = if (s.meanIbiMs > 0) s.sdnnStandard / s.meanIbiMs * 100f else 0f
+            listOf(
+                Triple("Mean beat interval", if (s.meanIbiMs > 0) "${s.meanIbiMs} ms" else "n/a", "Average time between beats; 60000 divided by it is your heart rate."),
+                Triple("pNN50", "%.0f%%".format(s.pnn50Standard), "Share of beat pairs that differ by more than 50 ms. Higher means more relaxed."),
+                Triple("Mode", if (s.modaMs > 0) "${s.modaMs} ms" else "n/a", "The most common beat interval in the reading."),
+                Triple("AMo50", f(s.amo50Pct, "%"), "How many beats sit at the most common interval. High values mean a rigid, stressed rhythm."),
+                Triple("MxDMn", f(s.mxdmnSec * 1000f, " ms"), "Spread between the longest and shortest beat. Wider usually means more flexibility."),
+                Triple("CV", f(cv, "%"), "SDNN as a share of the mean interval, so people with different heart rates can be compared."),
+                Triple("Stress index (Baevsky)", if (s.baevskySi > 0f) "${s.baevskySi.roundToInt()}" else "n/a", "Combines Mode, AMo50 and MxDMn. About 50 to 150 at rest."),
+                Triple("LF/HF", if (s.lfHfRatio > 0f) "%.2f".format(s.lfHfRatio) else "n/a", "Low- to high-frequency power. A supporting hint of balance only."),
+                Triple("Coherence", if (s.coherenceScore > 0) "${s.coherenceScore}" else "n/a", "How smooth and wave-like your rhythm is; slow breathing raises it."),
+                Triple("Beats used", "${s.validIbiCount} of ${s.rawIbiCount}", "Clean beats kept after the artifact filter.")
+            ).forEach { (name, value, line) ->
+                Row {
+                    Text(name, color = HealthColors.titleColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(value, color = HealthColors.teal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text(line, color = HealthColors.bodyColor, fontSize = 12.sp, lineHeight = 16.sp)
+            }
         }
     }
 }

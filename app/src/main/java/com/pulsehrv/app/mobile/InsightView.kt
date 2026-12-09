@@ -129,7 +129,7 @@ fun InsightView(
             }
         }
         if (trends) {
-            item { TrendsSection(sessions, b) }
+            item { ReportSection(sessions, b) }
             item { TagEffectsCard(sessions) }
         } else {
         // Auto readings the watch skipped in the shown window, with the reason.
