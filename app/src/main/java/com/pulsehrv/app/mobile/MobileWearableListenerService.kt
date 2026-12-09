@@ -11,6 +11,13 @@ class MobileWearableListenerService : WearableListenerService() {
 
     private val tag = "MobileWearableListener"
 
+    override fun onCreate() {
+        super.onCreate()
+        // When the phone app isn't open (e.g. at night), the watch's reading wakes only this service.
+        // Without this the history had no database, so the reading lived in memory and was lost.
+        MeasurementHistoryRepository.init(applicationContext)
+    }
+
     override fun onMessageReceived(messageEvent: MessageEvent) {
         when (messageEvent.path) {
             "/pulse_telemetry" -> {

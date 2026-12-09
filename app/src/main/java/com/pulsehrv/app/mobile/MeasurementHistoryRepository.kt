@@ -67,6 +67,7 @@ object MeasurementHistoryRepository {
     private fun dao() = appContext?.let { PulseDatabase.get(it).sessions() }
 
     fun init(context: Context) {
+        if (appContext != null) return
         appContext = context.applicationContext
         loadSessions()
         GoogleDriveBackupManager.init(context.applicationContext)
