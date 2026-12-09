@@ -129,8 +129,11 @@ fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, rmssd: Float, onCanc
                 Spacer(Modifier.height(Space.s))
                 Text("Sit still, breathe normally and keep the watch snug.", color = HealthColors.subtitleColor, fontSize = 15.sp)
                 Spacer(Modifier.height(Space.xl))
-                val total = 180f
-                val progress by animateFloatAsState(1f - (remainingSeconds.coerceIn(0, 180) / total), spring(), label = "progress")
+                // Scale by the reading's own length (180 s manual, 120 s morning): the first countdown seen is the total.
+                var totalSec by remember { mutableIntStateOf(0) }
+                if (remainingSeconds > totalSec) totalSec = if (remainingSeconds > 120) 180 else 120
+                val total = totalSec.coerceAtLeast(1).toFloat()
+                val progress by animateFloatAsState(1f - (remainingSeconds.coerceIn(0, totalSec) / total), spring(), label = "progress")
                 Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
                     val track = HealthColors.innerSurface; val c = HealthColors.teal
                     Canvas(Modifier.fillMaxSize()) {

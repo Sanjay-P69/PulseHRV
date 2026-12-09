@@ -49,14 +49,15 @@ object ReadingInsights {
         val window = if (morning.size >= 3) morning else clean.filter { it.timestamp >= now - 7 * DAY_MS }
         if (window.size < (if (morning.size >= 3) 3 else 5)) return populationBaseline
         val spanDays = ((now - window.minOf { it.timestamp }) / DAY_MS).toInt() + 1
-        fun med(sel: (MeasurementSession) -> Float): Float {
-            val v = window.map(sel).filter { it > 0f }.sorted()
+        // pNN50 of 0 is a real measurement (no beat pair differed by >50 ms); for the others 0 means missing.
+        fun med(zeroValid: Boolean = false, sel: (MeasurementSession) -> Float): Float {
+            val v = window.map(sel).filter { if (zeroValid) it >= 0f else it > 0f }.sorted()
             return if (v.isEmpty()) 0f else v[v.size / 2]
         }
         return Baseline(
             rmssd = med { it.rmssdStandard },
             sdnn = med { it.sdnnStandard },
-            pnn50 = med { it.pnn50Standard },
+            pnn50 = med(zeroValid = true) { it.pnn50Standard },
             hr = med { it.heartRateAvg.toFloat() },
             stress = med { it.stressBaevsky.toFloat() },
             breathing = med { it.breathingRateAvg },

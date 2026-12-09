@@ -36,6 +36,7 @@ object TelemetryRepository {
 
     fun setPendingActivityContext(activity: String) {
         pendingManualActivityContext = activity
+        pendingSetAtMs = System.currentTimeMillis()
         Log.i(tag, "Set pending manual activity context: $activity")
     }
 
@@ -46,7 +47,8 @@ object TelemetryRepository {
 
     /** Tags chosen in the activity prompt, applied to the next manual reading that arrives. */
     @Volatile private var pendingTags: String = ""
-    fun setPendingTags(tags: String) { pendingTags = tags }
+    @Volatile private var pendingSetAtMs = 0L
+    fun setPendingTags(tags: String) { pendingTags = tags; pendingSetAtMs = System.currentTimeMillis() }
 
     /** Applies the pending activity and tags (if any) to a reading that just arrived from the watch. */
     fun applyPending(session: MeasurementSession): MeasurementSession {
@@ -54,10 +56,14 @@ object TelemetryRepository {
         MeasurementHistoryRepository.sessions.value.firstOrNull { it.id == session.id }?.let { old ->
             return session.copy(tags = old.tags, activityContext = old.activityContext)
         }
+        // Only the manual reading the user asked for gets the prompt's activity and tags; auto,
+        // morning and exercise readings leave them waiting (they expire after 10 minutes).
+        if (session.triggerType != "MANUAL_180S") return session
+        if (System.currentTimeMillis() - pendingSetAtMs > 10 * 60_000L) { pendingTags = ""; pendingManualActivityContext = "REST" }
         val activity = consumePendingActivityContext()
         val tags = pendingTags; pendingTags = ""
         var s = if (activity != "REST") session.copy(activityContext = activity) else session
-        if (tags.isNotEmpty() && !s.triggerType.contains("HOURLY") && !s.isMorning) s = s.copy(tags = tags)
+        if (tags.isNotEmpty()) s = s.copy(tags = tags)
         return s
     }
 
@@ -322,6 +328,14 @@ object TelemetryRepository {
 
     fun cancelRemote180s() {
         appContext?.let { cancelWatch180sTest(it) }
+    }
+
+    /** The watch never confirmed the start: remove the "3:00" notification put up for it. */
+    fun clearUnconfirmedStart(context: Context) {
+        if (wasSessionNotificationActive && !_currentPacket.value.isMeasuring180s) {
+            MobileSessionNotificationService.stop(context)
+            wasSessionNotificationActive = false
+        }
     }
 
     fun cancelWatch180sTest(context: Context) {

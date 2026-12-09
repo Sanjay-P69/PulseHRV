@@ -66,6 +66,23 @@ interface SessionDao {
 
     @Query("DELETE FROM session_ibis WHERE sessionId = :id")
     suspend fun deleteIbis(id: String)
+
+    @Query("SELECT * FROM session_ibis")
+    suspend fun allIbis(): List<SessionIbiEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAllIbis(entities: List<SessionIbiEntity>)
+
+    @Query("DELETE FROM session_ibis")
+    suspend fun clearIbis()
+
+    /** Restore from a backup in one transaction: if anything fails, the old history stays. */
+    @androidx.room.Transaction
+    suspend fun importAll(sessions: List<SessionEntity>, ibis: List<SessionIbiEntity>, replace: Boolean) {
+        if (replace) { clear(); clearIbis() }
+        upsertAll(sessions)
+        upsertAllIbis(ibis)
+    }
 }
 
 @Database(entities = [SessionEntity::class, SessionIbiEntity::class], version = 1, exportSchema = false)

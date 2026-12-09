@@ -307,7 +307,7 @@ fun SettingsView(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Morning reading", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = HealthColors.titleColor)
-                            Text("A 1-minute reading the first time you put the watch on after waking. Once you have 3 or more, your baseline uses morning readings.",
+                            Text("A 2-minute reading the first time you put the watch on after waking. Once you have 3 or more, your baseline uses morning readings.",
                                 color = HealthColors.subtitleColor, fontSize = 12.sp)
                         }
                         Switch(checked = enabled, onCheckedChange = { push(it, start, end) })

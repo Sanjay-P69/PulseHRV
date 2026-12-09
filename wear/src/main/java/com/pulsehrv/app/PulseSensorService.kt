@@ -75,7 +75,7 @@ class PulseSensorService : Service(), SensorEventListener {
         @Volatile var exerciseCoolDown = false
         /** Live hint for the watch screen: too many rejected beats in the current reading. */
         @Volatile var signalWeak = false
-        /** Length of the running reading: 180 s, or 60 s for the morning reading. */
+        /** Length of the running reading: 180 s, or 120 s for the morning reading. */
         @Volatile var measurementTotalSec = 180
         /** Last blocked or aborted reading: "CHARGING" / "OFF_BODY", and when. The watch screen shows it for 3 s. */
         @Volatile var startRejectedReason = ""
@@ -170,19 +170,19 @@ class PulseSensorService : Service(), SensorEventListener {
                 if (!isMeasuring180s && !isExercising) stopServiceCleanly()
             }
             ACTION_START_MANUAL_180S -> {
-                currentTriggerType = "MANUAL_180S"
                 // Same checks as auto readings: charger (plugged counts) and a fresh off-body check
                 // before anything starts; a blocked start is reported to the watch screen and phone.
-                runPointInTimeCheckAndMeasure(bringToFront = true)
+                runPointInTimeCheckAndMeasure(bringToFront = true, trigger = "MANUAL_180S")
             }
             ACTION_START_HOURLY_180S, ACTION_START_HOURLY_PRECHECK -> {
-                // The first auto reading inside the morning window becomes the 1-minute morning reading.
-                currentTriggerType = if (MorningReading.isDue(this)) MorningReading.TRIGGER else "HOURLY_SCHEDULED"
-                runPointInTimeCheckAndMeasure(bringToFront = false)
+                // The first auto reading inside the morning window becomes the 2-minute morning reading.
+                runPointInTimeCheckAndMeasure(bringToFront = false,
+                    trigger = if (MorningReading.isDue(this)) MorningReading.TRIGGER else "HOURLY_SCHEDULED")
             }
             ACTION_START_EXERCISE -> {
                 updateChargingStateFromIntent(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
-                if (isCharging || isMeasuring180s || isExercising) {
+                // A precheck in its 2 s off-body wait also owns the sensors and wake lock.
+                if (isCharging || isMeasuring180s || isExercising || hourlyPrecheckJob?.isActive == true) {
                     Log.w(tag, "Exercise mode not started: charging=$isCharging measuring=$isMeasuring180s exercising=$isExercising")
                     broadcastHardwareState(force = true)
                 } else {
@@ -191,6 +191,7 @@ class PulseSensorService : Service(), SensorEventListener {
             }
             ACTION_STOP_EXERCISE -> {
                 if (isExercising) stopExerciseMode()
+                else if (!isMeasuring180s && hourlyPrecheckJob?.isActive != true) stopServiceCleanly()
             }
             ACTION_BRING_TO_FRONT -> {
                 bringAppToFront()
@@ -239,11 +240,13 @@ class PulseSensorService : Service(), SensorEventListener {
         stopSelf()
     }
 
-    private fun runPointInTimeCheckAndMeasure(bringToFront: Boolean) {
+    private fun runPointInTimeCheckAndMeasure(bringToFront: Boolean, trigger: String) {
         if (isMeasuring180s || isExercising) {
             Log.i(tag, "Point-in-time check skipped: 180s measurement already active")
             return
         }
+        // Set only once the start is accepted, so a running reading keeps its own trigger.
+        currentTriggerType = trigger
         hourlyPrecheckJob?.cancel()
         hourlyPrecheckJob = serviceScope.launch(Dispatchers.Default) {
             wakeLock?.acquire(5_000L)
@@ -468,7 +471,8 @@ class PulseSensorService : Service(), SensorEventListener {
             isMobileConnected = isMobileConnected,
             isExercising = exerciseActive,
             exerciseElapsedSec = if (exerciseActive) ((System.currentTimeMillis() - exerciseStartMs) / 1000).toInt() else 0,
-            exerciseCoolDown = exerciseCoolDown
+            exerciseCoolDown = exerciseCoolDown,
+            signalWeak = isMeasuring180s && signalWeak
         )
 
         lastPacket = packet
@@ -990,7 +994,7 @@ class PulseSensorService : Service(), SensorEventListener {
         )
 
         val builder = Notification.Builder(this, channelId)
-            .setContentTitle(if (activeSession) "PulseHRV • 180s Capture" else "PulseHRV")
+            .setContentTitle(if (activeSession) (if (isExercising) "PulseHRV • Exercise" else "PulseHRV • Reading") else "PulseHRV")
             .setContentText(content)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentIntent(tapPendingIntent)
@@ -1000,7 +1004,8 @@ class PulseSensorService : Service(), SensorEventListener {
         if (activeSession) {
             builder.setCategory(Notification.CATEGORY_STOPWATCH)
             val stopIntent = Intent(this, PulseSensorService::class.java).apply {
-                action = ACTION_CANCEL_180S
+                // During exercise, Stop ends the workout properly (last segment + cool-down).
+                action = if (isExercising) ACTION_STOP_EXERCISE else ACTION_CANCEL_180S
             }
             val stopPendingIntent = PendingIntent.getService(
                 this,

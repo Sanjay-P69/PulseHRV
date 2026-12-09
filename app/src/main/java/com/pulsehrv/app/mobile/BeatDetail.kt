@@ -23,7 +23,15 @@ fun BeatDetailSection(session: MeasurementSession) {
     val context = LocalContext.current
     var ibis by remember(session.id) { mutableStateOf<SessionIbiEntity?>(null) }
     var loaded by remember(session.id) { mutableStateOf(false) }
-    LaunchedEffect(session.id) { ibis = MeasurementHistoryRepository.loadIbis(session.id); loaded = true }
+    LaunchedEffect(session.id) {
+        ibis = MeasurementHistoryRepository.loadIbis(session.id); loaded = true
+        // A reading that just arrived may have its beats written a moment later: look again briefly.
+        var tries = 0
+        while (ibis == null && tries < 10 && System.currentTimeMillis() - session.timestamp < 5 * 60_000L) {
+            kotlinx.coroutines.delay(1000L); tries++
+            ibis = MeasurementHistoryRepository.loadIbis(session.id)
+        }
+    }
     var preview by remember(session.id) { mutableStateOf<MeasurementSession?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -54,7 +62,7 @@ fun BeatDetailSection(session: MeasurementSession) {
                 color = HealthColors.bodyColor, fontSize = 14.sp
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { MeasurementHistoryRepository.addSession(p); preview = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Button(onClick = { MeasurementHistoryRepository.applyRecalc(session.id, p); preview = null }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Save new values")
                 }
                 TextButton(onClick = { preview = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
@@ -77,9 +85,15 @@ fun Tachogram(beats: List<Pair<Int, Int>>, kept: Set<Int>) {
         fun y(v: Int) = size.height - (v - lo) / (hi - lo) * size.height
         val path = Path()
         var started = false
+        var prevSeq = Int.MIN_VALUE
         beats.forEachIndexed { i, (seq, ms) ->
             if (seq in kept) {
-                if (!started) { path.moveTo(x(i), y(ms)); started = true } else path.lineTo(x(i), y(ms))
+                // A gap in sequence numbers (beat dropped by the sensor) breaks the line, as it breaks RMSSD pairs.
+                if (!started || seq != prevSeq + 1) {
+                    path.moveTo(x(i), y(ms)); started = true
+                    drawCircle(line, 1.5.dp.toPx(), Offset(x(i), y(ms)))
+                } else path.lineTo(x(i), y(ms))
+                prevSeq = seq
             } else {
                 drawCircle(grey, 3.dp.toPx(), Offset(x(i), y(ms)))
                 started = false
