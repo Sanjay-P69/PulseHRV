@@ -19,6 +19,7 @@ import com.pulsehrv.app.mobile.AdvancedMeasures
 import com.pulsehrv.app.mobile.PulseHrvTheme
 import com.pulsehrv.app.mobile.ReportSection
 import com.pulsehrv.app.mobile.ScoreHeroCard
+import com.pulsehrv.app.mobile.ui.settings.SettingsScreen
 import com.pulsehrv.app.mobile.SkippedReadingsCard
 import com.pulsehrv.app.mobile.StackedReadings
 import com.pulsehrv.app.mobile.StoryReadingCardContent
@@ -74,4 +75,18 @@ class PhoneScreensTest {
     @Test fun advancedMeasures() = shot("advanced_measures") { AdvancedMeasures(SampleSessions.latest) }
 
     @Test fun skippedReadings() = shot("skipped_readings") { SkippedReadingsCard(SampleSessions.skips) }
+
+    /** Full-screen pictures for screens that scroll by themselves (a LazyColumn can't sit in [shot]'s scrolling box). */
+    private fun screen(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
+        compose.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
+                PulseHrvTheme { content() }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/phone_$name.png")
+    }
+
+    @Test @Config(qualifiers = "+h2400dp") fun settings() = screen("settings") { SettingsScreen(sessionsCount = 42, onShowMessage = {}) }
+    @Test @Config(qualifiers = "+h2400dp") fun settings_largeText() = screen("settings_font130", 1.3f) { SettingsScreen(sessionsCount = 42, onShowMessage = {}) }
 }
