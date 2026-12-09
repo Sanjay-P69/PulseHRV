@@ -30,8 +30,10 @@ class ReadingRecalcTest {
         val old = MeasurementSession(id = "s1", rmssdStandard = 20f, energyWelltory = 50)
         val new = ReadingRecalc.recalc(old, ibis, 0.25, Double.MAX_VALUE)
         assertEquals(60f, new.rmssdStandard, 0.1f)
-        // Beats alternating 800/860 are a 0.6 Hz rhythm: no LF/HF power, so Energy follows the RMSSD change
-        assertEquals(70, new.energyWelltory) // +40 ms RMSSD x 0.5
+        // Beats alternating 800/860 are a 0.6 Hz rhythm outside the LF/HF bands
+        val spectral = com.pulsehrv.app.HrvSpectrum.analyze(ReadingRecalc.filter(ibis, 0.25).cleaned, ReadingRecalc.parse(raw))
+        assertEquals(com.pulsehrv.app.EnergyIndex.score(60f, spectral.totalPower), new.energyWelltory)
+        assertEquals(com.pulsehrv.app.HrvMaths.VERSION, new.mathsVersion)
         val capped = ReadingRecalc.recalc(old, ibis, 0.25, 50.0)
         assertEquals(50f, capped.rmssdStandard, 0.1f)
     }
@@ -67,10 +69,14 @@ class ReadingRecalcTest {
         assertTrue(spectral.totalPower > 1000f)
         assertEquals(com.pulsehrv.app.EnergyIndex.score(new.rmssdStandard, spectral.totalPower), new.energyWelltory)
         assertEquals(15f, new.breathingRateAvg, 0.3f)
-        // The one-time refresh keeps the saved RMSSD and fixes breathing
-        val refreshed = ReadingRecalc.refreshSpectral(old, ibis, 0.25)
-        assertEquals(40f, refreshed.rmssdStandard)
-        assertEquals(15f, refreshed.breathingRateAvg, 0.3f)
-        assertEquals(com.pulsehrv.app.EnergyIndex.score(40f, spectral.totalPower), refreshed.energyWelltory)
+        assertEquals(com.pulsehrv.app.HrvMaths.VERSION, new.mathsVersion)
+        // Stress is recomputed too, with the shared robust index
+        val si = com.pulsehrv.app.StressIndex.baevsky(ReadingRecalc.filter(ibis, 0.25).cleanedIbis).si
+        assertEquals(si, new.baevskySi)
+        assertEquals(com.pulsehrv.app.StressIndex.percent(si), new.stressBaevsky)
+        // Merging keeps the user's tags and takes every computed value
+        val merged = ReadingRecalc.mergeMetrics(old.copy(tags = "coffee"), new)
+        assertEquals("coffee", merged.tags)
+        assertEquals(new.copy(tags = "coffee"), merged)
     }
 }

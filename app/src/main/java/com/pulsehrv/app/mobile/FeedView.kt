@@ -537,7 +537,7 @@ fun AllParametersAndDailyRecordsDialog(
                     item {
                         val resp = selectedSession?.breathingRateAvg ?: packet.breathingRate
                         val coh = selectedSession?.coherenceScore ?: packet.coherenceScore
-                        ParameterCard("8. Respiration & Coherence", "${"%.1f".format(resp)} breaths/min", "Pranayama Coherence: $coh%  •  0.1 Hz Baroreflex", HealthColors.optimal)
+                        ParameterCard("8. Respiration & Coherence", if (resp > 0f) "${"%.1f".format(resp)} breaths/min" else "Breathing: n/a", "Pranayama Coherence: $coh%  •  0.1 Hz Baroreflex", HealthColors.optimal)
                     }
 
                     // Parameter 9: Spectral Power
@@ -545,7 +545,7 @@ fun AllParametersAndDailyRecordsDialog(
                         val lfHf = selectedSession?.lfHfRatio ?: packet.lfHfRatio
                         val lf = packet.lfPower
                         val hf = packet.hfPower
-                        ParameterCard("9. Spectral Frequency (LF/HF)", "Ratio: $lfHf", "LF Power: ${lf} ms²  •  HF Power: ${hf} ms²", HealthColors.accent)
+                        ParameterCard("9. Spectral Frequency (LF/HF)", if (lfHf > 0f) "Ratio: $lfHf" else "Ratio: n/a", "LF Power: ${lf} ms²  •  HF Power: ${hf} ms²", HealthColors.accent)
                     }
 
                     // Parameter 10: Stillness & Motion

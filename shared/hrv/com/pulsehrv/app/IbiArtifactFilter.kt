@@ -30,9 +30,12 @@ data class FilteredIbiResult(
 )
 
 /**
- * Two-stage IBI artifact filter, applied before RMSSD / SDNN / pNN50 / Baevsky SI:
+ * Three-stage IBI artifact filter, applied before RMSSD / SDNN / pNN50 / Baevsky SI / spectrum:
  *  1. HR-anchored gate: keep IBIs within +/-30% of 60000 / sensorHrAvg, bounds clamped to 350..1500 ms.
- *  2. 7-beat rolling (centred) median filter: keep IBIs within the chosen tolerance of the local median (20/25/30 %, default 25 %).
+ *  2. Kubios/NeuroKit2 beat classification ([EctopicBeatDetector], Lipponen & Tarvainen 2019):
+ *     removes early/late, missed and extra beats using thresholds from the person's own data.
+ *  3. 7-beat rolling (centred) median filter: keep IBIs within the chosen tolerance of the local
+ *     median (20/25/30 %, default 25 %), a safety net for anything stage 2 lets through.
  * Original sequence numbers are preserved so successive differences never bridge a removed beat.
  */
 object IbiArtifactFilter {
@@ -64,15 +67,19 @@ object IbiArtifactFilter {
         }
         val stage1 = raw.filter { it.ibiMs >= low && it.ibiMs <= high }
 
-        // Stage 2: 7-beat rolling median (window truncated at the edges)
+        // Stage 2: Lipponen & Tarvainen beat classification
+        val flagged = EctopicBeatDetector.flag(stage1.map { it.ibiMs })
+        val stage1b = stage1.filterIndexed { i, _ -> i !in flagged }
+
+        // Stage 3: 7-beat rolling median (window truncated at the edges)
         val half = MEDIAN_WINDOW / 2
-        val stage2 = ArrayList<RawIbi>(stage1.size)
-        for (i in stage1.indices) {
+        val stage2 = ArrayList<RawIbi>(stage1b.size)
+        for (i in stage1b.indices) {
             val from = max(0, i - half)
-            val to = min(stage1.lastIndex, i + half)
-            val median = medianOf(stage1.subList(from, to + 1).map { it.ibiMs })
-            if (median > 0.0 && abs(stage1[i].ibiMs - median) / median <= tolerance) {
-                stage2.add(stage1[i])
+            val to = min(stage1b.lastIndex, i + half)
+            val median = medianOf(stage1b.subList(from, to + 1).map { it.ibiMs })
+            if (median > 0.0 && abs(stage1b[i].ibiMs - median) / median <= tolerance) {
+                stage2.add(stage1b[i])
             }
         }
 

@@ -9,6 +9,7 @@ import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
+import com.pulsehrv.app.HrvMaths
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
@@ -93,6 +95,8 @@ object MeasurementHistoryRepository {
     /** A new reading from the watch: store it, then save its RMSSD to Health Connect if allowed. */
     fun addFromWatch(session: MeasurementSession) {
         addSession(session)
+        // A watch on older maths: recompute from the beats saved just before this reading
+        if (session.mathsVersion < HrvMaths.VERSION) scope.launch { refreshStaleReadings() }
         appContext?.let { ctx -> scope.launch { HealthConnectRepository.writeHrv(ctx, session) } }
     }
 
@@ -195,6 +199,7 @@ object MeasurementHistoryRepository {
             val d = dao() ?: return@launch
             try {
                 d.importAll(resultList.map { it.toEntity() }, ibis, replace = !merge)
+                refreshStaleReadings()
             } catch (e: Exception) {
                 // The transaction rolled back: show what the database really holds.
                 Log.e(tag, "Restore failed, history unchanged: ${e.message}")
@@ -293,7 +298,7 @@ object MeasurementHistoryRepository {
                     }
                 }
                 reloadFromDatabase()
-                refreshMathsOnce(ctx)
+                refreshStaleReadings()
             } catch (e: Exception) {
                 Log.e(tag, "Error loading sessions: ${e.message}")
             }
@@ -317,28 +322,34 @@ object MeasurementHistoryRepository {
     }
 
     /**
-     * Once per maths change: recomputes saved readings from their stored beats, so old and new
-     * readings stay comparable. Version 2 (2026-12): spectrum in ms², HF-band breathing, Energy re-fit.
-     * Readings without stored beats keep their values.
+     * Brings readings computed with older maths (mathsVersion < HrvMaths.VERSION) up to date from their
+     * stored beats: after loading, after a restore/import, and when a reading arrives from a watch
+     * that still runs older maths. Readings without stored beats keep their values.
+     * Each reading is merged into the current in-memory copy (so edits, tags or deletes made
+     * meanwhile win) and written straight away.
      */
-    private suspend fun refreshMathsOnce(ctx: Context) {
-        val prefs = ctx.getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE)
-        if (prefs.getInt(PREF_MATHS_VERSION, 1) >= MATHS_VERSION) return
+    private suspend fun refreshStaleReadings() {
+        val ctx = appContext ?: return
         val d = dao() ?: return
-        val tolerance = ReadingRecalc.currentSetting(ctx).first
-        val byId = _sessions.value.associateBy { it.id }
-        val updated = d.allIbis().mapNotNull { ibis ->
-            val s = byId[ibis.sessionId] ?: return@mapNotNull null
-            runCatching { ReadingRecalc.refreshSpectral(s, ibis, tolerance) }.getOrNull()
+        val stale = _sessions.value.filter { it.mathsVersion < HrvMaths.VERSION }.map { it.id }.toSet()
+        if (stale.isEmpty()) return
+        val ids = d.idsWithIbis().filter { it in stale }
+        if (ids.isEmpty()) return
+        val (tolerance, capMs) = ReadingRecalc.currentSetting(ctx)
+        var count = 0
+        for (id in ids) {
+            val ibis = d.ibis(id) ?: continue
+            val base = _sessions.value.firstOrNull { it.id == id } ?: continue
+            val r = runCatching { ReadingRecalc.recalc(base, ibis, tolerance, capMs) }.getOrNull() ?: continue
+            var merged: MeasurementSession? = null
+            _sessions.update { list ->
+                list.map { cur -> if (cur.id != id) cur else ReadingRecalc.mergeMetrics(cur, r).also { merged = it } }
+            }
+            merged?.let { d.upsert(it.toEntity()); count++ }
         }
-        d.upsertAll(updated.map { it.toEntity() })
-        prefs.edit().putInt(PREF_MATHS_VERSION, MATHS_VERSION).apply()
-        Log.i(tag, "Maths v$MATHS_VERSION: recomputed ${updated.size} readings from their beats.")
-        reloadFromDatabase()
+        _latestSession.value = _sessions.value.firstOrNull()
+        if (count > 0) Log.i(tag, "Maths v${HrvMaths.VERSION}: recomputed $count readings from their beats.")
     }
-
-    private const val PREF_MATHS_VERSION = "maths_version"
-    private const val MATHS_VERSION = 2
 
     /** Stores the beat intervals of a reading so it can be recalculated and drawn later. */
     fun saveIbis(sessionId: String, raw: String, totalBeats: Int, sensorHrAvg: Int) {
@@ -354,11 +365,6 @@ object MeasurementHistoryRepository {
      */
     fun applyRecalc(id: String, r: MeasurementSession) {
         val cur = _sessions.value.firstOrNull { it.id == id } ?: return
-        addSession(cur.copy(
-            rmssdStandard = r.rmssdStandard, sdnnStandard = r.sdnnStandard, pnn50Standard = r.pnn50Standard,
-            meanIbiMs = r.meanIbiMs, heartRateAvg = r.heartRateAvg, breathingRateAvg = r.breathingRateAvg,
-            validIbiCount = r.validIbiCount, artifactRatio = r.artifactRatio, isLowQuality = r.isLowQuality,
-            energyWelltory = r.energyWelltory, lfHfRatio = r.lfHfRatio, coherenceScore = r.coherenceScore
-        ))
+        addSession(ReadingRecalc.mergeMetrics(cur, r))
     }
 }

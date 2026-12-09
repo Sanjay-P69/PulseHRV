@@ -16,8 +16,16 @@ data class SpectralResult(
     val lfHf: Float = 0f,
     /** LF + HF, ms². */
     val totalPower: Float = 0f,
-    val coherence: Int = 0
+    val coherence: Int = 0,
+    /** Breaths per minute from the HF-band peak; 0 means "not available". */
+    val breathingRate: Float = 0f
 )
+
+/** Version of the HRV maths a reading was computed with (stored per reading). */
+object HrvMaths {
+    /** 2 = Kubios/NeuroKit2 beat cleaning, robust Stress index, spectrum in ms², HF-band breathing, Energy re-fit (2026-12). Readings without it are 0. */
+    const val VERSION = 2
+}
 
 /**
  * Frequency-domain HRV and breathing rate, done the way NeuroKit2 (MIT) and Kubios do it:
@@ -28,6 +36,11 @@ data class SpectralResult(
  *  4. band powers integrated (trapezoid) in ms²: LF 0.04–0.15 Hz, HF 0.15–0.40 Hz.
  * Breathing rate = the HF-band peak (9–24 breaths/min). The old estimator searched down to 6/min,
  * where the normal ~0.1 Hz blood-pressure wave always won, so it reported 6.0 at rest.
+ * No value ("—") when the HF maximum is not a real peak (it sits on the band edge), or when the LF
+ * peak is over 50× stronger: that is slow paced breathing (< 9/min), which a 2–3 min reading can't
+ * tell apart from the blood-pressure wave. Threshold chosen on synthetic tests in
+ * tools/hrv-reference (catches 24/24 slow-breathing cases, blanks only very weak breathing beside
+ * a very strong blood-pressure wave).
  * Python twin and evidence: tools/hrv-reference/spectrum_v2.py.
  */
 object HrvSpectrum {
@@ -37,13 +50,18 @@ object HrvSpectrum {
     private const val MIN_SPECTRUM_SECONDS = 50.0
     private const val MIN_BREATHING_SECONDS = 30.0
     private const val MAX_HZ = 0.5
+    private const val SLOW_BREATHING_RATIO = 0.02
 
     /**
      * @param kept beats that survived the beat filter.
      * @param raw every beat accepted at the sensor (same seq numbering), used for the time axis.
+     * Band powers need [MIN_SPECTRUM_SECONDS] of data; breathing needs [MIN_BREATHING_SECONDS].
      */
     fun analyze(kept: List<RawIbi>, raw: List<RawIbi>): SpectralResult {
-        val psd = spectrum(kept, raw, MIN_SPECTRUM_SECONDS) ?: return SpectralResult()
+        if (kept.size < 20) return SpectralResult()
+        val (psd, span) = spectrum(kept, raw) ?: return SpectralResult()
+        val breathing = if (span >= MIN_BREATHING_SECONDS) breathingFrom(psd) else 0f
+        if (span < MIN_SPECTRUM_SECONDS) return SpectralResult(breathingRate = breathing)
         val lf = psd.bandPower(0.04, 0.15)
         val hf = psd.bandPower(0.15, 0.40)
         val total = lf + hf
@@ -55,28 +73,31 @@ object HrvSpectrum {
             hf = round1(hf),
             lfHf = (lfHf * 100).toInt() / 100f,
             totalPower = round1(total),
-            coherence = coherence
+            coherence = coherence,
+            breathingRate = breathing
         )
     }
 
-    /** Breaths per minute (one decimal), or 0 when there is too little clean data. */
-    fun breathingRate(kept: List<RawIbi>, raw: List<RawIbi>): Float {
-        if (kept.size < 20) return 0f
-        val psd = spectrum(kept, raw, MIN_BREATHING_SECONDS) ?: return 0f
+    /** Breaths per minute (one decimal), or 0 when not available. Same as `analyze(...).breathingRate`. */
+    fun breathingRate(kept: List<RawIbi>, raw: List<RawIbi>): Float = analyze(kept, raw).breathingRate
+
+    private fun breathingFrom(psd: Psd): Float {
+        val p = psd.power
         var best = -1
-        for (k in psd.power.indices) {
+        var lfMax = 0.0
+        for (k in p.indices) {
             val f = psd.freq(k)
+            if (f >= 0.04 && f < 0.15 && p[k] > lfMax) lfMax = p[k]
             if (f < 0.15 || f > 0.40) continue
-            if (best < 0 || psd.power[k] > psd.power[best]) best = k
+            if (best < 0 || p[k] > p[best]) best = k
         }
-        if (best <= 0 || psd.power[best] <= 0.0) return 0f
+        if (best <= 0 || best >= p.lastIndex || p[best] <= 0.0) return 0f
+        val a = p[best - 1]; val b = p[best]; val c = p[best + 1]
+        if (a > b || c > b) return 0f                       // band edge, not a real peak
+        if (b < SLOW_BREATHING_RATIO * lfMax) return 0f      // slow paced breathing: can't measure
         // Parabolic interpolation between bins for sub-bin accuracy
-        var offset = 0.0
-        if (best < psd.power.lastIndex) {
-            val a = psd.power[best - 1]; val b = psd.power[best]; val c = psd.power[best + 1]
-            val den = a - 2 * b + c
-            if (den != 0.0) offset = 0.5 * (a - c) / den
-        }
+        val den = a - 2 * b + c
+        val offset = if (den < 0.0) (0.5 * (a - c) / den).coerceIn(-0.5, 0.5) else 0.0
         return round1((best + offset) * psd.df * 60.0)
     }
 
@@ -95,16 +116,15 @@ object HrvSpectrum {
         }
     }
 
-    private fun spectrum(kept: List<RawIbi>, raw: List<RawIbi>, minSeconds: Double): Psd? {
-        if (kept.size < 4) return null
+    private fun spectrum(kept: List<RawIbi>, raw: List<RawIbi>): Pair<Psd, Double>? {
         val times = beatTimes(raw.ifEmpty { kept })
         val x = DoubleArray(kept.size) { times[kept[it].seq] ?: return null }
         val y = DoubleArray(kept.size) { kept[it].ibiMs.toDouble() }
         for (i in 1 until x.size) if (x[i] <= x[i - 1]) return null
         val span = x.last() - x.first()
-        if (span < minSeconds) return null
+        if (span < MIN_BREATHING_SECONDS) return null
         val series = detrend(NaturalSpline(x, y).sample(x.first(), (span * FS).toInt() + 1, 1 / FS))
-        return welch(series)
+        return welch(series) to span
     }
 
     /** End time (s) of each beat by seq. Seq gaps (value unknown) count as the median beat. */
@@ -146,6 +166,9 @@ object HrvSpectrum {
         var count = 0
         var start = 0
         val x = DoubleArray(seg)
+        // cos/sin table: no trigonometry inside the loop (runs every second during a watch reading)
+        val cosT = DoubleArray(nfft) { cos(2 * PI * it / nfft) }
+        val sinT = DoubleArray(nfft) { sin(2 * PI * it / nfft) }
         while (start + seg <= n) {
             var mean = 0.0
             for (i in 0 until seg) mean += v[start + i]
@@ -154,8 +177,13 @@ object HrvSpectrum {
             for (k in 0..kMax) {
                 var re = 0.0
                 var im = 0.0
-                val step2 = 2 * PI * k / nfft
-                for (i in 0 until seg) { re += x[i] * cos(step2 * i); im -= x[i] * sin(step2 * i) }
+                var idx = 0
+                for (i in 0 until seg) {
+                    re += x[i] * cosT[idx]
+                    im -= x[i] * sinT[idx]
+                    idx += k
+                    if (idx >= nfft) idx -= nfft
+                }
                 p[k] += (re * re + im * im) * 2 / (FS * u)
             }
             count++
@@ -209,8 +237,14 @@ object HrvSpectrum {
  * PulseHRV Energy index (an app-specific score, not a published standard), 20–85.
  * 35 + 0.5·RMSSD + 0.41·√(LF+HF power in ms²). The 0.41 replaces 0.05 when power moved to real
  * ms² units (old power ≈ 67× larger: √67 ≈ 8.2, 0.05 × 8.2 = 0.41), so scores keep their scale.
+ * Readings too short for a spectrum (< 50 s) use the typical power 0.85·RMSSD² (median on the
+ * synthetic set in tools/hrv-reference) so Energy doesn't drop ~14 points for them.
  */
 object EnergyIndex {
-    fun score(rmssd: Float, totalPowerMs2: Float): Int =
-        (35f + rmssd * 0.5f + sqrt(totalPowerMs2.coerceAtLeast(0f)) * 0.41f).toInt().coerceIn(20, 85)
+    private const val TYPICAL_POWER_PER_RMSSD2 = 0.85f
+
+    fun score(rmssd: Float, totalPowerMs2: Float): Int {
+        val power = if (totalPowerMs2 > 0f) totalPowerMs2 else TYPICAL_POWER_PER_RMSSD2 * rmssd * rmssd
+        return (35f + rmssd * 0.5f + sqrt(power) * 0.41f).toInt().coerceIn(20, 85)
+    }
 }

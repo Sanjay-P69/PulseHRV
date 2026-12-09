@@ -75,15 +75,19 @@ def analyze(kept, raw):
     v = series(kept, raw); f, P = psd(v)
     lf, hf = band(f, P, .04, .15), band(f, P, .15, .40)
     m = (f >= .15) & (f <= .40); i = np.where(m)[0][np.argmax(P[m])]
-    # parabolic refinement of the peak
-    if 0 < i < len(P)-1:
-        a, b, c = P[i-1], P[i], P[i+1]; den = a-2*b+c
-        off = 0.5*(a-c)/den if den != 0 else 0
-    else: off = 0
-    fpk = (i+off)*(f[1]-f[0])
-    # No "clear peak" rule: tested 2026-12-09, real (wandering) breathing has a broad peak that a
-    # rule cannot tell from noise, so it blanked most real readings. Kubios also always reports.
-    return lf, hf, (lf/hf if hf > 0 else 0), fpk*60
+    lf_max = P[(f >= .04) & (f < .15)].max()
+    a, b, c = P[i-1], P[i], P[i+1]
+    # No "clear peak" prominence rule: tested 2026-12-09, real (wandering) breathing has a broad
+    # peak that such a rule cannot tell from noise. Instead (code review, 2026-12-10):
+    #  - band-edge maximum that is not a local peak -> no value (stopped -0.8 and 258/min on noise)
+    #  - LF peak > 50x the HF peak -> slow paced breathing, can't be measured -> no value
+    if a > b or c > b or b < 0.02*lf_max:
+        br = 0.0
+    else:
+        den = a-2*b+c
+        off = min(.5, max(-.5, 0.5*(a-c)/den)) if den < 0 else 0
+        br = (i+off)*(f[1]-f[0])*60
+    return lf, hf, (lf/hf if hf > 0 else 0), br
 
 
 def kept_of(rr, hr):

@@ -3,17 +3,19 @@ package com.pulsehrv.app.mobile
 import android.content.Context
 import com.pulsehrv.app.EnergyIndex
 import com.pulsehrv.app.FilteredIbiResult
+import com.pulsehrv.app.HrvMaths
 import com.pulsehrv.app.HrvSpectrum
 import com.pulsehrv.app.IbiArtifactFilter
 import com.pulsehrv.app.RawIbi
+import com.pulsehrv.app.StressIndex
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
  * Re-runs the beat filter on a stored reading's beat intervals with the current Beat filter
- * setting, using the same code as the watch (shared/hrv). Spectral values, breathing and Energy are
- * recomputed too; the Stress index is kept.
+ * setting, using the same code as the watch (shared/hrv): beat cleaning, RMSSD/SDNN/pNN50, Stress
+ * index, spectrum, breathing and Energy.
  */
 object ReadingRecalc {
 
@@ -45,42 +47,42 @@ object ReadingRecalc {
         val sdnn = detrendedSdnn(r.cleanedIbis)
         val raw = parse(ibis.raw)
         val spectral = HrvSpectrum.analyze(r.cleaned, raw)
-        val breathing = HrvSpectrum.breathingRate(r.cleaned, raw).takeIf { it > 0f } ?: session.breathingRateAvg
-        val energy = if (spectral.totalPower > 0f) EnergyIndex.score(rmssd, spectral.totalPower)
-        else (session.energyWelltory + (rmssd - session.rmssdStandard) * 0.5f).roundToInt().coerceIn(20, 85)
+        val baevsky = StressIndex.baevsky(r.cleanedIbis)
+        val enoughForStress = r.cleanedIbis.size >= 10
         return session.copy(
+            mathsVersion = HrvMaths.VERSION,
             lfHfRatio = spectral.lfHf,
             coherenceScore = spectral.coherence,
+            baevskySi = if (enoughForStress) baevsky.si else session.baevskySi,
+            modaMs = if (enoughForStress) baevsky.modaMs else session.modaMs,
+            amo50Pct = if (enoughForStress) baevsky.amo50Pct else session.amo50Pct,
+            mxdmnSec = if (enoughForStress) baevsky.mxdmnSec else session.mxdmnSec,
+            stressBaevsky = if (enoughForStress) StressIndex.percent(baevsky.si) else session.stressBaevsky,
             rmssdStandard = rmssd,
             sdnnStandard = sdnn,
             pnn50Standard = pnn50,
             meanIbiMs = r.meanIbiMs,
             heartRateAvg = if (r.consistentHrAvg > 0) r.consistentHrAvg else session.heartRateAvg,
-            breathingRateAvg = breathing,
+            breathingRateAvg = spectral.breathingRate,
             validIbiCount = r.validIbiCount,
             artifactRatio = r.artifactRatio,
             isLowQuality = r.isLowQuality,
-            energyWelltory = energy
+            energyWelltory = EnergyIndex.score(rmssd, spectral.totalPower)
         )
     }
 
     /**
-     * Recomputes only what fix 1 (spectrum in ms², HF-band breathing) changed, keeping RMSSD and the
-     * other values as the watch saved them. Used once to bring older readings onto the new maths.
+     * [cur] (the reading as it is now, with any tags or edits) with every computed value taken from
+     * [r] (a [recalc] result).
      */
-    fun refreshSpectral(session: MeasurementSession, ibis: SessionIbiEntity, tolerance: Double): MeasurementSession {
-        val r = filter(ibis, tolerance)
-        val raw = parse(ibis.raw)
-        val spectral = HrvSpectrum.analyze(r.cleaned, raw)
-        val breathing = HrvSpectrum.breathingRate(r.cleaned, raw)
-        return session.copy(
-            lfHfRatio = spectral.lfHf,
-            coherenceScore = spectral.coherence,
-            breathingRateAvg = breathing.takeIf { it > 0f } ?: session.breathingRateAvg,
-            energyWelltory = if (spectral.totalPower > 0f) EnergyIndex.score(session.rmssdStandard, spectral.totalPower)
-            else session.energyWelltory
-        )
-    }
+    fun mergeMetrics(cur: MeasurementSession, r: MeasurementSession): MeasurementSession = cur.copy(
+        rmssdStandard = r.rmssdStandard, sdnnStandard = r.sdnnStandard, pnn50Standard = r.pnn50Standard,
+        meanIbiMs = r.meanIbiMs, heartRateAvg = r.heartRateAvg, breathingRateAvg = r.breathingRateAvg,
+        validIbiCount = r.validIbiCount, artifactRatio = r.artifactRatio, isLowQuality = r.isLowQuality,
+        energyWelltory = r.energyWelltory, lfHfRatio = r.lfHfRatio, coherenceScore = r.coherenceScore,
+        baevskySi = r.baevskySi, modaMs = r.modaMs, amo50Pct = r.amo50Pct, mxdmnSec = r.mxdmnSec,
+        stressBaevsky = r.stressBaevsky, mathsVersion = r.mathsVersion
+    )
 
     /** Same standard SDNN as the watch: plain SD of the cleaned NN intervals (Task Force). */
     fun detrendedSdnn(ibis: List<Int>): Float {

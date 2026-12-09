@@ -75,4 +75,35 @@ class HrvSpectrumTest {
         assertEquals(85, EnergyIndex.score(rmssd = 200f, totalPowerMs2 = 20000f))
         assertTrue(EnergyIndex.score(50f, 1000f) > EnergyIndex.score(30f, 1000f))
     }
+
+    @Test
+    fun breathing_noRealPeak_givesNothing() {
+        // Only the 0.1 Hz wave, no breathing rhythm: the HF maximum is the band edge, not a peak.
+        // (Review found the old parabola step returned -0.8 to 258 /min for such spectra.)
+        val beats = det(rsa = 0.0, lf = 50.0)
+        assertEquals(0f, HrvSpectrum.breathingRate(beats, beats))
+    }
+
+    @Test
+    fun breathing_slowPacedBreathing_givesNothingInsteadOfAWrongRate() {
+        // 6 breaths/min (0.1 Hz) with a large swing: can't be told from the blood-pressure wave
+        val beats = det(rsa = 80.0, rsaHz = 0.1, lf = 0.0)
+        assertEquals(0f, HrvSpectrum.breathingRate(beats, beats))
+    }
+
+    @Test
+    fun breathing_alwaysInsideTheBand() {
+        for (hz in listOf(0.16, 0.2, 0.3, 0.38)) {
+            val beats = det(rsaHz = hz)
+            val br = HrvSpectrum.breathingRate(beats, beats)
+            assertEquals("at $hz Hz", (hz * 60).toFloat(), br, 0.4f)
+        }
+    }
+
+    @Test
+    fun energy_withoutSpectrum_usesTypicalPowerSoItDoesNotDrop() {
+        // A 30 s reading has no spectrum: Energy must stay close to a full reading's (here 69)
+        assertEquals(EnergyIndex.score(40f, 0.85f * 40f * 40f), EnergyIndex.score(40f, 0f))
+        assertTrue(EnergyIndex.score(40f, 0f) in 66..72)
+    }
 }
