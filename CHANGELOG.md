@@ -10,10 +10,36 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Features added
+- **Reports** on the phone: a trend card for each measure (score, HRV, heart rate, stress,
+  breathing) over 7, 30 or 90 days, with a plain verdict and the change since the last period.
+- Recovery, Calm and Readiness summary scores, and a weekly summary notification.
+- The phone learns your own normal range on the phone itself (nothing is uploaded) and says
+  "learning, X more days" until it has 14 days of readings.
+- A PDF report for a whole period: summary page, one section per measure, and every reading.
+- New watch screens: your latest state with an Energy ring, a teal "Take reading" button,
+  and clear screens when a reading is refused, during exercise and for the latest reading.
+- While a reading or exercise runs, the watch face shows the countdown or exercise time.
+
+### Fixes
+- Readings taken at night or while the phone is away are no longer lost: the watch keeps
+  each reading until the phone has it.
+- Readings are saved even when the phone app is closed.
+- The morning reading now takes 2 minutes, so it is no longer marked "low quality" and your
+  morning baseline can form.
+- If the watch skips an automatic reading (charging, off the wrist, low battery), the phone
+  shows that it was skipped and why.
+- Restarting the watch no longer starts a reading by itself.
+- SDNN (heart-rhythm variation) is now calculated the standard way, so it can be compared
+  with published values. Older readings keep their old value unless you open the reading's
+  beat details and tap "Recalculate".
+
 ### Changes
 - AI assistants now follow one shared rulebook (`AGENTS.md`), keep one change open at a
   time, and record every decision in `docs/LEDGER.md`.
 
 ### Known limitations
-- See `docs/CODE_REVIEW.md` for known problems (lost readings when the phone is away,
-  morning reading always marked low quality, leftover Wi-Fi code).
+- When the phone app is closed, a reading started on the watch still shows no notification
+  on the phone (the reading itself is saved).
+- See `docs/CODE_REVIEW.md` for other known problems (leftover Wi-Fi code, background
+  permissions).

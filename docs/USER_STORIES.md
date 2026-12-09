@@ -8,6 +8,11 @@ Status marks:
 - **BUGGY**: does not work as described.
 - **DEAD**: shown in the UI but has no effect.
 
+**Status update 2026-12-09:** C1, C2, C3, C9 and the SDNN finding are fixed on branch
+`claude/project-thread-24ljn1` (PR #8). The marks below say "FIXED on PR #8" with the commit id;
+they become plain OK once the owner has checked them on the watch and phone
+(steps in `docs/LEDGER.md`, 2026-12-09 entry).
+
 The main user is the owner: a person who wears a Galaxy Watch, wants regular HRV readings without effort, and reads the results on an Android phone.
 
 ---
@@ -16,19 +21,19 @@ The main user is the owner: a person who wears a Galaxy Watch, wants regular HRV
 
 | # | Feature | Main files | Status |
 |---|---|---|---|
-| F1 | Manual 3-minute reading started on the watch | `wear/.../WearMainActivity.kt`, `wear/.../PulseSensorService.kt` | OK (delivery: see C1) |
-| F2 | Manual reading started from the phone | `app/.../mobile/BottomNav.kt:106`, `TelemetryRepository.kt:294-320`, `wear/.../WatchWearableListenerService.kt:20-33` | PARTIAL (no "refused" reason, C9) |
+| F1 | Manual 3-minute reading started on the watch | `wear/.../WearMainActivity.kt`, `wear/.../PulseSensorService.kt` | OK (delivery C1: FIXED on PR #8, `4e0f435`) |
+| F2 | Manual reading started from the phone | `app/.../mobile/BottomNav.kt:106`, `TelemetryRepository.kt:294-320`, `wear/.../WatchWearableListenerService.kt:20-33` | OK — refused reason C9 FIXED on PR #8 (`4e0f435`) |
 | F3 | Charging / off-wrist check before and during a reading | `PulseSensorService.kt:242-285, 506-515, 849-886` | PARTIAL (charging mid-reading missed, C8) |
 | F4 | Real beat-to-beat intervals from Samsung Health Sensor SDK | `wear/.../SamsungIbiTracker.kt` | OK |
-| F5 | Beat filter + quality gate; adjustable filter (20/25/30%, optional cap) | `shared/hrv/.../IbiArtifactFilter.kt`, `wear/.../BeatFilterSettings.kt`, `SettingsView.kt:238-290` | OK (gate wrong for short readings, C3) |
-| F6 | HRV metrics: RMSSD, SDNN, pNN50, mean HR, Baevsky stress, LF/HF, coherence, breathing rate, Energy | `wear/.../HrvEngine.kt`, `shared/hrv/.../BreathingRateEstimator.kt` | PARTIAL (SDNN and LF/HF not standard) |
+| F5 | Beat filter + quality gate; adjustable filter (20/25/30%, optional cap) | `shared/hrv/.../IbiArtifactFilter.kt`, `wear/.../BeatFilterSettings.kt`, `SettingsView.kt:238-290` | OK (gate still strict for short readings; morning reading lengthened instead, C3 FIXED on PR #8, `6600bc4`) |
+| F6 | HRV metrics: RMSSD, SDNN, pNN50, mean HR, Baevsky stress, LF/HF, coherence, breathing rate, Energy | `wear/.../HrvEngine.kt`, `shared/hrv/.../BreathingRateEstimator.kt` | PARTIAL (LF/HF not standard; SDNN FIXED on PR #8, `27e0251`) |
 | F7 | Automatic readings every 30 min / 1 h / 2 h / nights only | `wear/.../HourlyMeasurementReceiver.kt`, `SettingsView.kt:200-215` | OK (watch must have received the setting, A7) |
 | F8 | Auto readings skipped below 15% battery | `HourlyMeasurementReceiver.kt:29-39` | OK |
 | F9 | Auto readings on/off from the watch | `PulseSensorService.kt:217-226`, `WearMainActivity.kt` | OK |
-| F10 | Morning reading (1 min, once a day in a time window) | `wear/.../MorningReading.kt`, `PulseSensorService.kt:178-181, 862-871`, `SettingsView.kt:292-330` | BUGGY (typically low quality at resting rates, C3) |
+| F10 | Morning reading (2 min, once a day in a time window) | `wear/.../MorningReading.kt`, `PulseSensorService.kt:178-181, 862-871`, `SettingsView.kt:292-330` | FIXED on PR #8 (`6600bc4`, 120 s; C3) |
 | F11 | Exercise mode: 30 s segments + 1-minute cool-down, HR recovery | `PulseSensorService.kt:718-795`, `app/.../ExerciseSummary.kt` | PARTIAL (no live data on phone during exercise) |
-| F12 | Watch → phone transfer of readings and live data | `PulseSensorService.kt:926-941`, `app/.../MobileWearableListenerService.kt` | BUGGY (lost when out of range or app closed, C1, C2) |
-| F13 | "Disconnect from phone" battery saver on the watch | `PulseSensorService.kt:199-213` | PARTIAL (readings dropped, not queued; reset on app open, U3) |
+| F12 | Watch → phone transfer of readings and live data | `PulseSensorService.kt:926-941`, `app/.../MobileWearableListenerService.kt` | FIXED on PR #8 (C1 `4e0f435`, C2 `96771dd`) |
+| F13 | "Disconnect from phone" battery saver on the watch | `PulseSensorService.kt:199-213` | PARTIAL (readings now kept until the phone has them, C1 FIXED on PR #8 `4e0f435`; still reset on app open, U3) |
 | F14 | Phone live screen and countdown during a reading | `AppChrome.kt:120+`, `MainScreen.kt`, `MobileSessionNotificationService.kt` | PARTIAL (notification hidden on Android 13+, C12) |
 | F15 | Feed: today's readings as cards, stacked; plain-language write-up | `FeedView.kt`, `StackedReadings.kt`, `RedesignCards.kt`, `ReadingInsights.kt` | OK |
 | F16 | Tachogram + "Recalculate with current filter" for a stored reading | `BeatDetail.kt`, `ReadingRecalc.kt`, `PulseDatabase.kt` (`session_ibis`) | OK |
@@ -36,7 +41,7 @@ The main user is the owner: a person who wears a Galaxy Watch, wants regular HRV
 | F18 | Activity prompt for manual readings (rest, after walk, night rest, …) | `MainScreen.kt:400-430` | OK |
 | F19 | Data Insight: date picker, Day/Night switch, chart vs personal band, daily briefing | `InsightView.kt`, `ReadingInsights.kt` | OK |
 | F20 | Trends: 7/30-day medians of RMSSD, HR, stress with sleep and exercise overlays | `TrendsView.kt` | OK |
-| F21 | Personal baseline (7-day median, or morning readings) | `ReadingInsights.kt:30-70` | PARTIAL (morning path practically never activates, C3) |
+| F21 | Personal baseline (7-day median, or morning readings) | `ReadingInsights.kt:30-70` | FIXED on PR #8 (morning path can now activate: C3, `6600bc4`) |
 | F22 | Delete one / several readings | `MainScreen.kt:338`, `FeedView.kt:264`, `InsightView.kt:279` | OK (Health Connect copy not deleted) |
 | F23 | PDF report (single reading, full day) | `PdfReportGenerator.kt` | PARTIAL (saved to public Downloads, C6; UI freeze, U7) |
 | F24 | Local JSON backup / import | `MeasurementHistoryRepository.kt:105-243`, `SettingsView.kt` | PARTIAL (public folder, fails on Android 8–9, C6) |
@@ -107,11 +112,11 @@ As the owner, I want the watch to refuse to start when it is charging or not on 
 As the owner, I want a hint when many beats are being rejected, so that I can tighten the strap and keep still.
 - After 20 s, if more than 20% of beats are rejected, the countdown shows a "signal weak" hint.
 
-**B5. Every reading reaches my phone** (BUGGY)
+**B5. Every reading reaches my phone** (FIXED on PR #8)
 As the owner, I want every reading to end up on my phone even if the phone was away or the app was closed, so that my history is complete.
 - A reading taken with the phone out of range appears on the phone when it is back in range.
 - A reading taken while the phone app is closed appears when I open it.
-- *Bug:* neither is true today (C1, C2).
+- *Fixed on PR #8:* the watch keeps each reading in the Data Layer until the phone has it (C1, `4e0f435`); the phone saves readings with the app closed (C2, `96771dd`). Owner to check on device.
 
 **B6. Exercise mode** (PARTIAL)
 As the owner, I want to start "exercise" on the watch, so that my heart rate during a workout and my 1-minute heart-rate recovery are recorded.
@@ -127,7 +132,7 @@ As the owner, I want to start "exercise" on the watch, so that my heart rate dur
 As the owner, I want to stop the watch talking to the phone to save battery, so that measurements still happen and sync later.
 - Toggling "disconnect" stops live data to the phone.
 - Readings are kept and sent when I reconnect.
-- *Bug:* readings taken while disconnected are never sent (C1).
+- *Fixed on PR #8 (C1, `4e0f435`):* readings taken while disconnected are stored and delivered on reconnect. Owner to check on device.
 - *Bug:* opening the watch app turns the connection back on (U3).
 
 ---
@@ -145,23 +150,23 @@ As the owner, I want the watch to take a reading on its own every 30 min, 1 h or
 As the owner, I want auto readings skipped when the watch battery is below 15%, so that the watch lasts the day.
 - Below 15% and not charging: the reading is skipped and the next one is scheduled.
 
-**C3. Survive a reboot** (OK, with a side effect)
+**C3. Survive a reboot** (OK)
 As the owner, I want the schedule to continue after the watch restarts.
 - After boot, the next alarm is scheduled.
-- *Side effect:* a reading is also started right after boot (`HourlyMeasurementReceiver.kt:41-49`), and the low-battery check does not apply to it.
+- *Side effect fixed on PR #8 (`c0bbd2b`):* a reboot only re-arms the alarm; it no longer starts a reading.
 
 **C4. Change the interval from the phone** (PARTIAL)
 As the owner, I want to choose the interval in phone Settings, so that I don't have to fiddle with the watch.
 - The new interval applies from the next reading.
 - *Gap:* if the watch is not connected at the moment I change it, the watch never gets the change (A7).
 
-**C5. Morning reading** (BUGGY)
+**C5. Morning reading** (FIXED on PR #8)
 As the owner, I want one short reading each morning when I put the watch on (or at the first auto reading in my morning window), so that I have a comparable daily value.
 - I can turn it on and choose the window (default 06:00–09:00).
 - Only one morning reading per day.
 - It is labelled "Morning".
 - After 3 mornings, the baseline uses morning readings.
-- *Bug:* a 1-minute reading never has 100 clean beats, so every morning reading is flagged low quality. It is then excluded from the baseline, the widget, the tile and Health Connect (C3).
+- *Fixed on PR #8 (C3, `6600bc4`):* the reading is now 2 minutes, enough for 100 clean beats at a resting heart rate, so it is no longer flagged low quality. Owner to check on device.
 - *Gap:* "on wrist-on" only works if the watch service happens to be running (A9); in practice it falls back to the first auto reading in the window.
 
 ---
@@ -184,7 +189,7 @@ As the owner, I want each reading explained in a sentence, with the numbers unde
 As the owner, I want to see the countdown and heart rate on the phone while the watch measures.
 - Full-screen progress with live HR and Cancel.
 - Cancel on the phone stops the watch.
-- *Bug:* if the watch refuses (charging or off-wrist), the phone isn't told why (C9).
+- *Fixed on PR #8 (C9, `4e0f435`):* the phone now receives the watch's "charging / not on wrist" refusal. Owner to check on device.
 
 **D4. Tag a reading** (OK)
 As the owner, I want to tag readings (coffee, alcohol, stress, meditation, poor sleep, or my own words), so that I learn what affects my HRV.
