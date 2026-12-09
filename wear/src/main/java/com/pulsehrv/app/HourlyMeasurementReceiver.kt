@@ -26,6 +26,13 @@ class HourlyMeasurementReceiver : BroadcastReceiver() {
             return
         }
 
+        // Boot, app update or any other event only re-arms the schedule; only the alarm itself
+        // takes a reading. (Before, a BOOT_COMPLETED sent when the app restarted started a reading.)
+        if (intent.action != ACTION_HOURLY_ALARM) {
+            scheduleNextHourlyAlarm(context)
+            return
+        }
+
         // Battery guard: skip this reading when the watch battery is low and not charging.
         // (Charging is already rejected by the service pre-check.)
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
