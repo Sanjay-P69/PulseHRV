@@ -1,0 +1,77 @@
+package com.pulsehrv.app.mobile.screenshots
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.pulsehrv.app.mobile.AdvancedMeasures
+import com.pulsehrv.app.mobile.PulseHrvTheme
+import com.pulsehrv.app.mobile.ReportSection
+import com.pulsehrv.app.mobile.ScoreHeroCard
+import com.pulsehrv.app.mobile.SkippedReadingsCard
+import com.pulsehrv.app.mobile.StackedReadings
+import com.pulsehrv.app.mobile.StoryReadingCardContent
+import com.pulsehrv.app.mobile.TrendsSection
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Pictures of the phone screens, posted on every PR (see .github/workflows/screenshots.yml).
+ * Each test draws one screen from [SampleSessions]. File names: phone_<screen>_<state>.png.
+ * Long screens use a taller canvas (`+h2400dp`) so the whole screen fits in one picture.
+ * Add a test here whenever a screen gets split out into its own file.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi", sdk = [35])
+class PhoneScreensTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun shot(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
+        compose.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
+                PulseHrvTheme {
+                    Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) { content() }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/phone_$name.png")
+    }
+
+    @Test fun homeScore() = shot("home_score") { ScoreHeroCard(SampleSessions.latest) }
+    @Test fun homeScore_largeText() = shot("home_score_font130", 1.3f) { ScoreHeroCard(SampleSessions.latest) }
+    @Test fun homeScore_noReadings() = shot("home_score_empty") { ScoreHeroCard(null) }
+
+    @Test fun readingCard() = shot("reading_card") { StoryReadingCardContent(SampleSessions.latest, {}, {}) }
+    @Test fun readingCard_lowQuality() = shot("reading_card_low_quality") { StoryReadingCardContent(SampleSessions.lowQuality, {}, {}) }
+
+    @Test fun todayReadings() = shot("today_readings") { StackedReadings(SampleSessions.todayReadings, {}, {}) }
+    @Test fun todayReadings_largeText() = shot("today_readings_font130", 1.3f) { StackedReadings(SampleSessions.todayReadings, {}, {}) }
+
+    @Test @Config(qualifiers = "+h2400dp") fun reports() = shot("reports") { ReportSection(SampleSessions.history, SampleSessions.baseline) }
+    @Test @Config(qualifiers = "+h2400dp") fun reports_largeText() = shot("reports_font130", 1.3f) { ReportSection(SampleSessions.history, SampleSessions.baseline) }
+    @Test @Config(qualifiers = "+h2400dp") fun reports_noReadings() = shot("reports_empty") { ReportSection(emptyList(), SampleSessions.baseline) }
+
+    @Test @Config(qualifiers = "+h2400dp") fun trends() = shot("trends") { TrendsSection(SampleSessions.history, SampleSessions.baseline) }
+
+    @Test fun advancedMeasures() = shot("advanced_measures") { AdvancedMeasures(SampleSessions.latest) }
+
+    @Test fun skippedReadings() = shot("skipped_readings") { SkippedReadingsCard(SampleSessions.skips) }
+}

@@ -21,3 +21,5 @@ screenshots/
 
 # Archives and build outputs never belong in git
 *.zip
+# ...but keep the screenshot test sources
+!app/src/test/java/com/pulsehrv/app/mobile/screenshots/

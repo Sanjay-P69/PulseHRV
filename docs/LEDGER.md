@@ -17,6 +17,23 @@ Template:
 
 ---
 
+## 2026-12-09 — Every PR now shows pictures of the phone screens it changes
+- Type: feat (CI)
+- What changed: Roborazzi 1.81.0 + Robolectric 4.18.1 screenshot tests
+  (`app/src/test/.../screenshots/`, 13 pictures from fixed sample readings, incl. 1.3x text);
+  `scripts/screenshot_diff.py`; workflows `screenshots.yml` (draws base + PR in one run, read-only)
+  and `screenshots-comment.yml` (posts/updates one comment, picture branch `screenshots/pr-<n>`).
+- Why: owner can't install every build; he sees what changed before merging.
+- Decision: draw base and PR in the same run instead of storing pictures from `main`, because
+  screens read the real clock (dates would differ every day). Exact pixel compare: two
+  recordings locally were identical.
+- Verified (automated): `:app:recordRoborazziDebug` + `:app:compareRoborazziDebug` locally,
+  0 differences between runs; diff script tested with a changed/new/removed screen.
+  The comment workflow only runs once it is on `main`, so the first real comment appears on
+  the next PR. Watch screens not covered (watch needs the Samsung SDK in CI).
+- Sources: github.com/takahirom/roborazzi, github.com/takahirom/roborazzi-compare-on-github-comment-sample
+- Follow-ups: Samsung SDK in CI, then watch screenshots; add a test per newly split screen.
+
 ## 2026-12-09 — The watch app is now really built and tested on GitHub
 - Type: build
 - What changed: `build-apk.yml` watch job reads the Samsung SDK from two repository secrets

@@ -1,0 +1,63 @@
+# Draws the phone screens for the base branch and for the PR in the same run, compares them, and
+# uploads the pictures. screenshots-comment.yml then posts them on the PR. This job only reads the
+# repo; posting needs write access, which PR code must not get (GitHub's recommended split).
+name: Screenshots
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the PR
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: pr
+      - name: Check out the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Draw base branch screens
+        working-directory: base
+        run: |
+          # Older base branches have no screenshot tests: then every PR screen counts as new.
+          if grep -q roborazzi app/build.gradle.kts; then
+            chmod +x gradlew
+            ./gradlew :app:recordRoborazziDebug --tests '*.screenshots.*' --no-daemon || echo "Base screens could not be drawn; PR screens will show as new."
+          fi
+          mkdir -p ../before && cp app/build/screenshots/*.png ../before/ 2>/dev/null || true
+
+      - name: Draw PR screens
+        working-directory: pr
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:recordRoborazziDebug --tests '*.screenshots.*' --no-daemon
+          mkdir -p ../after && cp app/build/screenshots/*.png ../after/
+
+      - name: Compare
+        run: |
+          pip install --quiet pillow==12.3.0
+          python3 pr/scripts/screenshot_diff.py before after out
+          echo "${{ github.event.pull_request.number }}" > out/pr_number.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: out/
+          retention-days: 14

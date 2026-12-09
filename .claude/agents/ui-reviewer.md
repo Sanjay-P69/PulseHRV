@@ -14,6 +14,9 @@ Compose files), `unslop` (slop detection — translate its web rules to Compose:
 glows, emoji-as-icons, shouty copy, uneven spacing, random card styles),
 `chrisbanes-skills` (state hoisting, recomposition cost).
 
+If a PR exists, also read its "PulseHRV screen changes" comment (`gh pr view --comments`)
+and look at the before/after pictures; they show what the owner will see.
+
 Review ONLY the changed files/screens you are given (if none given, combine `git diff main...HEAD`, `git diff HEAD` for staged and unstaged edits, and `git status --short` for new untracked files).
 Check:
 1. **Glanceability**: one primary number per screen, readable at arm's length

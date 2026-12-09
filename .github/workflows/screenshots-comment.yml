@@ -1,0 +1,118 @@
+# Posts the pictures from the Screenshots workflow on the PR as one comment, updated on each push.
+# It runs the copy of this file on main, not the PR's copy. The files it downloads come from PR
+# code, so it never runs them: it only checks file names and statuses, then writes the comment itself.
+# Images are stored on a per-PR orphan branch `screenshots/pr-<n>`, deleted when the PR closes.
+name: Screenshots comment
+
+on:
+  workflow_run:
+    workflows: [Screenshots]
+    types: [completed]
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  comment:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: screenshots
+          path: shots
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Check the downloaded files
+        id: check
+        run: |
+          pr=$(tr -cd '0-9' < shots/pr_number.txt)
+          [ -n "$pr" ] || { echo "No PR number"; exit 1; }
+          # The PR number must belong to the PR that triggered the run.
+          head=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)
+          [ "$head" = "${{ github.event.workflow_run.head_sha }}" ] || { echo "PR number does not match this run"; exit 1; }
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          python3 - <<'EOF'
+          import json, re, pathlib
+          ok = re.compile(r'^[a-z0-9_]{1,80}$')
+          m = json.loads(pathlib.Path('shots/manifest.json').read_text())
+          clean = [e for e in m if isinstance(e, dict) and ok.match(str(e.get('name', ''))) and e.get('status') in ('changed', 'new', 'removed', 'unchanged')]
+          pathlib.Path('manifest.clean.json').write_text(json.dumps(clean))
+          EOF
+
+      - name: Store pictures on the screenshots branch
+        id: store
+        env:
+          PR: ${{ steps.check.outputs.pr }}
+        run: |
+          branch="screenshots/pr-$PR"
+          mkdir pub && cd pub
+          git init -q -b "$branch"
+          for f in $(python3 -c "import json;[print(e['name']+('_compare.png' if e['status']=='changed' else '_new.png')) for e in json.load(open('../manifest.clean.json')) if e['status'] in ('changed','new')]"); do
+            [ -f "../shots/$f" ] && cp "../shots/$f" .
+          done
+          if ls *.png >/dev/null 2>&1; then
+            git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com add *.png
+            git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Screenshots for PR #$PR"
+            git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/$REPO.git" "HEAD:refs/heads/$branch"
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Post or update the comment
+        env:
+          PR: ${{ steps.check.outputs.pr }}
+          SHA: ${{ steps.store.outputs.sha }}
+        run: |
+          python3 - <<'EOF' > body.md
+          import json, os
+          m = json.load(open('manifest.clean.json'))
+          repo, sha = os.environ['REPO'], os.environ.get('SHA', '')
+          url = lambda f: f"https://github.com/{repo}/blob/{sha}/{f}?raw=true"
+          title = lambda n: n.replace('_', ' ').replace('font130', '(large text)')
+          by = {s: [e for e in m if e['status'] == s] for s in ('changed', 'new', 'removed', 'unchanged')}
+          out = ['<!-- pulsehrv-screenshots -->', '## PulseHRV screen changes', '']
+          if not by['changed'] and not by['new'] and not by['removed']:
+              out.append('No screen changes. Every covered phone screen looks the same as before.')
+          else:
+              out.append(f"**{len(by['changed'])} changed, {len(by['new'])} new, {len(by['removed'])} removed** "
+                         f"({len(by['unchanged'])} unchanged). Drawn from sample readings, not your real data.")
+          for e in by['changed']:
+              out += ['', f"### Changed: {title(e['name'])}", 'Before | After | Difference (red)', f"![{e['name']}]({url(e['name'] + '_compare.png')})"]
+          if by['new']:
+              out += ['', '### New screens', '', '<table><tr>']
+              for i, e in enumerate(by['new']):
+                  if i and i % 3 == 0:
+                      out.append('</tr><tr>')
+                  out.append(f"<td align=\"center\"><img src=\"{url(e['name'] + '_new.png')}\" width=\"260\"><br>{title(e['name'])}</td>")
+              out.append('</tr></table>')
+          for e in by['removed']:
+              out.append(f"- Removed: {title(e['name'])}")
+          out += ['', '<sub>Watch screens are not drawn yet (the watch app needs the Samsung SDK in CI). '
+                  'Sensors, background readings and battery still need checking on the device.</sub>']
+          print('\n'.join(out))
+          EOF
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[] | select(.user.login=="github-actions[bot]" and (.body|startswith("<!-- pulsehrv-screenshots -->"))) | .id' | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@body.md >/dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@body.md >/dev/null
+          fi
+
+  cleanup:
+    # Deletes the PR's picture branch once the PR is merged or closed. Does not check out PR code.
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/screenshots/pr-${{ github.event.pull_request.number }}" || true

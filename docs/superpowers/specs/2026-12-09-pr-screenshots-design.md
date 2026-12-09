@@ -1,6 +1,6 @@
 # PR screenshots: design
 
-**Status:** approved by the owner's son on 2026-12-09. Build it after PR #8 is merged.
+**Status:** built 2026-12-09 (phone screens). Watch screens wait for the Samsung SDK in CI.
 
 ## Outcome
 As the owner, I want every pull request to show me pictures of the phone and watch screens
@@ -34,6 +34,13 @@ Acceptance checks:
   read-only permissions. This is GitHub's recommended split for untrusted PR code.
 - Every third-party action is pinned by commit SHA (AGENTS.md section 11). Companion branches
   older than 14 days are deleted, so the repo doesn't fill up with pictures.
+
+## Change made while building
+Several screens read the real clock ("today", dates in headers), so pictures recorded on `main`
+on an earlier day would never match. Instead `.github/workflows/screenshots.yml` draws the
+**base branch and the PR in the same run** and `scripts/screenshot_diff.py` compares them pixel by
+pixel. Nothing is stored between runs. `screenshots-comment.yml` (runs from `main` only, never
+runs PR code) posts one comment and keeps the pictures on `screenshots/pr-<n>`, deleted when the PR closes.
 
 ## Which screens (sample data, no repositories or Android services)
 These Composables already take plain data as input (checked on PR #8's branch):
