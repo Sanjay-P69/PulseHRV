@@ -1,8 +1,9 @@
 package com.pulsehrv.app.mobile
 
 import android.content.Context
-import com.pulsehrv.app.BreathingRateEstimator
+import com.pulsehrv.app.EnergyIndex
 import com.pulsehrv.app.FilteredIbiResult
+import com.pulsehrv.app.HrvSpectrum
 import com.pulsehrv.app.IbiArtifactFilter
 import com.pulsehrv.app.RawIbi
 import kotlin.math.abs
@@ -11,8 +12,8 @@ import kotlin.math.sqrt
 
 /**
  * Re-runs the beat filter on a stored reading's beat intervals with the current Beat filter
- * setting, using the same code as the watch (shared/hrv). Stress index and spectral values are
- * kept; Energy moves with the change in RMSSD.
+ * setting, using the same code as the watch (shared/hrv). Spectral values, breathing and Energy are
+ * recomputed too; the Stress index is kept.
  */
 object ReadingRecalc {
 
@@ -42,9 +43,14 @@ object ReadingRecalc {
         val rmssd = if (pairs.size >= 2) round1(IbiArtifactFilter.rmssd(pairs, clipMs = capMs)) else 0f
         val pnn50 = if (pairs.size >= 4) round1(pairs.count { (a, b) -> abs(b - a) > 50 && abs(b - a) <= capMs } * 100f / pairs.size) else 0f
         val sdnn = detrendedSdnn(r.cleanedIbis)
-        val breathing = BreathingRateEstimator.estimate(r.cleanedIbis).takeIf { it > 0f } ?: session.breathingRateAvg
-        val energy = (session.energyWelltory + (rmssd - session.rmssdStandard) * 0.5f).roundToInt().coerceIn(20, 85)
+        val raw = parse(ibis.raw)
+        val spectral = HrvSpectrum.analyze(r.cleaned, raw)
+        val breathing = HrvSpectrum.breathingRate(r.cleaned, raw).takeIf { it > 0f } ?: session.breathingRateAvg
+        val energy = if (spectral.totalPower > 0f) EnergyIndex.score(rmssd, spectral.totalPower)
+        else (session.energyWelltory + (rmssd - session.rmssdStandard) * 0.5f).roundToInt().coerceIn(20, 85)
         return session.copy(
+            lfHfRatio = spectral.lfHf,
+            coherenceScore = spectral.coherence,
             rmssdStandard = rmssd,
             sdnnStandard = sdnn,
             pnn50Standard = pnn50,
@@ -55,6 +61,24 @@ object ReadingRecalc {
             artifactRatio = r.artifactRatio,
             isLowQuality = r.isLowQuality,
             energyWelltory = energy
+        )
+    }
+
+    /**
+     * Recomputes only what fix 1 (spectrum in ms², HF-band breathing) changed, keeping RMSSD and the
+     * other values as the watch saved them. Used once to bring older readings onto the new maths.
+     */
+    fun refreshSpectral(session: MeasurementSession, ibis: SessionIbiEntity, tolerance: Double): MeasurementSession {
+        val r = filter(ibis, tolerance)
+        val raw = parse(ibis.raw)
+        val spectral = HrvSpectrum.analyze(r.cleaned, raw)
+        val breathing = HrvSpectrum.breathingRate(r.cleaned, raw)
+        return session.copy(
+            lfHfRatio = spectral.lfHf,
+            coherenceScore = spectral.coherence,
+            breathingRateAvg = breathing.takeIf { it > 0f } ?: session.breathingRateAvg,
+            energyWelltory = if (spectral.totalPower > 0f) EnergyIndex.score(session.rmssdStandard, spectral.totalPower)
+            else session.energyWelltory
         )
     }
 

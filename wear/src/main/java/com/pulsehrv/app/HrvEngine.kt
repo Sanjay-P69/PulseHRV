@@ -2,14 +2,6 @@ package com.pulsehrv.app
 
 import kotlin.math.*
 
-data class SpectralResult(
-    val lf: Float = 0f,
-    val hf: Float = 0f,
-    val lfHf: Float = 0f,
-    val totalPower: Float = 0f,
-    val coherence: Int = 0
-)
-
 data class BaevskyResult(
     val si: Float = 100f,
     val modaMs: Int = 750,
@@ -222,7 +214,7 @@ class HrvEngine {
     /**
      * Stress and Energy from the standard metrics only:
      * - Stress: Baevsky Stress Index mapped to 10–95 %.
-     * - Energy: standard RMSSD plus total spectral power, 20–85.
+     * - Energy: [EnergyIndex] from standard RMSSD and LF+HF power (ms²), 20–85.
      */
     fun calculateScores(
         rmssdStd: Float,
@@ -238,87 +230,26 @@ class HrvEngine {
             baevsky.si <= 350f -> 55f + ((baevsky.si - 150f) / 200f) * 17f
             else -> 72f + min(23f, ((baevsky.si - 350f) / 300f) * 23f)
         }
-        val rawEnergy = 35f + (rmssdStd * 0.50f) + (sqrt(spectral.totalPower.coerceAtLeast(0f)) * 0.05f)
         return HrvScores(
             sdnnStandard = sdnnStd,
             rmssdStandard = rmssdStd,
             pnn50Standard = pnn50Std,
             stressBaevsky = rawStress.toInt().coerceIn(10, 95),
-            energyWelltory = rawEnergy.toInt().coerceIn(20, 85),
+            energyWelltory = EnergyIndex.score(rmssdStd, spectral.totalPower),
             baevsky = baevsky
         )
     }
     @Synchronized
     fun calculateMeanIbi(): Int = getFilteredResult().meanIbiMs
 
-    /**
-     * Frequency-Domain Spectral Analysis (Welch / Discrete Fourier):
-     * Evaluates LF (0.04 - 0.15 Hz), HF (0.15 - 0.40 Hz), LF/HF, and 0.1 Hz Pranayama Coherence.
-     */
+    /** LF / HF power (ms²), LF/HF and coherence, the NeuroKit2/Kubios way. See [HrvSpectrum]. */
     @Synchronized
-    fun calculateSpectral(): SpectralResult {
-        val ibiBuffer = cleanedIbis()
-        if (ibiBuffer.size < 10) return SpectralResult()
+    fun calculateSpectral(): SpectralResult = HrvSpectrum.analyze(getFilteredResult().cleaned, rawBuffer.toList())
 
-        val n = ibiBuffer.size
-        val t = mutableListOf<Double>()
-        var accTime = 0.0
-        for (i in 0 until n) {
-            t.add(accTime)
-            accTime += ibiBuffer[i] / 1000.0
-        }
-        val totalDuration = max(1.0, accTime)
-        val meanIbi = ibiBuffer.average()
-
-        var lfPower = 0.0
-        var hfPower = 0.0
-        var coherenceBandPower = 0.0
-
-        for (k in 4..40) {
-            val f = k * 0.01
-            var realPart = 0.0
-            var imagPart = 0.0
-
-            for (i in 0 until n) {
-                val dt = ibiBuffer[i] / 1000.0
-                val signal = ibiBuffer[i] - meanIbi
-                val angle = 2.0 * Math.PI * f * t[i]
-                realPart += signal * cos(angle) * dt
-                imagPart -= signal * sin(angle) * dt
-            }
-
-            val p = (realPart * realPart + imagPart * imagPart) / totalDuration
-
-            if (f < 0.15) {
-                lfPower += p
-            } else {
-                hfPower += p
-            }
-
-            if (f in 0.08..0.12) {
-                coherenceBandPower += p
-            }
-        }
-
-        val totalPower = (lfPower + hfPower).toFloat()
-        val lfHf = if (hfPower > 1.0) (lfPower / hfPower).toFloat() else 1.0f
-        val coherencePct = if (totalPower > 1f) {
-            min(100f, (coherenceBandPower.toFloat() / totalPower) * 140f).toInt()
-        } else 0
-
-        return SpectralResult(
-            lf = (lfPower.toFloat() * 10).toInt() / 10f,
-            hf = (hfPower.toFloat() * 10).toInt() / 10f,
-            lfHf = (lfHf * 100).toInt() / 100f,
-            totalPower = (totalPower * 10).toInt() / 10f,
-            coherence = coherencePct
-        )
-    }
-
-    /** Respiration rate (br/min) from RSA in the cleaned IBIs. See [BreathingRateEstimator]. */
+    /** Respiration rate (br/min): peak of the HF band of the cleaned beats. See [HrvSpectrum]. */
     @Synchronized
     fun calculateBreathingRate(@Suppress("UNUSED_PARAMETER") isResting: Boolean): Float =
-        BreathingRateEstimator.estimate(cleanedIbis())
+        HrvSpectrum.breathingRate(getFilteredResult().cleaned, rawBuffer.toList())
 
     @Synchronized
     fun getIbiCount(): Int = getFilteredResult().validIbiCount

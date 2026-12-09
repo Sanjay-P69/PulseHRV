@@ -293,6 +293,7 @@ object MeasurementHistoryRepository {
                     }
                 }
                 reloadFromDatabase()
+                refreshMathsOnce(ctx)
             } catch (e: Exception) {
                 Log.e(tag, "Error loading sessions: ${e.message}")
             }
@@ -315,6 +316,30 @@ object MeasurementHistoryRepository {
         Log.i(tag, "Loaded ${list.size} measurement sessions from the database.")
     }
 
+    /**
+     * Once per maths change: recomputes saved readings from their stored beats, so old and new
+     * readings stay comparable. Version 2 (2026-12): spectrum in ms², HF-band breathing, Energy re-fit.
+     * Readings without stored beats keep their values.
+     */
+    private suspend fun refreshMathsOnce(ctx: Context) {
+        val prefs = ctx.getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE)
+        if (prefs.getInt(PREF_MATHS_VERSION, 1) >= MATHS_VERSION) return
+        val d = dao() ?: return
+        val tolerance = ReadingRecalc.currentSetting(ctx).first
+        val byId = _sessions.value.associateBy { it.id }
+        val updated = d.allIbis().mapNotNull { ibis ->
+            val s = byId[ibis.sessionId] ?: return@mapNotNull null
+            runCatching { ReadingRecalc.refreshSpectral(s, ibis, tolerance) }.getOrNull()
+        }
+        d.upsertAll(updated.map { it.toEntity() })
+        prefs.edit().putInt(PREF_MATHS_VERSION, MATHS_VERSION).apply()
+        Log.i(tag, "Maths v$MATHS_VERSION: recomputed ${updated.size} readings from their beats.")
+        reloadFromDatabase()
+    }
+
+    private const val PREF_MATHS_VERSION = "maths_version"
+    private const val MATHS_VERSION = 2
+
     /** Stores the beat intervals of a reading so it can be recalculated and drawn later. */
     fun saveIbis(sessionId: String, raw: String, totalBeats: Int, sensorHrAvg: Int) {
         scope.launch { dao()?.upsertIbis(SessionIbiEntity(sessionId, raw, totalBeats, sensorHrAvg)) }
@@ -333,7 +358,7 @@ object MeasurementHistoryRepository {
             rmssdStandard = r.rmssdStandard, sdnnStandard = r.sdnnStandard, pnn50Standard = r.pnn50Standard,
             meanIbiMs = r.meanIbiMs, heartRateAvg = r.heartRateAvg, breathingRateAvg = r.breathingRateAvg,
             validIbiCount = r.validIbiCount, artifactRatio = r.artifactRatio, isLowQuality = r.isLowQuality,
-            energyWelltory = r.energyWelltory
+            energyWelltory = r.energyWelltory, lfHfRatio = r.lfHfRatio, coherenceScore = r.coherenceScore
         ))
     }
 }
