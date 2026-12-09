@@ -503,6 +503,7 @@ class PulseSensorService : Service(), SensorEventListener {
         registerSensors()
 
         hrvEngine.clear()
+        ibiTracker.acceptFrom(System.currentTimeMillis())
         sessionHeartRates.clear()
         isMeasuring180s = true
         measurementLengthSec = if (currentTriggerType == MorningReading.TRIGGER) MorningReading.DURATION_SEC else 180

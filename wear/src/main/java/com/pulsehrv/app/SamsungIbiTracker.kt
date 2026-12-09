@@ -58,6 +58,12 @@ class SamsungIbiTracker(
     private val trackerListener = object : HealthTracker.TrackerEventListener {
         override fun onDataReceived(dataPoints: List<DataPoint>) {
             for (dp in dataPoints) {
+                // With the screen off the SDK delivers batches that can reach back before this reading
+                // started, and a later batch can repeat points already received. Both put extra,
+                // out-of-place beats into the reading (seen: 265 s of beats in a 180 s reading,
+                // which made it low quality). Keep each point once, and only from the reading itself.
+                val ts = dp.timestamp
+                if (!acceptPoint(ts)) continue
                 val ibis: List<Int> = dp.getValue(ValueKey.HeartRateSet.IBI_LIST) ?: continue
                 val statuses: List<Int> = dp.getValue(ValueKey.HeartRateSet.IBI_STATUS_LIST) ?: emptyList()
                 for (i in ibis.indices) {
@@ -76,6 +82,21 @@ class SamsungIbiTracker(
         override fun onError(error: HealthTracker.TrackerError) {
             Log.e(tag, "Tracker error: $error")
         }
+    }
+
+    @Volatile private var acceptFromMs = 0L
+    @Volatile private var lastPointMs = 0L
+
+    /** Beats from data points stamped before [ms] are ignored (call when a reading starts). */
+    fun acceptFrom(ms: Long) { acceptFromMs = ms; lastPointMs = 0L }
+
+    private fun acceptPoint(ts: Long): Boolean = Companion.accept(ts, acceptFromMs, lastPointMs).also { if (it) lastPointMs = ts }
+
+    companion object {
+        /** Pure rule, for tests: a point is used if it is not older than the start and newer than the last one. */
+        fun accept(ts: Long, fromMs: Long, lastMs: Long): Boolean =
+            // Timestamps that aren't wall-clock ms (unknown clock) are never dropped.
+            ts < 1_000_000_000_000L || (ts >= fromMs && ts > lastMs)
     }
 
     @Synchronized
