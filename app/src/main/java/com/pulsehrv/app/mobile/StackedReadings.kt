@@ -128,21 +128,22 @@ private fun WalletCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text("${s.getTriggerLabel()} · ${ReadingInsights.quality(s).short}", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
+                Text("${s.getTriggerLabel()} · ${ReadingInsights.quality(s).short}", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("${toneSymbol(state.tone)} ${state.title.uppercase()}", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.sp)
+                Text("${toneSymbol(state.tone)} ${state.title.uppercase()}", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.sp, maxLines = 1)
             }
         }
         if (expanded) {
             Spacer(Modifier.height(18.dp))
-            Text(storyLine(state), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
+            Text(storyLine(state), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp,
+                minLines = 2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("HR ${s.heartRateAvg}  ·  Stress ${s.stressBaevsky}%  ·  SDNN ${s.sdnnStandard.roundToInt()}",
-                    color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Box(
                     Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White)
                         .clickable { showDetail = true }.padding(horizontal = 14.dp, vertical = 9.dp)
