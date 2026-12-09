@@ -506,7 +506,8 @@ private fun RecentReadingDetailSheet(
 ) {
     val energy = latest?.energy ?: session?.energyWelltory
     val rmssd = latest?.rmssd ?: session?.rmssdStandard?.toInt()
-    val bpm = session?.heartRateAvg ?: 0
+    // Heart rate only from the same reading as the score (not e.g. a later exercise cool-down).
+    val bpm = session?.takeIf { latest == null || it.timestamp == latest.timestamp }?.heartRateAvg ?: 0
     val ts = latest?.timestamp ?: session?.timestamp
     val st = energy?.let { WatchState.of(it) }
     val explanation = when (st?.tone) {
