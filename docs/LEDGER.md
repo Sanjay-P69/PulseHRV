@@ -17,6 +17,23 @@ Template:
 
 ---
 
+## 2026-12-09 — HRV maths checked against Kubios / NeuroKit2; fix plan agreed
+- Type: decision (research; no app code changed)
+- What changed: `docs/superpowers/specs/2026-12-09-hrv-maths-oss-alignment-design.md` (findings, decisions,
+  four-PR plan); `tools/hrv-reference/compare.py` + `proto.py` (our maths ported to Python beside the
+  reference methods, on synthetic beats with known truth); CODE_REVIEW breathing verdict corrected.
+- Findings: RMSSD/SDNN correct on clean data. Breathing reads 6.0/min whenever the normal 0.1 Hz
+  blood-pressure wave is present. Spectral power ~90x too big (Energy +10-15 points). Early beats
+  <20 % slip through the median filter: RMSSD +24 to +88 %; Lipponen & Tarvainen gets within 1 %.
+  One stray beat halves Baevsky SI.
+- Also: PR #11 (settings split) squash-merged on the owner's OK.
+- Verified: synthetic data only; real `session_ibis` recordings still to be checked.
+- Sources: github.com/neuropsychology/NeuroKit (MIT: signal_fixpeaks, hrv_frequency);
+  github.com/arturomoncadatorres/breathing-rate-rsa (MIT, Schafer & Kratky 2008);
+  github.com/Hale-MTU/OpenWatch (AGPL, ideas only: stillness-gated windows); AIS HRV best-practice guide;
+  Brain & Heart 2024 doi 10.36922/bh.3503 (Kubios SI = sqrt).
+- Follow-ups: PR 1 breathing + spectrum ms² + Energy re-fit; then beat cleaning, stress, baseline.
+
 ## 2026-12-09 — Settings screen split; its saving and watch syncing moved out of the screen
 - Type: refactor
 - What changed: `SettingsView.kt` (1,048 lines) → `ui/settings/` (SettingsScreen, MeasurementSettings,
