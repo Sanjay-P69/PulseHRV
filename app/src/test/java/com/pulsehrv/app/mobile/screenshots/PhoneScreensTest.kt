@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Pictures of the phone screens, posted on every PR (see .github/workflows/screenshots.yml).
+ * Pictures of the phone screens, posted on every PR (jobs phone/base-screens/screenshots in .github/workflows/build-apk.yml).
  * Each test draws one screen from [SampleSessions]. File names: phone_<screen>_<state>.png.
  * Long screens use a taller canvas (`+h2400dp`) so the whole screen fits in one picture.
  * Add a test here whenever a screen gets split out into its own file.

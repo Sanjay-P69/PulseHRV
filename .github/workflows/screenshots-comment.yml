@@ -1,4 +1,4 @@
-# Posts the pictures from the Screenshots workflow on the PR as one comment, updated on each push.
+# Posts the pictures from the "screenshots" job of the Build phone APK workflow on the PR as one comment, updated on each push.
 # It runs the copy of this file on main, not the PR's copy. The files it downloads come from PR
 # code, so it never runs them: it only checks file names and statuses, then writes the comment itself.
 # Images are stored on a per-PR orphan branch `screenshots/pr-<n>`, deleted when the PR closes.
@@ -6,7 +6,7 @@ name: Screenshots comment
 
 on:
   workflow_run:
-    workflows: [Screenshots]
+    workflows: [Build phone APK]
     types: [completed]
   pull_request_target:
     types: [closed]
@@ -18,14 +18,17 @@ permissions:
 
 jobs:
   comment:
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      # Missing when the phone job failed (no pictures to post): then the job stops here quietly.
+      - id: dl
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: screenshots
           path: shots
@@ -33,6 +36,7 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Check the downloaded files
+        if: steps.dl.outcome == 'success'
         id: check
         run: |
           pr=$(tr -cd '0-9' < shots/pr_number.txt)
@@ -50,6 +54,7 @@ jobs:
           EOF
 
       - name: Store pictures on the screenshots branch
+        if: steps.dl.outcome == 'success'
         id: store
         env:
           PR: ${{ steps.check.outputs.pr }}
@@ -68,6 +73,7 @@ jobs:
           fi
 
       - name: Post or update the comment
+        if: steps.dl.outcome == 'success'
         env:
           PR: ${{ steps.check.outputs.pr }}
           SHA: ${{ steps.store.outputs.sha }}
@@ -96,7 +102,7 @@ jobs:
               out.append('</tr></table>')
           for e in by['removed']:
               out.append(f"- Removed: {title(e['name'])}")
-          out += ['', '<sub>Watch screens are not drawn yet (the watch app needs the Samsung SDK in CI). '
+          out += ['', '<sub>Watch screens are not drawn yet. '
                   'Sensors, background readings and battery still need checking on the device.</sub>']
           print('\n'.join(out))
           EOF

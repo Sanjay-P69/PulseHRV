@@ -37,8 +37,9 @@ Acceptance checks:
 
 ## Change made while building
 Several screens read the real clock ("today", dates in headers), so pictures recorded on `main`
-on an earlier day would never match. Instead `.github/workflows/screenshots.yml` draws the
-**base branch and the PR in the same run** and `scripts/screenshot_diff.py` compares them pixel by
+on an earlier day would never match. Instead `.github/workflows/build-apk.yml` draws the
+**base branch and the PR in the same run** (the phone job's test step records the PR's pictures
+for free; a parallel `base-screens` job draws the base, mostly from the Gradle build cache) and `scripts/screenshot_diff.py` compares them pixel by
 pixel. Nothing is stored between runs. `screenshots-comment.yml` (runs from `main` only, never
 runs PR code) posts one comment and keeps the pictures on `screenshots/pr-<n>`, deleted when the PR closes.
 
