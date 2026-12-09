@@ -1002,16 +1002,17 @@ class PulseSensorService : Service(), SensorEventListener {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val builder = Notification.Builder(this, channelId)
-            .setContentTitle(if (activeSession) (if (isExercising) "PulseHRV • Exercise" else "PulseHRV • Reading") else "PulseHRV")
+        val title = if (activeSession) (if (isExercising) "PulseHRV • Exercise" else "PulseHRV • Reading") else "PulseHRV"
+        val builder = androidx.core.app.NotificationCompat.Builder(this, channelId)
+            .setContentTitle(title)
             .setContentText(content)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_ongoing_heart)
             .setContentIntent(tapPendingIntent)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
 
         if (activeSession) {
-            builder.setCategory(Notification.CATEGORY_STOPWATCH)
+            builder.setCategory(androidx.core.app.NotificationCompat.CATEGORY_STOPWATCH)
             val stopIntent = Intent(this, PulseSensorService::class.java).apply {
                 // During exercise, Stop ends the workout properly (last segment + cool-down).
                 action = if (isExercising) ACTION_STOP_EXERCISE else ACTION_CANCEL_180S
@@ -1022,13 +1023,30 @@ class PulseSensorService : Service(), SensorEventListener {
                 stopIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            builder.addAction(
-                Notification.Action.Builder(
-                    android.R.drawable.ic_media_pause,
-                    "Stop",
-                    stopPendingIntent
-                ).build()
-            )
+            builder.addAction(android.R.drawable.ic_media_pause, "Stop", stopPendingIntent)
+
+            // Ongoing activity: while a reading or exercise runs, the watch face and app launcher show
+            // a PulseHRV indicator with the countdown / elapsed time (like a timer or a call);
+            // tapping it returns to the app. It goes away with this notification when the session ends.
+            try {
+                val now = android.os.SystemClock.elapsedRealtime()
+                val status = androidx.wear.ongoing.Status.Builder()
+                    .addTemplate(if (isExercising) "Exercise #t#" else "HRV #t#")
+                    .addPart("t", if (isExercising)
+                        androidx.wear.ongoing.Status.StopwatchPart(now - (System.currentTimeMillis() - exerciseStartMs))
+                    else
+                        androidx.wear.ongoing.Status.TimerPart(now + remainingSeconds * 1000L))
+                    .build()
+                androidx.wear.ongoing.OngoingActivity.Builder(applicationContext, notificationId, builder)
+                    .setStaticIcon(R.drawable.ic_ongoing_heart)
+                    .setTouchIntent(tapPendingIntent)
+                    .setCategory(androidx.core.app.NotificationCompat.CATEGORY_STOPWATCH)
+                    .setStatus(status)
+                    .build()
+                    .apply(applicationContext)
+            } catch (e: Exception) {
+                Log.e(tag, "Ongoing activity error: ${e.message}")
+            }
         }
 
         return builder.build()
