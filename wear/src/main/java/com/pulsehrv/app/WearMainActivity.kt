@@ -248,7 +248,7 @@ private fun EnergyRing(energy: Int?, size: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun IdleWatchHomeScreen(
+internal fun IdleWatchHomeScreen(
     isMobileConnected: Boolean,
     hourlySyncOn: Boolean,
     intervalMode: String,
@@ -369,7 +369,7 @@ private fun IdleWatchHomeScreen(
 }
 
 @Composable
-private fun ActiveMeasurementScreen(
+internal fun ActiveMeasurementScreen(
     bpm: Int,
     remainingSec: Int,
     onStop: () -> Unit,
@@ -441,7 +441,7 @@ private fun ActiveMeasurementScreen(
 
 /** Reading refused or stopped: a large symbol and one short line, shown ~3 s. */
 @Composable
-private fun RefusedScreen(charging: Boolean) {
+internal fun RefusedScreen(charging: Boolean) {
     Column(
         Modifier.fillMaxSize().background(Color.Black).padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -457,7 +457,7 @@ private fun RefusedScreen(charging: Boolean) {
 
 /** Exercise in progress: elapsed time, segments saved and live heart rate; cool-down shows a 60 s ring. */
 @Composable
-private fun ExerciseScreen(coolDown: Boolean, bpm: Int, startMs: Long, onStop: () -> Unit) {
+internal fun ExerciseScreen(coolDown: Boolean, bpm: Int, startMs: Long, onStop: () -> Unit) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var coolStart by remember(coolDown) { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000L); now = System.currentTimeMillis() } }

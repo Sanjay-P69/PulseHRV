@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -36,7 +37,13 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Screenshot tests need app resources under Robolectric.
+    testOptions { unitTests.isIncludeAndroidResources = true }
 }
+
+// Watch screen pictures for PR comments (never committed); see .github/workflows/build-apk.yml.
+roborazzi { outputDir.set(file("build/screenshots")) }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
@@ -65,4 +72,12 @@ dependencies {
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

@@ -1,15 +1,14 @@
 # Posts the pictures from the "screenshots" job of the Build phone APK workflow on the PR as one comment, updated on each push.
 # It runs the copy of this file on main, not the PR's copy. The files it downloads come from PR
 # code, so it never runs them: it only checks file names and statuses, then writes the comment itself.
-# Images are stored on a per-PR orphan branch `screenshots/pr-<n>`, deleted when the PR closes.
+# Images are stored on a per-PR orphan branch `screenshots/pr-<n>`; each run deletes the branches
+# of PRs that are already closed.
 name: Screenshots comment
 
 on:
   workflow_run:
     workflows: [Build phone APK]
     types: [completed]
-  pull_request_target:
-    types: [closed]
 
 permissions:
   contents: write
@@ -18,7 +17,7 @@ permissions:
 
 jobs:
   comment:
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # One publisher per PR branch at a time, oldest first. A run that waited is then rejected by
@@ -112,7 +111,7 @@ jobs:
               out.append('</tr></table>')
           for e in by['removed']:
               out.append(f"- Removed: {title(e['name'])}")
-          out += ['', '<sub>Watch screens are not drawn yet. '
+          out += ['', '<sub>Phone and watch screens. '
                   'Sensors, background readings and battery still need checking on the device.</sub>']
           print('\n'.join(out))
           EOF
@@ -122,11 +121,21 @@ jobs:
           else
             gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@body.md >/dev/null
           fi
+      - name: Delete picture branches of closed PRs
+        if: always()
+        run: |
+          gh api "repos/$REPO/git/matching-refs/heads/screenshots/pr-" --jq '.[].ref' | while read -r ref; do
+            n=${ref##*/pr-}
+            case "$n" in ''|*[!0-9]*) continue ;; esac
+            if [ "$(gh api "repos/$REPO/pulls/$n" --jq .state)" = "closed" ]; then
+              gh api -X DELETE "repos/$REPO/git/$ref" && echo "Deleted $ref"
+            fi
+          done
 
   # When a newer push fails (no pictures), mark the existing comment as out of date instead of
   # leaving older pictures looking current. Uses only data from GitHub, nothing from the PR's files.
   stale:
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'failure'
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     concurrency:
@@ -151,12 +160,3 @@ jobs:
           } > body.md
           gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@body.md >/dev/null
 
-  cleanup:
-    # Deletes the PR's picture branch once the PR is merged or closed. Does not check out PR code.
-    if: github.event_name == 'pull_request_target'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - run: gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/screenshots/pr-${{ github.event.pull_request.number }}" || true
