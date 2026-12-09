@@ -21,8 +21,13 @@ def threshold(sig, alpha=5.2, half=45):
 
 
 def lt_flags(rr_ms, c1=0.13, c2=0.17):
+    """Mean interval in front (as NeuroKit2's rr[0]), flags shifted back to rr_ms indices."""
+    if len(rr_ms) < 20: return set()  # quartile thresholds need data
+    return {k-1 for k in _classify([float(np.mean(rr_ms))] + list(rr_ms), c1, c2) if k >= 1}
+
+
+def _classify(rr_ms, c1, c2):
     rr = np.array(rr_ms, float)/1000; n = len(rr)
-    if n < 4: return set()
     drrs = np.zeros(n); drrs[1:] = np.diff(rr); drrs[0] = drrs[1:].mean()
     th1 = threshold(drrs); drrs = np.where(th1 != 0, drrs/np.where(th1 != 0, th1, 1), 0)
     p = lambda j: drrs[-j] if j < 0 else (drrs[2*(n-1)-j] if j >= n else drrs[j])  # numpy "reflect"

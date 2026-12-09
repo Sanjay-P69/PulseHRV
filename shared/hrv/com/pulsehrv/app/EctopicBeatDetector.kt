@@ -24,12 +24,24 @@ object EctopicBeatDetector {
     private const val ALPHA = 5.2
     private const val THRESHOLD_HALF_WINDOW = 45 // 91 beats
     private const val MEDIAN_HALF_WINDOW = 5     // 11 beats
+    private const val MIN_BEATS = 20
 
-    /** Indices (into [rrMs]) of beats classified as artefacts. */
+    /**
+     * Indices (into [rrMs]) of beats classified as artefacts. Like NeuroKit2 (which works on peaks,
+     * with the first interval set to the mean), the series is run with the mean interval in front,
+     * so the first real interval can be flagged too. The last two intervals can't be classified (the
+     * method looks two beats ahead); the median stage of [IbiArtifactFilter] covers them.
+     */
     fun flag(rrMs: List<Int>): Set<Int> {
-        val n = rrMs.size
-        if (n < 4) return emptySet()
-        val rr = DoubleArray(n) { rrMs[it] / 1000.0 }
+        // Thresholds are quartiles of the person's own beat changes: meaningless on a handful of beats
+        if (rrMs.size < MIN_BEATS) return emptySet()
+        val mean = rrMs.average()
+        return classify(DoubleArray(rrMs.size + 1) { if (it == 0) mean / 1000.0 else rrMs[it - 1] / 1000.0 })
+            .mapNotNull { if (it >= 1) it - 1 else null }.toSet()
+    }
+
+    private fun classify(rr: DoubleArray): Set<Int> {
+        val n = rr.size
 
         val drrs = DoubleArray(n)
         for (i in 1 until n) drrs[i] = rr[i] - rr[i - 1]

@@ -15,6 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -95,7 +97,7 @@ object MeasurementHistoryRepository {
     /** A new reading from the watch: store it, then save its RMSSD to Health Connect if allowed. */
     fun addFromWatch(session: MeasurementSession) {
         addSession(session)
-        // A watch on older maths: recompute from the beats saved just before this reading
+        // A watch on older maths: recompute (also run after its beats are saved; whichever is later wins)
         if (session.mathsVersion < HrvMaths.VERSION) scope.launch { refreshStaleReadings() }
         appContext?.let { ctx -> scope.launch { HealthConnectRepository.writeHrv(ctx, session) } }
     }
@@ -199,12 +201,14 @@ object MeasurementHistoryRepository {
             val d = dao() ?: return@launch
             try {
                 d.importAll(resultList.map { it.toEntity() }, ibis, replace = !merge)
-                refreshStaleReadings()
             } catch (e: Exception) {
                 // The transaction rolled back: show what the database really holds.
                 Log.e(tag, "Restore failed, history unchanged: ${e.message}")
                 reloadFromDatabase(keepUnsaved = false)
+                return@launch
             }
+            // Restored readings from an older backup are brought onto the current maths
+            runCatching { refreshStaleReadings() }.onFailure { Log.e(tag, "Recompute after restore failed: ${it.message}") }
         }
         return incoming.size
     }
@@ -328,32 +332,45 @@ object MeasurementHistoryRepository {
      * Each reading is merged into the current in-memory copy (so edits, tags or deletes made
      * meanwhile win) and written straight away.
      */
-    private suspend fun refreshStaleReadings() {
-        val ctx = appContext ?: return
-        val d = dao() ?: return
-        val stale = _sessions.value.filter { it.mathsVersion < HrvMaths.VERSION }.map { it.id }.toSet()
-        if (stale.isEmpty()) return
+    private suspend fun refreshStaleReadings() = refreshLock.withLock {
+        val ctx = appContext ?: return@withLock
+        val d = dao() ?: return@withLock
+        val stale = _sessions.value.filter { it.mathsVersion < HrvMaths.VERSION }.associateBy { it.id }
+        if (stale.isEmpty()) return@withLock
         val ids = d.idsWithIbis().filter { it in stale }
-        if (ids.isEmpty()) return
+        if (ids.isEmpty()) return@withLock
         val (tolerance, capMs) = ReadingRecalc.currentSetting(ctx)
-        var count = 0
+        val results = HashMap<String, MeasurementSession>()
         for (id in ids) {
             val ibis = d.ibis(id) ?: continue
-            val base = _sessions.value.firstOrNull { it.id == id } ?: continue
-            val r = runCatching { ReadingRecalc.recalc(base, ibis, tolerance, capMs) }.getOrNull() ?: continue
-            var merged: MeasurementSession? = null
-            _sessions.update { list ->
-                list.map { cur -> if (cur.id != id) cur else ReadingRecalc.mergeMetrics(cur, r).also { merged = it } }
-            }
-            merged?.let { d.upsert(it.toEntity()); count++ }
+            runCatching { ReadingRecalc.recalc(stale.getValue(id), ibis, tolerance, capMs) }
+                .onSuccess { results[id] = it }
+                .onFailure { Log.e(tag, "Recompute failed for one reading: ${it.message}") }
         }
+        if (results.isEmpty()) return@withLock
+        // One atomic merge into the current list: readings deleted meanwhile stay deleted,
+        // tags or edits made meanwhile are kept.
+        val merged = ArrayList<MeasurementSession>()
+        _sessions.update { list ->
+            merged.clear()
+            list.map { cur -> results[cur.id]?.let { ReadingRecalc.mergeMetrics(cur, it).also(merged::add) } ?: cur }
+        }
+        d.upsertAll(merged.map { it.toEntity() })
         _latestSession.value = _sessions.value.firstOrNull()
-        if (count > 0) Log.i(tag, "Maths v${HrvMaths.VERSION}: recomputed $count readings from their beats.")
+        Log.i(tag, "Maths v${HrvMaths.VERSION}: recomputed ${merged.size} readings from their beats.")
+        PulseWidget.refresh(ctx)
+        GoogleDriveBackupManager.queueAutoSyncIfEnabled(ctx)
     }
+
+    private val refreshLock = Mutex()
 
     /** Stores the beat intervals of a reading so it can be recalculated and drawn later. */
     fun saveIbis(sessionId: String, raw: String, totalBeats: Int, sensorHrAvg: Int) {
-        scope.launch { dao()?.upsertIbis(SessionIbiEntity(sessionId, raw, totalBeats, sensorHrAvg)) }
+        scope.launch {
+            dao()?.upsertIbis(SessionIbiEntity(sessionId, raw, totalBeats, sensorHrAvg))
+            // Only now are the beats committed: recompute the reading if it came from older maths
+            refreshStaleReadings()
+        }
     }
 
     suspend fun loadIbis(sessionId: String): SessionIbiEntity? =

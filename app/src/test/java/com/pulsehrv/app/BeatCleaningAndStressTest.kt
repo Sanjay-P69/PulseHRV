@@ -81,4 +81,63 @@ class BeatCleaningAndStressTest {
         assertEquals(15, StressIndex.percent(0f))
         assertEquals(95, StressIndex.percent(5000f))
     }
+
+    /** Realistic-ish 3 min recording with sensor noise (seeded, so the test is repeatable). */
+    private fun noisy(seed: Int, meanMs: Double = 900.0): MutableList<Int> {
+        val rnd = kotlin.random.Random(seed)
+        fun gauss() = sqrt(-2 * kotlin.math.ln(1 - rnd.nextDouble())) * kotlin.math.cos(2 * PI * rnd.nextDouble())
+        var t = 0.0
+        val out = mutableListOf<Int>()
+        while (t < 180) {
+            val v = (meanMs + 40 * sin(2 * PI * 0.25 * t) + 30 * sin(2 * PI * 0.1 * t + 1) + 8 * gauss()).roundToInt()
+            out.add(v); t += v / 1000.0
+        }
+        return out
+    }
+
+    private fun rmssdOfList(c: List<Int>) =
+        sqrt((1 until c.size).sumOf { ((c[it] - c[it - 1]) * (c[it] - c[it - 1])).toDouble() } / (c.size - 1))
+
+    @Test
+    fun noisyRecordings_earlyBeatsGiveSmallErrorOnAverage() {
+        // Honest claim (review 2026-12-10): about 2 % on average, single readings up to ~10 %.
+        // The old median filter was +54 % on this kind of data.
+        val errors = (1..12).map { seed ->
+            val c = noisy(seed)
+            val truth = rmssdOfList(c)
+            val d = c.toMutableList()
+            for (i in 20 until d.size - 5 step 40) { d[i] = (c[i] * 0.85).toInt(); d[i + 1] = (c[i + 1] * 1.15).toInt() }
+            val raw = d.mapIndexed { i, v -> RawIbi(i, v) }
+            rmssdOf(IbiArtifactFilter.filter(raw, raw.size, 67, 0.25)) / truth - 1
+        }
+        assertTrue("mean error ${errors.average()}", kotlin.math.abs(errors.average()) < 0.04)
+        assertTrue("worst error ${errors.maxOf { kotlin.math.abs(it) }}", errors.all { kotlin.math.abs(it) < 0.12 })
+    }
+
+    @Test
+    fun frequentExtraBeats_areMarkedLowQuality() {
+        // Bigeminy: every other beat early. Not a reading HRV can be measured on.
+        val c = noisy(3)
+        val d = c.mapIndexed { i, v -> if (i % 2 == 0) (v * 0.65).toInt() else (v * 1.35).toInt() }
+        val raw = d.mapIndexed { i, v -> RawIbi(i, v) }
+        assertTrue(IbiArtifactFilter.filter(raw, raw.size, 67, 0.25).isLowQuality)
+    }
+
+    @Test
+    fun standingUp_heartRateRiseIsNotRemoved() {
+        // Heart rate goes from ~60 to ~95 over 15 beats halfway through
+        val c = noisy(5, meanMs = 1000.0)
+        val n = c.size
+        val d = c.mapIndexed { i, v ->
+            val f = when {
+                i < n / 2 -> 1.0
+                i < n / 2 + 15 -> 1.0 - 0.37 * (i - n / 2) / 15.0
+                else -> 0.63
+            }
+            (v * f).roundToInt()
+        }
+        val raw = d.mapIndexed { i, v -> RawIbi(i, v) }
+        val r = IbiArtifactFilter.filter(raw, raw.size, 0, 0.25) // no HR anchor: test stages 2 and 3
+        assertTrue("removed ${n - r.validIbiCount}", n - r.validIbiCount <= 2)
+    }
 }

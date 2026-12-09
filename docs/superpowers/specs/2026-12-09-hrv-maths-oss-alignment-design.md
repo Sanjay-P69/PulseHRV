@@ -36,32 +36,35 @@ Kubios / NeuroKit2 compute them, so I can trust them and compare them with publi
 
 Synthetic data only. Real recordings (`session_ibis`) must be checked too before release.
 
-## Decisions
+## Decisions (as built, 2026-12-10)
 
-1. **Beat cleaning:** keep stage 1 (HR gate), replace the median stage with Lipponen & Tarvainen
-   detection, ported from NeuroKit2 (MIT, credit in the file header). Flagged beats are removed and
-   still break adjacency, as now. The Beat filter tolerance setting becomes "Standard / Strict".
-2. **Spectrum:** 4 Hz cubic resampling on the true beat times (gaps interpolated), linear detrend,
-   Hann-window Welch, trapezoid integration, ms². "n/a" instead of the silent 1.0 ratio.
-3. **Energy:** the fix in 2 lowers Energy by about 10–15 points (69 → 57 in the test). Re-fit the
-   formula's power term so a typical reading keeps its score, then recompute stored readings from
-   their saved beats. The owner is told before release.
-4. **Breathing:** peak of the HF band 0.15–0.40 Hz (9–24/min), Welch, with the Schäfer–Kratky
-   validity rule (peak > mean + 1 SD, else "—"). Breathing slower than 9/min can't be told apart
-   from the blood-pressure wave in a 2–3 min reading. Extending to 0.05 Hz during a guided slow-
-   breathing session waits for the owner's answer to USER_STORIES question 11.
-5. **Stress:** MxDMn from the 2.5–97.5 percentile range. Values rise ~15 %; the Stress % map is
-   re-anchored so the owner's history stays comparable (recompute from saved beats).
-6. **Baseline:** ln RMSSD, 7-day rolling mean, normal band ±0.5 SD of the last 60 days
-   (until 14 days exist, keep today's rule). One function for every screen (CODE_REVIEW R2).
-7. **Golden tests:** port `tools/hrv-reference` cases to Kotlin unit tests in `shared/hrv`; later add
-   3–5 real recordings checked against NeuroKit2.
+1. **Beat cleaning:** stage 1 (HR gate) → **stage 2 Lipponen & Tarvainen detection**
+   (`EctopicBeatDetector`, ported from NeuroKit2, MIT) → stage 3 the existing median rule with the
+   user's tolerance as a safety net. Flagged beats are removed and break adjacency, as before. The
+   Beat filter setting keeps working unchanged (no Settings change needed).
+2. **Spectrum:** 4 Hz natural cubic spline on the true beat times (gaps filled with the median
+   beat), linear detrend, Hann Welch (50 s segments, 50 % overlap, nfft ×2), trapezoid
+   integration, ms². "n/a" (0) instead of the silent 1.0 ratio. Under 50 s: no LF/HF.
+3. **Energy:** coefficient 0.05 → 0.41 so a typical reading keeps its score (power was ~67× too
+   big). Energy is an app index with no standard, so "keep the owner's history comparable" won over
+   "lower everyone by ~12 points". Readings under 50 s use typical power 0.85·RMSSD².
+4. **Breathing:** HF-band (0.15–0.40 Hz) peak, parabolic refinement. The Schäfer–Kratky
+   prominence rule was tested and **rejected**: real breathing wanders, its peak is broad, and the
+   rule blanked most realistic readings. Instead (code review 2026-12-10): no value when the band
+   maximum is not a local peak (stopped −0.8 and 258/min outputs on noise), and no value when the
+   LF peak is >50× the HF peak (slow paced breathing; caught 24/24 synthetic cases, blanks only very
+   weak breathing beside a very strong blood-pressure wave). Under 9/min can't be measured.
+5. **Stress:** MxDMn from the 2.5–97.5 percentile spread; Stress % map divides SI by 1.16 (median
+   robust/old ratio) so the scale is kept.
+6. **Old readings:** every reading stores `mathsVersion`. The phone recomputes any reading below
+   `HrvMaths.VERSION` that has stored beats: at start, after a backup restore/import, and when a
+   reading arrives from a watch on older maths. Readings from before beats were stored keep their
+   values (breathing 6.0 may remain on those).
+7. **Baseline (ln RMSSD, ±0.5 SD):** not in this PR (not in the owner's comparison table); next.
+8. **Golden tests:** `HrvSpectrumTest`, `BeatCleaningAndStressTest` (values from the Python twins
+   in `tools/hrv-reference/`). Real recordings still to be checked against NeuroKit2.
 
-## Delivery: four small PRs, in this order
+## Delivery
 
-1. Breathing rate + spectrum in ms² + Energy re-fit (biggest visible error).
-2. Lipponen & Tarvainen beat cleaning (biggest accuracy gain for RMSSD).
-3. Robust Stress index.
-4. ln RMSSD baseline and normal band.
-
-Each PR: golden tests first, recompute old readings from saved beats, ledger + CHANGELOG line.
+The owner asked (2026-12-10) for every row of the comparison table in one PR: beat cleaning,
+breathing, Energy and Stress together, with old readings recomputed. Baseline follows separately.
