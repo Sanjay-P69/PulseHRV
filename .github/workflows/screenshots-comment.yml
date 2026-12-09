@@ -112,7 +112,7 @@ jobs:
               out.append('</tr></table>')
           for e in by['removed']:
               out.append(f"- Removed: {title(e['name'])}")
-          out += ['', '<sub>Watch screens are not drawn yet. '
+          out += ['', '<sub>Phone and watch screens. '
                   'Sensors, background readings and battery still need checking on the device.</sub>']
           print('\n'.join(out))
           EOF

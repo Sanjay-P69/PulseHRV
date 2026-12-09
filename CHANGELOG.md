@@ -13,6 +13,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ### Features added
 - Each proposed change now shows pictures of the phone screens it changes (before, after,
   and what is different), so you can see it before installing.
+- The pictures now include the watch screens too.
 - **Reports** on the phone: a trend card for each measure (score, HRV, heart rate, stress,
   breathing) over 7, 30 or 90 days, with a plain verdict and the change since the last period.
 - Recovery, Calm and Readiness summary scores.

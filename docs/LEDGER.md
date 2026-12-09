@@ -17,6 +17,20 @@ Template:
 
 ---
 
+## 2026-12-09 — PR pictures now include the watch screens
+- Type: feat (CI)
+- What changed: `wear/src/test/.../screenshots/WatchScreensTest.kt` (9 pictures: home normal/
+  empty/charging/phone disconnected, measuring + weak signal, refused charging/off wrist,
+  exercise) on a large round Wear OS screen; four watch screens in `WearMainActivity.kt` changed
+  from `private` to `internal` (no other change). CI: the watch job's test step records them;
+  `base-screens` restores the Samsung SDK to draw the base's watch screens.
+- Why: owner sees watch changes before installing, like the phone ones.
+- Decisions: animated screens are drawn with the clock frozen (first frame); reading times are
+  fixed times of day, so base and PR drawn minutes apart still match.
+- Verified: watch tests cannot run on this machine (no Samsung SDK here); verified only in CI
+  on the PR. See the PR's own screenshot comment (first automatic one).
+- Follow-ups: none planned.
+
 ## 2026-12-09 — Every PR now shows pictures of the phone screens it changes
 - Type: feat (CI)
 - What changed: Roborazzi 1.81.0 + Robolectric 4.18.1 screenshot tests

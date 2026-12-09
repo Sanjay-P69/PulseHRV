@@ -49,6 +49,9 @@ jobs:
   base-screens:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    env:
+      SAMSUNG_AAR_B64: ${{ secrets.SAMSUNG_HEALTH_SENSOR_AAR_B64 || format('{0}{1}', secrets.SAMSUNG_HEALTH_SENSOR_AAR_B64_1, secrets.SAMSUNG_HEALTH_SENSOR_AAR_B64_2) }}
+      SAMSUNG_AAR_SHA256: 893cd5d6564db0f304bf511a555c1d65ca6bccc8475fc979ff1d71d50680344c
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,23 +64,33 @@ jobs:
       - name: Draw base branch screens
         run: |
           # Older base branches have no screenshot tests: then every PR screen counts as new.
-          mkdir -p app/build/screenshots
+          # This job runs the base branch's code (already reviewed), never the PR's.
+          chmod +x gradlew
+          mkdir -p before
           if grep -q roborazzi app/build.gradle.kts; then
-            chmod +x gradlew
-            ./gradlew :app:recordRoborazziDebug --tests '*.screenshots.*' --no-daemon || echo "Base screens could not be drawn; PR screens will show as new."
+            ./gradlew :app:recordRoborazziDebug --tests '*.screenshots.*' --no-daemon \
+              && cp app/build/screenshots/*.png before/ || echo "Base phone screens could not be drawn; PR phone screens will show as new."
           fi
-          touch app/build/screenshots/.keep
+          if [ -n "$SAMSUNG_AAR_B64" ] && grep -q roborazzi wear/build.gradle.kts; then
+            mkdir -p wear/libs
+            printf '%s' "$SAMSUNG_AAR_B64" | tr -d ' \r\n' | base64 -d > wear/libs/samsung-health-sensor-api-1.4.1.aar
+            echo "$SAMSUNG_AAR_SHA256  wear/libs/samsung-health-sensor-api-1.4.1.aar" | sha256sum -c -
+            ./gradlew :wear:recordRoborazziDebug --tests '*.screenshots.*' --no-daemon \
+              && cp wear/build/screenshots/*.png before/ || echo "Base watch screens could not be drawn; PR watch screens will show as new."
+            rm -f wear/libs/*.aar
+          fi
+          touch before/.keep
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: before-screens
-          path: app/build/screenshots/
+          path: before/
           include-hidden-files: true
           retention-days: 3
 
   # Compares the two sets. screenshots-comment.yml (runs from main only) then posts the comment.
   screenshots:
     if: github.event_name == 'pull_request'
-    needs: [phone, base-screens]
+    needs: [phone, watch, base-screens]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -92,6 +105,11 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: after-screens
+          path: after
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: after-watch-screens
           path: after
       - name: Compare
         run: |
@@ -138,7 +156,15 @@ jobs:
         if: env.SAMSUNG_AAR_B64 != ''
         run: |
           chmod +x gradlew
-          ./gradlew :wear:testDebugUnitTest :wear:assembleDebug --no-daemon
+          # recordRoborazziDebug runs every watch unit test and also saves the watch screen pictures.
+          ./gradlew :wear:recordRoborazziDebug :wear:assembleDebug --no-daemon
+      - name: Upload PR watch screen pictures
+        if: github.event_name == 'pull_request' && env.SAMSUNG_AAR_B64 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: after-watch-screens
+          path: wear/build/screenshots/*.png
+          retention-days: 3
       - name: Remove Samsung SDK
         if: always() && env.SAMSUNG_AAR_B64 != ''
         run: rm -f wear/libs/*.aar
