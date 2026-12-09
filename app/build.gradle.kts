@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -37,7 +38,14 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Screenshot tests need app resources (fonts, strings) under Robolectric.
+    testOptions { unitTests.isIncludeAndroidResources = true }
 }
+
+// Screenshots are written here and never committed (see .gitignore); CI records the
+// base branch and the PR in the same run and compares them.
+roborazzi { outputDir.set(file("build/screenshots")) }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
@@ -60,4 +68,12 @@ dependencies {
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

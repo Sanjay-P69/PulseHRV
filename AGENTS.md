@@ -112,7 +112,9 @@ The codebase grew from AI scaffolding and has very large files. Move toward this
 Claude Code: run the project skill `/deliver`. Other agents: follow these steps manually.
 
 1. Tests and builds pass — the commands in section 10 (Windows: `.\gradlew.bat ...`).
-2. If UI changed: run the UI review (section 7) and fix what it finds.
+2. If UI changed: run the UI review (section 7) and fix what it finds. After pushing, open
+   the PR's "PulseHRV screen changes" comment and check the pictures match what you meant.
+   A new screen gets a test in `app/src/test/.../screenshots/PhoneScreensTest.kt`.
 3. Self-review the diff (`superpowers:requesting-code-review` for anything non-tiny).
 4. Append an entry to `docs/LEDGER.md` (newest on top). If the owner will notice the
    change, add a plain-language line under `[Unreleased]` in `CHANGELOG.md`.
