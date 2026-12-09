@@ -77,6 +77,8 @@ class PulseSensorService : Service(), SensorEventListener {
         @Volatile var signalWeak = false
         /** Length of the running reading: 180 s, or 120 s for the morning reading. */
         @Volatile var measurementTotalSec = 180
+        /** Kind of the running reading for the watch screen: MANUAL_180S, HOURLY_SCHEDULED or MORNING. */
+        @Volatile var activeTrigger = "MANUAL_180S"
         /** Last blocked or aborted reading: "CHARGING" / "OFF_BODY", and when. The watch screen shows it for 3 s. */
         @Volatile var startRejectedReason = ""
         @Volatile var startRejectedAtMs = 0L
@@ -509,6 +511,7 @@ class PulseSensorService : Service(), SensorEventListener {
         measurementLengthSec = if (currentTriggerType == MorningReading.TRIGGER) MorningReading.DURATION_SEC else 180
         remainingSeconds = measurementLengthSec
         measurementTotalSec = measurementLengthSec
+        activeTrigger = currentTriggerType
 
         updateNotification(formatCountdownNotification(remainingSeconds, currentHeartRate), activeSession = true)
 

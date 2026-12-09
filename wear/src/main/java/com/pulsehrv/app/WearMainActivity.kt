@@ -173,24 +173,41 @@ fun WearAppScreen(
         }
     }
 
+
+    val prefs = remember { context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE) }
+    var latest by remember { mutableStateOf(LatestScore.load(context)) }
+    var lastSkip by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            latest = LatestScore.load(context)
+            lastSkip = WatchState.lastSkip(prefs.getString("skip_log", "") ?: "", System.currentTimeMillis())
+            delay(5000L)
+        }
+    }
+
     if (rejectMsg.isNotEmpty()) {
         // Blocked or stopped reading: show why for ~3 s, then the home screen returns by itself.
-        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-            Text(rejectMsg, color = Color(0xFFFFB74D), fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        }
+        RefusedScreen(charging = PulseSensorService.startRejectedReason == "CHARGING")
     } else if (isMeasuring) {
         ActiveMeasurementScreen(
             bpm = currentPacket.heartRate,
             remainingSec = remainingSec,
             onStop = onCancel180s,
             totalSec = PulseSensorService.measurementTotalSec,
-            signalWeak = currentPacket.signalWeak
+            signalWeak = currentPacket.signalWeak,
+            kind = WatchState.triggerLabel(PulseSensorService.activeTrigger)
+        )
+    } else if (exerciseActive || exerciseCoolDown) {
+        ExerciseScreen(
+            coolDown = exerciseCoolDown,
+            bpm = currentPacket.heartRate,
+            startMs = PulseSensorService.exerciseStartMs,
+            onStop = { onExercise(false) }
         )
     } else if (showRecentSheet) {
         RecentReadingDetailSheet(
             session = lastSession,
-            packet = currentPacket,
+            latest = latest,
             onDismiss = { showRecentSheet = false }
         )
     } else {
@@ -198,11 +215,9 @@ fun WearAppScreen(
             isMobileConnected = isMobileConnected,
             hourlySyncOn = hourlySyncOn,
             intervalMode = intervalMode,
-            exerciseActive = exerciseActive,
-            exerciseCoolDown = exerciseCoolDown,
             hardwareState = currentPacket.hardwareState,
-            lastSession = lastSession,
-            lastPacket = currentPacket,
+            latest = latest,
+            lastSkip = lastSkip,
             onToggleMobileConnection = onToggleMobileConnection,
             onToggleHourlySync = onToggleHourlySync,
             onStartManual180s = onStartManual180s,
@@ -212,16 +227,34 @@ fun WearAppScreen(
     }
 }
 
+/** Teal ring filled to the Energy score, with the score and its state (symbol + word) inside. */
+@Composable
+private fun EnergyRing(energy: Int?, size: androidx.compose.ui.unit.Dp) {
+    val st = energy?.let { WatchState.of(it) }
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = 7.dp.toPx()
+            drawArc(WatchState.Border, -90f, 360f, false, style = Stroke(w, cap = StrokeCap.Round))
+            if (energy != null) drawArc(st!!.color, -90f, 360f * energy.coerceIn(0, 100) / 100f, false, style = Stroke(w, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(energy?.toString() ?: "--", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("Energy", color = WatchState.TextDim, fontSize = 12.sp)
+        }
+    }
+    if (st != null) {
+        Text("${st.symbol} ${st.title}", color = st.color, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
 @Composable
 private fun IdleWatchHomeScreen(
     isMobileConnected: Boolean,
     hourlySyncOn: Boolean,
     intervalMode: String,
-    exerciseActive: Boolean,
-    exerciseCoolDown: Boolean,
     hardwareState: String,
-    lastSession: MeasurementSession?,
-    lastPacket: TelemetryPacket,
+    latest: LatestScore.Score?,
+    lastSkip: Pair<Long, String>?,
     onToggleMobileConnection: () -> Unit,
     onToggleHourlySync: () -> Unit,
     onExercise: (Boolean) -> Unit,
@@ -231,200 +264,106 @@ private fun IdleWatchHomeScreen(
     val isCharging = hardwareState == "CHARGING"
     val isOffBody = hardwareState == "OFF_BODY"
     val canMeasure = !isCharging && !isOffBody
+    val timeFmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
 
-    val latestBpm = lastSession?.heartRateAvg ?: lastPacket.heartRate
-    val latestSdnn = lastSession?.sdnnStandard ?: lastPacket.sdnnStandard
-    val latestTs = lastSession?.timestamp ?: lastPacket.timestamp
-    val timeText = remember(latestTs) {
-        if (latestTs > 0L) SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(latestTs))
-        else "--"
-    }
-
-    Box(
+    // Generous side and top/bottom padding keeps every row inside the round screen.
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
-        contentAlignment = Alignment.Center
+            .background(Color.Black)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 26.dp, vertical = 30.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // Phone link in words + symbol, not colour alone. Tap toggles it (battery saver), as before.
+        Text(
+            text = if (isMobileConnected) "✓ Phone connected" else "✕ Phone offline",
+            color = if (isMobileConnected) WatchState.Teal else WatchState.TextDim,
+            fontSize = 14.sp, fontWeight = FontWeight.Medium,
+            modifier = Modifier.clip(RoundedCornerShape(50)).clickable { onToggleMobileConnection() }
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        )
+
+        // Latest Energy score and state, like the phone's score card. Tap for details.
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 12.dp)
-                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+            modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { onOpenRecentSheet() }.padding(4.dp)
         ) {
-            // 1. Connection Pill + Toggle (Top)
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF1A1F26))
-                    .border(
-                        1.dp,
-                        if (isMobileConnected) Color(0xFF238636) else Color(0xFF484F58),
-                        RoundedCornerShape(50)
-                    )
-                    .clickable { onToggleMobileConnection() }
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(if (isMobileConnected) Color(0xFF3FB950) else Color(0xFF8B949E))
-                )
-                Text(
-                    text = if (isMobileConnected) "Connected" else "Disconnected",
-                    color = if (isMobileConnected) Color(0xFFE6EDF3) else Color(0xFF8B949E),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            EnergyRing(latest?.energy, 104.dp)
+            Text(
+                if (latest != null) "RMSSD ${latest.rmssd} ms · ${timeFmt.format(Date(latest.timestamp))}" else "No reading yet",
+                color = WatchState.TextDim, fontSize = 14.sp, textAlign = TextAlign.Center
+            )
+        }
 
-            // 2. Auto-reading toggle, labelled with the interval chosen on the phone
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF161B22))
-                    .border(1.dp, Color(0xFF2D3643), RoundedCornerShape(50))
-                    .clickable { onToggleHourlySync() }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = when (intervalMode) {
-                        "30M" -> "Auto · 30 min"
-                        "2H" -> "Auto · 2 hr"
-                        "NIGHT" -> "Auto · Night"
-                        else -> "Auto · 1 hr"
-                    },
-                    color = Color(0xFFE6EDF3),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (hourlySyncOn) Color(0xFF1F6F5B) else Color(0xFF30363D))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = if (hourlySyncOn) "ON" else "OFF",
-                        color = if (hourlySyncOn) Color(0xFF56D364) else Color(0xFF8B949E),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
+        // Teal heart "Take reading" button, as on the phone. Red is kept for Stop only.
+        Row(
+            modifier = Modifier
+                .alpha(if (canMeasure) 1f else 0.4f)
+                .clip(RoundedCornerShape(50))
+                .background(WatchState.Teal)
+                .clickable(enabled = canMeasure) { onStartManual180s() }
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("♥", color = Color(0xFF042F2E), fontSize = 18.sp)
+            Text("Take reading · 3 min", color = Color(0xFF042F2E), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+        if (!canMeasure) {
+            Text(
+                text = if (isCharging) "▲ Charging · unplug to measure" else "▲ Wear the watch to measure",
+                color = WatchState.Amber, fontSize = 14.sp, textAlign = TextAlign.Center
+            )
+        }
 
-            // 3. Manual Reading Button (Center Hero)
-            Box(
-                modifier = Modifier
-                    .size(86.dp)
-                    .alpha(if (canMeasure) 1f else 0.38f)
-                    .clip(CircleShape)
-                    .background(Color(0xFFD32F2F))
-                    .border(2.dp, Color(0xFFFF6659), CircleShape)
-                    .clickable(enabled = canMeasure) { onStartManual180s() },
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "Measure",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Text(
-                        text = "Now 3m",
-                        color = Color(0xFFFFCDD2),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
+        // Exercise: start here; while running, the exercise screen takes over.
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xFF1F2933))
+                .clickable(enabled = canMeasure) { onExercise(true) }
+                .padding(horizontal = 18.dp, vertical = 10.dp)
+        ) {
+            Text("Start exercise", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
 
-            // Exercise mode: continuous measuring until stopped, then a 1-minute cool-down.
-            // Follows the service, so a session started or stopped from the phone shows here too.
-            var pending by remember { mutableStateOf<Boolean?>(null) }
-            LaunchedEffect(exerciseActive, exerciseCoolDown) { pending = null }
-            LaunchedEffect(pending) { if (pending != null) { delay(8000L); pending = null } }
-            val exercising = pending ?: exerciseActive
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (exercising) Color(0xFF8E1B22) else Color(0xFF1F2933))
-                    .clickable(enabled = (canMeasure || exercising) && !exerciseCoolDown) {
-                        pending = !exercising
-                        onExercise(!exercising)
-                    }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
+        // Auto readings: the interval in words (chosen on the phone) and a separate on/off switch.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(WatchState.Surface)
+                .clickable { onToggleHourlySync() }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Auto readings", color = WatchState.TextMain, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Text(
-                    text = when {
-                        exerciseCoolDown && pending == null -> "Cooling down…"
-                        exercising -> "Stop exercise"
-                        else -> "Start exercise"
-                    },
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
+                    if (hourlySyncOn) WatchState.intervalLabel(intervalMode) else "off",
+                    color = WatchState.TextDim, fontSize = 13.sp
                 )
             }
+            Text(
+                if (hourlySyncOn) "ON" else "OFF",
+                color = if (hourlySyncOn) Color(0xFF042F2E) else WatchState.TextDim,
+                fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(50))
+                    .background(if (hourlySyncOn) WatchState.Teal else Color(0xFF30363D))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+        Text("Change the interval in the phone app", color = WatchState.TextDim, fontSize = 12.sp, textAlign = TextAlign.Center)
 
-            if (!canMeasure) {
-                Text(
-                    text = if (isCharging) "Charging • Unplug to measure" else "Wear watch on wrist",
-                    color = Color(0xFFFFB74D),
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            // 4. Recent Reading Card (Bottom)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF161B22))
-                    .border(1.dp, Color(0xFF2D3643), RoundedCornerShape(14.dp))
-                    .clickable { onOpenRecentSheet() }
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                val summaryLine = if (latestBpm > 0) {
-                    "$latestBpm BPM • SDNN ${latestSdnn.toInt()} ms • $timeText"
-                } else {
-                    "No reading yet • Tap for info"
-                }
-                Text(
-                    text = summaryLine,
-                    color = Color(0xFFE6EDF3),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+        // Last skipped auto reading (last 24 h), matching the phone's Data Insight card.
+        if (lastSkip != null) {
+            Text(
+                "▲ ${timeFmt.format(Date(lastSkip.first))} auto reading skipped: ${WatchState.skipReason(lastSkip.second)}",
+                color = WatchState.Amber, fontSize = 13.sp, textAlign = TextAlign.Center
+            )
         }
     }
 }
@@ -435,12 +374,13 @@ private fun ActiveMeasurementScreen(
     remainingSec: Int,
     onStop: () -> Unit,
     totalSec: Int = 180,
-    signalWeak: Boolean = false
+    signalWeak: Boolean = false,
+    kind: String = "Manual reading"
 ) {
     val progress = ((totalSec - remainingSec).coerceIn(0, totalSec)) / totalSec.toFloat()
     val mins = (remainingSec.coerceAtLeast(0)) / 60
     val secs = (remainingSec.coerceAtLeast(0)) % 60
-    val countdownText = String.format(Locale.US, "%02d:%02d", mins, secs)
+    val countdownText = String.format(Locale.US, "%d:%02d", mins, secs)
 
     val infiniteTransition = rememberInfiniteTransition(label = "heart_pulse")
     val heartScale by infiniteTransition.animateFloat(
@@ -454,177 +394,153 @@ private fun ActiveMeasurementScreen(
     )
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black),
+        modifier = Modifier.fillMaxSize().background(Color.Black),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
             val strokeWidth = 6.dp.toPx()
-            drawArc(
-                color = Color(0xFF1C2B2D),
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-            )
-            drawArc(
-                color = Color(0xFF2DD4BF),
-                startAngle = -90f,
-                sweepAngle = 360f * progress,
-                useCenter = false,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-            )
+            drawArc(Color(0xFF1C2B2D), -90f, 360f, false, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
+            drawArc(WatchState.Teal, -90f, 360f * progress, false, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
         }
 
         Column(
+            modifier = Modifier.padding(horizontal = 30.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
         ) {
+            Text(kind, color = WatchState.TextDim, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = "♥",
-                    color = Color(0xFFEF4444),
-                    fontSize = 24.sp,
-                    modifier = Modifier.scale(heartScale)
-                )
-                Text(
-                    text = if (bpm > 0) "$bpm" else "--",
-                    color = Color.White,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Text(
-                    text = "BPM",
-                    color = Color(0xFF9CA3AF),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                Text("♥", color = WatchState.Teal, fontSize = 24.sp, modifier = Modifier.scale(heartScale))
+                Text(if (bpm > 0) "$bpm" else "--", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("BPM", color = WatchState.TextDim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
-
-            Text(
-                text = countdownText,
-                color = Color(0xFF2DD4BF),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false
-            )
-
+            Text(countdownText, color = WatchState.Teal, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             if (signalWeak) {
-                Text(
-                    text = "⚠ Signal weak — tighten strap",
-                    color = Color(0xFFFFB74D),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                Text("▲ Weak signal · tighten the strap", color = WatchState.Amber, fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            } else {
+                Text("Sit still, breathe normally", color = WatchState.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center)
             }
-
             Box(
                 modifier = Modifier
                     .padding(top = 4.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color(0xFF2B1414))
-                    .border(1.dp, Color(0xFFEF4444), RoundedCornerShape(50))
+                    .border(1.dp, WatchState.StopRed, RoundedCornerShape(50))
                     .clickable { onStop() }
-                    .padding(horizontal = 18.dp, vertical = 6.dp)
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
             ) {
-                Text(
-                    text = "Stop",
-                    color = Color(0xFFFCA5A5),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                Text("■ Stop", color = Color(0xFFFCA5A5), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
 }
 
+/** Reading refused or stopped: a large symbol and one short line, shown ~3 s. */
+@Composable
+private fun RefusedScreen(charging: Boolean) {
+    Column(
+        Modifier.fillMaxSize().background(Color.Black).padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+    ) {
+        Text(if (charging) "⚡" else "⌚", fontSize = 40.sp, color = WatchState.Amber)
+        Text(if (charging) "▲ Watch charging" else "▲ Not on wrist", color = WatchState.Amber,
+            fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(if (charging) "Unplug it to measure" else "Wear the watch snugly to measure",
+            color = WatchState.TextMain, fontSize = 14.sp, textAlign = TextAlign.Center)
+    }
+}
+
+/** Exercise in progress: elapsed time, segments saved and live heart rate; cool-down shows a 60 s ring. */
+@Composable
+private fun ExerciseScreen(coolDown: Boolean, bpm: Int, startMs: Long, onStop: () -> Unit) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var coolStart by remember(coolDown) { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000L); now = System.currentTimeMillis() } }
+    val elapsed = ((now - startMs) / 1000).coerceAtLeast(0)
+    val coolLeft = (PulseSensorService.EXERCISE_COOLDOWN_SECONDS - (now - coolStart) / 1000).coerceIn(0, 60)
+
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        if (coolDown) {
+            Canvas(Modifier.fillMaxSize().padding(8.dp)) {
+                val w = 6.dp.toPx()
+                drawArc(Color(0xFF1C2B2D), -90f, 360f, false, style = Stroke(w, cap = StrokeCap.Round))
+                drawArc(WatchState.Teal, -90f, 360f * (60 - coolLeft) / 60f, false, style = Stroke(w, cap = StrokeCap.Round))
+            }
+        }
+        Column(
+            Modifier.padding(horizontal = 30.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+        ) {
+            Text(if (coolDown) "Cool-down" else "Exercise", color = WatchState.TextDim, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            if (coolDown) {
+                Text("${coolLeft}s", color = WatchState.Teal, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                Text("Stay still: heart-rate recovery", color = WatchState.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center)
+            } else {
+                Text(String.format(Locale.US, "%d:%02d", elapsed / 60, elapsed % 60), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                Text("${elapsed / PulseSensorService.EXERCISE_SEGMENT_SECONDS} segments saved", color = WatchState.TextDim, fontSize = 13.sp)
+            }
+            Text("♥ ${if (bpm > 0) bpm else "--"} BPM", color = WatchState.Teal, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            if (!coolDown) {
+                Box(
+                    Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(Color(0xFF2B1414))
+                        .border(1.dp, WatchState.StopRed, RoundedCornerShape(50)).clickable { onStop() }
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                ) { Text("■ Stop exercise", color = Color(0xFFFCA5A5), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+}
+
+/** Latest reading: Energy and state first, then RMSSD and heart rate, as on the phone. */
 @Composable
 private fun RecentReadingDetailSheet(
     session: MeasurementSession?,
-    packet: TelemetryPacket,
+    latest: LatestScore.Score?,
     onDismiss: () -> Unit
 ) {
-    val bpm = session?.heartRateAvg ?: packet.heartRate
-    val sdnn = session?.sdnnStandard ?: packet.sdnnStandard
-    val rmssd = session?.rmssdStandard ?: packet.rmssdStandard
-    val stress = session?.stressBaevsky?.toFloat() ?: packet.stressBaevsky.toFloat()
-
-    val explanation = when {
-        bpm <= 0 -> "No completed 3-minute reading is stored yet. Tap Measure Now 3m while wearing your watch."
-        rmssd >= 40 && stress < 50 -> "Your nervous system is well-regulated with strong parasympathetic recovery and low strain."
-        stress >= 50 -> "Elevated sympathetic load detected. A few minutes of slow breathing can help restore vagal balance."
-        else -> "Steady autonomic baseline. Continue regular hourly or manual 3-minute checks."
+    val energy = latest?.energy ?: session?.energyWelltory
+    val rmssd = latest?.rmssd ?: session?.rmssdStandard?.toInt()
+    val bpm = session?.heartRateAvg ?: 0
+    val ts = latest?.timestamp ?: session?.timestamp
+    val st = energy?.let { WatchState.of(it) }
+    val explanation = when (st?.tone) {
+        null -> "No reading yet. Tap Take reading while wearing the watch."
+        WatchState.Tone.GOOD -> "Your body looks recovered. A good time for focus or training."
+        WatchState.Tone.MID -> "A little busy. Short breaks and slow breathing help."
+        WatchState.Tone.LOW -> "Signs of strain. Go easy and rest if you can."
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .padding(horizontal = 16.dp, vertical = 18.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 26.dp, vertical = 30.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(
-            text = "Recent Reading",
-            color = Color(0xFF2DD4BF),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            softWrap = false
-        )
-        if (bpm > 0) {
-            Text(
-                text = "$bpm BPM • SDNN ${sdnn.toInt()} ms",
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false
-            )
-            Text(
-                text = "RMSSD ${rmssd.toInt()} ms • Stress ${stress.toInt()}%",
-                color = Color(0xFF9CA3AF),
-                fontSize = 11.sp,
-                maxLines = 1,
-                softWrap = false
-            )
+        Text("Latest reading", color = WatchState.Teal, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        if (ts != null) Text(SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(Date(ts)), color = WatchState.TextDim, fontSize = 13.sp)
+        EnergyRing(energy, 96.dp)
+        if (rmssd != null) {
+            Text("RMSSD $rmssd ms" + if (bpm > 0) " · ♥ $bpm BPM" else "", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         }
-        Text(
-            text = explanation,
-            color = Color(0xFFD1D5DB),
-            fontSize = 11.sp,
-            textAlign = TextAlign.Center
-        )
+        Text(explanation, color = WatchState.TextMain, fontSize = 14.sp, textAlign = TextAlign.Center)
+        Text("More detail in the phone app", color = WatchState.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center)
         Box(
             modifier = Modifier
-                .padding(top = 4.dp)
                 .clip(RoundedCornerShape(50))
                 .background(Color(0xFF1F2937))
                 .clickable { onDismiss() }
-                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .padding(horizontal = 20.dp, vertical = 8.dp)
         ) {
-            Text(
-                text = "Close",
-                color = Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false
-            )
+            Text("Back", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
