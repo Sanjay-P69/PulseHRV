@@ -394,6 +394,33 @@ Feature folders can start as packages inside `:app`. Only split them into Gradle
 
 ---
 
+## Review of PRs #7/#8 against AGENTS.md (2026-12-09)
+
+Reviewed: the 12 app commits on `claude/project-thread-24ljn1` (`6600bc4`…`526d190`) against
+AGENTS.md §3, §5, §7, §8 and `docs/DESIGN_SPEC.md`. Planned fix order: `docs/LEDGER.md`, review entry.
+`MC` = `app/src/main/java/com/pulsehrv/app/mobile/`, `WA` = `wear/src/main/java/com/pulsehrv/app/`.
+
+| # | Finding | Where | Fix | Effort |
+|---|---|---|---|---|
+| R1 | Weekly digest never shows on Android 13+: `POST_NOTIFICATIONS` is declared but never requested, so `maybeNotify` returns early. Same root as C12. | `MC/WeeklyDigest.kt:31-32` | Request the permission once (Settings › Setup or first launch), fix C12 with it | S |
+| R2 | Reports use their own cut-offs (Energy verdict 70/50/40, summary tones 75/55) and their own "normal RMSSD" (30-day mean ± SD of daily medians), unlike `ReadingInsights.scoreState` (80/65/45) and `normalBand` used by hero, watch and tile. The screens can disagree. | `MC/PeriodReport.kt` (`verdict`, `summaryScores`), `MC/ReportSection.kt:83`, `MC/PersonalLearning.kt` (`range`) | One state + one normal-range function for every surface (DESIGN_SPEC principle 3, phase 1) | M |
+| R3 | Beat data of a deleted reading is removed by a coroutine after 15 s; if the process dies first it stays forever, and `exportSnapshot` includes all IBIs, so it reaches local and Drive backups. | `MC/MeasurementHistoryRepository.kt` (`deleteSession`, `allIbis` in snapshot) | Delete beats with the reading (Undo keeps them in memory); export only IBIs whose reading exists; clean orphans at start | S |
+| R4 | Main-thread work: period PDF built inside `onClick`; backup export calls `runBlocking(Dispatchers.IO)` from a Settings `onClick`. Long histories can stall or trigger ANR. | `MC/ReportSection.kt:75`, `MC/MeasurementHistoryRepository.kt:149`, `MC/SettingsView.kt:819` | Run in a coroutine on `Dispatchers.IO` with a progress state | S |
+| R5 | Countdown length is guessed from the first value seen (phone overlay) or from when the screen appeared (watch cool-down), so opening mid-session shows the wrong progress. | `MC/AppChrome.kt:132-135`, `WA/WearMainActivity.kt` (`ExerciseScreen`) | Send/read the real total and start time from the service | S |
+| R6 | Hard-coded colours: `WatchState` hex palette and `Color(0xFF…)` on watch screens; phone keeps the parallel `HealthColors`; wallet gradients retuned rather than removed. | `WA/WatchState.kt`, `WA/WearMainActivity.kt`, `MC/StackedReadings.kt` | Theme tokens (DESIGN_SPEC §6) | M |
+| R7 | Text below 14 sp (11–13 sp across Reports, 12–13 sp on watch) and caps labels ("AVERAGE", "ON/OFF", wallet `uppercase()` + letter-spacing). | `MC/ReportSection.kt`, `WA/WearMainActivity.kt`, `MC/StackedReadings.kt` | M3 type scale; sentence case; a switch instead of ON/OFF | S |
+| R8 | Emoji/glyphs as icons: ⌚ ⚡ ♥ ✓ ✕ ■. (State shapes ● ◆ ▲ are intended and fine.) | `WA/WearMainActivity.kt`, `MC/ReportSection.kt` | Material icons with content descriptions | S |
+| R9 | Touch targets: period chips ≈ 38 dp (phone, needs 48); watch Take reading / Stop / Back / phone link ≈ 32–40 dp (needs 52). | `MC/ReportSection.kt` (`PeriodChip`), `WA/WearMainActivity.kt` | M3 `FilterChip`/`SegmentedButton`; Wear M3 `EdgeButton`/`Button` | S |
+| R10 | Watch screens are custom `Box`/`Column` + `verticalScroll`, not Wear M3 (`EdgeButton`, `TransformingLazyColumn`) as AGENTS §7 and DESIGN_SPEC §5 require. | `WA/WearMainActivity.kt` | DESIGN_SPEC phase 5 | M |
+| R11 | Structure: Reports screen in the flat package, calls repositories and the PDF generator from Composables (no ViewModel); `PdfReportGenerator.kt` grew 686 → 838 lines and `PSS`/`SettingsView.kt` (1083 lines) were edited without extraction first; SDNN implemented twice (`HrvEngine.standardSdnn`, `ReadingRecalc.detrendedSdnn`, now misnamed). | `MC/ReportSection.kt`, `MC/PdfReportGenerator.kt`, `MC/ReadingRecalc.kt:62` | `ui/report/` + `ReportViewModel`; split the PDF generator; one SDNN in `shared/hrv` | M |
+| R12 | Process: PR #8 holds several outcomes (fixes, Reports, watch UI, card styling) instead of one. New dependency `wear-ongoing` had no ledger reason (now recorded). | PR #8 | One outcome per PR from now on | — |
+
+Also checked and fine: readings arriving twice (message + Data Layer item) are stored once and
+keep their tags; no raw readings logged; no new network or third-party upload; new pure logic
+has unit tests (`PeriodReportTest`, `SkipLogTest`, `IbiBatchWindowTest`, `WatchStateTest`, SDNN).
+
+---
+
 ## Fixed since the initial commit (`main`), for the record
 
 These were problems on `main` and are resolved on `claude/project-thread-24ljn1`:

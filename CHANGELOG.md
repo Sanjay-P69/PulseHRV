@@ -13,7 +13,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ### Features added
 - **Reports** on the phone: a trend card for each measure (score, HRV, heart rate, stress,
   breathing) over 7, 30 or 90 days, with a plain verdict and the change since the last period.
-- Recovery, Calm and Readiness summary scores, and a weekly summary notification.
+- Recovery, Calm and Readiness summary scores.
 - The phone learns your own normal range on the phone itself (nothing is uploaded) and says
   "learning, X more days" until it has 14 days of readings.
 - A PDF report for a whole period: summary page, one section per measure, and every reading.
@@ -39,6 +39,11 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
   time, and record every decision in `docs/LEDGER.md`.
 
 ### Known limitations
+- The weekly summary notification is built but will not appear yet: the app never asks for
+  permission to show notifications. This is the next fix.
+- The Reports screen can call a reading "Low" while the home screen calls it "Balanced": it
+  uses its own cut-offs and its own "normal" range. One shared set is planned.
+- Making a 90-day PDF or exporting a backup can make the phone pause for a moment.
 - When the phone app is closed, a reading started on the watch still shows no notification
   on the phone (the reading itself is saved).
 - See `docs/CODE_REVIEW.md` for other known problems (leftover Wi-Fi code, background
