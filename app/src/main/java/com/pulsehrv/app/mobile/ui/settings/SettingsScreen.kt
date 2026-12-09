@@ -1,7 +1,6 @@
 package com.pulsehrv.app.mobile.ui.settings
 
 import android.app.Activity
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -10,38 +9,45 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pulsehrv.app.mobile.DriveBackupFile
-import com.pulsehrv.app.mobile.GoogleDriveBackupManager
 import com.pulsehrv.app.mobile.HealthColors
-import com.pulsehrv.app.mobile.MeasurementHistoryRepository
 import kotlinx.coroutines.launch
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
-/** The Settings tab: Measurement, Health Connect, Sync and backup, About. Each section lives in its own file. */
+/**
+ * The Settings tab: Measurement, Health Connect, Sync and backup, About. Each section lives in its own file.
+ * This screen only draws [SettingsViewModel]'s state and passes taps to it; it also owns the snackbar
+ * wording and the Android pickers/permission prompts, which need a screen to launch from.
+ */
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
     sessionsCount: Int,
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
+    viewModel: SettingsViewModel = viewModel()
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val account by GoogleDriveBackupManager.signedInAccount.collectAsState()
-    val avatar by GoogleDriveBackupManager.profileAvatar.collectAsState()
-    val autoSyncEnabled by GoogleDriveBackupManager.autoSyncEnabled.collectAsState()
-    val lastSyncedAtMs by GoogleDriveBackupManager.lastSyncedAtMs.collectAsState()
-    val lastSyncedCount by GoogleDriveBackupManager.lastSyncedCount.collectAsState()
-    val isSyncing by GoogleDriveBackupManager.isSyncing.collectAsState()
-    val pendingConsent by GoogleDriveBackupManager.pendingConsentIntent.collectAsState()
+    val watchSettings by viewModel.watchSettings.collectAsState()
+    val profile by viewModel.profile.collectAsState()
+    val hcConnected by viewModel.healthConnectConnected.collectAsState()
+    val hrvWrite by viewModel.hrvWriteAllowed.collectAsState()
+    val hcProfile by viewModel.healthProfile.collectAsState()
+
+    val user by viewModel.signedInUser.collectAsState()
+    val avatar by viewModel.avatar.collectAsState()
+    val autoSyncEnabled by viewModel.autoSyncEnabled.collectAsState()
+    val lastSyncedAtMs by viewModel.lastSyncedAtMs.collectAsState()
+    val lastSyncedCount by viewModel.lastSyncedCount.collectAsState()
+    val isSyncing by viewModel.isSyncing.collectAsState()
+    val pendingConsent by viewModel.pendingConsent.collectAsState()
+
+    // The Age box keeps exactly what was typed (e.g. "0"); the saved value is the number.
+    var ageText by remember { mutableStateOf(profile.age.takeIf { it > 0 }?.toString() ?: "") }
 
     var showDriveRestoreDialog by remember { mutableStateOf(false) }
     var driveBackups by remember { mutableStateOf<List<DriveBackupFile>>(emptyList()) }
@@ -49,25 +55,26 @@ fun SettingsScreen(
     var selectedDriveBackup by remember { mutableStateOf<DriveBackupFile?>(null) }
 
     var showLocalImportDialog by remember { mutableStateOf(false) }
-    var localBackups by remember { mutableStateOf<List<File>>(emptyList()) }
     var selectedLocalJson by remember { mutableStateOf<String?>(null) }
     var selectedLocalName by remember { mutableStateOf("") }
+
+    val healthPermissionLauncher = rememberLauncherForActivityResult(
+        viewModel.healthPermissionContract()
+    ) { _ -> viewModel.refreshHealthConnect() }
+    LaunchedEffect(Unit) { viewModel.refreshHealthConnect() }
 
     val signInLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        val res = GoogleDriveBackupManager.handleSignInResult(context, result.data)
-        res.onSuccess { acc ->
-            onShowMessage("Signed in as ${acc.email ?: acc.displayName}")
-        }.onFailure { err ->
-            onShowMessage(err.message ?: "Google Sign-In cancelled")
-        }
+        viewModel.handleSignInResult(result.data)
+            .onSuccess { u -> onShowMessage("Signed in as ${u.email ?: u.displayName}") }
+            .onFailure { err -> onShowMessage(err.message ?: "Google Sign-In cancelled") }
     }
 
     val consentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        GoogleDriveBackupManager.clearPendingConsentIntent()
+        viewModel.clearPendingConsent()
         if (result.resultCode == Activity.RESULT_OK) {
             onShowMessage("Google Drive permission granted. Tap Back Up Now or Restore.")
         }
@@ -78,7 +85,7 @@ fun SettingsScreen(
     ) { uri ->
         if (uri != null) {
             try {
-                val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                val json = viewModel.readPickedFile(uri)
                 if (!json.isNullOrBlank()) {
                     selectedLocalJson = json
                     selectedLocalName = "Selected JSON file"
@@ -91,24 +98,10 @@ fun SettingsScreen(
     }
 
     LaunchedEffect(pendingConsent) {
-        val intent = pendingConsent
-        if (intent != null) {
-            consentLauncher.launch(intent)
-        }
+        pendingConsent?.let { consentLauncher.launch(it) }
     }
 
-    val syncTimeStr = remember(lastSyncedAtMs) {
-        if (lastSyncedAtMs <= 0L) {
-            "Never synced"
-        } else {
-            val todayCal = java.util.Calendar.getInstance()
-            val syncCal = java.util.Calendar.getInstance().apply { timeInMillis = lastSyncedAtMs }
-            val isToday = todayCal.get(java.util.Calendar.YEAR) == syncCal.get(java.util.Calendar.YEAR) &&
-                todayCal.get(java.util.Calendar.DAY_OF_YEAR) == syncCal.get(java.util.Calendar.DAY_OF_YEAR)
-            val timePart = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(lastSyncedAtMs))
-            if (isToday) "Today, $timePart" else SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date(lastSyncedAtMs))
-        }
-    }
+    val syncTimeStr = remember(lastSyncedAtMs) { formatLastSynced(lastSyncedAtMs) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -137,22 +130,54 @@ fun SettingsScreen(
         }
 
         item { SectionLabel("Measurement") }
-        item { AutoReadingIntervalCard() }
-        item { BeatFilterCard() }
-        item { MorningReadingCard() }
-        item { AutoReadingTriggerCard() }
+        item { AutoReadingIntervalCard(watchSettings.intervalMode, viewModel::setIntervalMode) }
+        item { BeatFilterCard(watchSettings.beatFilterTolerancePct, watchSettings.beatFilterCapMs, viewModel::setBeatFilter) }
+        item {
+            MorningReadingCard(
+                enabled = watchSettings.morningEnabled,
+                start = watchSettings.morningStartHour,
+                end = watchSettings.morningEndHour,
+                onEnabledChange = viewModel::setMorningEnabled,
+                onStartEarlier = viewModel::morningStartEarlier,
+                onStartLater = viewModel::morningStartLater,
+                onEndEarlier = viewModel::morningEndEarlier,
+                onEndLater = viewModel::morningEndLater
+            )
+        }
+        item { AutoReadingTriggerCard(watchSettings.triggerSource, viewModel::setTriggerSource) }
 
         item { SectionLabel("Health Connect") }
-        item { HealthConnectCard() }
-        item { ProfileCard() }
+        item {
+            HealthConnectCard(
+                available = viewModel.healthConnectAvailable,
+                connected = hcConnected,
+                hrvWriteAllowed = hrvWrite,
+                onRequestPermissions = { healthPermissionLauncher.launch(viewModel.healthPermissions) }
+            )
+        }
+        item {
+            ProfileCard(
+                weightKg = hcProfile.weightKg,
+                heightCm = hcProfile.heightCm,
+                connected = hcConnected,
+                ageText = ageText,
+                sex = profile.sex,
+                onAgeTextChange = { typed ->
+                    ageText = cleanAgeInput(typed)
+                    viewModel.setAge(ageText.toIntOrNull() ?: 0)
+                },
+                onSexChange = viewModel::setSex,
+                onRequestPermissions = { healthPermissionLauncher.launch(viewModel.healthPermissions) }
+            )
+        }
 
         item { SectionLabel("Sync and backup") }
         item {
             GoogleAccountCard(
-                user = account?.let { SignedInUser(it.displayName, it.email) },
+                user = user,
                 avatar = avatar,
-                onSignIn = { signInLauncher.launch(GoogleDriveBackupManager.getSignInClient(context).signInIntent) },
-                onSignOut = { GoogleDriveBackupManager.signOut(context) { onShowMessage("Signed out of Google") } }
+                onSignIn = { signInLauncher.launch(viewModel.signInIntent()) },
+                onSignOut = { viewModel.signOut { onShowMessage("Signed out of Google") } }
             )
         }
         item {
@@ -162,21 +187,18 @@ fun SettingsScreen(
                 shownSessionCount = if (lastSyncedAtMs > 0L) lastSyncedCount else sessionsCount,
                 isSyncing = isSyncing,
                 autoSyncEnabled = autoSyncEnabled,
-                canBackUp = !isSyncing && account != null,
+                canBackUp = !isSyncing && user != null,
                 onAutoSyncChange = { enabled ->
-                    GoogleDriveBackupManager.setAutoSyncEnabled(context, enabled)
-                    if (enabled && account == null) {
+                    viewModel.setAutoSync(enabled)
+                    if (enabled && user == null) {
                         onShowMessage("Auto-Sync enabled. Sign in with Google above to start backing up.")
                     }
                 },
                 onBackUpNow = {
                     scope.launch {
-                        val res = GoogleDriveBackupManager.backupNow(context)
-                        res.onSuccess { fileName ->
-                            onShowMessage("Backed up $sessionsCount sessions to Drive ($fileName)")
-                        }.onFailure { err ->
-                            onShowMessage(err.message ?: "Backup failed")
-                        }
+                        viewModel.backUpNow()
+                            .onSuccess { fileName -> onShowMessage("Backed up $sessionsCount sessions to Drive ($fileName)") }
+                            .onFailure { err -> onShowMessage(err.message ?: "Backup failed") }
                     }
                 }
             )
@@ -184,36 +206,28 @@ fun SettingsScreen(
         item {
             RestoreCard(
                 onRestoreFromDrive = {
-                    if (account == null) {
+                    if (user == null) {
                         onShowMessage("Sign in with Google first to browse Drive backups.")
                     } else {
                         showDriveRestoreDialog = true
                         isLoadingDriveList = true
                         scope.launch {
-                            val res = GoogleDriveBackupManager.listBackups(context)
+                            val res = viewModel.listDriveBackups()
                             isLoadingDriveList = false
-                            res.onSuccess { list ->
-                                driveBackups = list
-                            }.onFailure { err ->
-                                onShowMessage(err.message ?: "Could not load Drive backups")
-                            }
+                            res.onSuccess { list -> driveBackups = list }
+                                .onFailure { err -> onShowMessage(err.message ?: "Could not load Drive backups") }
                         }
                     }
                 },
                 onExportLocal = {
-                    val exported = MeasurementHistoryRepository.exportLocalBackup(context)
-                    if (exported != null) {
-                        onShowMessage("Saved to Documents/PulseHRV/${exported.first}")
-                    } else {
-                        onShowMessage("Local JSON export failed")
-                    }
+                    val fileName = viewModel.exportLocalBackup()
+                    onShowMessage(if (fileName != null) "Saved to Documents/PulseHRV/$fileName" else "Local JSON export failed")
                 },
                 onImportLocal = {
-                    localBackups = MeasurementHistoryRepository.listLocalBackups(context)
-                    if (localBackups.isNotEmpty()) {
-                        val latest = localBackups.first()
-                        selectedLocalJson = latest.readText()
-                        selectedLocalName = latest.name
+                    val latest = viewModel.latestLocalBackup()
+                    if (latest != null) {
+                        selectedLocalName = latest.first
+                        selectedLocalJson = latest.second
                         showLocalImportDialog = true
                     } else {
                         openJsonLauncher.launch(arrayOf("application/json", "*/*"))
@@ -231,56 +245,49 @@ fun SettingsScreen(
             showDriveRestoreDialog = false
             selectedDriveBackup = null
         }
+        fun restore(chosen: DriveBackupFile, merge: Boolean) {
+            closeDialog()
+            scope.launch {
+                viewModel.restoreFromDrive(chosen, merge)
+                    .onSuccess { count ->
+                        onShowMessage(if (merge) "Merged $count sessions from Google Drive" else "Replaced all data with $count sessions from Drive")
+                    }
+                    .onFailure { err -> onShowMessage(err.message ?: "Restore failed") }
+            }
+        }
         DriveRestoreDialog(
             isLoading = isLoadingDriveList,
             backups = driveBackups,
             chosen = selectedDriveBackup,
             onChoose = { selectedDriveBackup = it },
-            onMerge = { chosen ->
-                closeDialog()
-                scope.launch {
-                    val res = GoogleDriveBackupManager.downloadAndRestoreBackup(context, chosen.id, merge = true)
-                    res.onSuccess { count ->
-                        onShowMessage("Merged $count sessions from Google Drive")
-                    }.onFailure { err ->
-                        onShowMessage(err.message ?: "Restore failed")
-                    }
-                }
-            },
-            onReplace = { chosen ->
-                closeDialog()
-                scope.launch {
-                    val res = GoogleDriveBackupManager.downloadAndRestoreBackup(context, chosen.id, merge = false)
-                    res.onSuccess { count ->
-                        onShowMessage("Replaced all data with $count sessions from Drive")
-                    }.onFailure { err ->
-                        onShowMessage(err.message ?: "Restore failed")
-                    }
-                }
-            },
+            onMerge = { restore(it, merge = true) },
+            onReplace = { restore(it, merge = false) },
             onDismiss = closeDialog
         )
     }
 
     val localJson = selectedLocalJson
     if (showLocalImportDialog && localJson != null) {
-        val snap = MeasurementHistoryRepository.parseBackupSnapshot(localJson)
+        val (count, device) = remember(localJson) { viewModel.describeBackup(localJson) }
         val closeDialog = {
             showLocalImportDialog = false
             selectedLocalJson = null
         }
+        fun importBackup(merge: Boolean) {
+            val imported = viewModel.importLocalBackup(localJson, merge)
+            closeDialog()
+            onShowMessage(
+                when {
+                    imported < 0 -> "Invalid JSON backup"
+                    merge -> "Merged $imported sessions from local JSON"
+                    else -> "Replaced data with $imported sessions"
+                }
+            )
+        }
         LocalImportDialog(
-            summary = "$selectedLocalName (${snap?.sessions?.size ?: 0} sessions, ${snap?.deviceModel ?: Build.MODEL})",
-            onMerge = {
-                val count = MeasurementHistoryRepository.importBackupSnapshotJson(localJson, merge = true)
-                closeDialog()
-                onShowMessage(if (count >= 0) "Merged $count sessions from local JSON" else "Invalid JSON backup")
-            },
-            onReplace = {
-                val count = MeasurementHistoryRepository.importBackupSnapshotJson(localJson, merge = false)
-                closeDialog()
-                onShowMessage(if (count >= 0) "Replaced data with $count sessions" else "Invalid JSON backup")
-            },
+            summary = "$selectedLocalName ($count sessions, $device)",
+            onMerge = { importBackup(merge = true) },
+            onReplace = { importBackup(merge = false) },
             onDismiss = closeDialog
         )
     }

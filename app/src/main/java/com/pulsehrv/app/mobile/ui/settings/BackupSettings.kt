@@ -31,7 +31,7 @@ import com.pulsehrv.app.mobile.HealthColors
 // Settings → Sync and backup section. These cards only draw; the screen passes in what to show and what to do on tap.
 
 /** Who is signed in to Google, for the account card. Null when signed out. */
-internal data class SignedInUser(val displayName: String?, val email: String?)
+data class SignedInUser(val displayName: String?, val email: String?)
 
 @Composable
 internal fun GoogleAccountCard(
