@@ -3,7 +3,6 @@ package com.pulsehrv.app.mobile.ui.insight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pulsehrv.app.mobile.MeasurementSession
 import com.pulsehrv.app.mobile.ReadingInsights
-import com.pulsehrv.app.mobile.ReadingTrends
 import com.pulsehrv.app.mobile.SkippedReadings
 import com.pulsehrv.app.mobile.ui.FakeReadings
 import com.pulsehrv.app.mobile.ui.FakeReports
@@ -14,13 +13,15 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.util.Calendar
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
 class InsightViewModelTest {
 
     private val hour = 3_600_000L
-    private val day = ReadingTrends.dayStart(System.currentTimeMillis()) - 24 * hour // yesterday, so the clock can't move it
+    // A fixed ordinary date (no daylight-saving change nearby), so the test can't depend on the clock or time zone.
+    private val day = Calendar.getInstance().apply { clear(); set(2026, Calendar.JUNE, 10) }.timeInMillis
     private val lateEvening = MeasurementSession(id = "late", timestamp = day - 1 * hour, rmssdStandard = 30f, heartRateAvg = 60, stressBaevsky = 20)
     private val night = MeasurementSession(id = "night", timestamp = day + 3 * hour, rmssdStandard = 50f, heartRateAvg = 55, stressBaevsky = 10)
     private val morning = MeasurementSession(id = "am", timestamp = day + 9 * hour, rmssdStandard = 40f, heartRateAvg = 70, stressBaevsky = 30)
@@ -57,7 +58,7 @@ class InsightViewModelTest {
     }
 
     @Test fun dates_lateReadingCountsForTheNextDay_todayAlwaysListed() {
-        val today = day + 24 * hour
+        val today = Calendar.getInstance().apply { timeInMillis = day; add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
         assertEquals(listOf(today, day), insightDates(listOf(lateEvening, morning), today))
     }
 

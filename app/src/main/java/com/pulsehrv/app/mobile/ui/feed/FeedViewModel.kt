@@ -89,17 +89,18 @@ class FeedViewModel(
         )
     )
 
-    /** Today's readings from the store right now (not a possibly paused [state]). */
-    private fun todayNow() = feedUiState(readings.sessions.value, now()).todayReadings
 
     /** Call each time the tab opens: fetches the latest sleep and workouts from Health Connect. */
     fun onShown() { viewModelScope.launch { readings.refreshHealthConnect() } }
 
-    /** Deletes the selected readings of today (no undo; the screen asks first). */
-    fun deleteReadings(ids: Set<String>) =
-        todayNow().filter { it.id in ids }.forEach { readings.delete(it.id) }
+    // Actions use the readings on screen ([state] is live whenever the Feed is shown), so a delete
+    // confirmed or a PDF made just after midnight still acts on the day the user was looking at.
 
-    fun shareDayPdf(screen: Context, packet: TelemetryPacket) = reports.shareDay(screen, todayNow(), packet)
+    /** Deletes the selected readings shown under "Today's readings" (no undo; the screen asks first). */
+    fun deleteReadings(ids: Set<String>) =
+        state.value.todayReadings.filter { it.id in ids }.forEach { readings.delete(it.id) }
+
+    fun shareDayPdf(screen: Context, packet: TelemetryPacket) = reports.shareDay(screen, state.value.todayReadings, packet)
     fun shareReadingPdf(screen: Context, session: MeasurementSession) = reports.shareReading(screen, session)
     fun startExercise() = watch.setExercise(true)
     fun stopExercise() = watch.setExercise(false)
