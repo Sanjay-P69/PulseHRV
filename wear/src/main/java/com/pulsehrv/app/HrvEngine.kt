@@ -67,6 +67,18 @@ class HrvEngine {
         cachedFilter = null
     }
 
+    /** Replaces the buffer with [beats] (e.g. our own beats); gaps in their sequence numbers stay gaps. */
+    @Synchronized
+    fun loadBeats(beats: List<RawIbi>, sensorHr: Int) {
+        clear()
+        sensorHrAvg = sensorHr
+        var expect = beats.firstOrNull()?.seq ?: 0
+        for (b in beats) {
+            while (expect < b.seq) { noteRejectedIbi(); expect++ }
+            addIbi(b.ibiMs); expect++
+        }
+    }
+
     /** A beat the sensor reported with ibiStatus != 0: not collected, but it still breaks adjacency. */
     @Synchronized
     fun noteRejectedIbi() {

@@ -122,10 +122,10 @@ class SamsungIbiTracker(
         override fun onError(error: HealthTracker.TrackerError) { Log.w(tag, "PPG tracker error: $error") }
     }
 
-    /** Our own beats from the raw pulse signal of this reading, as "seq:ms,..." ("" if none). */
-    fun exportPpgBeats(): String {
+    /** Our own beats from the raw pulse signal of this reading (empty if none). */
+    fun ppgBeats(): List<RawIbi> {
         val (t, v) = synchronized(ppgLock) { ppgTimes.copyOf(ppgCount) to ppgValues.copyOf(ppgCount) }
-        return runCatching { PpgBeatDetector.export(PpgBeatDetector.detect(t, v)) }.getOrDefault("")
+        return runCatching { PpgBeatDetector.detect(t, v) }.getOrDefault(emptyList())
     }
 
     @Volatile private var acceptFromMs = 0L

@@ -15,7 +15,9 @@ data class WatchSettings(
     val morningEnabled: Boolean = false,
     val morningStartHour: Int = 6,
     val morningEndHour: Int = 9,
-    val triggerSource: String = "MOBILE"
+    val triggerSource: String = "MOBILE",
+    /** Where a reading's beats come from: "PULSE" = our beat finder (default), "SAMSUNG" = Samsung's beats. */
+    val beatSource: String = "PULSE"
 ) {
     // Morning window rules: start ≥ 00:00, end ≤ 24:00, and the window is at least one hour long.
     // Each returns null when the step isn't allowed.
@@ -68,6 +70,12 @@ class SettingsRepository(
         watch.send(PATH_BEAT_FILTER, "$tolerancePct|$capMs".toByteArray())
     }
 
+    fun setBeatSource(source: String) {
+        _watchSettings.value = _watchSettings.value.copy(beatSource = source)
+        prefs.edit().putString(KEY_BEAT_SOURCE, source).apply()
+        watch.send(PATH_BEAT_SOURCE, source.toByteArray())
+    }
+
     fun setMorning(enabled: Boolean, startHour: Int, endHour: Int) {
         _watchSettings.value = _watchSettings.value.copy(morningEnabled = enabled, morningStartHour = startHour, morningEndHour = endHour)
         prefs.edit().putBoolean(KEY_MORNING_ON, enabled).putInt(KEY_MORNING_START, startHour).putInt(KEY_MORNING_END, endHour).apply()
@@ -97,7 +105,8 @@ class SettingsRepository(
         morningEnabled = prefs.getBoolean(KEY_MORNING_ON, false),
         morningStartHour = prefs.getInt(KEY_MORNING_START, 6),
         morningEndHour = prefs.getInt(KEY_MORNING_END, 9),
-        triggerSource = prefs.getString(KEY_TRIGGER, "MOBILE") ?: "MOBILE"
+        triggerSource = prefs.getString(KEY_TRIGGER, "MOBILE") ?: "MOBILE",
+        beatSource = prefs.getString(KEY_BEAT_SOURCE, "PULSE") ?: "PULSE"
     )
 
     private fun readProfile() = ProfileSettings(
@@ -119,6 +128,8 @@ class SettingsRepository(
         const val PATH_BEAT_FILTER = "/set_beat_filter"
         const val PATH_MORNING = "/set_morning"
         const val PATH_TRIGGER = "/set_hourly_trigger_source"
+        const val KEY_BEAT_SOURCE = "beat_source"
+        const val PATH_BEAT_SOURCE = "/set_beat_source"
 
         @Volatile private var instance: SettingsRepository? = null
 

@@ -77,8 +77,18 @@ class PpgBeatDetectorTest {
     fun noPulseSignalMeansMethodNotAvailable() {
         val raw = List(150) { RawIbi(it, 800 + (it % 2) * 40) }
         val r = HrvMethods.compare(raw, 150, 75, emptyList(), 0.25)
-        assertEquals(3, r.size)
-        assertTrue(r[0].available && r[1].available)
-        assertTrue(!r[2].available)
+        assertEquals(2, r.size)
+        assertTrue(r[0].available)
+        assertTrue(!r[1].available)
+    }
+
+    @Test
+    fun pulseBeatsUsableOnlyWithEnoughCleanBeats() {
+        val good = List(200) { RawIbi(it, 800 + (it % 3) * 20) }
+        assertTrue(HrvMethods.pulseUsable(good, 75, 0.25))
+        assertTrue(!HrvMethods.pulseUsable(good.take(80), 75, 0.25))
+        // Every other beat missing: too few adjacent clean beats, so fall back to Samsung's
+        val gappy = good.filterIndexed { i, _ -> i % 2 == 0 }
+        assertTrue(!HrvMethods.pulseUsable(gappy, 75, 0.25))
     }
 }

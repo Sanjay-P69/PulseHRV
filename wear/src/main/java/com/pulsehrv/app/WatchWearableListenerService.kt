@@ -56,6 +56,11 @@ class WatchWearableListenerService : WearableListenerService() {
                 BeatFilterSettings.save(this, payload)
                 Log.i(tag, "Beat filter set to $payload")
             }
+            "/set_beat_source" -> {
+                val payload = String(messageEvent.data ?: ByteArray(0))
+                BeatFilterSettings.saveSource(this, payload)
+                Log.i(tag, "Beat source set to $payload")
+            }
             "/set_morning" -> {
                 MorningReading.save(this, String(messageEvent.data ?: ByteArray(0)))
             }
