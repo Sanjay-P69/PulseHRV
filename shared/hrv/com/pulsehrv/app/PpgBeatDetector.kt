@@ -97,13 +97,33 @@ object PpgBeatDetector {
                 if (i - s >= w1) {
                     var p = s
                     for (k in s until i) if (x[k] > x[p]) p = k
-                    val tp = refine(x, t, p, dt)
+                    val tp = steepestRise(x, t, p, dt, fs)
                     // A second peak closer than 300 ms is a notch on the same beat: keep the first
                     if (peaks.isEmpty() || tp - peaks.last() >= MIN_IBI_MS) peaks.add(tp)
                 }
             } else i++
         }
         return peaks
+    }
+
+    /**
+     * Beat time = the steepest point of the rise before peak [p] (maximum first derivative), the
+     * standard PPG fiducial for beat timing: the rounded top of the wave is easily blurred (seen:
+     * 50–150 ms jitter between beats, RMSSD 63 vs Welltory 35), the upstroke much less so.
+     * Searches up to 300 ms before the peak; refined with a parabola through the derivative.
+     */
+    private fun steepestRise(x: DoubleArray, t: LongArray, p: Int, dt: Double, fs: Double): Double {
+        val from = max(1, p - (0.3 * fs).roundToInt())
+        if (p - 1 < from) return refine(x, t, p, dt)
+        fun d(k: Int) = (x[k + 1] - x[k - 1]) / 2
+        var k = from
+        for (j in from until p) if (d(j) > d(k)) k = j
+        if (d(k) <= 0) return refine(x, t, p, dt)
+        if (k <= 1 || k >= x.size - 2) return t[k].toDouble()
+        val a = d(k - 1); val b = d(k); val c = d(k + 1)
+        val den = a - 2 * b + c
+        val off = if (abs(den) < 1e-12) 0.0 else (0.5 * (a - c) / den).coerceIn(-0.5, 0.5)
+        return t[k] + off * dt
     }
 
     /** Parabolic interpolation of the peak time between samples. */

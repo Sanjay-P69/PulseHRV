@@ -128,6 +128,22 @@ class SamsungIbiTracker(
         return runCatching { PpgBeatDetector.detect(t, v) }.getOrDefault(emptyList())
     }
 
+    /**
+     * Keeps this reading's raw pulse signal on the watch (files/ppg/<time>.csv, "ms,value" lines;
+     * last 20 readings) so the beat finder can be checked and tuned. Never leaves the watch.
+     */
+    fun saveRawSignal(filesDir: java.io.File) {
+        runCatching {
+            val (t, v) = synchronized(ppgLock) { ppgTimes.copyOf(ppgCount) to ppgValues.copyOf(ppgCount) }
+            if (t.isEmpty()) return
+            val dir = java.io.File(filesDir, "ppg").apply { mkdirs() }
+            java.io.File(dir, "${t.first()}.csv").bufferedWriter().use { w ->
+                for (i in t.indices) { w.write("${t[i]},${v[i].toInt()}"); w.newLine() }
+            }
+            dir.listFiles()?.sortedBy { it.name }?.dropLast(20)?.forEach { it.delete() }
+        }.onFailure { Log.w(tag, "Raw pulse signal not saved: ${it.message}") }
+    }
+
     @Volatile private var acceptFromMs = 0L
     @Volatile private var lastPointMs = 0L
 

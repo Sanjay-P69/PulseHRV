@@ -619,10 +619,13 @@ class PulseSensorService : Service(), SensorEventListener {
         // signal is poor on this reading or the user chose Samsung's beats in Settings.
         val samsungExport = hrvEngine.exportRaw()
         val ppg = ibiTracker.ppgBeats()
+        val tol = IbiArtifactFilter.medianTolerance
+        val noisy = HrvMethods.pulseNoisy(ppg, hrvEngine.rawBeats(), samsungExport.second, samsungExport.third, tol)
         val usePulse = BeatFilterSettings.usePulseSignal(this) &&
-            HrvMethods.pulseUsable(ppg, samsungExport.third, IbiArtifactFilter.medianTolerance)
+            HrvMethods.pulseUsable(ppg, samsungExport.third, tol) && !noisy
         val engine = if (usePulse) HrvEngine().also { it.loadBeats(ppg, samsungExport.third) } else hrvEngine
-        Log.i(tag, "Beat source: ${if (usePulse) "our beat finder" else "Samsung"} (pulse beats=${ppg.size})")
+        Log.i(tag, "Beat source: ${if (usePulse) "our beat finder" else "Samsung"} (pulse beats=${ppg.size}, noisy=$noisy)")
+        ibiTracker.saveRawSignal(filesDir)
 
         val filtered = engine.getFilteredResult()
         val rmssdStd = engine.calculateRmssdStandard()

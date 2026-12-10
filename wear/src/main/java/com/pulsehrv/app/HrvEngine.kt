@@ -67,6 +67,9 @@ class HrvEngine {
         cachedFilter = null
     }
 
+    @Synchronized
+    fun rawBeats(): List<RawIbi> = rawBuffer.toList()
+
     /** Replaces the buffer with [beats] (e.g. our own beats); gaps in their sequence numbers stay gaps. */
     @Synchronized
     fun loadBeats(beats: List<RawIbi>, sensorHr: Int) {

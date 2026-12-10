@@ -17,6 +17,17 @@ Template:
 
 ---
 
+## 2026-12-10 — Our beat finder is the default; steadier beat timing and a noisy-beats fallback
+- Type: feat
+- What changed: watch works every measure out from our PPG beats (`HrvEngine.loadBeats`), falling back to
+  Samsung's when ours are poor (`HrvMethods.pulseUsable`) or much noisier (`pulseNoisy`: RMSSD > 1.5x
+  Samsung + 5 ms). Beat time = steepest upslope instead of peak. Settings "How beats are found"
+  (`/set_beat_source`). Readings keep `samsungIbis` + `beatSource`. Raw PPG of the last 20 readings is
+  kept on the watch in files/ppg/*.csv for tuning. Strict-cleaning method removed (never differed).
+- Why: owner picked our beat finder as default after Welltory pairs (RMSSD W/ours/Samsung: 29/27/22,
+  33/31/27, 39/37/27, 35/63/29, 29/35/26). Pairs 4-5 showed 50-150 ms peak-timing jitter.
+- Verified: unit tests + builds. Fix not yet checked on device / against Welltory.
+
 ## 2026-12-10 — Three HRV methods compared side by side on each reading
 - Type: feat
 - What changed: `shared/hrv/PpgBeatDetector.kt` (own beat finder on raw green PPG: 0.5–8 Hz Butterworth
