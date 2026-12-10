@@ -9,7 +9,10 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.pulsehrv.app.ActiveMeasurementScreen
 import com.pulsehrv.app.ExerciseScreen
 import com.pulsehrv.app.IdleWatchHomeScreen
+import com.pulsehrv.app.LatestReadingScreen
 import com.pulsehrv.app.LatestScore
+import com.pulsehrv.app.MeasurementSession
+import com.pulsehrv.app.ResultScreen
 import com.pulsehrv.app.RefusedScreen
 import org.junit.Rule
 import org.junit.Test
@@ -75,4 +78,16 @@ class WatchScreensTest {
     @Test fun refused_offWrist() = shot("refused_off_wrist") { RefusedScreen(charging = false) }
 
     @Test fun exercise() = shot("exercise") { ExerciseScreen(coolDown = false, bpm = 132, startMs = now - 754_000L, onStop = {}) }
+    @Test fun exercise_coolDown() = shot("exercise_cool_down") { ExerciseScreen(coolDown = true, bpm = 112, startMs = now - 1_500_000L, onStop = {}) }
+
+    @Test fun home_actions() = shot("home_actions") {
+        IdleWatchHomeScreen(true, true, "1H", "OK", LatestScore.Score(72, 47, todayAt(9, 40)), todayAt(2, 0) to "CHARGING",
+            {}, {}, {}, {}, {}, startOnActions = true)
+    }
+
+    @Test fun result() = shot("result") { ResultScreen(MeasurementSession(energyWelltory = 72, rmssdStandard = 47f), {}, {}) }
+    @Test fun result_lowQuality() = shot("result_low_quality") { ResultScreen(MeasurementSession(isLowQuality = true), {}, {}) }
+
+    @Test fun latest() = shot("latest") { LatestReadingScreen(LatestScore.Score(72, 47, todayAt(9, 40)), {}) }
+    @Test fun latest_empty() = shot("latest_empty") { LatestReadingScreen(null, {}) }
 }

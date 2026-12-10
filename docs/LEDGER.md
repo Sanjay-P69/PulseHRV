@@ -1,4 +1,4 @@
-# Project ledger
+﻿# Project ledger
 
 The shared memory of this project across sessions and AI tools. **Newest entry on top.**
 Every agent reads the top ~5 entries when starting, and adds one entry per delivered
@@ -16,6 +16,18 @@ Template:
 ```
 
 ---
+## 2026-12-10 - Watch app redesign from the "PulseHRV watch app redesign" canvas
+- Type: ui
+- What changed: wear `WatchTheme.kt` (tokens from the canvas Tokens board), `WatchComponents.kt` (bezel ring,
+  edge button, state shape, row buttons), `WatchScreens.kt` (home + swipe-down actions pager, measuring, result,
+  low quality, can't measure, exercise, cool-down, latest reading); `WearMainActivity` only routes. New result
+  screen after a manual reading; refused screen stays until OK. Screenshot tests for the new screens.
+- Decisions: built on wear compose foundation with our own tokens instead of adding Wear Material 3 (no new
+  dependency now); tile and complication restyle left for a follow-up PR. Weak-signal timer pause not done.
+- Verified: `:wear:assembleDebug`, `:wear:testDebugUnitTest`, `:wear:recordRoborazziDebug` pass locally;
+  installed on the Galaxy Watch (install Success). On-device look and flows not yet checked by the owner.
+- Rebased onto #13: the new screens draw from `WearMainViewModel` state; result and OK-to-dismiss state stay in the screen.
+
 
 ## 2026-12-10 — Feed, Insights and Trends screens now only draw; watch, readings and PDFs go through ViewModels
 - Type: refactor
@@ -64,7 +76,6 @@ Template:
 - Follow-ups: `PulseSensorService` publishes a StateFlow instead of being polled; `TrendsSection` has
   no caller in the app; `SkippedReadings` object still owns its prefs access (its card draws only).
 - PR: https://github.com/Sanjay-P69/PulseHRV/pull/13
-
 ## 2026-12-10 — HRV maths now match Kubios/NeuroKit2: early beats, breathing, Energy, Stress
 - Type: fix
 - What changed: shared/hrv `EctopicBeatDetector` (Lipponen & Tarvainen 2019, ported from NeuroKit2,
