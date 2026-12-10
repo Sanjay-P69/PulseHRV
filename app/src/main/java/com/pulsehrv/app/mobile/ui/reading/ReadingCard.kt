@@ -34,6 +34,11 @@ import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.roundToInt
 import com.pulsehrv.app.mobile.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pulsehrv.app.mobile.data.AppReadingsRepository
 
 private fun toneColor(t: ReadingInsights.Tone) = when (t) {
     ReadingInsights.Tone.GOOD -> HealthColors.optimal
@@ -44,25 +49,36 @@ private fun toneColor(t: ReadingInsights.Tone) = when (t) {
 /** Under a reading's write-up: editable tags, then the tachogram and "Recalculate with current filter". */
 @Composable
 fun ReadingExtras(session: MeasurementSession) {
+    // The sheet owns its ViewModel: closing it clears the ViewModel, so the next open reloads the
+    // beats and the current Beat filter setting, and an unsaved recalculation is dropped (as before).
+    val context = LocalContext.current
+    val owner = remember(session.id) { object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() } }
+    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+    val viewModel: ReadingDetailViewModel = viewModel(
+        viewModelStoreOwner = owner,
+        factory = ReadingDetailViewModel.factory(session, AppReadingsRepository(context))
+    )
+    ReadingExtrasContent(session, viewModel)
+}
+
+@Composable
+private fun ReadingExtrasContent(session: MeasurementSession, viewModel: ReadingDetailViewModel) {
+    val state by viewModel.state.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        var tags by remember(session.id) { mutableStateOf(session.tagList.toSet()) }
         Text("Tags", color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        TagPicker(tags) {
-            tags = it
-            val latest = MeasurementHistoryRepository.sessions.value.firstOrNull { s -> s.id == session.id } ?: session
-            MeasurementHistoryRepository.addSession(latest.copy(tags = ReadingTags.join(it)))
-        }
+        TagPicker(state.tags) { viewModel.setTags(it) }
         HorizontalDivider(color = HealthColors.divider)
-        BeatDetailSection(session)
+        BeatDetailSection(
+            session = session,
+            beats = state.beats,
+            preview = state.preview,
+            onRecalculate = viewModel::previewRecalc,
+            onSave = viewModel::saveRecalc,
+            onCancel = viewModel::cancelRecalc
+        )
     }
 }
 
-
-@Composable
-fun rememberBaseline(): ReadingInsights.Baseline {
-    val all by MeasurementHistoryRepository.sessions.collectAsState()
-    return remember(all) { ReadingInsights.baseline(all) }
-}
 
 @Composable
 private fun Chip(text: String, color: Color) {
@@ -76,10 +92,11 @@ private fun Chip(text: String, color: Color) {
 @Composable
 fun StoryReadingCardContent(
     session: MeasurementSession,
+    baseline: ReadingInsights.Baseline,
     onExportPdf: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val b = rememberBaseline()
+    val b = baseline
     val state = remember(session, b) { ReadingInsights.state(session, b) }
     val color = toneColor(state.tone)
     var expanded by remember(session.id) { mutableStateOf(false) }

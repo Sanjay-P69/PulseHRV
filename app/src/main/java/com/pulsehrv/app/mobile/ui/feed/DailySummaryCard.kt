@@ -54,11 +54,15 @@ private val metricPairs = listOf(
 
 /** Daily summary text and progress charts in one section. */
 @Composable
-fun DailySummaryProgressCard(todayMeasurements: List<MeasurementSession>, onExportDayPdf: () -> Unit, footer: @Composable () -> Unit = {}) {
-    val all by MeasurementHistoryRepository.sessions.collectAsState()
-    val b = remember(all) { ReadingInsights.baseline(all) }
-    val hcSleep by HealthConnectRepository.sleep.collectAsState() // re-run when sleep arrives from Health Connect
-    val brief = remember(all, todayMeasurements, b, hcSleep) { ReadingInsights.dailyBriefing(todayMeasurements, all, b) }
+fun DailySummaryProgressCard(
+    todayMeasurements: List<MeasurementSession>,
+    briefing: ReadingInsights.Briefing,
+    baseline: ReadingInsights.Baseline,
+    onExportDayPdf: () -> Unit,
+    footer: @Composable () -> Unit = {}
+) {
+    val b = baseline
+    val brief = briefing
     val pager = androidx.compose.foundation.pager.rememberPagerState { metricPairs.size }
     val pairIdx = pager.currentPage
     val scope = rememberCoroutineScope()

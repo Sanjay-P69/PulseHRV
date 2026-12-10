@@ -1,6 +1,5 @@
 package com.pulsehrv.app.mobile
 
-import com.pulsehrv.app.mobile.ui.reading.rememberBaseline
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -76,8 +75,8 @@ fun OfflineBanner(onReconnect: () -> Unit) {
 
 /** One hero number: latest Energy score with its state, compared with the personal baseline. */
 @Composable
-fun ScoreHeroCard(lastSession: MeasurementSession?) {
-    val b = rememberBaseline()
+fun ScoreHeroCard(lastSession: MeasurementSession?, baseline: ReadingInsights.Baseline) {
+    val b = baseline
     Surface(shape = Corners.large, color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
         if (lastSession == null) {
             Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.xs)) {

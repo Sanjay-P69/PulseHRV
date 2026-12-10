@@ -1,198 +1,105 @@
 package com.pulsehrv.app.mobile.ui.main
 
-import android.os.Bundle
-import com.pulsehrv.app.mobile.ui.settings.SettingsScreen
 import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FabPosition
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.zIndex
-import java.text.SimpleDateFormat
-import java.util.*
-import kotlin.math.sin
-import kotlinx.coroutines.delay
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pulsehrv.app.mobile.HealthColors
+import com.pulsehrv.app.mobile.ManualMeasureFab
+import com.pulsehrv.app.mobile.MeasurementSession
+import com.pulsehrv.app.mobile.MeasuringOverlay
+import com.pulsehrv.app.mobile.PulseHrvBottomNavigation
+import com.pulsehrv.app.mobile.data.isWatchCharging
+import com.pulsehrv.app.mobile.ui.feed.FeedScreen
+import com.pulsehrv.app.mobile.ui.insight.InsightScreen
+import com.pulsehrv.app.mobile.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
-import com.pulsehrv.app.mobile.*
-import com.pulsehrv.app.mobile.ui.feed.*
-import com.pulsehrv.app.mobile.ui.insight.*
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 enum class PulseHrvNavTab {
     FEED, DATA, SETTINGS
 }
 
+/** The three tabs, the heart button and the reading countdown. Draws [MainViewModel]'s state only. */
 @Composable
-fun PulseHrvMainScreen() {
+fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
     val context = LocalContext.current
-    val packet by TelemetryRepository.currentPacket.collectAsState()
-    val history by TelemetryRepository.history.collectAsState()
-    val connectionStatus by TelemetryRepository.connectionStatus.collectAsState()
-    val isConnected by TelemetryRepository.isConnected.collectAsState()
-    val sessions by MeasurementHistoryRepository.sessions.collectAsState()
+    val packet by viewModel.packet.collectAsState()
+    val isConnected by viewModel.isConnected.collectAsState()
+    val sessions by viewModel.sessions.collectAsState()
+    val measure by viewModel.measure.collectAsState()
 
     var activeTab by remember { mutableStateOf(PulseHrvNavTab.FEED) }
-    var showAllParametersDialog by remember { mutableStateOf(false) }
-    var selectedModalSessionIndex by remember { mutableIntStateOf(0) }
     var showActivityPromptDialog by remember { mutableStateOf(false) }
     var sessionPendingDelete by remember { mutableStateOf<MeasurementSession?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val feedListState = rememberLazyListState()
-    val isWatchCharging = packet.isCharging || packet.hardwareState == "CHARGING"
+    val isWatchCharging = packet.isWatchCharging
+    val isMeasuring = measure.isMeasuring(packet)
+    val remainingSeconds = measure.remainingSeconds(packet)
 
-    // Synchronized countdown for Red Heart Button
-    var localMeasuring by remember { mutableStateOf(false) }
-    var localRemainingSeconds by remember { mutableIntStateOf(180) }
-    var overlayHidden by remember { mutableStateOf(false) }
-    LaunchedEffect(localMeasuring) { if (localMeasuring) overlayHidden = false }
-
-    // Start requested from the phone, not yet confirmed by the watch.
-    var awaitingStart by remember { mutableStateOf(false) }
-    LaunchedEffect(awaitingStart) {
-        if (awaitingStart) {
+    fun showMessage(text: String) {
+        coroutineScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
-            launch { snackbarHostState.showSnackbar("Starting reading on the watch…") }
-            delay(15_000L)
-            if (awaitingStart) {
-                awaitingStart = false
-                TelemetryRepository.clearUnconfirmedStart(context)
-                snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar("The watch didn't start a reading. Check it is connected and on your wrist.")
-            }
-        }
-    }
-    // The watch refused or stopped a reading (charging / not on wrist).
-    val rejection by TelemetryRepository.startRejected.collectAsState()
-    LaunchedEffect(rejection) {
-        val r = rejection ?: return@LaunchedEffect
-        if (System.currentTimeMillis() - r.second > 20_000L) return@LaunchedEffect
-        awaitingStart = false
-        localMeasuring = false
-        localRemainingSeconds = 0
-        snackbarHostState.currentSnackbarData?.dismiss()
-        snackbarHostState.showSnackbar(
-            if (r.first == "CHARGING") "Watch charging — unplug it and wear it to measure."
-            else "Watch not on wrist — wear it snugly to measure."
-        )
-    }
-
-    LaunchedEffect(packet.isMeasuring180s, packet.remainingSeconds180s) {
-        if (packet.isMeasuring180s) {
-            awaitingStart = false
-            localMeasuring = true
-            if (packet.remainingSeconds180s > 0) {
-                localRemainingSeconds = packet.remainingSeconds180s
-            }
-        } else if (!packet.isMeasuring180s && localMeasuring) {
-            localMeasuring = false
-            localRemainingSeconds = 0
+            snackbarHostState.showSnackbar(text)
         }
     }
 
-    LaunchedEffect(localMeasuring, packet.isMeasuring180s) {
-        if (localMeasuring || packet.isMeasuring180s) {
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            showMessage(
+                when (event) {
+                    MainEvent.StartingReading -> "Starting reading on the watch…"
+                    MainEvent.StartNotConfirmed -> "The watch didn't start a reading. Check it is connected and on your wrist."
+                    is MainEvent.StartRejected ->
+                        if (event.charging) "Watch charging — unplug it and wear it to measure."
+                        else "Watch not on wrist — wear it snugly to measure."
+                    MainEvent.WatchCharging -> "Watch is charging — put watch on wrist to measure."
+                    MainEvent.WatchOffBody -> "Watch off-body • Wear your Galaxy Watch 7 snugly to resume tracking."
+                }
+            )
+        }
+    }
+
+    // Overlay follows the local countdown only, so a stale watch packet can't keep it on screen;
+    // Back hides it (the reading continues and the header chip still shows the countdown).
+    var overlayHidden by remember { mutableStateOf(false) }
+    LaunchedEffect(measure.localMeasuring) { if (measure.localMeasuring) overlayHidden = false }
+
+    LaunchedEffect(measure.localMeasuring, packet.isMeasuring180s) {
+        if (measure.localMeasuring || packet.isMeasuring180s) {
             activeTab = PulseHrvNavTab.FEED
             feedListState.animateScrollToItem(1)
         }
     }
-
-    LaunchedEffect(localMeasuring) {
-        if (localMeasuring) {
-            while (localRemainingSeconds > 0 && localMeasuring) {
-                delay(1000L)
-                localRemainingSeconds--
-            }
-            localMeasuring = false
-        }
-    }
-
-    var prevOnBody by remember { mutableStateOf(true) }
-    var prevCharging by remember { mutableStateOf(false) }
-    LaunchedEffect(packet.isOnBody, isWatchCharging, isConnected) {
-        if (isConnected) {
-            if (isWatchCharging && !prevCharging) {
-                coroutineScope.launch {
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar("Watch is charging — put watch on wrist to measure.")
-                }
-            } else if (!isWatchCharging && !packet.isOnBody && prevOnBody) {
-                coroutineScope.launch {
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar("Watch off-body • Wear your Galaxy Watch 7 snugly to resume tracking.")
-                }
-            }
-            prevOnBody = packet.isOnBody
-            prevCharging = isWatchCharging
-        }
-    }
-
-    // Liquid wave phase animation
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val wavePhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 2f * Math.PI.toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(4000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "liquidWave"
-    )
-
-    // Blinking animation for disconnected state
-    val blinkAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(700, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "blinkAlpha"
-    )
 
     Scaffold(
         containerColor = HealthColors.background,
@@ -216,29 +123,17 @@ fun PulseHrvMainScreen() {
         floatingActionButtonPosition = FabPosition.End,
         floatingActionButton = {
             ManualMeasureFab(
-                isMeasuring = localMeasuring || packet.isMeasuring180s,
-                remainingSeconds = if (packet.isMeasuring180s && packet.remainingSeconds180s > 0) packet.remainingSeconds180s else localRemainingSeconds,
+                isMeasuring = isMeasuring,
+                remainingSeconds = remainingSeconds,
                 isConnected = isConnected,
                 isOnBody = packet.isOnBody,
                 isCharging = isWatchCharging,
                 onMeasureClicked = {
-                    if (localMeasuring || packet.isMeasuring180s) {
-                        localMeasuring = false
-                        localRemainingSeconds = 0
-                        TelemetryRepository.cancelWatch180sTest(context)
-                        coroutineScope.launch {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar("Measurement session cancelled.")
-                        }
-                    } else if (awaitingStart) {
-                        // A start is already on its way to the watch; ignore repeat taps.
-                    } else if (isWatchCharging) {
-                        coroutineScope.launch {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar("Watch is charging — put watch on wrist to measure.")
-                        }
-                    } else {
-                        showActivityPromptDialog = true
+                    when (viewModel.onMeasureButtonTapped()) {
+                        MeasureTap.CANCELLED -> showMessage("Measurement session cancelled.")
+                        MeasureTap.IGNORED -> Unit
+                        MeasureTap.WATCH_CHARGING -> showMessage("Watch is charging — put watch on wrist to measure.")
+                        MeasureTap.ASK_ACTIVITY -> showActivityPromptDialog = true
                     }
                 }
             )
@@ -246,75 +141,38 @@ fun PulseHrvMainScreen() {
     ) { innerPadding ->
         when (activeTab) {
             PulseHrvNavTab.FEED -> {
-                FeedView(
+                FeedScreen(
                     modifier = Modifier.padding(innerPadding),
                     listState = feedListState,
                     packet = packet,
-                    history = history,
-                    sessions = sessions,
-                    connectionStatus = connectionStatus,
                     isConnected = isConnected,
-                    blinkAlpha = blinkAlpha,
-                    wavePhase = wavePhase,
-                    isMeasuring = localMeasuring || packet.isMeasuring180s,
-                    remainingSeconds = if (packet.isMeasuring180s && packet.remainingSeconds180s > 0) packet.remainingSeconds180s else localRemainingSeconds,
+                    isMeasuring = isMeasuring,
+                    remainingSeconds = remainingSeconds,
                     onStopMeasuring = {
-                        localMeasuring = false
-                        localRemainingSeconds = 0
-                        TelemetryRepository.cancelWatch180sTest(context)
-                        coroutineScope.launch {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar("Measurement session stopped.")
-                        }
+                        viewModel.cancelReading()
+                        showMessage("Measurement session stopped.")
                     },
-                    onOpenAllParameters = { sessionIndex ->
-                        selectedModalSessionIndex = sessionIndex
-                        showAllParametersDialog = true
-                    },
-                    onDeleteSession = { session ->
-                        sessionPendingDelete = session
-                    },
+                    onDeleteSession = { session -> sessionPendingDelete = session },
                     onConnectClicked = {
-                        TelemetryRepository.reconnect(context)
-                        coroutineScope.launch {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar("Connecting to Galaxy Watch 7 PulseHRV app...")
-                        }
+                        viewModel.reconnect()
+                        showMessage("Connecting to Galaxy Watch 7 PulseHRV app...")
                     }
                 )
             }
             PulseHrvNavTab.DATA -> {
-                InsightView(
+                InsightScreen(
                     modifier = Modifier.padding(innerPadding),
                     packet = packet,
-                    sessions = sessions,
-                    onDeleteSession = { session ->
-                        sessionPendingDelete = session
-                    }
+                    onDeleteSession = { session -> sessionPendingDelete = session }
                 )
             }
             PulseHrvNavTab.SETTINGS -> {
                 SettingsScreen(
                     modifier = Modifier.padding(innerPadding),
                     sessionsCount = sessions.size,
-                    onShowMessage = { msg ->
-                        coroutineScope.launch {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar(msg)
-                        }
-                    }
+                    onShowMessage = { msg -> showMessage(msg) }
                 )
             }
-        }
-
-        // Full Parameters & Daily Records Dialog
-        if (showAllParametersDialog) {
-            AllParametersAndDailyRecordsDialog(
-                packet = packet,
-                sessions = sessions,
-                initialSessionIndex = selectedModalSessionIndex,
-                onDismiss = { showAllParametersDialog = false }
-            )
         }
 
         // Delete Reading Confirmation Dialog
@@ -342,7 +200,7 @@ fun PulseHrvMainScreen() {
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            MeasurementHistoryRepository.deleteSession(targetSession.id)
+                            viewModel.deleteReading(targetSession)
                             sessionPendingDelete = null
                             coroutineScope.launch {
                                 snackbarHostState.currentSnackbarData?.dismiss()
@@ -352,7 +210,7 @@ fun PulseHrvMainScreen() {
                                     duration = SnackbarDuration.Short
                                 )
                                 if (result == SnackbarResult.ActionPerformed) {
-                                    MeasurementHistoryRepository.addSession(targetSession)
+                                    viewModel.undoDelete(targetSession)
                                 }
                             }
                         }
@@ -373,20 +231,14 @@ fun PulseHrvMainScreen() {
         }
 
         // Full-screen progress while a 3-minute reading runs
-        // Overlay follows the local countdown only, so a stale watch packet can't keep it on screen;
-        // Back hides it (the reading continues and the header chip still shows the countdown).
-        if (localMeasuring && !overlayHidden) {
+        if (measure.localMeasuring && !overlayHidden) {
             MeasuringOverlay(
-                remainingSeconds = if (packet.isMeasuring180s && packet.remainingSeconds180s > 0) packet.remainingSeconds180s else localRemainingSeconds,
+                remainingSeconds = remainingSeconds,
                 heartRate = packet.heartRate,
                 rmssd = packet.rmssdStandard,
                 signalWeak = packet.signalWeak,
                 onHide = { overlayHidden = true },
-                onCancel = {
-                    localMeasuring = false
-                    localRemainingSeconds = 0
-                    TelemetryRepository.cancelWatch180sTest(context)
-                }
+                onCancel = { viewModel.cancelReading() }
             )
         }
 
@@ -394,14 +246,12 @@ fun PulseHrvMainScreen() {
         if (showActivityPromptDialog) {
             ActivityPromptDialog(
                 onDismiss = { showActivityPromptDialog = false },
-                onActivitySelected = { selectedActivity ->
+                onActivitySelected = { selectedActivity, tags ->
                     showActivityPromptDialog = false
-                    TelemetryRepository.setPendingActivityContext(selectedActivity)
                     // The measuring screen opens only when the watch confirms the reading started.
-                    awaitingStart = true
+                    viewModel.startReading(selectedActivity, tags)
                     activeTab = PulseHrvNavTab.FEED
                     coroutineScope.launch { feedListState.animateScrollToItem(1) }
-                    TelemetryRepository.triggerWatch180sTest(context)
                     val activityName = when (selectedActivity) {
                         "MORNING_REST" -> "Morning Rest"
                         "WORK_FOCUS" -> "Work Focus"

@@ -57,64 +57,36 @@ import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.pulsehrv.app.mobile.*
+import com.pulsehrv.app.mobile.data.isWatchCharging
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pulsehrv.app.mobile.ui.reading.*
 
-// -------------------------------------------------------------------------------------------------
-// 1. FEED VIEW (3-Section Clutter-Free Architecture)
-// -------------------------------------------------------------------------------------------------
+/**
+ * Feed (home) tab: status header, score card, today's summary and today's readings.
+ * Draws [FeedViewModel]'s state; watch state and the measuring countdown come from the main screen.
+ */
 @Composable
-fun FeedView(
+fun FeedScreen(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     packet: TelemetryPacket,
-    history: List<TelemetryPacket>,
-    sessions: List<MeasurementSession>,
-    connectionStatus: String,
     isConnected: Boolean,
-    blinkAlpha: Float,
-    wavePhase: Float,
     isMeasuring: Boolean,
     remainingSeconds: Int,
     onStopMeasuring: () -> Unit,
-    onOpenAllParameters: (Int) -> Unit,
     onDeleteSession: (MeasurementSession) -> Unit = {},
-    onConnectClicked: () -> Unit
+    onConnectClicked: () -> Unit,
+    viewModel: FeedViewModel = viewModel(factory = FeedViewModel.Factory)
 ) {
+    val state by viewModel.state.collectAsState()
+    val context = LocalContext.current // the PDF's Open / Share dialog needs the screen
     var selectMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val lastSession = sessions.filter { !it.isExercise }.maxByOrNull { it.timestamp }
-    val lastCaptureTimeStr = if (lastSession != null) {
-        val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
-        timeFormat.format(Date(lastSession.timestamp))
-    } else if (packet.heartRate > 0) {
-        "Live"
-    } else {
-        "No readings"
-    }
-
-    // Filter measurements of the day (12:00 AM to 11:59 PM)
-    val startOfDay = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-
-    val endOfDay = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 23)
-        set(Calendar.MINUTE, 59)
-        set(Calendar.SECOND, 59)
-        set(Calendar.MILLISECOND, 999)
-    }.timeInMillis
-
-    val context = LocalContext.current
-    val todayAll = sessions.filter { it.timestamp in startOfDay..endOfDay }
-    // Exercise-mode segments get their own summary card and stay out of the rest-reading views.
-    val todayMeasurements = todayAll.filter { !it.isExercise }.sortedByDescending { it.timestamp }
-    val todayExercise = remember(todayAll) { ExerciseSession.fromSessions(todayAll) }
-    LaunchedEffect(Unit) { HealthConnectRepository.refresh(context) }
-    val isCharging = packet.isCharging || packet.hardwareState == "CHARGING"
+    val lastSession = state.lastReading
+    val todayMeasurements = state.todayReadings
+    LaunchedEffect(Unit) { viewModel.onShown() }
+    val isCharging = packet.isWatchCharging
 
     LazyColumn(
         state = listState,
@@ -149,7 +121,7 @@ fun FeedView(
             }
         }
         // One score card replaces the old overview (waveform + rings) so the summary isn't repeated
-        item { ScoreHeroCard(lastSession = lastSession) }
+        item { ScoreHeroCard(lastSession = lastSession, baseline = state.baseline) }
 
         // SECTION 2: TODAY'S SUMMARY — one card: headline, night recovery (with Health Connect sleep),
         // daytime, recommendation, progress charts, then PulseHRV exercise (collapsed) at the bottom.
@@ -157,17 +129,17 @@ fun FeedView(
         item {
             DailySummaryProgressCard(
                 todayMeasurements = todayMeasurements,
-                onExportDayPdf = {
-                    PdfReportGenerator.generateFullDaySummaryReport(context, todayMeasurements, packet)
-                },
+                briefing = state.briefing,
+                baseline = state.baseline,
+                onExportDayPdf = { viewModel.shareDayPdf(context, packet) },
                 footer = {
                     ExerciseSection(
                         packet = packet,
                         canStart = isConnected && packet.isOnBody && !isCharging,
-                        sessions = todayExercise,
-                        allSessions = sessions,
-                        onStart = { TelemetryRepository.triggerWatchExercise(context, true) },
-                        onStop = { TelemetryRepository.triggerWatchExercise(context, false) },
+                        sessions = state.todayExercise,
+                        allSessions = state.allSessions,
+                        onStart = { viewModel.startExercise() },
+                        onStop = { viewModel.stopExercise() },
                         embedded = true
                     )
                 }
@@ -233,9 +205,7 @@ fun FeedView(
                         .clip(RoundedCornerShape(10.dp))
                         .background(HealthColors.innerSurface)
                         .border(1.dp, HealthColors.cardBorder, RoundedCornerShape(10.dp))
-                        .clickable {
-                            PdfReportGenerator.generateFullDaySummaryReport(context, todayMeasurements, packet)
-                        }
+                        .clickable { viewModel.shareDayPdf(context, packet) }
                         .padding(horizontal = 8.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -263,7 +233,7 @@ fun FeedView(
                     text = { Text("This permanently removes them from your history.") },
                     confirmButton = {
                         TextButton(onClick = {
-                            todayMeasurements.filter { it.id in selectedIds }.forEach { MeasurementHistoryRepository.deleteSession(it.id) }
+                            viewModel.deleteReadings(selectedIds)
                             selectedIds = emptySet(); selectMode = false; confirmDelete = false
                         }) { Text("Delete", color = HealthColors.strained) }
                     },
@@ -310,7 +280,8 @@ fun FeedView(
             item {
                 StackedReadings(
                     readings = todayMeasurements,
-                    onExportPdf = { session -> PdfReportGenerator.generateAndShareReport(context, session, emptyList()) },
+                    baseline = state.baseline,
+                    onExportPdf = { session -> viewModel.shareReadingPdf(context, session) },
                     onDelete = { session -> onDeleteSession(session) },
                     selectMode = selectMode,
                     selectedIds = selectedIds,
@@ -320,29 +291,3 @@ fun FeedView(
         }
     }
 }
-
-
-
-
-// -------------------------------------------------------------------------------------------------
-// SECTION 2: DAY'S OVERALL STATUS CARD (2x2 Grid + Baseline Comparison + Collapsible Drawers)
-// -------------------------------------------------------------------------------------------------
-
-
-
-
-
-
-
-
-@Composable
-fun TodayMeasurementFeedCardContent(
-    session: MeasurementSession,
-    onExportPdf: () -> Unit,
-    onDelete: () -> Unit
-) = StoryReadingCardContent(session, onExportPdf, onDelete)
-
-
-
-
-

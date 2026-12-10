@@ -34,15 +34,21 @@ private enum class TrendMetric(val label: String, val unit: String, val pick: (R
     STRESS("Stress", "%", { it.stress }, { it.stress }, false)
 }
 
-/** Trends: 7- or 30-day daily medians of RMSSD, heart rate and stress against the baseline, with sleep and exercise overlays. */
+/**
+ * Trends: 7- or 30-day daily medians of RMSSD, heart rate and stress against the baseline, with sleep
+ * and exercise overlays. Draws only what it is given ([sleep] and [workouts] come from Health Connect).
+ */
 @Composable
-fun TrendsSection(sessions: List<MeasurementSession>, b: ReadingInsights.Baseline) {
+fun TrendsSection(
+    sessions: List<MeasurementSession>,
+    b: ReadingInsights.Baseline,
+    sleep: List<HealthConnectRepository.Sleep>,
+    workouts: List<HealthConnectRepository.Workout>
+) {
     var days by rememberSaveableInt(7)
     var metricIdx by rememberSaveableInt(0)
     val metric = TrendMetric.values()[metricIdx]
     val points = remember(sessions, days) { ReadingTrends.daily(sessions, days) }
-    val sleep by HealthConnectRepository.sleep.collectAsState()
-    val workouts by HealthConnectRepository.workouts.collectAsState()
     // Sleep hours per day (main sleep ending that day) and exercise days (watch or Health Connect).
     val sleepHours = remember(points, sleep) {
         points.map { p -> sleep.filter { it.end in p.dayStart until p.dayStart + 86_400_000L }.maxOfOrNull { it.durationMin / 60f } }
