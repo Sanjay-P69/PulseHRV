@@ -70,8 +70,9 @@ class InsightViewModelTest {
         idle()
         assertEquals(setOf("night", "am"), vm.state.value.sessions.map { it.id }.toSet())
         vm.shareReadingPdf(testContext(), morning)
+        vm.sharePeriodPdf(testContext(), 30)
         vm.loadSkippedReadings()
-        assertEquals(listOf("reading:am"), reports.shared)
+        assertEquals(listOf("reading:am", "period:30:2"), reports.shared)
         assertEquals(1, repo.skipLoads)
     }
 }

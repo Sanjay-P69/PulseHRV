@@ -54,14 +54,21 @@ private fun PeriodChip(text: String, selected: Boolean, onClick: () -> Unit) = B
         fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 }
 
-/** Report tab: period picker, summary scores, learned insights, then one trend card per metric. */
+/**
+ * Report tab: period picker, summary scores, learned insights, then one trend card per metric.
+ * Draws only what it is given; [sleep] and [workouts] come from Health Connect, and the PDF button
+ * calls [onExportPdf] with the chosen number of days.
+ */
 @Composable
-fun ReportSection(sessions: List<MeasurementSession>, b: ReadingInsights.Baseline) {
-    val context = LocalContext.current
+fun ReportSection(
+    sessions: List<MeasurementSession>,
+    b: ReadingInsights.Baseline,
+    sleep: List<HealthConnectRepository.Sleep>,
+    workouts: List<HealthConnectRepository.Workout>,
+    onExportPdf: (days: Int) -> Unit
+) {
     var days by rememberSaveable { mutableIntStateOf(7) }
     var morningOnly by rememberSaveable { mutableStateOf(false) }
-    val sleep by HealthConnectRepository.sleep.collectAsState()
-    val workouts by HealthConnectRepository.workouts.collectAsState()
     val lastSleep = remember(sleep) { sleep.maxByOrNull { it.end }?.takeIf { it.end > System.currentTimeMillis() - 36 * 3_600_000L }?.let { it.durationMin / 60f } }
     val scores = remember(sessions, days, b, lastSleep) { PeriodReport.summaryScores(sessions, days, b, lastSleep) }
     val learned = remember(sessions, sleep, workouts) { PersonalLearning.learn(sessions, sleep, workouts) }
@@ -72,7 +79,7 @@ fun ReportSection(sessions: List<MeasurementSession>, b: ReadingInsights.Baselin
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                     listOf(7, 30, 90).forEach { d -> PeriodChip("$d days", days == d) { days = d } }
                 }
-                IconButton(onClick = { PdfReportGenerator.generatePeriodReport(context, sessions, days) }, modifier = Modifier.size(48.dp)) {
+                IconButton(onClick = { onExportPdf(days) }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.Download, contentDescription = "Export $days-day report PDF", tint = HealthColors.subtitleColor)
                 }
             }

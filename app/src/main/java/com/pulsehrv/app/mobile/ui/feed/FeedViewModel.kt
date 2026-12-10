@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.pulsehrv.app.mobile.ExerciseSession
+import com.pulsehrv.app.mobile.HealthConnectRepository
+import com.pulsehrv.app.mobile.UserProfile
 import com.pulsehrv.app.mobile.MeasurementSession
 import com.pulsehrv.app.mobile.ReadingInsights
 import com.pulsehrv.app.mobile.ReadingTrends
@@ -36,7 +38,10 @@ data class FeedUiState(
     val todayReadings: List<MeasurementSession>,
     val todayExercise: List<ExerciseSession>,
     val allSessions: List<MeasurementSession>,
-    val briefing: ReadingInsights.Briefing
+    val briefing: ReadingInsights.Briefing,
+    /** Health Connect workouts and the user's body data, for the exercise card. */
+    val workouts: List<HealthConnectRepository.Workout> = emptyList(),
+    val userProfile: UserProfile = UserProfile(null, null, null, null)
 )
 
 /** Builds the Feed state from all saved readings ("today" = the calendar day of [now]). */
@@ -75,8 +80,14 @@ class FeedViewModel(
 
     // Sleep or workouts arriving from Health Connect change the summary text, so they rebuild the state too.
     // Runs only while the Feed is on screen (the minute check stops 5 s after it leaves).
-    val state: StateFlow<FeedUiState> = combine(readings.sessions, readings.sleep, readings.workouts, day) { sessions, _, _, _ -> feedUiState(sessions, now()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), feedUiState(readings.sessions.value, now()))
+    val state: StateFlow<FeedUiState> = combine(readings.sessions, readings.sleep, readings.workouts, readings.healthProfile, day) { sessions, _, workouts, profile, _ ->
+        feedUiState(sessions, now()).copy(workouts = workouts, userProfile = readings.userProfile(profile))
+    }.stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(5_000L),
+        feedUiState(readings.sessions.value, now()).copy(
+            workouts = readings.workouts.value, userProfile = readings.userProfile(readings.healthProfile.value)
+        )
+    )
 
     /** Today's readings from the store right now (not a possibly paused [state]). */
     private fun todayNow() = feedUiState(readings.sessions.value, now()).todayReadings

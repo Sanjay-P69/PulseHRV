@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,13 +43,13 @@ class WearMainActivity : ComponentActivity() {
         const val EXTRA_START_READING = "start_reading"
     }
 
+    private val viewModel: WearMainViewModel by viewModels { WearMainViewModel.Factory }
+
     /** Tile and complication taps open the app with this extra to start a reading at once. */
     private fun handleStartExtra(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_START_READING, false) == true) {
             intent.removeExtra(EXTRA_START_READING)
-            startForegroundService(Intent(this, PulseSensorService::class.java).apply {
-                action = PulseSensorService.ACTION_START_MANUAL_180S
-            })
+            viewModel.startReading()
         }
     }
 
@@ -63,62 +64,16 @@ class WearMainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                WearAppScreen(
-                    onStartManual180s = {
-                        val intent = Intent(this, PulseSensorService::class.java).apply {
-                            action = PulseSensorService.ACTION_START_MANUAL_180S
-                        }
-                        startForegroundService(intent)
-                    },
-                    onExercise = { start ->
-                        val intent = Intent(this, PulseSensorService::class.java).apply {
-                            action = if (start) PulseSensorService.ACTION_START_EXERCISE else PulseSensorService.ACTION_STOP_EXERCISE
-                        }
-                        if (start) startForegroundService(intent) else startService(intent)
-                    },
-                    onCancel180s = {
-                        val intent = Intent(this, PulseSensorService::class.java).apply {
-                            action = PulseSensorService.ACTION_CANCEL_180S
-                        }
-                        startService(intent)
-                    },
-                    onToggleHourlySync = {
-                        val intent = Intent(this, PulseSensorService::class.java).apply {
-                            action = PulseSensorService.ACTION_TOGGLE_HOURLY_SYNC
-                        }
-                        startService(intent)
-                    },
-                    onToggleMobileConnection = {
-                        val intent = Intent(this, PulseSensorService::class.java).apply {
-                            action = PulseSensorService.ACTION_TOGGLE_MOBILE_CONNECTION
-                        }
-                        startService(intent)
-                    }
-                )
+                WearAppScreen(viewModel)
             }
         }
     }
 }
 
+/** Picks the watch screen from [WearMainViewModel]'s state and draws it. */
 @Composable
-fun WearAppScreen(
-    onStartManual180s: () -> Unit,
-    onExercise: (Boolean) -> Unit,
-    onCancel180s: () -> Unit,
-    onToggleHourlySync: () -> Unit,
-    onToggleMobileConnection: () -> Unit
-) {
-    var hasPermission by remember { mutableStateOf(false) }
-    var isMeasuring by remember { mutableStateOf(PulseSensorService.isMeasuring180s) }
-    var remainingSec by remember { mutableStateOf(PulseSensorService.remainingSeconds) }
-    var currentPacket by remember { mutableStateOf(PulseSensorService.lastPacket) }
-    var lastSession by remember { mutableStateOf(PulseSensorService.lastSession) }
-    var hourlySyncOn by remember { mutableStateOf(PulseSensorService.hourlySyncEnabled) }
-    var isMobileConnected by remember { mutableStateOf(PulseSensorService.isMobileConnected) }
-    var intervalMode by remember { mutableStateOf("1H") }
-    var exerciseActive by remember { mutableStateOf(PulseSensorService.exerciseActive) }
-    var exerciseCoolDown by remember { mutableStateOf(false) }
-    var rejectMsg by remember { mutableStateOf("") }
+fun WearAppScreen(viewModel: WearMainViewModel) {
+    val state by viewModel.state.collectAsState()
     var showRecentSheet by remember { mutableStateOf(false) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -126,25 +81,12 @@ fun WearAppScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        val granted = permissions[Manifest.permission.BODY_SENSORS] == true
-        hasPermission = granted
-        if (granted && !PulseSensorService.isRunning) {
-            val initIntent = Intent(context, PulseSensorService::class.java).apply {
-                action = PulseSensorService.ACTION_INIT
-            }
-            context.startForegroundService(initIntent)
-        }
+        if (permissions[Manifest.permission.BODY_SENSORS] == true) viewModel.onSensorPermissionGranted()
     }
 
     LaunchedEffect(Unit) {
         if (context.checkSelfPermission(Manifest.permission.BODY_SENSORS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            hasPermission = true
-            if (!PulseSensorService.isRunning) {
-                val initIntent = Intent(context, PulseSensorService::class.java).apply {
-                    action = PulseSensorService.ACTION_INIT
-                }
-                context.startForegroundService(initIntent)
-            }
+            viewModel.onSensorPermissionGranted()
         }
         permissionLauncher.launch(
             arrayOf(
@@ -154,74 +96,39 @@ fun WearAppScreen(
         )
     }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(500L)
-            isMeasuring = PulseSensorService.isMeasuring180s
-            remainingSec = PulseSensorService.remainingSeconds
-            currentPacket = PulseSensorService.lastPacket
-            lastSession = PulseSensorService.lastSession
-            hourlySyncOn = PulseSensorService.hourlySyncEnabled
-            isMobileConnected = PulseSensorService.isMobileConnected
-            exerciseActive = PulseSensorService.exerciseActive
-            exerciseCoolDown = PulseSensorService.exerciseCoolDown
-            rejectMsg = if (System.currentTimeMillis() - PulseSensorService.startRejectedAtMs < 3000L) {
-                if (PulseSensorService.startRejectedReason == "CHARGING") "Watch charging\nUnplug to measure" else "Not on wrist\nWear the watch snugly"
-            } else ""
-            intervalMode = context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE)
-                .getString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, "1H") ?: "1H"
-        }
-    }
-
-
-    val prefs = remember { context.getSharedPreferences("pulse_prefs", android.content.Context.MODE_PRIVATE) }
-    var latest by remember { mutableStateOf(LatestScore.load(context)) }
-    var lastSkip by remember { mutableStateOf<Pair<Long, String>?>(null) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            latest = LatestScore.load(context)
-            lastSkip = WatchState.lastSkip(prefs.getString("skip_log", "") ?: "", System.currentTimeMillis())
-            delay(5000L)
-        }
-    }
-
-    if (rejectMsg.isNotEmpty()) {
-        // Blocked or stopped reading: show why for ~3 s, then the home screen returns by itself.
-        RefusedScreen(charging = PulseSensorService.startRejectedReason == "CHARGING")
-    } else if (isMeasuring) {
-        ActiveMeasurementScreen(
-            bpm = currentPacket.heartRate,
-            remainingSec = remainingSec,
-            onStop = onCancel180s,
-            totalSec = PulseSensorService.measurementTotalSec,
-            signalWeak = currentPacket.signalWeak,
-            kind = WatchState.triggerLabel(PulseSensorService.activeTrigger)
+    val service = state.service
+    when {
+        state.screen == WearScreen.REFUSED -> RefusedScreen(charging = state.refusedCharging)
+        state.screen == WearScreen.MEASURING -> ActiveMeasurementScreen(
+            bpm = service.packet.heartRate,
+            remainingSec = service.remainingSec,
+            onStop = viewModel::cancelReading,
+            totalSec = service.measurementTotalSec,
+            signalWeak = service.packet.signalWeak,
+            kind = WatchState.triggerLabel(service.activeTrigger)
         )
-    } else if (exerciseActive || exerciseCoolDown) {
-        ExerciseScreen(
-            coolDown = exerciseCoolDown,
-            bpm = currentPacket.heartRate,
-            startMs = PulseSensorService.exerciseStartMs,
-            onStop = { onExercise(false) }
+        state.screen == WearScreen.EXERCISE -> ExerciseScreen(
+            coolDown = service.exerciseCoolDown,
+            bpm = service.packet.heartRate,
+            startMs = service.exerciseStartMs,
+            onStop = { viewModel.setExercise(false) }
         )
-    } else if (showRecentSheet) {
-        RecentReadingDetailSheet(
-            session = lastSession,
-            latest = latest,
+        showRecentSheet -> RecentReadingDetailSheet(
+            session = service.lastSession,
+            latest = state.latest,
             onDismiss = { showRecentSheet = false }
         )
-    } else {
-        IdleWatchHomeScreen(
-            isMobileConnected = isMobileConnected,
-            hourlySyncOn = hourlySyncOn,
-            intervalMode = intervalMode,
-            hardwareState = currentPacket.hardwareState,
-            latest = latest,
-            lastSkip = lastSkip,
-            onToggleMobileConnection = onToggleMobileConnection,
-            onToggleHourlySync = onToggleHourlySync,
-            onStartManual180s = onStartManual180s,
-            onExercise = onExercise,
+        else -> IdleWatchHomeScreen(
+            isMobileConnected = service.phoneConnected,
+            hourlySyncOn = service.autoReadingsOn,
+            intervalMode = service.intervalMode,
+            hardwareState = service.packet.hardwareState,
+            latest = state.latest,
+            lastSkip = state.lastSkip,
+            onToggleMobileConnection = viewModel::togglePhoneLink,
+            onToggleHourlySync = viewModel::toggleAutoReadings,
+            onStartManual180s = viewModel::startReading,
+            onExercise = viewModel::setExercise,
             onOpenRecentSheet = { showRecentSheet = true }
         )
     }

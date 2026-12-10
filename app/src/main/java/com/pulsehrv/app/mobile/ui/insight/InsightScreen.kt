@@ -114,7 +114,7 @@ fun InsightScreen(
             }
         }
         if (trends) {
-            item { ReportSection(sessions, b) }
+            item { ReportSection(sessions, b, state.sleep, state.workouts, onExportPdf = { days -> viewModel.sharePeriodPdf(context, days) }) }
             item { TagEffectsCard(sessions) }
         } else {
         // Auto readings the watch skipped in the shown window, with the reason.

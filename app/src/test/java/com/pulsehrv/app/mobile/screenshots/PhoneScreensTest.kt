@@ -73,9 +73,9 @@ class PhoneScreensTest {
     @Test fun todayReadings() = shot("today_readings") { StackedReadings(SampleSessions.todayReadings, noHistory, {}, {}) }
     @Test fun todayReadings_largeText() = shot("today_readings_font130", 1.3f) { StackedReadings(SampleSessions.todayReadings, noHistory, {}, {}) }
 
-    @Test @Config(qualifiers = "+h2400dp") fun reports() = shot("reports") { ReportSection(SampleSessions.history, SampleSessions.baseline) }
-    @Test @Config(qualifiers = "+h2400dp") fun reports_largeText() = shot("reports_font130", 1.3f) { ReportSection(SampleSessions.history, SampleSessions.baseline) }
-    @Test @Config(qualifiers = "+h2400dp") fun reports_noReadings() = shot("reports_empty") { ReportSection(emptyList(), SampleSessions.baseline) }
+    @Test @Config(qualifiers = "+h2400dp") fun reports() = shot("reports") { ReportSection(SampleSessions.history, SampleSessions.baseline, emptyList(), emptyList(), {}) }
+    @Test @Config(qualifiers = "+h2400dp") fun reports_largeText() = shot("reports_font130", 1.3f) { ReportSection(SampleSessions.history, SampleSessions.baseline, emptyList(), emptyList(), {}) }
+    @Test @Config(qualifiers = "+h2400dp") fun reports_noReadings() = shot("reports_empty") { ReportSection(emptyList(), SampleSessions.baseline, emptyList(), emptyList(), {}) }
 
     @Test @Config(qualifiers = "+h2400dp") fun trends() = shot("trends") { TrendsSection(SampleSessions.history, SampleSessions.baseline, sleep = emptyList(), workouts = emptyList()) }
 

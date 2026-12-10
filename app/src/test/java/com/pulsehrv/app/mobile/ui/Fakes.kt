@@ -8,6 +8,7 @@ import com.pulsehrv.app.mobile.MeasurementSession
 import com.pulsehrv.app.mobile.SessionIbiEntity
 import com.pulsehrv.app.mobile.SkippedReadings
 import com.pulsehrv.app.mobile.TelemetryPacket
+import com.pulsehrv.app.mobile.UserProfile
 import com.pulsehrv.app.mobile.data.ReadingsRepository
 import com.pulsehrv.app.mobile.data.ReportExporter
 import com.pulsehrv.app.mobile.data.WatchLink
@@ -21,6 +22,9 @@ class FakeReadings(initial: List<MeasurementSession> = emptyList()) : ReadingsRe
     override val sleep = MutableStateFlow<List<HealthConnectRepository.Sleep>>(emptyList())
     override val workouts = MutableStateFlow<List<HealthConnectRepository.Workout>>(emptyList())
     override val skippedReadings = MutableStateFlow<List<SkippedReadings.Skip>>(emptyList())
+    override val healthProfile = MutableStateFlow(HealthConnectRepository.Profile())
+    var age: Int? = null
+    override fun userProfile(profile: HealthConnectRepository.Profile) = UserProfile(age, null, profile.weightKg, profile.heightCm)
 
     var beats: SessionIbiEntity? = null
     var beatLoads = 0
@@ -62,6 +66,7 @@ class FakeReports : ReportExporter {
     val shared = mutableListOf<String>()
     override fun shareDay(screen: Context, readings: List<MeasurementSession>, packet: TelemetryPacket) { shared += "day:${readings.map { it.id }}" }
     override fun shareReading(screen: Context, session: MeasurementSession) { shared += "reading:${session.id}" }
+    override fun sharePeriod(screen: Context, sessions: List<MeasurementSession>, days: Int) { shared += "period:$days:${sessions.size}" }
 }
 
 /** Any context will do for the fake PDF maker. */

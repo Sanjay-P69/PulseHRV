@@ -51,10 +51,19 @@ Template:
 - Owner to check on device: tap the heart button, a reading starts and counts down; delete a reading
   and tap Undo; open "Read more" on a reading, change a tag, tap Recalculate then Save; Data tab
   switches days and Day/Night as before.
-- Follow-ups: watch screen state (`WearMainActivity`) → ViewModel; Reports/PDF (`ReportSection`),
-  `ExerciseSection` (reads HC and context) and the Drive avatar; `SkippedReadings` still keeps its
-  own store access in its object (card itself draws only).
-- PR: (this PR)
+- Same PR, second round (owner asked to cover the follow-ups here):
+  - `ReportSection` and `ExerciseSection` draw only: sleep, workouts, body profile and the period
+    PDF come from `InsightViewModel` / `FeedViewModel` (`ReadingsRepository.healthProfile` +
+    `userProfile()`, `ReportExporter.sharePeriod`).
+  - Watch: new `WearMainViewModel` (+ `WatchServiceLink`/`ServiceLink`) does the same 0.5 s service
+    check and 5 s score/skip-log check the screen used to do, and sends the service intents;
+    `WearAppScreen` draws its `WearUiState` (no clock in the state, so an unchanged state doesn't
+    redraw). The service itself (`PulseSensorService` static fields) is unchanged; publishing a
+    StateFlow from it is a later step (CODE_REVIEW A5).
+  - The Drive avatar already went through `SettingsViewModel` (PR #11): nothing to do.
+- Follow-ups: `PulseSensorService` publishes a StateFlow instead of being polled; `TrendsSection` has
+  no caller in the app; `SkippedReadings` object still owns its prefs access (its card draws only).
+- PR: https://github.com/Sanjay-P69/PulseHRV/pull/13
 
 ## 2026-12-10 — HRV maths now match Kubios/NeuroKit2: early beats, breathing, Energy, Stress
 - Type: fix

@@ -1,7 +1,9 @@
 package com.pulsehrv.app.mobile.ui.feed
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.pulsehrv.app.mobile.HealthConnectRepository
 import com.pulsehrv.app.mobile.MeasurementSession
+import com.pulsehrv.app.mobile.UserProfile
 import com.pulsehrv.app.mobile.ReadingTrends
 import com.pulsehrv.app.mobile.TelemetryPacket
 import com.pulsehrv.app.mobile.ui.FakeReadings
@@ -46,6 +48,21 @@ class FeedViewModelTest {
         val watcher = CoroutineScope(Dispatchers.Main.immediate).apply { launch { vm.state.collect {} } }
         idle()
         assertEquals(listOf("n"), vm.state.value.todayReadings.map { it.id })
+        watcher.cancel()
+    }
+
+    @Test fun exerciseCard_getsWorkoutsAndBodyData() {
+        val repo = FakeReadings(listOf(morning)).apply { age = 58 }
+        repo.healthProfile.value = HealthConnectRepository.Profile(weightKg = 80f)
+        val vm = FeedViewModel(repo, FakeWatch(), FakeReports()) { now }
+        assertEquals(UserProfile(58, null, 80f, null), vm.state.value.userProfile)
+        val watcher = CoroutineScope(Dispatchers.Main.immediate).apply { launch { vm.state.collect {} } }
+        val walk = HealthConnectRepository.Workout(today + 9 * hour, today + 10 * hour, "WALKING", "Walk")
+        repo.workouts.value = listOf(walk)
+        repo.healthProfile.value = HealthConnectRepository.Profile(weightKg = 78f)
+        idle()
+        assertEquals(listOf(walk), vm.state.value.workouts)
+        assertEquals(78f, vm.state.value.userProfile.weightKg)
         watcher.cancel()
     }
 

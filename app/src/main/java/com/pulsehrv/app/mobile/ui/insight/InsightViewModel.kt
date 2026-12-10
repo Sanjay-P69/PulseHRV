@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.pulsehrv.app.mobile.HealthConnectRepository
 import com.pulsehrv.app.mobile.MeasurementSession
 import com.pulsehrv.app.mobile.ReadingInsights
 import com.pulsehrv.app.mobile.ReadingTrends
@@ -28,7 +29,10 @@ private const val HOUR_MS = 60 * 60 * 1000L
 data class InsightUiState(
     val sessions: List<MeasurementSession>,
     val baseline: ReadingInsights.Baseline,
-    val skips: List<SkippedReadings.Skip>
+    val skips: List<SkippedReadings.Skip>,
+    /** From Health Connect, for the Trends reports. */
+    val sleep: List<HealthConnectRepository.Sleep> = emptyList(),
+    val workouts: List<HealthConnectRepository.Workout> = emptyList()
 )
 
 /** What the Days view shows for one date and half (day or night before). */
@@ -90,11 +94,13 @@ class InsightViewModel(
     private val reports: ReportExporter
 ) : ViewModel() {
 
-    val state: StateFlow<InsightUiState> = combine(readings.sessions, readings.skippedReadings) { s, k ->
-        InsightUiState(s, ReadingInsights.baseline(s), k)
+    val state: StateFlow<InsightUiState> = combine(readings.sessions, readings.skippedReadings, readings.sleep, readings.workouts) { s, k, sleep, workouts ->
+        InsightUiState(s, ReadingInsights.baseline(s), k, sleep, workouts)
     }.stateIn(
         viewModelScope, SharingStarted.Eagerly,
-        readings.sessions.value.let { InsightUiState(it, ReadingInsights.baseline(it), readings.skippedReadings.value) }
+        readings.sessions.value.let {
+            InsightUiState(it, ReadingInsights.baseline(it), readings.skippedReadings.value, readings.sleep.value, readings.workouts.value)
+        }
     )
 
     /** Re-reads the watch's log of skipped auto readings. */
@@ -106,6 +112,7 @@ class InsightViewModel(
 
     fun shareDayPdf(screen: Context, day: InsightDay, packet: TelemetryPacket) = reports.shareDay(screen, day.dayAll, packet)
     fun shareReadingPdf(screen: Context, session: MeasurementSession) = reports.shareReading(screen, session)
+    fun sharePeriodPdf(screen: Context, days: Int) = reports.sharePeriod(screen, state.value.sessions, days)
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {

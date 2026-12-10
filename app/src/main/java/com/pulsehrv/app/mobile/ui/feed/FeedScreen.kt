@@ -140,6 +140,8 @@ fun FeedScreen(
                         allSessions = state.allSessions,
                         onStart = { viewModel.startExercise() },
                         onStop = { viewModel.stopExercise() },
+                        workouts = state.workouts,
+                        userProfile = state.userProfile,
                         embedded = true
                     )
                 }

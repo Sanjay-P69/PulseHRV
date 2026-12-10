@@ -7,6 +7,7 @@ import com.pulsehrv.app.mobile.MeasurementSession
 import com.pulsehrv.app.mobile.ReadingRecalc
 import com.pulsehrv.app.mobile.SessionIbiEntity
 import com.pulsehrv.app.mobile.SkippedReadings
+import com.pulsehrv.app.mobile.UserProfile
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -19,6 +20,11 @@ interface ReadingsRepository {
     val sleep: StateFlow<List<HealthConnectRepository.Sleep>>
     val workouts: StateFlow<List<HealthConnectRepository.Workout>>
     val skippedReadings: StateFlow<List<SkippedReadings.Skip>>
+    /** Weight and height from Health Connect. */
+    val healthProfile: StateFlow<HealthConnectRepository.Profile>
+
+    /** Age and sex from Settings plus [profile], for calorie estimates. */
+    fun userProfile(profile: HealthConnectRepository.Profile): UserProfile
 
     /** Adds a reading, or replaces the one with the same id (also used to undo a delete). */
     fun save(session: MeasurementSession)
@@ -45,6 +51,8 @@ class AppReadingsRepository(context: Context) : ReadingsRepository {
     override val sleep get() = HealthConnectRepository.sleep
     override val workouts get() = HealthConnectRepository.workouts
     override val skippedReadings get() = SkippedReadings.all
+    override val healthProfile get() = HealthConnectRepository.profile
+    override fun userProfile(profile: HealthConnectRepository.Profile) = UserProfile.load(app, profile)
 
     override fun save(session: MeasurementSession) = MeasurementHistoryRepository.addSession(session)
     override fun delete(id: String) = MeasurementHistoryRepository.deleteSession(id)
