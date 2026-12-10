@@ -18,6 +18,15 @@ class WatchStateTest {
         assertEquals("▲", WatchState.of(10).symbol)
     }
 
+    @Test fun wordsForIntervalAndSkips() {
+        assertEquals("Every hour", WatchState.intervalTitle("1H"))
+        assertEquals("Every 30 min", WatchState.intervalTitle("30M"))
+        assertEquals("At night", WatchState.intervalTitle("NIGHT"))
+        assertEquals("Watch was charging", WatchState.skipSentence("CHARGING"))
+        assertEquals("Watch was busy", WatchState.skipSentence("BUSY"))
+        assertEquals("Something", WatchState.skipSentence("SOMETHING"))
+    }
+
     @Test fun lastSkipNewestWithinDay() {
         val now = 100L * 3600_000L
         val log = "${now - 30 * 3600_000L}|CHARGING;${now - 3600_000L}|OFF_BODY;${now - 7200_000L}|BUSY"

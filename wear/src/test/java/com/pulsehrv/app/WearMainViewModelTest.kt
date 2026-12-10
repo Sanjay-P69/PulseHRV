@@ -34,22 +34,97 @@ class WearMainViewModelTest {
         override fun togglePhoneLink() { commands += "phone" }
     }
 
-    @Test fun screenOrder_refusedThenMeasuringThenExerciseThenHome() {
-        val now = 100_000L
-        val all = ServiceSnapshot(isMeasuring = true, exerciseActive = true, startRejectedAtMs = now - 1000L, startRejectedReason = "CHARGING")
-        assertEquals(WearScreen.REFUSED, wearUiState(all, null, null, now).screen)
-        assertTrue(wearUiState(all, null, null, now).refusedCharging)
-        // The refusal is shown for 3 s only.
-        assertEquals(WearScreen.MEASURING, wearUiState(all, null, null, now + 2500L).screen)
-        assertEquals(WearScreen.EXERCISE, wearUiState(all.copy(isMeasuring = false), null, null, now + 5000L).screen)
-        assertEquals(WearScreen.EXERCISE, wearUiState(ServiceSnapshot(exerciseCoolDown = true), null, null, now).screen)
-        assertEquals(WearScreen.HOME, wearUiState(ServiceSnapshot(), null, null, now).screen)
+    private val sessionA = MeasurementSession(id = "A", energyWelltory = 60)
+    private val sessionB = MeasurementSession(id = "B", energyWelltory = 72)
+    private fun measuring(last: MeasurementSession? = sessionA, trigger: String = "MANUAL_180S") =
+        ServiceSnapshot(isMeasuring = true, lastSession = last, activeTrigger = trigger)
+    private fun idle(last: MeasurementSession? = sessionA) = ServiceSnapshot(lastSession = last)
+
+    @Test fun screenOrder_refusedMeasuringExerciseResultHome() {
+        val all = ServiceSnapshot(isMeasuring = true, exerciseActive = true, startRejectedReason = "CHARGING")
+        assertEquals(WearScreen.REFUSED, wearUiState(all, null, null, sessionB, refused = true).screen)
+        assertTrue(wearUiState(all, null, null, null, refused = true).refusedCharging)
+        assertEquals(WearScreen.MEASURING, wearUiState(all, null, null, sessionB, refused = false).screen)
+        assertEquals(WearScreen.EXERCISE, wearUiState(all.copy(isMeasuring = false), null, null, sessionB, false).screen)
+        assertEquals(WearScreen.EXERCISE, wearUiState(ServiceSnapshot(exerciseCoolDown = true), null, null, null, false).screen)
+        assertEquals(WearScreen.RESULT, wearUiState(ServiceSnapshot(), null, null, sessionB, false).screen)
+        assertEquals(WearScreen.HOME, wearUiState(ServiceSnapshot(), null, null, null, false).screen)
     }
 
     @Test fun unchangedService_givesAnEqualState() {
         // So the watch screen doesn't redraw every half-second when nothing changed.
         val snap = ServiceSnapshot(remainingSec = 42)
-        assertEquals(wearUiState(snap, null, null, 10_000L), wearUiState(snap, null, null, 10_500L))
+        assertEquals(wearUiState(snap, null, null, null, false), wearUiState(snap, null, null, null, false))
+    }
+
+    @Test fun refusal_olderThanAppOpen_isNotShown() {
+        // The app opened at 100 s (ack starts there); a refusal from earlier is old news.
+        assertFalse(refusalShown(rejectedAtMs = 1_000L, ackAtMs = 100_000L))
+        assertFalse(refusalShown(rejectedAtMs = 0L, ackAtMs = 0L))
+    }
+
+    @Test fun refusal_staysUntilOk() {
+        assertTrue(refusalShown(rejectedAtMs = 120_000L, ackAtMs = 100_000L))
+        // OK pressed at 121 s.
+        assertFalse(refusalShown(rejectedAtMs = 120_000L, ackAtMs = 121_000L))
+        // A newer refusal shows again.
+        assertTrue(refusalShown(rejectedAtMs = 130_000L, ackAtMs = 121_000L))
+    }
+
+    @Test fun finishedManualReading_showsResult() {
+        var w = ReadingWatch()
+        w = w.next(measuring(), 0L).first
+        val (afterEnd, result) = w.next(idle(sessionB), 1_000L)
+        assertEquals("B", result?.id)
+        assertFalse(afterEnd.active)
+    }
+
+    @Test fun sessionSavedJustAfterMeasuringStops_stillShowsResult() {
+        var w = ReadingWatch().next(measuring(), 0L).first
+        val (waiting, none) = w.next(idle(sessionA), 1_000L)
+        assertEquals(null, none)
+        w = waiting
+        assertEquals("B", w.next(idle(sessionB), 3_000L).second?.id)
+    }
+
+    @Test fun cancelledReading_showsNoResult() {
+        var w = ReadingWatch().next(measuring(), 0L).first
+        w = w.next(idle(sessionA), 1_000L).first
+        // Nothing new within 5 s: the watch stops waiting, so a later exercise session isn't taken for it.
+        w = w.next(idle(sessionA), 7_000L).first
+        assertFalse(w.active)
+        assertEquals(null, w.next(idle(sessionB), 8_000L).second)
+    }
+
+    @Test fun autoReading_showsNoResult() {
+        val w = ReadingWatch().next(measuring(trigger = "HOURLY_SCHEDULED"), 0L).first
+        assertEquals(null, w.next(idle(sessionB), 1_000L).second)
+    }
+
+    @Test fun resultAndRefusal_flowThroughTheViewModel() {
+        var clock = 1_000_000L
+        val link = FakeLink()
+        val vm = WearMainViewModel(link) { clock }
+        val watcher = CoroutineScope(Dispatchers.Main.immediate).apply { launch { vm.state.collect {} } }
+        val looper = shadowOf(Looper.getMainLooper())
+
+        link.snap = measuring(); looper.idleFor(Duration.ofMillis(600))
+        link.snap = idle(sessionB.copy(isLowQuality = true)); clock += 1_000; looper.idleFor(Duration.ofMillis(600))
+        assertEquals(WearScreen.RESULT, vm.state.value.screen)
+        assertTrue(vm.state.value.resultLowQuality)
+
+        vm.retryReading(); looper.idleFor(Duration.ofMillis(600))
+        assertEquals(null, vm.state.value.result)
+        assertEquals("start", link.commands.last())
+
+        link.snap = idle(sessionB).copy(startRejectedAtMs = clock + 10, startRejectedReason = "OFF_BODY")
+        clock += 1_000; looper.idleFor(Duration.ofMillis(600))
+        assertEquals(WearScreen.REFUSED, vm.state.value.screen)
+        clock += 10_000; looper.idleFor(Duration.ofMillis(600))
+        assertEquals(WearScreen.REFUSED, vm.state.value.screen) // no 3 s timeout any more
+        vm.dismissRefusal(); looper.idleFor(Duration.ofMillis(600))
+        assertEquals(WearScreen.HOME, vm.state.value.screen)
+        watcher.cancel()
     }
 
     @Test fun stateFollowsTheService_andButtonsSendCommands() {

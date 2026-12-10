@@ -11,6 +11,10 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 ### Features added
+- New watch look, from Devasy's design: the Energy score fills a ring round the edge with its word and
+  shape, and one big "Take reading" button at the bottom. Swipe down (or turn the bezel) for Exercise,
+  phone link, auto readings and the latest reading. After a reading the watch shows the result; a poor
+  reading says "Try again" instead of a number; "Can't measure" now stays until you tap OK.
 - Each proposed change now shows pictures of the phone screens it changes (before, after,
   and what is different), so you can see it before installing.
 - The pictures now include the watch screens too.

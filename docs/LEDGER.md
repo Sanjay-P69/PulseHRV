@@ -17,6 +17,30 @@ Template:
 
 ---
 
+## 2026-12-10 — New watch look from the "PulseHRV watch app redesign" canvas
+- Type: ui
+- What changed: wear `WatchTheme.kt` (canvas Tokens board), `WatchComponents.kt` (bezel ring, edge button,
+  state shape, row buttons), `WatchScreens.kt` (home + swipe-down actions, measuring, result, low quality,
+  can't measure, exercise, cool-down, latest reading); `WearMainActivity` only routes. New result screen after
+  a manual reading; "Can't measure" stays until OK.
+- Review fixes (second commit): result and refusal logic moved from the screen into `WearMainViewModel`
+  (`ReadingWatch`, `refusalShown`, 7 new tests); Home shows the charging / not-on-wrist reason and "Phone
+  paused" also with no saved reading; actions list is a `ScalingLazyColumn` (bezel/crown scrolls it, rows
+  scale at the round edge) and turning the bezel on Home opens it; Latest reading scrolls with the bezel;
+  swipe right closes Latest reading and the result; weak signal keeps the ring colour (the countdown doesn't
+  pause); cool-down has no "Skip" (the service's cool-down loop ignores stop requests, so it did nothing);
+  Exercise row disabled when it can't start; "Every hour" wording; screenshot clock pinned to 10:42
+  (`LocalNow`) so PR pictures only change when screens do.
+- Decisions: built on wear compose foundation/material 1.4.1 with our own tokens, no Wear Material 3
+  (no new dependency); its rotary and focus helpers (`HierarchicalFocusCoordinator`,
+  `rememberActiveFocusRequester`) are marked experimental, opted in. "Phone paused" not "offline": the flag
+  is the on-watch pause switch. Tile, complications and watch face restyle: next PR.
+- Verified (automated): `:wear:testDebugUnitTest` 37 tests pass (18 screenshots), `:wear:assembleDebug` OK;
+  pictures checked against the canvas, including largest text (1.3x).
+- Owner to check on device: bezel scroll on Home and the list; swipe right from Latest reading / result
+  goes back (not out of the app); a reading ends on the result; charger mid-reading shows Can't measure
+  until OK.
+- Follow-ups: weak-signal timer pause; cool-down skip in the service; tile/complication restyle.
 ## 2026-12-10 — Feed, Insights and Trends screens now only draw; watch, readings and PDFs go through ViewModels
 - Type: refactor
 - What changed: commit 1 moves only (`ui/main`, `ui/feed`, `ui/insight`, `ui/trends`, `ui/reading`;
