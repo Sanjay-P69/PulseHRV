@@ -1,4 +1,4 @@
-package com.pulsehrv.app.mobile
+package com.pulsehrv.app.mobile.ui.reading
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -25,6 +25,7 @@ import androidx.compose.ui.zIndex
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlinx.coroutines.launch
+import com.pulsehrv.app.mobile.*
 
 private fun stateColor(s: MeasurementSession, b: ReadingInsights.Baseline): Color = when (ReadingInsights.state(s, b).tone) {
     ReadingInsights.Tone.GOOD -> HealthColors.optimal
@@ -41,6 +42,7 @@ private fun stateColor(s: MeasurementSession, b: ReadingInsights.Baseline): Colo
 @Composable
 fun StackedReadings(
     readings: List<MeasurementSession>,
+    baseline: ReadingInsights.Baseline,
     onExportPdf: (MeasurementSession) -> Unit,
     onDelete: (MeasurementSession) -> Unit,
     selectMode: Boolean = false,
@@ -48,7 +50,7 @@ fun StackedReadings(
     onToggleSelect: (MeasurementSession) -> Unit = {}
 ) {
     if (readings.isEmpty()) return
-    val b = rememberBaseline()
+    val b = baseline
     var featuredId by remember { mutableStateOf<String?>(null) }
     var fanned by remember { mutableStateOf(false) }
     val featured = readings.firstOrNull { it.id == featuredId } ?: readings.first()
@@ -58,7 +60,7 @@ fun StackedReadings(
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (fanned || selectMode) {
             readings.forEach { s ->
-                ReadingSurface(s, onExportPdf, onDelete, selectMode, s.id in selectedIds, onToggleSelect)
+                ReadingSurface(s, b, onExportPdf, onDelete, selectMode, s.id in selectedIds, onToggleSelect)
             }
             if (!selectMode && readings.size > 1) {
                 TextButton(onClick = { fanned = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -184,6 +186,7 @@ private fun storyLine(state: ReadingInsights.State) = when (state) {
 @Composable
 private fun ReadingSurface(
     s: MeasurementSession,
+    baseline: ReadingInsights.Baseline,
     onExportPdf: (MeasurementSession) -> Unit,
     onDelete: (MeasurementSession) -> Unit,
     selectMode: Boolean,
@@ -204,7 +207,7 @@ private fun ReadingSurface(
                 )
             }
             Box(Modifier.weight(1f)) {
-                StoryReadingCardContent(session = s, onExportPdf = { onExportPdf(s) }, onDelete = { onDelete(s) })
+                StoryReadingCardContent(session = s, baseline = baseline, onExportPdf = { onExportPdf(s) }, onDelete = { onDelete(s) })
             }
         }
     }

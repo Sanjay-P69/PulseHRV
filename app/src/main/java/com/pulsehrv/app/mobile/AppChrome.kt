@@ -75,8 +75,8 @@ fun OfflineBanner(onReconnect: () -> Unit) {
 
 /** One hero number: latest Energy score with its state, compared with the personal baseline. */
 @Composable
-fun ScoreHeroCard(lastSession: MeasurementSession?) {
-    val b = rememberBaseline()
+fun ScoreHeroCard(lastSession: MeasurementSession?, baseline: ReadingInsights.Baseline) {
+    val b = baseline
     Surface(shape = Corners.large, color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
         if (lastSession == null) {
             Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -191,3 +191,10 @@ fun PageTitle(text: String, modifier: Modifier = Modifier) =
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) =
     Text(text, color = HealthColors.titleColor, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = modifier.padding(top = Space.s))
+
+/** Shape that goes with each tone, so status never depends on colour alone. */
+fun toneSymbol(t: ReadingInsights.Tone) = when (t) {
+    ReadingInsights.Tone.GOOD -> "●"
+    ReadingInsights.Tone.MID -> "◆"
+    ReadingInsights.Tone.LOW -> "▲"
+}

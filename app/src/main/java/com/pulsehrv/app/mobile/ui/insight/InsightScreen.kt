@@ -1,4 +1,4 @@
-package com.pulsehrv.app.mobile
+package com.pulsehrv.app.mobile.ui.insight
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,8 +31,10 @@ import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-
-private const val HOUR_MS = 60 * 60 * 1000L
+import com.pulsehrv.app.mobile.*
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.platform.LocalContext
+import com.pulsehrv.app.mobile.ui.reading.*
 
 private enum class Metric(val label: String, val unit: String, val value: (MeasurementSession) -> Float, val base: (ReadingInsights.Baseline) -> Float) {
     RMSSD("Recovery · RMSSD", "ms", { it.rmssdStandard }, { it.rmssd }),
@@ -44,33 +45,24 @@ private enum class Metric(val label: String, val unit: String, val value: (Measu
     BREATH("Breathing", "/min", { it.breathingRateAvg }, { it.breathing })
 }
 
-private fun dayStart(ts: Long): Long = Calendar.getInstance().apply {
-    timeInMillis = ts
-    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-}.timeInMillis
-
 /**
  * Data Insight: one date picker, a Day/Night switch, a metric chart against the personal
  * normal band, the daily briefing, and the readings as plain story cards.
  * Day = 06:00–22:00 of the selected date. Night = 22:00 the evening before to 06:00 of the selected date.
  */
 @Composable
-fun InsightView(
+fun InsightScreen(
     modifier: Modifier = Modifier,
     packet: TelemetryPacket,
-    sessions: List<MeasurementSession>,
-    onDeleteSession: (MeasurementSession) -> Unit = {}
+    onDeleteSession: (MeasurementSession) -> Unit = {},
+    viewModel: InsightViewModel = viewModel(factory = InsightViewModel.Factory)
 ) {
-    val context = LocalContext.current
-    val b = remember(sessions) { ReadingInsights.baseline(sessions) }
-    val today = remember { dayStart(System.currentTimeMillis()) }
-    // Dates that have any reading (a night reading after 22:00 belongs to the next day's night).
-    val dates = remember(sessions) {
-        (sessions.map { s ->
-            val h = Calendar.getInstance().apply { timeInMillis = s.timestamp }.get(Calendar.HOUR_OF_DAY)
-            if (h >= 22) dayStart(s.timestamp + 3 * HOUR_MS) else dayStart(s.timestamp)
-        } + today).distinct().sortedDescending()
-    }
+    val state by viewModel.state.collectAsState()
+    val context = LocalContext.current // the PDF's Open / Share dialog needs the screen
+    val sessions = state.sessions
+    val b = state.baseline
+    val today = remember { ReadingTrends.dayStart(System.currentTimeMillis()) }
+    val dates = remember(sessions) { insightDates(sessions, today) }
     var selectedDay by remember { mutableLongStateOf(today) }
     var night by remember { mutableStateOf(false) }
     var trends by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -82,17 +74,10 @@ fun InsightView(
     var confirmDelete by remember { mutableStateOf(false) }
     LaunchedEffect(selectedDay, night) { selectMode = false; selectedIds = emptySet() }
 
-    val windowStart = if (night) selectedDay - 2 * HOUR_MS else selectedDay + 6 * HOUR_MS
-    val windowEnd = if (night) selectedDay + 6 * HOUR_MS else selectedDay + 22 * HOUR_MS
-    val inWindow = remember(sessions, windowStart, windowEnd) {
-        sessions.filter { it.timestamp in windowStart until windowEnd }.sortedByDescending { it.timestamp }
-    }
-    val good = inWindow.filter { !it.isLowQuality }
-    val lowCount = inWindow.size - good.size
-    val dayAll = remember(sessions, selectedDay) { sessions.filter { it.timestamp in selectedDay until selectedDay + 24 * HOUR_MS } }
-    val briefing = remember(sessions, selectedDay, b) {
-        ReadingInsights.dailyBriefing(dayAll, sessions, b, now = selectedDay + 12 * HOUR_MS)
-    }
+    val day = remember(state, selectedDay, night) { insightDay(state, selectedDay, night) }
+    val inWindow = day.readings
+    val lowCount = day.lowQualityCount
+    val briefing = day.briefing
     val chipFmt = remember { SimpleDateFormat("EEE d", Locale.getDefault()) }
     val monthFmt = remember { SimpleDateFormat("MMM yyyy", Locale.getDefault()) }
     val titleFmt = remember { SimpleDateFormat("EEEE d MMMM", Locale.getDefault()) }
@@ -129,15 +114,13 @@ fun InsightView(
             }
         }
         if (trends) {
-            item { ReportSection(sessions, b) }
+            item { ReportSection(sessions, b, state.sleep, state.workouts, onExportPdf = { days -> viewModel.sharePeriodPdf(context, days) }) }
             item { TagEffectsCard(sessions) }
         } else {
         // Auto readings the watch skipped in the shown window, with the reason.
         item {
-            val allSkips by SkippedReadings.all.collectAsState()
-            LaunchedEffect(Unit) { SkippedReadings.load(context) }
-            val skips = SkippedReadings.inRange(allSkips, windowStart, windowEnd)
-            if (skips.isNotEmpty()) Card { SkippedReadingsCard(skips) }
+            LaunchedEffect(Unit) { viewModel.loadSkippedReadings() }
+            if (day.skips.isNotEmpty()) Card { SkippedReadingsCard(day.skips) }
         }
         // Date picker
         item {
@@ -183,8 +166,8 @@ fun InsightView(
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (night) "Night recovery" else "Daily summary", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    if (dayAll.isNotEmpty()) {
-                        IconButton(onClick = { PdfReportGenerator.generateFullDaySummaryReport(context, dayAll, packet) }, modifier = Modifier.size(48.dp)) {
+                    if (day.dayAll.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.shareDayPdf(context, day, packet) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Rounded.Download, contentDescription = "Download day PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(20.dp))
                         }
                     }
@@ -202,10 +185,10 @@ fun InsightView(
         // Key figures (same metrics everywhere: readings, RMSSD, HR, stress)
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat("Readings", "${good.size}", Modifier.weight(1f))
-                Stat("RMSSD", if (good.isEmpty()) "–" else "${good.map { it.rmssdStandard }.average().roundToInt()} ms", Modifier.weight(1f))
-                Stat("Heart rate", if (good.isEmpty()) "–" else "${good.map { it.heartRateAvg }.average().roundToInt()}", Modifier.weight(1f))
-                Stat("Stress", if (good.isEmpty()) "–" else "${good.map { it.stressBaevsky }.average().roundToInt()}%", Modifier.weight(1f))
+                Stat("Readings", "${day.goodCount}", Modifier.weight(1f))
+                Stat("RMSSD", day.rmssdAvg?.let { "$it ms" } ?: "–", Modifier.weight(1f))
+                Stat("Heart rate", day.heartRateAvg?.let { "$it" } ?: "–", Modifier.weight(1f))
+                Stat("Stress", day.stressAvg?.let { "$it%" } ?: "–", Modifier.weight(1f))
             }
             if (lowCount > 0) {
                 Text(
@@ -266,7 +249,8 @@ fun InsightView(
             item {
                 StackedReadings(
                     readings = inWindow,
-                    onExportPdf = { s -> PdfReportGenerator.generateAndShareReport(context, s, emptyList()) },
+                    baseline = b,
+                    onExportPdf = { s -> viewModel.shareReadingPdf(context, s) },
                     onDelete = { s -> onDeleteSession(s) },
                     selectMode = selectMode,
                     selectedIds = selectedIds,
@@ -283,7 +267,7 @@ fun InsightView(
             text = { Text("This permanently removes them from your history.") },
             confirmButton = {
                 TextButton(onClick = {
-                    sessions.filter { it.id in selectedIds }.forEach { MeasurementHistoryRepository.deleteSession(it.id) }
+                    viewModel.deleteReadings(selectedIds)
                     selectedIds = emptySet(); selectMode = false; confirmDelete = false
                 }) { Text("Delete", color = HealthColors.strained) }
             },

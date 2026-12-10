@@ -17,6 +17,54 @@ Template:
 
 ---
 
+## 2026-12-10 — Feed, Insights and Trends screens now only draw; watch, readings and PDFs go through ViewModels
+- Type: refactor
+- What changed: commit 1 moves only (`ui/main`, `ui/feed`, `ui/insight`, `ui/trends`, `ui/reading`;
+  `ReadingTrends` maths stays in the root package, `toneSymbol` in AppChrome). Commit 2 adds
+  `data/ReadingsRepository` (Room history, HC sleep/workouts, skipped readings, beat filter setting),
+  `data/WatchLink` (TelemetryRepository) and `data/ReportExporter` (PdfReportGenerator), each an
+  interface with a real class, plus `MainViewModel` (manual-reading state machine: 15 s start timeout,
+  countdown, refusals, charging/off-body notices, delete + undo), `FeedViewModel`, `InsightViewModel`
+  (pure `insightDay`/`insightDates`), `ReadingDetailViewModel` (tags, beat loading with retry,
+  recalc preview/save; owned by the "Read more" sheet through its own ViewModelStore, cleared on close,
+  so each open re-reads the Beat filter and beats as before). `ScoreHeroCard`, `StoryReadingCardContent`,
+  `StackedReadings`, `DailySummaryProgressCard`, `TrendsSection` take baseline/briefing/sleep as
+  parameters; `rememberBaseline()` removed. Snackbar wording stays in the screens (as in PR #11).
+- Removed (unreachable, no behaviour change): `AllParametersAndDailyRecordsDialog` (nothing opened it),
+  `TodayMeasurementFeedCardContent`, and MainScreen's two endless animations whose values FeedView never used.
+- Why: owner plans a UI/UX revamp and wants it unable to change saving, sync or recalculation
+  (CODE_REVIEW A1/A5, plan step 13).
+- Decisions: PDF actions take the screen's context per call (`ReportExporter.shareDay(screen, …)`):
+  `PdfReportGenerator` needs the Activity to show its "Report ready" Open / Share dialog; with the
+  application context it silently skips it. Feed state runs `WhileSubscribed(5 s)` so its minute
+  "is it a new day?" check stops when the Feed isn't shown. Picked date / day-night / select mode stay as screen state (they reset when the tab is
+  left, as before); only data and actions moved. VM tests run under Robolectric (main looper
+  `idleFor`) because kotlinx-coroutines-test isn't a dependency and AGENTS.md forbids new ones.
+- Verified (automated): `:app:testDebugUnitTest :app:assembleDebug :watchface:assembleDebug` BUILD
+  SUCCESSFUL, 104 tests (22 new ViewModel tests). Roborazzi: all 15 phone pictures byte-identical
+  (sha256) to `main` recorded at the same time, after commit 1 and after commit 2. Note: the Reports
+  pictures change with the time of day on `main` too (10:00 run differed from 09:30), so compare
+  against a fresh base run, and run with `--rerun --no-build-cache` (a cached test task replays old
+  pictures). Pictures cover the cards, not whole Feed/Insight/Main screens: those were checked by code
+  review (two reviews; both findings fixed). Watch module not built (no Samsung SDK; untouched).
+  `TrendsSection` still has no caller in the app (only the screenshot test).
+- Owner to check on device: tap the heart button, a reading starts and counts down; delete a reading
+  and tap Undo; open "Read more" on a reading, change a tag, tap Recalculate then Save; Data tab
+  switches days and Day/Night as before.
+- Same PR, second round (owner asked to cover the follow-ups here):
+  - `ReportSection` and `ExerciseSection` draw only: sleep, workouts, body profile and the period
+    PDF come from `InsightViewModel` / `FeedViewModel` (`ReadingsRepository.healthProfile` +
+    `userProfile()`, `ReportExporter.sharePeriod`).
+  - Watch: new `WearMainViewModel` (+ `WatchServiceLink`/`ServiceLink`) does the same 0.5 s service
+    check and 5 s score/skip-log check the screen used to do, and sends the service intents;
+    `WearAppScreen` draws its `WearUiState` (no clock in the state, so an unchanged state doesn't
+    redraw). The service itself (`PulseSensorService` static fields) is unchanged; publishing a
+    StateFlow from it is a later step (CODE_REVIEW A5).
+  - The Drive avatar already went through `SettingsViewModel` (PR #11): nothing to do.
+- Follow-ups: `PulseSensorService` publishes a StateFlow instead of being polled; `TrendsSection` has
+  no caller in the app; `SkippedReadings` object still owns its prefs access (its card draws only).
+- PR: https://github.com/Sanjay-P69/PulseHRV/pull/13
+
 ## 2026-12-10 — HRV maths now match Kubios/NeuroKit2: early beats, breathing, Energy, Stress
 - Type: fix
 - What changed: shared/hrv `EctopicBeatDetector` (Lipponen & Tarvainen 2019, ported from NeuroKit2,

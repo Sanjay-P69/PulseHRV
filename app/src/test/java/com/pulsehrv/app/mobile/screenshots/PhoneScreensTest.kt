@@ -15,15 +15,16 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.pulsehrv.app.mobile.AdvancedMeasures
+import com.pulsehrv.app.mobile.ui.reading.AdvancedMeasures
 import com.pulsehrv.app.mobile.PulseHrvTheme
+import com.pulsehrv.app.mobile.ReadingInsights
 import com.pulsehrv.app.mobile.ReportSection
 import com.pulsehrv.app.mobile.ScoreHeroCard
 import com.pulsehrv.app.mobile.ui.settings.SettingsScreen
 import com.pulsehrv.app.mobile.SkippedReadingsCard
-import com.pulsehrv.app.mobile.StackedReadings
-import com.pulsehrv.app.mobile.StoryReadingCardContent
-import com.pulsehrv.app.mobile.TrendsSection
+import com.pulsehrv.app.mobile.ui.reading.StackedReadings
+import com.pulsehrv.app.mobile.ui.reading.StoryReadingCardContent
+import com.pulsehrv.app.mobile.ui.trends.TrendsSection
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,6 +45,12 @@ class PhoneScreensTest {
     @get:Rule
     val compose = createComposeRule()
 
+    /**
+     * The cards used to read the baseline from the (empty) app-wide history themselves; they now get it
+     * from their ViewModel. Passing the same empty-history baseline keeps the pictures unchanged.
+     */
+    private val noHistory = ReadingInsights.baseline(emptyList())
+
     private fun shot(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
         compose.setContent {
             val d = LocalDensity.current
@@ -56,21 +63,21 @@ class PhoneScreensTest {
         compose.onRoot().captureRoboImage("build/screenshots/phone_$name.png")
     }
 
-    @Test fun homeScore() = shot("home_score") { ScoreHeroCard(SampleSessions.latest) }
-    @Test fun homeScore_largeText() = shot("home_score_font130", 1.3f) { ScoreHeroCard(SampleSessions.latest) }
-    @Test fun homeScore_noReadings() = shot("home_score_empty") { ScoreHeroCard(null) }
+    @Test fun homeScore() = shot("home_score") { ScoreHeroCard(SampleSessions.latest, noHistory) }
+    @Test fun homeScore_largeText() = shot("home_score_font130", 1.3f) { ScoreHeroCard(SampleSessions.latest, noHistory) }
+    @Test fun homeScore_noReadings() = shot("home_score_empty") { ScoreHeroCard(null, noHistory) }
 
-    @Test fun readingCard() = shot("reading_card") { StoryReadingCardContent(SampleSessions.latest, {}, {}) }
-    @Test fun readingCard_lowQuality() = shot("reading_card_low_quality") { StoryReadingCardContent(SampleSessions.lowQuality, {}, {}) }
+    @Test fun readingCard() = shot("reading_card") { StoryReadingCardContent(SampleSessions.latest, noHistory, {}, {}) }
+    @Test fun readingCard_lowQuality() = shot("reading_card_low_quality") { StoryReadingCardContent(SampleSessions.lowQuality, noHistory, {}, {}) }
 
-    @Test fun todayReadings() = shot("today_readings") { StackedReadings(SampleSessions.todayReadings, {}, {}) }
-    @Test fun todayReadings_largeText() = shot("today_readings_font130", 1.3f) { StackedReadings(SampleSessions.todayReadings, {}, {}) }
+    @Test fun todayReadings() = shot("today_readings") { StackedReadings(SampleSessions.todayReadings, noHistory, {}, {}) }
+    @Test fun todayReadings_largeText() = shot("today_readings_font130", 1.3f) { StackedReadings(SampleSessions.todayReadings, noHistory, {}, {}) }
 
-    @Test @Config(qualifiers = "+h2400dp") fun reports() = shot("reports") { ReportSection(SampleSessions.history, SampleSessions.baseline) }
-    @Test @Config(qualifiers = "+h2400dp") fun reports_largeText() = shot("reports_font130", 1.3f) { ReportSection(SampleSessions.history, SampleSessions.baseline) }
-    @Test @Config(qualifiers = "+h2400dp") fun reports_noReadings() = shot("reports_empty") { ReportSection(emptyList(), SampleSessions.baseline) }
+    @Test @Config(qualifiers = "+h2400dp") fun reports() = shot("reports") { ReportSection(SampleSessions.history, SampleSessions.baseline, emptyList(), emptyList(), {}) }
+    @Test @Config(qualifiers = "+h2400dp") fun reports_largeText() = shot("reports_font130", 1.3f) { ReportSection(SampleSessions.history, SampleSessions.baseline, emptyList(), emptyList(), {}) }
+    @Test @Config(qualifiers = "+h2400dp") fun reports_noReadings() = shot("reports_empty") { ReportSection(emptyList(), SampleSessions.baseline, emptyList(), emptyList(), {}) }
 
-    @Test @Config(qualifiers = "+h2400dp") fun trends() = shot("trends") { TrendsSection(SampleSessions.history, SampleSessions.baseline) }
+    @Test @Config(qualifiers = "+h2400dp") fun trends() = shot("trends") { TrendsSection(SampleSessions.history, SampleSessions.baseline, sleep = emptyList(), workouts = emptyList()) }
 
     @Test fun advancedMeasures() = shot("advanced_measures") { AdvancedMeasures(SampleSessions.latest) }
 

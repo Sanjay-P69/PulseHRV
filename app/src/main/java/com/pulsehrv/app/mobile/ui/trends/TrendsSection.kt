@@ -1,4 +1,4 @@
-package com.pulsehrv.app.mobile
+package com.pulsehrv.app.mobile.ui.trends
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -26,44 +26,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
-
-/** Daily medians for the Trends view (pure, unit-tested). */
-object ReadingTrends {
-    private const val DAY_MS = 24L * 60 * 60 * 1000
-
-    data class DayPoint(val dayStart: Long, val rmssd: Float?, val hr: Float?, val stress: Float?, val count: Int)
-
-    fun dayStart(ts: Long): Long = Calendar.getInstance().apply {
-        timeInMillis = ts
-        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-
-    /** One point per calendar day for the last [days] days (oldest first); days without clean readings have nulls. */
-    fun daily(sessions: List<MeasurementSession>, days: Int, now: Long = System.currentTimeMillis()): List<DayPoint> {
-        val today = dayStart(now)
-        val clean = sessions.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }
-            .groupBy { dayStart(it.timestamp) }
-        return (days - 1 downTo 0).map { back ->
-            // Calendar arithmetic, so a daylight-saving day still lands on midnight.
-            val d = Calendar.getInstance().apply { timeInMillis = today; add(Calendar.DAY_OF_YEAR, -back) }.timeInMillis
-            val list = clean[d].orEmpty()
-            fun med(sel: (MeasurementSession) -> Float): Float? {
-                val v = list.map(sel).sorted()
-                return if (v.isEmpty()) null else v[v.size / 2]
-            }
-            DayPoint(d, med { it.rmssdStandard }, med { it.heartRateAvg.toFloat() }, med { it.stressBaevsky.toFloat() }, list.size)
-        }
-    }
-
-    /** Average of the non-null values in the later half minus the earlier half, as a percentage of the earlier. */
-    fun changePct(values: List<Float?>): Int? {
-        val half = values.size / 2
-        val a = values.take(half).filterNotNull(); val b = values.drop(half).filterNotNull()
-        if (a.isEmpty() || b.isEmpty()) return null
-        val ea = a.average(); if (ea <= 0.0) return null
-        return ((b.average() - ea) / ea * 100).roundToInt()
-    }
-}
+import com.pulsehrv.app.mobile.*
 
 private enum class TrendMetric(val label: String, val unit: String, val pick: (ReadingTrends.DayPoint) -> Float?, val base: (ReadingInsights.Baseline) -> Float, val higherIsBetter: Boolean) {
     RMSSD("RMSSD", "ms", { it.rmssd }, { it.rmssd }, true),
@@ -71,15 +34,21 @@ private enum class TrendMetric(val label: String, val unit: String, val pick: (R
     STRESS("Stress", "%", { it.stress }, { it.stress }, false)
 }
 
-/** Trends: 7- or 30-day daily medians of RMSSD, heart rate and stress against the baseline, with sleep and exercise overlays. */
+/**
+ * Trends: 7- or 30-day daily medians of RMSSD, heart rate and stress against the baseline, with sleep
+ * and exercise overlays. Draws only what it is given ([sleep] and [workouts] come from Health Connect).
+ */
 @Composable
-fun TrendsSection(sessions: List<MeasurementSession>, b: ReadingInsights.Baseline) {
+fun TrendsSection(
+    sessions: List<MeasurementSession>,
+    b: ReadingInsights.Baseline,
+    sleep: List<HealthConnectRepository.Sleep>,
+    workouts: List<HealthConnectRepository.Workout>
+) {
     var days by rememberSaveableInt(7)
     var metricIdx by rememberSaveableInt(0)
     val metric = TrendMetric.values()[metricIdx]
     val points = remember(sessions, days) { ReadingTrends.daily(sessions, days) }
-    val sleep by HealthConnectRepository.sleep.collectAsState()
-    val workouts by HealthConnectRepository.workouts.collectAsState()
     // Sleep hours per day (main sleep ending that day) and exercise days (watch or Health Connect).
     val sleepHours = remember(points, sleep) {
         points.map { p -> sleep.filter { it.end in p.dayStart until p.dayStart + 86_400_000L }.maxOfOrNull { it.durationMin / 60f } }

@@ -67,19 +67,17 @@ fun ExerciseSection(
     allSessions: List<MeasurementSession>,
     onStart: () -> Unit,
     onStop: () -> Unit,
+    workouts: List<HealthConnectRepository.Workout>,
+    userProfile: UserProfile,
     embedded: Boolean = false
 ) {
     val hp = if (embedded) 0.dp else 16.dp
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val workouts by HealthConnectRepository.workouts.collectAsState()
-    val profile by HealthConnectRepository.profile.collectAsState()
     val baseline = remember(allSessions) { ReadingInsights.baseline(allSessions) }
     val dayStart = remember {
         Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
     }
     val todayWorkouts = remember(workouts) { workouts.filter { it.start >= dayStart }.sortedBy { it.start } }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val userProfile = remember(profile) { UserProfile.load(context, profile) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // A packet older than 20 s means the watch went quiet, so don't keep showing "running".
     val fresh = now - packet.timestamp < 20_000L
