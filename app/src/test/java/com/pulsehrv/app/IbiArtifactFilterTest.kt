@@ -140,7 +140,8 @@ class IbiArtifactFilterTest {
             ibis.add(v.roundToInt())
             t += v / 1000.0
         }
-        val rate = BreathingRateEstimator.estimate(ibis)
+        val beats = ibis.mapIndexed { i, v -> RawIbi(i, v) }
+        val rate = HrvSpectrum.breathingRate(beats, beats)
         assertEquals(15f, rate, 1.0f)
     }
 }

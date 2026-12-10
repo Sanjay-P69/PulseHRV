@@ -2,21 +2,6 @@ package com.pulsehrv.app
 
 import kotlin.math.*
 
-data class SpectralResult(
-    val lf: Float = 0f,
-    val hf: Float = 0f,
-    val lfHf: Float = 0f,
-    val totalPower: Float = 0f,
-    val coherence: Int = 0
-)
-
-data class BaevskyResult(
-    val si: Float = 100f,
-    val modaMs: Int = 750,
-    val amo50Pct: Float = 40f,
-    val mxdmnSec: Float = 0.20f
-)
-
 data class HrvScores(
     val sdnnStandard: Float = 0f,
     val rmssdStandard: Float = 0f,
@@ -50,6 +35,7 @@ class HrvEngine {
         sourceBeatCount = 0
         sensorHrAvg = 0
         cachedFilter = null
+        cachedSpectral = null
         ppgRecent.clear()
         ppgBaseline = 0f
         lastPeakTimeMs = 0L
@@ -161,10 +147,7 @@ class HrvEngine {
      */
     @Synchronized
     fun calculatePnn50Standard(): Float {
-        val pairs = getFilteredResult().consecutivePairs
-        if (pairs.size < 4) return 0f
-        val count50 = pairs.count { (a, b) -> abs(b - a) > 50 && abs(b - a) <= IbiArtifactFilter.rmssdClipMs }
-        val pct = (count50.toFloat() / pairs.size) * 100f
+        val pct = IbiArtifactFilter.pnn50(getFilteredResult().consecutivePairs, clipMs = IbiArtifactFilter.rmssdClipMs)
         return (pct * 10).toInt() / 10f
     }
 
@@ -172,57 +155,14 @@ class HrvEngine {
     // 4. Baevsky Stress Index
     // ==========================================
 
-    /**
-     * Calculates Baevsky parameters: Mode (Mo), Mode Amplitude (AMo50), Variation Range (MxDMn).
-     * Stress Index SI = AMo50 / (2 * Mo * MxDMn)
-     */
+    /** Baevsky parameters and SI on the cleaned beats. See [StressIndex]. */
     @Synchronized
-    fun calculateBaevsky(): BaevskyResult {
-        val ibiBuffer = cleanedIbis()
-        if (ibiBuffer.size < 10) return BaevskyResult()
-
-        val minIbi = ibiBuffer.minOrNull() ?: 600
-        val maxIbi = ibiBuffer.maxOrNull() ?: 900
-        val mxdmnSec = max(0.08f, (maxIbi - minIbi) / 1000f)
-
-        // Group into 50ms histogram bins to find Mode (Mo)
-        val binSize = 50
-        val bins = mutableMapOf<Int, Int>()
-        for (ibi in ibiBuffer) {
-            val binKey = (ibi / binSize) * binSize + (binSize / 2)
-            bins[binKey] = (bins[binKey] ?: 0) + 1
-        }
-
-        var modeBin = 750
-        var maxBinCount = 0
-        for ((bin, count) in bins) {
-            if (count > maxBinCount) {
-                maxBinCount = count
-                modeBin = bin
-            }
-        }
-
-        val modaMs = modeBin
-        val modaSec = max(0.40f, modaMs / 1000f)
-
-        // AMo50: % of beats within Mode +/- 25ms
-        val countInMode = ibiBuffer.count { abs(it - modaMs) <= 25 }
-        val amo50Pct = max(10f, (countInMode.toFloat() / ibiBuffer.size) * 100f)
-
-        val si = amo50Pct / (2f * modaSec * mxdmnSec)
-
-        return BaevskyResult(
-            si = (si * 10).toInt() / 10f,
-            modaMs = modaMs,
-            amo50Pct = (amo50Pct * 10).toInt() / 10f,
-            mxdmnSec = (mxdmnSec * 100).toInt() / 100f
-        )
-    }
+    fun calculateBaevsky(): BaevskyResult = StressIndex.baevsky(cleanedIbis())
 
     /**
      * Stress and Energy from the standard metrics only:
-     * - Stress: Baevsky Stress Index mapped to 10–95 %.
-     * - Energy: standard RMSSD plus total spectral power, 20–85.
+     * - Stress: [StressIndex.percent] of the Baevsky Stress Index, 10–95 %.
+     * - Energy: [EnergyIndex] from standard RMSSD and LF+HF power (ms²), 20–85.
      */
     fun calculateScores(
         rmssdStd: Float,
@@ -231,94 +171,35 @@ class HrvEngine {
         spectral: SpectralResult
     ): HrvScores {
         val baevsky = calculateBaevsky()
-        // SI < 50 -> 15-30%, SI 50-150 -> 30-55%, SI 150-350 -> 55-72%, SI > 350 -> 72-95%
-        val rawStress = when {
-            baevsky.si <= 50f -> 15f + (baevsky.si / 50f) * 15f
-            baevsky.si <= 150f -> 30f + ((baevsky.si - 50f) / 100f) * 25f
-            baevsky.si <= 350f -> 55f + ((baevsky.si - 150f) / 200f) * 17f
-            else -> 72f + min(23f, ((baevsky.si - 350f) / 300f) * 23f)
-        }
-        val rawEnergy = 35f + (rmssdStd * 0.50f) + (sqrt(spectral.totalPower.coerceAtLeast(0f)) * 0.05f)
         return HrvScores(
             sdnnStandard = sdnnStd,
             rmssdStandard = rmssdStd,
             pnn50Standard = pnn50Std,
-            stressBaevsky = rawStress.toInt().coerceIn(10, 95),
-            energyWelltory = rawEnergy.toInt().coerceIn(20, 85),
+            stressBaevsky = StressIndex.percent(baevsky.si),
+            energyWelltory = EnergyIndex.score(rmssdStd, spectral.totalPower),
             baevsky = baevsky
         )
     }
     @Synchronized
     fun calculateMeanIbi(): Int = getFilteredResult().meanIbiMs
 
-    /**
-     * Frequency-Domain Spectral Analysis (Welch / Discrete Fourier):
-     * Evaluates LF (0.04 - 0.15 Hz), HF (0.15 - 0.40 Hz), LF/HF, and 0.1 Hz Pranayama Coherence.
-     */
+    // Spectrum of the current filter result; computed once per new beat data, not per caller.
+    private var cachedSpectral: Pair<FilteredIbiResult, SpectralResult>? = null
+
+    /** LF / HF power (ms²), LF/HF, coherence and breathing, the NeuroKit2/Kubios way. See [HrvSpectrum]. */
     @Synchronized
     fun calculateSpectral(): SpectralResult {
-        val ibiBuffer = cleanedIbis()
-        if (ibiBuffer.size < 10) return SpectralResult()
-
-        val n = ibiBuffer.size
-        val t = mutableListOf<Double>()
-        var accTime = 0.0
-        for (i in 0 until n) {
-            t.add(accTime)
-            accTime += ibiBuffer[i] / 1000.0
-        }
-        val totalDuration = max(1.0, accTime)
-        val meanIbi = ibiBuffer.average()
-
-        var lfPower = 0.0
-        var hfPower = 0.0
-        var coherenceBandPower = 0.0
-
-        for (k in 4..40) {
-            val f = k * 0.01
-            var realPart = 0.0
-            var imagPart = 0.0
-
-            for (i in 0 until n) {
-                val dt = ibiBuffer[i] / 1000.0
-                val signal = ibiBuffer[i] - meanIbi
-                val angle = 2.0 * Math.PI * f * t[i]
-                realPart += signal * cos(angle) * dt
-                imagPart -= signal * sin(angle) * dt
-            }
-
-            val p = (realPart * realPart + imagPart * imagPart) / totalDuration
-
-            if (f < 0.15) {
-                lfPower += p
-            } else {
-                hfPower += p
-            }
-
-            if (f in 0.08..0.12) {
-                coherenceBandPower += p
-            }
-        }
-
-        val totalPower = (lfPower + hfPower).toFloat()
-        val lfHf = if (hfPower > 1.0) (lfPower / hfPower).toFloat() else 1.0f
-        val coherencePct = if (totalPower > 1f) {
-            min(100f, (coherenceBandPower.toFloat() / totalPower) * 140f).toInt()
-        } else 0
-
-        return SpectralResult(
-            lf = (lfPower.toFloat() * 10).toInt() / 10f,
-            hf = (hfPower.toFloat() * 10).toInt() / 10f,
-            lfHf = (lfHf * 100).toInt() / 100f,
-            totalPower = (totalPower * 10).toInt() / 10f,
-            coherence = coherencePct
-        )
+        val filtered = getFilteredResult()
+        cachedSpectral?.let { (f, r) -> if (f === filtered) return r }
+        val r = HrvSpectrum.analyze(filtered.cleaned, rawBuffer.toList())
+        cachedSpectral = filtered to r
+        return r
     }
 
-    /** Respiration rate (br/min) from RSA in the cleaned IBIs. See [BreathingRateEstimator]. */
+    /** Respiration rate (br/min): peak of the HF band of the cleaned beats; 0 = not available. */
     @Synchronized
     fun calculateBreathingRate(@Suppress("UNUSED_PARAMETER") isResting: Boolean): Float =
-        BreathingRateEstimator.estimate(cleanedIbis())
+        calculateSpectral().breathingRate
 
     @Synchronized
     fun getIbiCount(): Int = getFilteredResult().validIbiCount

@@ -56,7 +56,7 @@ class MobileWearableListenerService : WearableListenerService() {
             if (received.ibiRaw.isNotEmpty()) {
                 MeasurementHistoryRepository.saveIbis(received.id, received.ibiRaw, received.ibiTotalBeats, received.ibiSensorHr)
             }
-            MeasurementHistoryRepository.addFromWatch(TelemetryRepository.applyPending(received.copy(ibiRaw = "")))
+            MeasurementHistoryRepository.addFromWatch(TelemetryRepository.applyPending(received.copy(ibiRaw = "")), hasBeats = received.ibiRaw.isNotEmpty())
             runCatching { WeeklyDigest.maybeNotify(applicationContext) }
         }
     }

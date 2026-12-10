@@ -9,15 +9,19 @@ import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
+import com.pulsehrv.app.HrvMaths
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
@@ -90,11 +94,34 @@ object MeasurementHistoryRepository {
         appContext?.let { GoogleDriveBackupManager.queueAutoSyncIfEnabled(it) }
     }
 
-    /** A new reading from the watch: store it, then save its RMSSD to Health Connect if allowed. */
-    fun addFromWatch(session: MeasurementSession) {
+    /**
+     * A new reading from the watch: store it, then save its RMSSD to Health Connect if allowed.
+     * From a watch on older maths with beats, Health Connect gets the phone's recalculated reading.
+     */
+    fun addFromWatch(session: MeasurementSession, hasBeats: Boolean = false) {
+        val stale = session.mathsVersion < HrvMaths.VERSION
+        if (stale && hasBeats) pendingHealthConnect.add(session.id)
         addSession(session)
-        appContext?.let { ctx -> scope.launch { HealthConnectRepository.writeHrv(ctx, session) } }
+        val ctx = appContext ?: return
+        if (!stale || !hasBeats) {
+            scope.launch { HealthConnectRepository.writeHrv(ctx, session) }
+            return
+        }
+        // Recompute (also run after its beats are saved; whichever is later finds them)
+        scope.launch {
+            // A failed recalculation must not cancel the fallback export below
+            runCatching { refreshStaleReadings() }.onFailure { Log.e(tag, "Recompute failed: ${it.message}") }
+            // Beats never usable: send what the watch computed rather than nothing
+            delay(HEALTH_CONNECT_FALLBACK_MS)
+            if (pendingHealthConnect.remove(session.id)) {
+                _sessions.value.firstOrNull { it.id == session.id }?.let { HealthConnectRepository.writeHrv(ctx, it) }
+            }
+        }
     }
+
+    /** Readings from an older watch whose Health Connect export waits for the recalculation. */
+    private val pendingHealthConnect: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private const val HEALTH_CONNECT_FALLBACK_MS = 60_000L
 
     fun deleteSession(sessionId: String) {
         val currentList = _sessions.value.toMutableList()
@@ -199,7 +226,10 @@ object MeasurementHistoryRepository {
                 // The transaction rolled back: show what the database really holds.
                 Log.e(tag, "Restore failed, history unchanged: ${e.message}")
                 reloadFromDatabase(keepUnsaved = false)
+                return@launch
             }
+            // Restored readings from an older backup are brought onto the current maths
+            runCatching { refreshStaleReadings() }.onFailure { Log.e(tag, "Recompute after restore failed: ${it.message}") }
         }
         return incoming.size
     }
@@ -293,6 +323,7 @@ object MeasurementHistoryRepository {
                     }
                 }
                 reloadFromDatabase()
+                refreshStaleReadings()
             } catch (e: Exception) {
                 Log.e(tag, "Error loading sessions: ${e.message}")
             }
@@ -315,9 +346,58 @@ object MeasurementHistoryRepository {
         Log.i(tag, "Loaded ${list.size} measurement sessions from the database.")
     }
 
+    /**
+     * Brings readings computed with older maths (mathsVersion < HrvMaths.VERSION) up to date from their
+     * stored beats: after loading, after a restore/import, and when a reading arrives from a watch
+     * that still runs older maths. Readings without stored beats keep their values.
+     * Each reading is merged into the current in-memory copy (so edits, tags or deletes made
+     * meanwhile win) and written straight away.
+     */
+    private suspend fun refreshStaleReadings() = refreshLock.withLock {
+        val ctx = appContext ?: return@withLock
+        val d = dao() ?: return@withLock
+        val stale = _sessions.value.filter { it.mathsVersion < HrvMaths.VERSION }.associateBy { it.id }
+        if (stale.isEmpty()) return@withLock
+        val ids = d.idsWithIbis().filter { it in stale }
+        if (ids.isEmpty()) return@withLock
+        val (tolerance, capMs) = ReadingRecalc.currentSetting(ctx)
+        val results = HashMap<String, MeasurementSession>()
+        for (id in ids) {
+            val ibis = d.ibis(id) ?: continue
+            runCatching { ReadingRecalc.recalc(stale.getValue(id), ibis, tolerance, capMs) }
+                .onSuccess { results[id] = it }
+                .onFailure { Log.e(tag, "Recompute failed for one reading: ${it.message}") }
+        }
+        if (results.isEmpty()) return@withLock
+        // Write first, publish after: if the write fails, the readings stay stale in memory and the
+        // next refresh retries them. The publish merges into the current list, so readings deleted
+        // meanwhile stay deleted and tags or edits made meanwhile are kept.
+        val written = _sessions.value.mapNotNull { cur -> results[cur.id]?.let { ReadingRecalc.mergeMetrics(cur, it) } }
+        d.upsertAll(written.map { it.toEntity() })
+        val merged = ArrayList<MeasurementSession>()
+        _sessions.update { list ->
+            merged.clear()
+            list.map { cur -> results[cur.id]?.let { ReadingRecalc.mergeMetrics(cur, it).also(merged::add) } ?: cur }
+        }
+        // Rows edited between the write and the publish: write their merged version too
+        val writtenById = written.associateBy { it.id }
+        merged.filter { it != writtenById[it.id] }.takeIf { it.isNotEmpty() }?.let { d.upsertAll(it.map { m -> m.toEntity() }) }
+        _latestSession.value = _sessions.value.firstOrNull()
+        for (m in merged) if (pendingHealthConnect.remove(m.id)) HealthConnectRepository.writeHrv(ctx, m)
+        Log.i(tag, "Maths v${HrvMaths.VERSION}: recomputed ${merged.size} readings from their beats.")
+        PulseWidget.refresh(ctx)
+        GoogleDriveBackupManager.queueAutoSyncIfEnabled(ctx)
+    }
+
+    private val refreshLock = Mutex()
+
     /** Stores the beat intervals of a reading so it can be recalculated and drawn later. */
     fun saveIbis(sessionId: String, raw: String, totalBeats: Int, sensorHrAvg: Int) {
-        scope.launch { dao()?.upsertIbis(SessionIbiEntity(sessionId, raw, totalBeats, sensorHrAvg)) }
+        scope.launch {
+            dao()?.upsertIbis(SessionIbiEntity(sessionId, raw, totalBeats, sensorHrAvg))
+            // Only now are the beats committed: recompute the reading if it came from older maths
+            refreshStaleReadings()
+        }
     }
 
     suspend fun loadIbis(sessionId: String): SessionIbiEntity? =
@@ -329,11 +409,6 @@ object MeasurementHistoryRepository {
      */
     fun applyRecalc(id: String, r: MeasurementSession) {
         val cur = _sessions.value.firstOrNull { it.id == id } ?: return
-        addSession(cur.copy(
-            rmssdStandard = r.rmssdStandard, sdnnStandard = r.sdnnStandard, pnn50Standard = r.pnn50Standard,
-            meanIbiMs = r.meanIbiMs, heartRateAvg = r.heartRateAvg, breathingRateAvg = r.breathingRateAvg,
-            validIbiCount = r.validIbiCount, artifactRatio = r.artifactRatio, isLowQuality = r.isLowQuality,
-            energyWelltory = r.energyWelltory
-        ))
+        addSession(ReadingRecalc.mergeMetrics(cur, r))
     }
 }

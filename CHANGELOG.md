@@ -25,6 +25,20 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - While a reading or exercise runs, the watch face shows the countdown or exercise time.
 
 ### Fixes
+- Breathing rate now shows your real breathing rate. Before, it showed 6.0 breaths a minute on
+  almost every reading, because a slow blood-pressure rhythm was mistaken for breathing. It shows
+  "n/a" when it can't be measured (very short readings, or breathing slower than 9 a minute).
+- HRV (RMSSD) is no longer pushed up by occasional slightly early heartbeats. The watch now
+  spots them the way Kubios does; before, such beats could make HRV read 25–90 % too high. Now it
+  is within about 2 % on average (a single reading can still be up to about 10 % off; beats less
+  than about 5 % early can't be told from normal variation).
+- The Stress score no longer jumps when a single odd heartbeat slips into a reading.
+- All your older readings that have their heartbeats saved are recalculated with the new maths
+  the first time the phone app opens, so old and new readings compare fairly. Expect small
+  changes in past HRV and Stress values; a few may now show "n/a" for breathing or be marked
+  low quality. Readings from before beats were saved keep their old values.
+- LF and HF power are now in real ms² units, the same as Kubios. The numbers are much smaller
+  than before; the LF/HF balance ratio hardly changes. Energy keeps the same scale.
 - Readings taken at night or while the phone is away are no longer lost: the watch keeps
   each reading until the phone has it.
 - Readings are saved even when the phone app is closed.
@@ -42,6 +56,10 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
   time, and record every decision in `docs/LEDGER.md`.
 
 ### Known limitations
+- An irregular heart rhythm (such as atrial fibrillation) is not detected yet: the app still shows
+  numbers for it, and they are not meaningful. A warning is planned.
+- Breathing slower than 9 breaths a minute (for example pranayama) can't be measured from a
+  2–3 minute reading: it looks the same as the body's blood-pressure rhythm.
 - The weekly summary notification is built but will not appear yet: the app never asks for
   permission to show notifications. This is the next fix.
 - The Reports screen can call a reading "Low" while the home screen calls it "Balanced": it

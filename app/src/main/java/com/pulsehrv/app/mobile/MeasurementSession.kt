@@ -51,6 +51,8 @@ data class MeasurementSession(
     val ibiRaw: String = "",
     val ibiTotalBeats: Int = 0,
     val ibiSensorHr: Int = 0,
+    /** HRV maths version this reading was computed with (HrvMaths.VERSION); 0 = before versions existed. */
+    val mathsVersion: Int = 0,
     /** User tags, comma-separated: "coffee,alcohol,stress,meditation,exercise,poor sleep" or custom words. Phone only. */
     val tags: String = ""
 ) {

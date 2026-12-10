@@ -50,7 +50,9 @@ data class MeasurementSession(
     /** Beat intervals ("seq:ms,..."), sent once by the watch; the phone moves them to their own table. */
     val ibiRaw: String = "",
     val ibiTotalBeats: Int = 0,
-    val ibiSensorHr: Int = 0
+    val ibiSensorHr: Int = 0,
+    /** HRV maths version this reading was computed with (HrvMaths.VERSION); 0 = before versions existed. */
+    val mathsVersion: Int = 0
 ) {
     fun toJson(): String = Gson().toJson(this)
 

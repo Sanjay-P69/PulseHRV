@@ -537,15 +537,30 @@ fun AllParametersAndDailyRecordsDialog(
                     item {
                         val resp = selectedSession?.breathingRateAvg ?: packet.breathingRate
                         val coh = selectedSession?.coherenceScore ?: packet.coherenceScore
-                        ParameterCard("8. Respiration & Coherence", "${"%.1f".format(resp)} breaths/min", "Pranayama Coherence: $coh%  •  0.1 Hz Baroreflex", HealthColors.optimal)
+                        ParameterCard(
+                            "8. Respiration & Coherence",
+                            if (resp > 0f) "${"%.1f".format(resp)} breaths/min" else "Not measured",
+                            // Coherence has its own availability: slow breathing hides the rate but raises coherence
+                            listOfNotNull(
+                                if (coh > 0) "Coherence: $coh%" else if (resp > 0f) "Coherence: n/a" else null,
+                                if (resp > 0f) null else "Reading too short, or no clear breathing rhythm"
+                            ).joinToString("  •  "),
+                            HealthColors.optimal
+                        )
                     }
 
                     // Parameter 9: Spectral Power
                     item {
                         val lfHf = selectedSession?.lfHfRatio ?: packet.lfHfRatio
-                        val lf = packet.lfPower
-                        val hf = packet.hfPower
-                        ParameterCard("9. Spectral Frequency (LF/HF)", "Ratio: $lfHf", "LF Power: ${lf} ms²  •  HF Power: ${hf} ms²", HealthColors.accent)
+                        // LF/HF powers exist only for the live reading; a saved reading has just the ratio
+                        val live = selectedSession == null && packet.lfPower > 0f
+                        ParameterCard(
+                            "9. Spectral Frequency (LF/HF)",
+                            if (lfHf > 0f) "Ratio: ${"%.2f".format(lfHf)}" else "Ratio: n/a",
+                            if (live) "LF Power: ${"%.0f".format(packet.lfPower)} ms²  •  HF Power: ${"%.0f".format(packet.hfPower)} ms²"
+                            else "Balance of stress and rest signals",
+                            HealthColors.accent
+                        )
                     }
 
                     // Parameter 10: Stillness & Motion

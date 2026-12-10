@@ -685,7 +685,8 @@ class PulseSensorService : Service(), SensorEventListener {
             } else "",
             ibiRaw = ibiExport.first,
             ibiTotalBeats = ibiExport.second,
-            ibiSensorHr = ibiExport.third
+            ibiSensorHr = ibiExport.third,
+            mathsVersion = HrvMaths.VERSION
         )
 
         return session

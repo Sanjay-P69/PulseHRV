@@ -17,6 +17,65 @@ Template:
 
 ---
 
+## 2026-12-10 — HRV maths now match Kubios/NeuroKit2: early beats, breathing, Energy, Stress
+- Type: fix
+- What changed: shared/hrv `EctopicBeatDetector` (Lipponen & Tarvainen 2019, ported from NeuroKit2,
+  MIT) as stage 2 of `IbiArtifactFilter`; `HrvSpectrum` (4 Hz spline, Welch, ms², HF-band breathing,
+  replaces `BreathingRateEstimator`); `StressIndex` (2.5–97.5 % spread, % map /1.16); `EnergyIndex`
+  (0.41·√ms², 0.85·RMSSD² when no spectrum); `HrvMaths.VERSION = 2` and `mathsVersion` per reading on
+  phone and watch; phone `refreshStaleReadings` recomputes older readings with stored beats (start,
+  restore/import, arrival from an older watch); `ReadingRecalc.recalc` now covers Stress and spectrum,
+  `mergeMetrics` shared with `applyRecalc`; FeedView cards show "Not measured"/"n/a" and LF/HF power
+  only for the live reading; SI hint 60–175. Filter tests moved from :wear to :app (run locally).
+- Why: owner's comparison table (RMSSD +24–88 % with early beats, breathing always 6.0, Energy power
+  units, Stress halved by one beat); owner asked for all rows in one PR.
+- Decisions: Energy and Stress % re-anchored so history stays comparable (no standard scale exists).
+  Schäfer–Kratky "clear peak" rule rejected (blanked most realistic readings); instead no breathing
+  value for a non-peak band edge or LF peak >50× HF (slow paced breathing). Detector needs ≥20 beats.
+- Verified (automated): `:app:testDebugUnitTest` 79 pass, `:app:assembleDebug`, `:watchface:assembleDebug`
+  BUILD SUCCESSFUL. `tools/hrv-reference/nk_parity.py`: flags identical to real NeuroKit2
+  `_find_artifacts` in 18 scenarios. Accuracy on synthetic data: RMSSD with 10–20 % early beats ~2 %
+  mean error, single readings up to ~10 %; beats <5 % early not caught. Two code reviews + UI review
+  applied. Watch module not built locally (no Samsung SDK): CI only.
+- Owner to check on device: breathing shows 10–20/min at rest; old readings change slightly after the
+  first app start; install BOTH phone and watch apps.
+- Known limits: synthetic data only, real `session_ibis` not yet compared with NeuroKit2; AF not
+  flagged; Health Connect keeps the watch's RMSSD for readings from an older watch; readings without
+  stored beats keep old SI (scale ~1.16 lower) in baselines; stage-1 HR gate (±30 % of session average)
+  can cut the slow half of a reading with a big HR change (pre-existing).
+- Sources: github.com/neuropsychology/NeuroKit (signal_fixpeaks, hrv_frequency, signal_psd);
+  Lipponen & Tarvainen 2019 doi 10.1080/03091902.2019.1640306; Schafer & Kratky 2008 via
+  github.com/arturomoncadatorres/breathing-rate-rsa; Brain & Heart 2024 (Kubios SI = sqrt).
+- Review (CodeRabbit, 8 comments, all fixed): pNN50 skips capped pairs in numerator and denominator
+  (`IbiArtifactFilter.pnn50`, shared); detector threshold floor max(5 ms, 2×median) when the quartile
+  spread is degenerate (NeuroKit2 flags nothing there); Health Connect gets the recalculated reading
+  for an older watch; refresh writes before publishing so a failed write is retried; coherence shown
+  independently of breathing; version-aware SI hints; Python twin has Kotlin's short-reading guards.
+  82 phone tests pass.
+- Second CodeRabbit pass: fallback Health Connect export survives a failed recalculation; readings
+  with <10 clean beats get Stress details "n/a" instead of old-method values. Not fixed (won't-fix
+  here): pNN50 shows 0 % instead of "n/a" when the optional beat cap leaves <4 pairs; needs an
+  "unavailable" value in storage.
+- Follow-ups: pNN50 "unavailable" value; irregular-rhythm (AF) warning; ln RMSSD 7-day baseline ±0.5 SD; check 3–5 real readings
+  with NeuroKit2; stage-1 gate on a rolling HR instead of the session average.
+
+## 2026-12-09 — HRV maths checked against Kubios / NeuroKit2; fix plan agreed
+- Type: decision (research; no app code changed)
+- What changed: `docs/superpowers/specs/2026-12-09-hrv-maths-oss-alignment-design.md` (findings, decisions,
+  four-PR plan); `tools/hrv-reference/compare.py` + `proto.py` (our maths ported to Python beside the
+  reference methods, on synthetic beats with known truth); CODE_REVIEW breathing verdict corrected.
+- Findings: RMSSD/SDNN correct on clean data. Breathing reads 6.0/min whenever the normal 0.1 Hz
+  blood-pressure wave is present. Spectral power ~90x too big (Energy +10-15 points). Early beats
+  <20 % slip through the median filter: RMSSD +24 to +88 %; Lipponen & Tarvainen gets within 1 %.
+  One stray beat halves Baevsky SI.
+- Also: PR #11 (settings split) squash-merged on the owner's OK.
+- Verified: synthetic data only; real `session_ibis` recordings still to be checked.
+- Sources: github.com/neuropsychology/NeuroKit (MIT: signal_fixpeaks, hrv_frequency);
+  github.com/arturomoncadatorres/breathing-rate-rsa (MIT, Schafer & Kratky 2008);
+  github.com/Hale-MTU/OpenWatch (AGPL, ideas only: stillness-gated windows); AIS HRV best-practice guide;
+  Brain & Heart 2024 doi 10.36922/bh.3503 (Kubios SI = sqrt).
+- Follow-ups: PR 1 breathing + spectrum ms² + Energy re-fit; then beat cleaning, stress, baseline.
+
 ## 2026-12-09 — Settings screen split; its saving and watch syncing moved out of the screen
 - Type: refactor
 - What changed: `SettingsView.kt` (1,048 lines) → `ui/settings/` (SettingsScreen, MeasurementSettings,
