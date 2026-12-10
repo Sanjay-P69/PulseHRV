@@ -147,10 +147,7 @@ class HrvEngine {
      */
     @Synchronized
     fun calculatePnn50Standard(): Float {
-        val pairs = getFilteredResult().consecutivePairs
-        if (pairs.size < 4) return 0f
-        val count50 = pairs.count { (a, b) -> abs(b - a) > 50 && abs(b - a) <= IbiArtifactFilter.rmssdClipMs }
-        val pct = (count50.toFloat() / pairs.size) * 100f
+        val pct = IbiArtifactFilter.pnn50(getFilteredResult().consecutivePairs, clipMs = IbiArtifactFilter.rmssdClipMs)
         return (pct * 10).toInt() / 10f
     }
 

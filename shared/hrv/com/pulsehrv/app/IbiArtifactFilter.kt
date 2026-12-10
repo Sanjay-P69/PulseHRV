@@ -118,6 +118,17 @@ object IbiArtifactFilter {
         return if (s.size % 2 == 1) s[mid].toDouble() else (s[mid - 1] + s[mid]) / 2.0
     }
 
+    /**
+     * pNN50 (%) over originally consecutive valid pairs. Pairs whose difference is above the cap are
+     * skipped entirely (numerator and denominator); with the cap Off this is the standard pNN50.
+     * 0 when fewer than 4 pairs are eligible.
+     */
+    fun pnn50(pairs: List<Pair<Int, Int>>, clipMs: Double = Double.MAX_VALUE): Float {
+        val eligible = pairs.filter { (a, b) -> abs(b - a) <= clipMs }
+        if (eligible.size < 4) return 0f
+        return eligible.count { (a, b) -> abs(b - a) > 50 } * 100f / eligible.size
+    }
+
     /** RMSSD over originally consecutive valid pairs only. */
     fun rmssd(pairs: List<Pair<Int, Int>>, clipMs: Double = Double.MAX_VALUE): Float {
         if (pairs.isEmpty()) return 0f

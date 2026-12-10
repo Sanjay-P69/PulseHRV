@@ -94,13 +94,33 @@ object MeasurementHistoryRepository {
         appContext?.let { GoogleDriveBackupManager.queueAutoSyncIfEnabled(it) }
     }
 
-    /** A new reading from the watch: store it, then save its RMSSD to Health Connect if allowed. */
-    fun addFromWatch(session: MeasurementSession) {
+    /**
+     * A new reading from the watch: store it, then save its RMSSD to Health Connect if allowed.
+     * From a watch on older maths with beats, Health Connect gets the phone's recalculated reading.
+     */
+    fun addFromWatch(session: MeasurementSession, hasBeats: Boolean = false) {
+        val stale = session.mathsVersion < HrvMaths.VERSION
+        if (stale && hasBeats) pendingHealthConnect.add(session.id)
         addSession(session)
-        // A watch on older maths: recompute (also run after its beats are saved; whichever is later wins)
-        if (session.mathsVersion < HrvMaths.VERSION) scope.launch { refreshStaleReadings() }
-        appContext?.let { ctx -> scope.launch { HealthConnectRepository.writeHrv(ctx, session) } }
+        val ctx = appContext ?: return
+        if (!stale || !hasBeats) {
+            scope.launch { HealthConnectRepository.writeHrv(ctx, session) }
+            return
+        }
+        // Recompute (also run after its beats are saved; whichever is later finds them)
+        scope.launch {
+            refreshStaleReadings()
+            // Beats never usable: send what the watch computed rather than nothing
+            delay(HEALTH_CONNECT_FALLBACK_MS)
+            if (pendingHealthConnect.remove(session.id)) {
+                _sessions.value.firstOrNull { it.id == session.id }?.let { HealthConnectRepository.writeHrv(ctx, it) }
+            }
+        }
     }
+
+    /** Readings from an older watch whose Health Connect export waits for the recalculation. */
+    private val pendingHealthConnect: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private const val HEALTH_CONNECT_FALLBACK_MS = 60_000L
 
     fun deleteSession(sessionId: String) {
         val currentList = _sessions.value.toMutableList()
@@ -348,15 +368,21 @@ object MeasurementHistoryRepository {
                 .onFailure { Log.e(tag, "Recompute failed for one reading: ${it.message}") }
         }
         if (results.isEmpty()) return@withLock
-        // One atomic merge into the current list: readings deleted meanwhile stay deleted,
-        // tags or edits made meanwhile are kept.
+        // Write first, publish after: if the write fails, the readings stay stale in memory and the
+        // next refresh retries them. The publish merges into the current list, so readings deleted
+        // meanwhile stay deleted and tags or edits made meanwhile are kept.
+        val written = _sessions.value.mapNotNull { cur -> results[cur.id]?.let { ReadingRecalc.mergeMetrics(cur, it) } }
+        d.upsertAll(written.map { it.toEntity() })
         val merged = ArrayList<MeasurementSession>()
         _sessions.update { list ->
             merged.clear()
             list.map { cur -> results[cur.id]?.let { ReadingRecalc.mergeMetrics(cur, it).also(merged::add) } ?: cur }
         }
-        d.upsertAll(merged.map { it.toEntity() })
+        // Rows edited between the write and the publish: write their merged version too
+        val writtenById = written.associateBy { it.id }
+        merged.filter { it != writtenById[it.id] }.takeIf { it.isNotEmpty() }?.let { d.upsertAll(it.map { m -> m.toEntity() }) }
         _latestSession.value = _sessions.value.firstOrNull()
+        for (m in merged) if (pendingHealthConnect.remove(m.id)) HealthConnectRepository.writeHrv(ctx, m)
         Log.i(tag, "Maths v${HrvMaths.VERSION}: recomputed ${merged.size} readings from their beats.")
         PulseWidget.refresh(ctx)
         GoogleDriveBackupManager.queueAutoSyncIfEnabled(ctx)

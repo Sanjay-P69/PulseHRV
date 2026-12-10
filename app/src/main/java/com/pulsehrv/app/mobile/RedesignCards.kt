@@ -355,9 +355,9 @@ fun AdvancedMeasures(s: MeasurementSession) {
                 Triple("pNN50", "%.0f%%".format(s.pnn50Standard), "Share of beat pairs that differ by more than 50 ms. Higher means more relaxed."),
                 Triple("Mode", if (s.modaMs > 0) "${s.modaMs} ms" else "n/a", "The most common beat interval in the reading."),
                 Triple("AMo50", f(s.amo50Pct, "%"), "How many beats sit at the most common interval. High values mean a rigid, stressed rhythm."),
-                Triple("MxDMn", f(s.mxdmnSec * 1000f, " ms"), "Spread of beat lengths (the middle 95 %, so one odd beat can't skew it). Wider usually means more flexibility."),
+                Triple("MxDMn", f(s.mxdmnSec * 1000f, " ms"), if (s.mathsVersion >= com.pulsehrv.app.HrvMaths.VERSION) "Spread of beat lengths (the middle 95 %, so one odd beat can't skew it). Wider usually means more flexibility." else "Spread between the longest and shortest beat. Wider usually means more flexibility."),
                 Triple("CV", f(cv, "%"), "SDNN as a share of the mean interval, so people with different heart rates can be compared."),
-                Triple("Stress index (Baevsky)", if (s.baevskySi > 0f) "${s.baevskySi.roundToInt()}" else "n/a", "Combines Mode, AMo50 and MxDMn. About 60 to 175 at rest."),
+                Triple("Stress index (Baevsky)", if (s.baevskySi > 0f) "${s.baevskySi.roundToInt()}" else "n/a", if (s.mathsVersion >= com.pulsehrv.app.HrvMaths.VERSION) "Combines Mode, AMo50 and MxDMn. About 60 to 175 at rest." else "Combines Mode, AMo50 and MxDMn. About 50 to 150 at rest."),
                 Triple("LF/HF", if (s.lfHfRatio > 0f) "%.2f".format(s.lfHfRatio) else "n/a", "Low- to high-frequency power. A supporting hint of balance only."),
                 Triple("Coherence", if (s.coherenceScore > 0) "${s.coherenceScore}" else "n/a", "How smooth and wave-like your rhythm is; slow breathing raises it."),
                 Triple("Beats used", "${s.validIbiCount} of ${s.rawIbiCount}", "Clean beats kept after the artifact filter.")

@@ -15,9 +15,13 @@ def quantile(v, q):  # numpy/pandas "linear"
 
 
 def threshold(sig, alpha=5.2, half=45):
-    a = np.abs(sig); n = len(a)
-    return np.array([alpha*(quantile(a[max(0, i-half):min(n, i+half+1)], .75) -
-                            quantile(a[max(0, i-half):min(n, i+half+1)], .25))/2 for i in range(n)])
+    """NeuroKit2's alpha*IQR/2; when degenerate (< 5 ms) max(5 ms, 2*median) like the Kotlin."""
+    a = np.abs(sig); n = len(a); out = []
+    for i in range(n):
+        w = a[max(0, i-half):min(n, i+half+1)]
+        t = alpha*(quantile(w, .75) - quantile(w, .25))/2
+        out.append(t if t >= 0.005 else max(0.005, 2*quantile(w, .5)))
+    return np.array(out)
 
 
 def lt_flags(rr_ms, c1=0.13, c2=0.17):
@@ -29,7 +33,7 @@ def lt_flags(rr_ms, c1=0.13, c2=0.17):
 def _classify(rr_ms, c1, c2):
     rr = np.array(rr_ms, float)/1000; n = len(rr)
     drrs = np.zeros(n); drrs[1:] = np.diff(rr); drrs[0] = drrs[1:].mean()
-    th1 = threshold(drrs); drrs = np.where(th1 != 0, drrs/np.where(th1 != 0, th1, 1), 0)
+    th1 = threshold(drrs); drrs = drrs/th1
     p = lambda j: drrs[-j] if j < 0 else (drrs[2*(n-1)-j] if j >= n else drrs[j])  # numpy "reflect"
     s12 = np.zeros(n); s22 = np.zeros(n)
     for d in range(n):
@@ -38,7 +42,7 @@ def _classify(rr_ms, c1, c2):
         s22[d] = min(p(d+1), p(d+2)) if drrs[d] >= 0 else max(p(d+1), p(d+2))
     medrr = np.array([np.median(rr[max(0, i-5):min(n, i+6)]) for i in range(n)])
     mrrs = rr - medrr; mrrs[mrrs < 0] *= 2
-    th2 = threshold(mrrs); mrrs = np.where(th2 != 0, mrrs/np.where(th2 != 0, th2, 1), 0)
+    th2 = threshold(mrrs); mrrs = mrrs/th2
     bad = set(); i = 0
     while i < n-2:
         if abs(drrs[i]) <= 1: i += 1; continue

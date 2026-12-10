@@ -140,4 +140,26 @@ class BeatCleaningAndStressTest {
         val r = IbiArtifactFilter.filter(raw, raw.size, 0, 0.25) // no HR anchor: test stages 2 and 3
         assertTrue("removed ${n - r.validIbiCount}", n - r.validIbiCount <= 2)
     }
+
+    @Test
+    fun perfectlyRegularRhythm_extraBeatsStillCaught_andCleanControlUntouched() {
+        // Review case: 800 ms every beat, a 680/920 pair every 40 beats. Thresholds from quartiles
+        // are 0 here; without the 5 ms floor nothing was flagged and RMSSD read ~47 instead of 0.
+        val d = MutableList(200) { 800 }
+        for (i in 20 until 195 step 40) { d[i] = 680; d[i + 1] = 920 }
+        val raw = d.mapIndexed { i, v -> RawIbi(i, v) }
+        val r = IbiArtifactFilter.filter(raw, raw.size, 75, 0.25)
+        assertEquals(0.0, rmssdOf(r), 0.01)
+        val control = List(200) { RawIbi(it, 800) }
+        assertEquals(200, IbiArtifactFilter.filter(control, 200, 75, 0.25).validIbiCount)
+    }
+
+    @Test
+    fun pnn50_withCap_skipsCappedPairsEntirely() {
+        // Review case: differences of 200 ms (above a 150 ms cap) and 60 ms
+        val pairs = (0 until 100).map { 800 to 1000 } + (0 until 99).map { 800 to 860 }
+        assertEquals(100f, IbiArtifactFilter.pnn50(pairs, clipMs = 150.0), 0.01f)
+        assertEquals(100f, IbiArtifactFilter.pnn50(pairs), 0.01f)          // cap off: all > 50 ms
+        assertEquals(0f, IbiArtifactFilter.pnn50(listOf(800 to 1000), clipMs = 150.0))
+    }
 }

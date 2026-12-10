@@ -72,6 +72,15 @@ def band(f, P, a, b):
 
 
 def analyze(kept, raw):
+    """Same guards as Kotlin: <20 beats or <30 s -> nothing; 30-50 s -> breathing only."""
+    if len(kept) < 20: return 0.0, 0.0, 0.0, 0.0
+    tm = beat_times(raw); span = tm[kept[-1][0]] - tm[kept[0][0]]
+    if span < 30: return 0.0, 0.0, 0.0, 0.0
+    lf, hf, ratio, br = _analyze_full(kept, raw)
+    return (lf, hf, ratio, br) if span >= 50 else (0.0, 0.0, 0.0, br)
+
+
+def _analyze_full(kept, raw):
     v = series(kept, raw); f, P = psd(v)
     lf, hf = band(f, P, .04, .15), band(f, P, .15, .40)
     m = (f >= .15) & (f <= .40); i = np.where(m)[0][np.argmax(P[m])]

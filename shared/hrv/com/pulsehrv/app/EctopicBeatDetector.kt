@@ -25,6 +25,7 @@ object EctopicBeatDetector {
     private const val THRESHOLD_HALF_WINDOW = 45 // 91 beats
     private const val MEDIAN_HALF_WINDOW = 5     // 11 beats
     private const val MIN_BEATS = 20
+    private const val MIN_THRESHOLD_S = 0.005
 
     /**
      * Indices (into [rrMs]) of beats classified as artefacts. Like NeuroKit2 (which works on peaks,
@@ -86,16 +87,23 @@ object EctopicBeatDetector {
         return bad
     }
 
-    /** Divides each value by its local threshold ALPHA·(Q3−Q1)/2 of |values| (0 where it is 0). */
+    /**
+     * Divides each value by its local threshold ALPHA·(Q3−Q1)/2 of |values| (NeuroKit2).
+     * Deviation: NeuroKit2 turns a zero threshold into NaN and so flags nothing. When the quartile
+     * spread is degenerate (threshold under 5 ms, which real recordings never reach), we use
+     * max(5 ms, 2 × median |value|) instead: a near-perfectly regular rhythm with a few extra beats
+     * is still caught, while a steady alternation (every change the same size) is left alone.
+     */
     private fun normalise(v: DoubleArray) {
         val n = v.size
         val absV = DoubleArray(n) { abs(v[it]) }
         val th = DoubleArray(n) { i ->
             val w = absV.copyOfRange(max(0, i - THRESHOLD_HALF_WINDOW), min(n, i + THRESHOLD_HALF_WINDOW + 1))
             w.sort()
-            ALPHA * (quantile(w, 0.75) - quantile(w, 0.25)) / 2
+            val t = ALPHA * (quantile(w, 0.75) - quantile(w, 0.25)) / 2
+            if (t >= MIN_THRESHOLD_S) t else max(MIN_THRESHOLD_S, 2 * quantile(w, 0.5))
         }
-        for (i in 0 until n) v[i] = if (th[i] != 0.0) v[i] / th[i] else 0.0
+        for (i in 0 until n) v[i] = v[i] / th[i]
     }
 
     /** Linear-interpolation quantile of a sorted array (numpy/pandas default). */

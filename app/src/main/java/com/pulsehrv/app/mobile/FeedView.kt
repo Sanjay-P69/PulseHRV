@@ -540,8 +540,11 @@ fun AllParametersAndDailyRecordsDialog(
                         ParameterCard(
                             "8. Respiration & Coherence",
                             if (resp > 0f) "${"%.1f".format(resp)} breaths/min" else "Not measured",
-                            if (resp > 0f) "Coherence: ${if (coh > 0) "$coh%" else "n/a"}"
-                            else "Reading too short, or breathing slower than 9 a minute",
+                            // Coherence has its own availability: slow breathing hides the rate but raises coherence
+                            listOfNotNull(
+                                if (coh > 0) "Coherence: $coh%" else if (resp > 0f) "Coherence: n/a" else null,
+                                if (resp > 0f) null else "Reading too short, or no clear breathing rhythm"
+                            ).joinToString("  •  "),
                             HealthColors.optimal
                         )
                     }

@@ -106,4 +106,12 @@ class HrvSpectrumTest {
         assertEquals(EnergyIndex.score(40f, 0.85f * 40f * 40f), EnergyIndex.score(40f, 0f))
         assertTrue(EnergyIndex.score(40f, 0f) in 66..72)
     }
+
+    @Test
+    fun between30And50Seconds_breathingOnly() {
+        val beats = det(n = 45) // about 40 s
+        val r = HrvSpectrum.analyze(beats, beats)
+        assertEquals(0f, r.totalPower)
+        assertEquals(15f, r.breathingRate, 1.0f)
+    }
 }

@@ -269,7 +269,7 @@ object TelemetryRepository {
                                 if (received.ibiRaw.isNotEmpty()) {
                                     MeasurementHistoryRepository.saveIbis(received.id, received.ibiRaw, received.ibiTotalBeats, received.ibiSensorHr)
                                 }
-                                MeasurementHistoryRepository.addFromWatch(applyPending(received.copy(ibiRaw = "")))
+                                MeasurementHistoryRepository.addFromWatch(applyPending(received.copy(ibiRaw = "")), hasBeats = received.ibiRaw.isNotEmpty())
                             }
                         } else {
                             TelemetryPacket.fromJson(trimmed)?.let { packet ->

@@ -46,6 +46,12 @@ Template:
 - Sources: github.com/neuropsychology/NeuroKit (signal_fixpeaks, hrv_frequency, signal_psd);
   Lipponen & Tarvainen 2019 doi 10.1080/03091902.2019.1640306; Schafer & Kratky 2008 via
   github.com/arturomoncadatorres/breathing-rate-rsa; Brain & Heart 2024 (Kubios SI = sqrt).
+- Review (CodeRabbit, 8 comments, all fixed): pNN50 skips capped pairs in numerator and denominator
+  (`IbiArtifactFilter.pnn50`, shared); detector threshold floor max(5 ms, 2×median) when the quartile
+  spread is degenerate (NeuroKit2 flags nothing there); Health Connect gets the recalculated reading
+  for an older watch; refresh writes before publishing so a failed write is retried; coherence shown
+  independently of breathing; version-aware SI hints; Python twin has Kotlin's short-reading guards.
+  82 phone tests pass.
 - Follow-ups: irregular-rhythm (AF) warning; ln RMSSD 7-day baseline ±0.5 SD; check 3–5 real readings
   with NeuroKit2; stage-1 gate on a rolling HR instead of the session average.
 

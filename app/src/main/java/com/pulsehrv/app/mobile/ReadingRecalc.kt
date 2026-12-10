@@ -8,8 +8,6 @@ import com.pulsehrv.app.HrvSpectrum
 import com.pulsehrv.app.IbiArtifactFilter
 import com.pulsehrv.app.RawIbi
 import com.pulsehrv.app.StressIndex
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
@@ -43,7 +41,7 @@ object ReadingRecalc {
         val r = filter(ibis, tolerance)
         val pairs = r.consecutivePairs
         val rmssd = if (pairs.size >= 2) round1(IbiArtifactFilter.rmssd(pairs, clipMs = capMs)) else 0f
-        val pnn50 = if (pairs.size >= 4) round1(pairs.count { (a, b) -> abs(b - a) > 50 && abs(b - a) <= capMs } * 100f / pairs.size) else 0f
+        val pnn50 = round1(IbiArtifactFilter.pnn50(pairs, clipMs = capMs))
         val sdnn = detrendedSdnn(r.cleanedIbis)
         val raw = parse(ibis.raw)
         val spectral = HrvSpectrum.analyze(r.cleaned, raw)
