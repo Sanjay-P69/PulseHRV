@@ -78,7 +78,7 @@ private fun ReadingExtrasContent(session: MeasurementSession, viewModel: Reading
         )
         if (state.comparison.isNotEmpty()) {
             HorizontalDivider(color = HealthColors.divider)
-            MethodComparison(state.comparison)
+            MethodComparison(state.comparison, session.beatSource)
         }
     }
 }

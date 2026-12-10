@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pulsehrv.app.HrvMethods
 import com.pulsehrv.app.MethodResult
 import com.pulsehrv.app.mobile.HealthColors
 import kotlin.math.roundToInt
@@ -22,10 +23,12 @@ import kotlin.math.roundToInt
  * compared (and later one picked as the default). Draws only; numbers come from HrvMethods.
  */
 @Composable
-fun MethodComparison(results: List<MethodResult>) {
+fun MethodComparison(results: List<MethodResult>, beatSource: String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Compare methods", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Text("The same reading, worked out three ways.", color = HealthColors.captionColor, fontSize = 13.sp)
+        val used = if (beatSource == HrvMethods.SOURCE_PULSE) "our beat finder" else "Samsung's beats"
+        Text("The same reading, worked out two ways. This reading's numbers come from $used.",
+            color = HealthColors.captionColor, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth()) {
             Text("", Modifier.weight(1f))
             for (h in listOf("RMSSD", "SDNN", "HR", "Kept")) Cell(h, header = true)

@@ -131,6 +131,7 @@ fun SettingsScreen(
 
         item { SectionLabel("Measurement") }
         item { AutoReadingIntervalCard(watchSettings.intervalMode, viewModel::setIntervalMode) }
+        item { BeatSourceCard(watchSettings.beatSource, viewModel::setBeatSource) }
         item { BeatFilterCard(watchSettings.beatFilterTolerancePct, watchSettings.beatFilterCapMs, viewModel::setBeatFilter) }
         item {
             MorningReadingCard(

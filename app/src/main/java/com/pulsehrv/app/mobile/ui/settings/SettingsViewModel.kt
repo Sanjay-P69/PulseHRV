@@ -38,6 +38,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setIntervalMode(mode: String) = settings.setIntervalMode(mode)
     fun setBeatFilter(tolerancePct: Int, capMs: Int) = settings.setBeatFilter(tolerancePct, capMs)
+    fun setBeatSource(source: String) = settings.setBeatSource(source)
     fun setMorningEnabled(enabled: Boolean) = watchSettings.value.let { settings.setMorning(enabled, it.morningStartHour, it.morningEndHour) }
     fun morningStartEarlier() = applyMorningWindow(watchSettings.value.morningStartEarlier())
     fun morningStartLater() = applyMorningWindow(watchSettings.value.morningStartLater())

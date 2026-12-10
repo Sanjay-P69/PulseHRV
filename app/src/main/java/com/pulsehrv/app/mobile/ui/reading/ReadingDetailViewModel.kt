@@ -76,9 +76,14 @@ class ReadingDetailViewModel(
                 )
             }, comparison = if (data == null) emptyList() else {
                 val (tol, cap) = readings.beatFilterSetting()
+                // Newer readings keep Samsung's beats apart (the stored beats may be ours); older ones store only Samsung's
+                val r = current()
+                val samsungOwn = r.samsungIbis.isNotEmpty()
                 HrvMethods.compare(
-                    samsung = ReadingRecalc.parse(data.raw), samsungTotalBeats = data.totalBeats, sensorHr = data.sensorHrAvg,
-                    pulseSignal = ReadingRecalc.parse(current().ppgIbis), tolerance = tol, capMs = cap
+                    samsung = ReadingRecalc.parse(if (samsungOwn) r.samsungIbis else data.raw),
+                    samsungTotalBeats = if (samsungOwn) r.samsungTotalBeats else data.totalBeats,
+                    sensorHr = data.sensorHrAvg,
+                    pulseSignal = ReadingRecalc.parse(r.ppgIbis), tolerance = tol, capMs = cap
                 )
             })
         }

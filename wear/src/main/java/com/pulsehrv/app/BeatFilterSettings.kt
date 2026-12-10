@@ -26,6 +26,18 @@ object BeatFilterSettings {
         apply(tol, cap)
     }
 
+    private const val PREF_SOURCE = "beat_source"
+
+    /** True (default) = work readings out from our own beat finder; false = Samsung's beats. */
+    fun usePulseSignal(context: Context): Boolean =
+        context.getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE).getString(PREF_SOURCE, "PULSE") != "SAMSUNG"
+
+    /** Saves a "/set_beat_source" payload: "PULSE" or "SAMSUNG". */
+    fun saveSource(context: Context, payload: String) {
+        context.getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE).edit()
+            .putString(PREF_SOURCE, if (payload == "SAMSUNG") "SAMSUNG" else "PULSE").apply()
+    }
+
     private fun apply(tolPct: Int, capMs: Int) {
         IbiArtifactFilter.medianTolerance = tolPct / 100.0
         IbiArtifactFilter.rmssdClipMs = if (capMs > 0) capMs.toDouble() else Double.MAX_VALUE
