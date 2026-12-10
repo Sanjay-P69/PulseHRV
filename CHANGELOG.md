@@ -11,6 +11,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 ### Features added
+- A reading's "Read more" sheet now has "Compare methods": the same reading worked out three
+  ways (Samsung's beats, Samsung's beats with strict cleaning, and our own beat finder on the
+  raw pulse signal), with RMSSD, SDNN, heart rate and share of beats kept for each.
 - Each proposed change now shows pictures of the phone screens it changes (before, after,
   and what is different), so you can see it before installing.
 - The pictures now include the watch screens too.

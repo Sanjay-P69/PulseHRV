@@ -1,0 +1,65 @@
+package com.pulsehrv.app
+
+import kotlin.math.sqrt
+
+/** The ways PulseHRV can turn one reading into HRV numbers, shown side by side for comparison. */
+enum class HrvMethod(val title: String, val explain: String) {
+    SAMSUNG("Samsung beats", "Beats found by the watch's own sensor software, cleaned by our filter. Today's method."),
+    SAMSUNG_STRICT("Samsung beats, strict cleaning", "Same beats, but any beat more than 15% off its neighbours is dropped (Kubios \"strong\" level)."),
+    PULSE_SIGNAL("Our beat finder", "We find the beats ourselves in the raw pulse light signal, the way Welltory does, then clean them.")
+}
+
+/** One method's numbers for one reading. [available] is false when the reading has no data for it. */
+data class MethodResult(
+    val method: HrvMethod,
+    val available: Boolean,
+    val rmssd: Float = 0f,
+    val sdnn: Float = 0f,
+    val heartRate: Int = 0,
+    /** Share of beats kept after cleaning, 0–100. */
+    val qualityPct: Int = 0,
+    val beatsUsed: Int = 0,
+    val isLowQuality: Boolean = true
+)
+
+object HrvMethods {
+    /** Kubios "strong" artefact correction: 0.15 s at 60 bpm, i.e. 15% of the local median. */
+    const val STRICT_TOLERANCE = 0.15
+
+    /**
+     * Runs every method on the same reading. [samsung] are the watch sensor's beats, [pulseSignal]
+     * our own beats from the raw PPG ("" when the reading was taken before they were recorded).
+     */
+    fun compare(
+        samsung: List<RawIbi>, samsungTotalBeats: Int, sensorHr: Int,
+        pulseSignal: List<RawIbi>, tolerance: Double, capMs: Double = Double.MAX_VALUE
+    ): List<MethodResult> = listOf(
+        run(HrvMethod.SAMSUNG, samsung, samsungTotalBeats, sensorHr, tolerance, capMs),
+        run(HrvMethod.SAMSUNG_STRICT, samsung, samsungTotalBeats, sensorHr, STRICT_TOLERANCE, capMs),
+        run(HrvMethod.PULSE_SIGNAL, pulseSignal, (pulseSignal.lastOrNull()?.seq ?: -1) + 1, sensorHr, tolerance, capMs)
+    )
+
+    fun run(method: HrvMethod, beats: List<RawIbi>, totalBeats: Int, sensorHr: Int, tolerance: Double, capMs: Double): MethodResult {
+        if (beats.size < 10) return MethodResult(method, available = false)
+        val r = IbiArtifactFilter.filter(beats, totalBeats, sensorHr, tolerance)
+        val rmssd = if (r.consecutivePairs.size >= 2) IbiArtifactFilter.rmssd(r.consecutivePairs, clipMs = capMs) else 0f
+        return MethodResult(
+            method = method,
+            available = true,
+            rmssd = round1(rmssd),
+            sdnn = sdnn(r.cleanedIbis),
+            heartRate = r.consistentHrAvg,
+            qualityPct = ((1f - r.artifactRatio) * 100).toInt().coerceIn(0, 100),
+            beatsUsed = r.validIbiCount,
+            isLowQuality = r.isLowQuality
+        )
+    }
+
+    private fun sdnn(ibis: List<Int>): Float {
+        if (ibis.size < 5) return 0f
+        val m = ibis.average()
+        return round1(sqrt(ibis.sumOf { (it - m) * (it - m) } / (ibis.size - 1)).toFloat())
+    }
+
+    private fun round1(v: Float) = (v * 10).toInt() / 10f
+}

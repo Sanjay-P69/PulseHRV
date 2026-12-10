@@ -8,6 +8,7 @@ import com.samsung.android.service.health.tracking.HealthTrackerException
 import com.samsung.android.service.health.tracking.HealthTrackingService
 import com.samsung.android.service.health.tracking.data.DataPoint
 import com.samsung.android.service.health.tracking.data.HealthTrackerType
+import com.samsung.android.service.health.tracking.data.PpgType
 import com.samsung.android.service.health.tracking.data.ValueKey
 
 /**
@@ -43,6 +44,15 @@ class SamsungIbiTracker(
                 Log.i(tag, "HEART_RATE_CONTINUOUS tracker attached")
             } catch (e: Exception) {
                 Log.e(tag, "Could not attach HEART_RATE_CONTINUOUS tracker: ${e.message}")
+            }
+            // Raw green pulse signal, for our own beat finder (compared side by side with Samsung's beats)
+            try {
+                ppgTracker = svc.getHealthTracker(HealthTrackerType.PPG_CONTINUOUS, setOf(PpgType.GREEN)).also {
+                    it.setEventListener(ppgListener)
+                }
+                Log.i(tag, "PPG_CONTINUOUS (green) tracker attached")
+            } catch (e: Exception) {
+                Log.w(tag, "Raw pulse signal not available: ${e.message}")
             }
         }
 
@@ -84,11 +94,48 @@ class SamsungIbiTracker(
         }
     }
 
+    private var ppgTracker: HealthTracker? = null
+
+    // Raw green pulse samples of the current reading (25 Hz x 180 s = 4500; capped well above that)
+    private val ppgLock = Any()
+    private var ppgTimes = LongArray(16_000)
+    private var ppgValues = FloatArray(16_000)
+    private var ppgCount = 0
+    private var ppgLastMs = 0L
+
+    private val ppgListener = object : HealthTracker.TrackerEventListener {
+        override fun onDataReceived(dataPoints: List<DataPoint>) {
+            synchronized(ppgLock) {
+                for (dp in dataPoints) {
+                    val ts = dp.timestamp
+                    if (!accept(ts, acceptFromMs, ppgLastMs)) continue
+                    val status: Int? = dp.getValue(ValueKey.PpgSet.GREEN_STATUS)
+                    val v: Int = dp.getValue(ValueKey.PpgSet.PPG_GREEN) ?: continue
+                    if (status != null && status != 0) continue
+                    if (ppgCount >= ppgTimes.size) return
+                    ppgTimes[ppgCount] = ts; ppgValues[ppgCount] = v.toFloat(); ppgCount++
+                    ppgLastMs = ts
+                }
+            }
+        }
+        override fun onFlushCompleted() {}
+        override fun onError(error: HealthTracker.TrackerError) { Log.w(tag, "PPG tracker error: $error") }
+    }
+
+    /** Our own beats from the raw pulse signal of this reading, as "seq:ms,..." ("" if none). */
+    fun exportPpgBeats(): String {
+        val (t, v) = synchronized(ppgLock) { ppgTimes.copyOf(ppgCount) to ppgValues.copyOf(ppgCount) }
+        return runCatching { PpgBeatDetector.export(PpgBeatDetector.detect(t, v)) }.getOrDefault("")
+    }
+
     @Volatile private var acceptFromMs = 0L
     @Volatile private var lastPointMs = 0L
 
     /** Beats from data points stamped before [ms] are ignored (call when a reading starts). */
-    fun acceptFrom(ms: Long) { acceptFromMs = ms; lastPointMs = 0L }
+    fun acceptFrom(ms: Long) {
+        acceptFromMs = ms; lastPointMs = 0L
+        synchronized(ppgLock) { ppgCount = 0; ppgLastMs = 0L }
+    }
 
     private fun acceptPoint(ts: Long): Boolean = Companion.accept(ts, acceptFromMs, lastPointMs).also { if (it) lastPointMs = ts }
 
@@ -140,8 +187,10 @@ class SamsungIbiTracker(
         if (!active && service == null) return
         active = false
         try { tracker?.unsetEventListener() } catch (_: Exception) {}
+        try { ppgTracker?.unsetEventListener() } catch (_: Exception) {}
         try { service?.disconnectService() } catch (_: Exception) {}
         tracker = null
+        ppgTracker = null
         service = null
     }
 }

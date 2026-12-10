@@ -686,6 +686,7 @@ class PulseSensorService : Service(), SensorEventListener {
             ibiRaw = ibiExport.first,
             ibiTotalBeats = ibiExport.second,
             ibiSensorHr = ibiExport.third,
+            ppgIbis = ibiTracker.exportPpgBeats(),
             mathsVersion = HrvMaths.VERSION
         )
 

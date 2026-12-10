@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.pulsehrv.app.HrvMethods
+import com.pulsehrv.app.MethodResult
 import com.pulsehrv.app.mobile.MeasurementSession
 import com.pulsehrv.app.mobile.ReadingRecalc
 import com.pulsehrv.app.mobile.ReadingTags
@@ -30,7 +32,9 @@ data class ReadingDetailUiState(
     val tags: Set<String>,
     val beats: BeatsState = BeatsState.Loading,
     /** New values from "Recalculate", shown before the user saves them. */
-    val preview: MeasurementSession? = null
+    val preview: MeasurementSession? = null,
+    /** Every HRV method run on this reading, side by side; empty until the beats are loaded. */
+    val comparison: List<MethodResult> = emptyList()
 )
 
 /**
@@ -69,6 +73,12 @@ class ReadingDetailViewModel(
                     beats = ReadingRecalc.parse(data.raw).map { b -> b.seq to b.ibiMs },
                     kept = ReadingRecalc.filter(data, tol).cleaned.map { b -> b.seq }.toSet(),
                     tolerance = tol, capMs = cap
+                )
+            }, comparison = if (data == null) emptyList() else {
+                val (tol, cap) = readings.beatFilterSetting()
+                HrvMethods.compare(
+                    samsung = ReadingRecalc.parse(data.raw), samsungTotalBeats = data.totalBeats, sensorHr = data.sensorHrAvg,
+                    pulseSignal = ReadingRecalc.parse(current().ppgIbis), tolerance = tol, capMs = cap
                 )
             })
         }
