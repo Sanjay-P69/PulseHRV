@@ -37,6 +37,18 @@ object HrvMethods {
     }
 
     /**
+     * Our beats look much noisier than Samsung's on the same reading: RMSSD more than 1.5 x
+     * Samsung's + 5 ms. In five paired tests with Welltory ours ran 1.15–1.37 x Samsung's when
+     * right, and 2.2 x when wrong (jittery beat timing). Only judged when Samsung's beats are good.
+     */
+    fun pulseNoisy(pulse: List<RawIbi>, samsung: List<RawIbi>, samsungTotal: Int, sensorHr: Int, tolerance: Double): Boolean {
+        val s = run(HrvMethod.SAMSUNG, samsung, samsungTotal, sensorHr, tolerance, Double.MAX_VALUE)
+        if (!s.available || s.isLowQuality || s.rmssd <= 0f) return false
+        val p = run(HrvMethod.PULSE_SIGNAL, pulse, (pulse.lastOrNull()?.seq ?: -1) + 1, sensorHr, tolerance, Double.MAX_VALUE)
+        return p.available && p.rmssd > 1.5f * s.rmssd + 5f
+    }
+
+    /**
      * Runs every method on the same reading. [samsung] are the watch sensor's beats, [pulseSignal]
      * our own beats from the raw PPG ("" when the reading was taken before they were recorded).
      */

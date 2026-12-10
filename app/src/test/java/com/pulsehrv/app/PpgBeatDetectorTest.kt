@@ -83,6 +83,16 @@ class PpgBeatDetectorTest {
     }
 
     @Test
+    fun jitteryPulseBeatsAreFlaggedNoisy() {
+        val rnd = Random(5)
+        val samsung = List(200) { RawIbi(it, 800 + (20 * sin(it / 3.0)).toInt()) }
+        val close = samsung.map { RawIbi(it.seq, it.ibiMs + rnd.nextInt(-3, 4)) }
+        val jittery = samsung.map { RawIbi(it.seq, it.ibiMs + rnd.nextInt(-90, 91)) }
+        assertTrue(!HrvMethods.pulseNoisy(close, samsung, 200, 75, 0.25))
+        assertTrue(HrvMethods.pulseNoisy(jittery, samsung, 200, 75, 0.25))
+    }
+
+    @Test
     fun pulseBeatsUsableOnlyWithEnoughCleanBeats() {
         val good = List(200) { RawIbi(it, 800 + (it % 3) * 20) }
         assertTrue(HrvMethods.pulseUsable(good, 75, 0.25))
