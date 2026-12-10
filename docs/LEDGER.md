@@ -52,7 +52,11 @@ Template:
   for an older watch; refresh writes before publishing so a failed write is retried; coherence shown
   independently of breathing; version-aware SI hints; Python twin has Kotlin's short-reading guards.
   82 phone tests pass.
-- Follow-ups: irregular-rhythm (AF) warning; ln RMSSD 7-day baseline ±0.5 SD; check 3–5 real readings
+- Second CodeRabbit pass: fallback Health Connect export survives a failed recalculation; readings
+  with <10 clean beats get Stress details "n/a" instead of old-method values. Not fixed (won't-fix
+  here): pNN50 shows 0 % instead of "n/a" when the optional beat cap leaves <4 pairs; needs an
+  "unavailable" value in storage.
+- Follow-ups: pNN50 "unavailable" value; irregular-rhythm (AF) warning; ln RMSSD 7-day baseline ±0.5 SD; check 3–5 real readings
   with NeuroKit2; stage-1 gate on a rolling HR instead of the session average.
 
 ## 2026-12-09 — HRV maths checked against Kubios / NeuroKit2; fix plan agreed

@@ -46,15 +46,17 @@ object ReadingRecalc {
         val raw = parse(ibis.raw)
         val spectral = HrvSpectrum.analyze(r.cleaned, raw)
         val baevsky = StressIndex.baevsky(r.cleanedIbis)
+        // Too few beats for a Stress index: the details become "n/a" (old-method values are not kept,
+        // since the reading is marked as new maths and its hints describe the new method)
         val enoughForStress = r.cleanedIbis.size >= 10
         return session.copy(
             mathsVersion = HrvMaths.VERSION,
             lfHfRatio = spectral.lfHf,
             coherenceScore = spectral.coherence,
-            baevskySi = if (enoughForStress) baevsky.si else session.baevskySi,
-            modaMs = if (enoughForStress) baevsky.modaMs else session.modaMs,
-            amo50Pct = if (enoughForStress) baevsky.amo50Pct else session.amo50Pct,
-            mxdmnSec = if (enoughForStress) baevsky.mxdmnSec else session.mxdmnSec,
+            baevskySi = if (enoughForStress) baevsky.si else 0f,
+            modaMs = if (enoughForStress) baevsky.modaMs else 0,
+            amo50Pct = if (enoughForStress) baevsky.amo50Pct else 0f,
+            mxdmnSec = if (enoughForStress) baevsky.mxdmnSec else 0f,
             stressBaevsky = if (enoughForStress) StressIndex.percent(baevsky.si) else session.stressBaevsky,
             rmssdStandard = rmssd,
             sdnnStandard = sdnn,

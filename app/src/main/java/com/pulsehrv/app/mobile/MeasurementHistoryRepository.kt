@@ -109,7 +109,8 @@ object MeasurementHistoryRepository {
         }
         // Recompute (also run after its beats are saved; whichever is later finds them)
         scope.launch {
-            refreshStaleReadings()
+            // A failed recalculation must not cancel the fallback export below
+            runCatching { refreshStaleReadings() }.onFailure { Log.e(tag, "Recompute failed: ${it.message}") }
             // Beats never usable: send what the watch computed rather than nothing
             delay(HEALTH_CONNECT_FALLBACK_MS)
             if (pendingHealthConnect.remove(session.id)) {
