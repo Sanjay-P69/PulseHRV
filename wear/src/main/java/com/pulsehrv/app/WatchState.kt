@@ -31,11 +31,12 @@ object WatchState {
         else -> State("Strained", Tone.LOW)
     }
 
-    fun intervalLabel(mode: String) = when (mode) {
-        "30M" -> "every 30 min"
-        "2H" -> "every 2 hr"
-        "NIGHT" -> "at night"
-        else -> "every 1 hr"
+    /** Auto-reading interval in words, as on the redesign canvas ("Every hour"). */
+    fun intervalTitle(mode: String) = when (mode) {
+        "30M" -> "Every 30 min"
+        "2H" -> "Every 2 hours"
+        "NIGHT" -> "At night"
+        else -> "Every hour"
     }
 
     fun triggerLabel(trigger: String) = when (trigger) {
@@ -44,13 +45,14 @@ object WatchState {
         else -> "Auto reading"
     }
 
-    fun skipReason(reason: String) = when (reason) {
-        "CHARGING" -> "charging"
-        "OFF_BODY" -> "not on wrist"
-        "LOW_BATTERY" -> "battery low"
-        "BUSY" -> "busy"
-        "START_BLOCKED" -> "blocked"
-        else -> reason.lowercase()
+    /** Why an auto reading was skipped, as one short sentence. */
+    fun skipSentence(reason: String) = when (reason) {
+        "CHARGING" -> "Watch was charging"
+        "OFF_BODY" -> "Not on wrist"
+        "LOW_BATTERY" -> "Battery low"
+        "BUSY" -> "Watch was busy"
+        "START_BLOCKED" -> "Couldn't start"
+        else -> reason.lowercase().replaceFirstChar { it.uppercase() }
     }
 
     /** Newest skip in [log] ("ts|REASON;…") no older than [maxAgeMs], or null. */

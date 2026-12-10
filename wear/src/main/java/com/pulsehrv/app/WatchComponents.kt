@@ -45,11 +45,15 @@ internal fun WatchScaffold(
     }
 }
 
+/** Where the screens read the time of day; the screenshot tests pin it so pictures don't change every run. */
+internal val LocalNow = staticCompositionLocalOf<() -> Long> { System::currentTimeMillis }
+
 @Composable
 internal fun ClockText(modifier: Modifier = Modifier) {
     val fmt = remember { SimpleDateFormat("h:mm", Locale.getDefault()) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { delay(10_000L); now = System.currentTimeMillis() } }
+    val clock = LocalNow.current
+    var now by remember { mutableLongStateOf(clock()) }
+    LaunchedEffect(clock) { while (true) { delay(10_000L); now = clock() } }
     Text(fmt.format(Date(now)), modifier = modifier, style = WatchTheme.bodyMedium, color = WatchTheme.onSurfaceVariant)
 }
 
@@ -79,18 +83,6 @@ internal fun BezelRing(progress: Float?, color: Color) {
         if (progress != null && progress > 0f) {
             drawArc(color, 155f, 230f * progress.coerceIn(0f, 1f), false, topLeft, sz, style = Stroke(w, cap = StrokeCap.Round))
         }
-    }
-}
-
-/** Short scroll indicator at the right edge, for the actions list. */
-@Composable
-internal fun ScrollIndicator(fraction: Float) {
-    Canvas(Modifier.fillMaxSize().padding(3.dp)) {
-        val w = 4.dp.toPx()
-        val topLeft = Offset(w / 2, w / 2)
-        val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
-        drawArc(WatchTheme.surfaceContainerHigh, -25f, 50f, false, topLeft, sz, style = Stroke(w, cap = StrokeCap.Round))
-        drawArc(WatchTheme.onSurfaceVariant, -25f + 29f * fraction.coerceIn(0f, 1f), 21f, false, topLeft, sz, style = Stroke(w, cap = StrokeCap.Round))
     }
 }
 
@@ -188,18 +180,19 @@ internal fun RowButton(
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
     role: Role = Role.Button,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Row(
         modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp))
-            .background(WatchTheme.surfaceContainer).clickable(role = role, onClick = onClick)
+            .background(WatchTheme.surfaceContainer).clickable(enabled = enabled, role = role, onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = WatchTheme.primary, modifier = Modifier.size(16.dp))
+        if (icon != null) Icon(icon, contentDescription = null, tint = if (enabled) WatchTheme.primary else WatchTheme.outline, modifier = Modifier.size(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(label, style = WatchTheme.labelMedium, color = WatchTheme.onSurface)
+            Text(label, style = WatchTheme.labelMedium, color = if (enabled) WatchTheme.onSurface else WatchTheme.outline)
             if (secondary != null) Text(secondary, style = WatchTheme.bodyMedium, color = WatchTheme.onSurfaceVariant)
         }
         trailing?.invoke()

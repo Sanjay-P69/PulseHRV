@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -35,28 +36,62 @@ data class ServiceSnapshot(
 )
 
 /** The screen the watch shows, picked in this order. */
-enum class WearScreen { REFUSED, MEASURING, EXERCISE, HOME }
+enum class WearScreen { REFUSED, MEASURING, EXERCISE, RESULT, HOME }
 
 data class WearUiState(
     val service: ServiceSnapshot = ServiceSnapshot(),
     val latest: LatestScore.Score? = null,
     /** Last skipped auto reading in the past 24 h: (time, reason). */
     val lastSkip: Pair<Long, String>? = null,
-    /** A refused or stopped reading is explained for ~3 s, then the screen moves on by itself. */
+    /** The manual reading that just finished, shown until Done / Try again. */
+    val result: MeasurementSession? = null,
+    /** "Can't measure" is waiting for OK. */
     val refused: Boolean = false
 ) {
     val refusedCharging get() = service.startRejectedReason == "CHARGING"
+    val resultLowQuality get() = result?.isLowQuality == true
 
     val screen get() = when {
         refused -> WearScreen.REFUSED
         service.isMeasuring -> WearScreen.MEASURING
         service.exerciseActive || service.exerciseCoolDown -> WearScreen.EXERCISE
+        result != null -> WearScreen.RESULT
         else -> WearScreen.HOME
     }
 }
 
-fun wearUiState(service: ServiceSnapshot, latest: LatestScore.Score?, lastSkip: Pair<Long, String>?, now: Long) =
-    WearUiState(service, latest, lastSkip, refused = now - service.startRejectedAtMs < 3000L)
+fun wearUiState(
+    service: ServiceSnapshot,
+    latest: LatestScore.Score?,
+    lastSkip: Pair<Long, String>?,
+    result: MeasurementSession?,
+    refused: Boolean
+) = WearUiState(service, latest, lastSkip, result, refused)
+
+/** A refusal is shown when it happened after the last OK (or after the app opened). */
+fun refusalShown(rejectedAtMs: Long, ackAtMs: Long): Boolean = rejectedAtMs > 0L && rejectedAtMs > ackAtMs
+
+/**
+ * Follows one manual reading from start to its saved session. The service may save the session a
+ * moment before or after it stops measuring, so after the end it waits up to [WAIT_MS] for a new one;
+ * a cancelled reading never gets one and the wait just runs out.
+ */
+data class ReadingWatch(val active: Boolean = false, val beforeId: String? = null, val endedAtMs: Long = 0L) {
+    /** The next watch state, and the finished session when one just arrived. */
+    fun next(snap: ServiceSnapshot, now: Long): Pair<ReadingWatch, MeasurementSession?> {
+        if (snap.isMeasuring) {
+            if (snap.activeTrigger != "MANUAL_180S") return ReadingWatch() to null
+            return (if (active) copy(endedAtMs = 0L) else ReadingWatch(true, snap.lastSession?.id)) to null
+        }
+        if (!active) return this to null
+        val s = snap.lastSession
+        if (s != null && s.id != beforeId) return ReadingWatch() to s
+        val ended = if (endedAtMs == 0L) now else endedAtMs
+        return (if (now - ended > WAIT_MS) ReadingWatch() else copy(endedAtMs = ended)) to null
+    }
+
+    companion object { const val WAIT_MS = 5_000L }
+}
 
 /** The watch app's view of the sensor service, and the commands it sends it. Replaced by a fake in tests. */
 interface WatchServiceLink {
@@ -122,17 +157,37 @@ class WearMainViewModel(
     private val now: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
 
-    private val service = flow { while (true) { emit(link.snapshot() to now()); delay(500L) } }
+    private var watch = ReadingWatch()
+    private val result = MutableStateFlow<MeasurementSession?>(null)
+    /** Refusals at or before this time are not shown: the app's start, then each OK. */
+    private val refusalAckAt = MutableStateFlow(now())
+
+    private val service = flow {
+        while (true) {
+            val snap = link.snapshot()
+            val (w, finished) = watch.next(snap, now())
+            watch = w
+            if (finished != null) result.value = finished
+            emit(snap)
+            delay(500L)
+        }
+    }
     private val saved = flow { while (true) { emit(link.latestScore() to link.lastSkip(now())); delay(5000L) } }
 
     // No clock in the state itself: an unchanged state is equal, so the screen only redraws on a real change.
-    val state: StateFlow<WearUiState> = combine(service, saved) { (snap, time), (latest, skip) ->
-        wearUiState(snap, latest, skip, time)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), wearUiState(link.snapshot(), link.latestScore(), null, now()))
+    val state: StateFlow<WearUiState> = combine(service, saved, result, refusalAckAt) { snap, (latest, skip), res, ack ->
+        wearUiState(snap, latest, skip, res, refusalShown(snap.startRejectedAtMs, ack))
+    }.stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(5_000L),
+        wearUiState(link.snapshot(), link.latestScore(), null, null, refused = false)
+    )
 
     fun onSensorPermissionGranted() = link.startServiceIfNeeded()
     fun startReading() = link.startReading()
-    fun cancelReading() = link.cancelReading()
+    fun cancelReading() { watch = ReadingWatch(); link.cancelReading() }
+    fun dismissResult() { result.value = null }
+    fun retryReading() { dismissResult(); startReading() }
+    fun dismissRefusal() { refusalAckAt.value = now() }
     fun setExercise(start: Boolean) = link.setExercise(start)
     fun toggleAutoReadings() = link.toggleAutoReadings()
     fun togglePhoneLink() = link.togglePhoneLink()
