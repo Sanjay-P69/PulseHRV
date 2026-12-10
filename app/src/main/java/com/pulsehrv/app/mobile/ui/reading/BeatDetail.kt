@@ -1,4 +1,4 @@
-package com.pulsehrv.app.mobile
+package com.pulsehrv.app.mobile.ui.reading
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import com.pulsehrv.app.mobile.*
 
 /**
  * Read more: the reading's real beat-to-beat intervals (tachogram) and a button to recalculate it

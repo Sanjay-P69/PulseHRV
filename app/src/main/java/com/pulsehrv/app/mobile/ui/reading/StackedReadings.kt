@@ -1,4 +1,4 @@
-package com.pulsehrv.app.mobile
+package com.pulsehrv.app.mobile.ui.reading
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -25,6 +25,7 @@ import androidx.compose.ui.zIndex
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlinx.coroutines.launch
+import com.pulsehrv.app.mobile.*
 
 private fun stateColor(s: MeasurementSession, b: ReadingInsights.Baseline): Color = when (ReadingInsights.state(s, b).tone) {
     ReadingInsights.Tone.GOOD -> HealthColors.optimal

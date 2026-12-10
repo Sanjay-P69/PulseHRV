@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile
 
+import com.pulsehrv.app.mobile.ui.reading.rememberBaseline
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -191,3 +192,10 @@ fun PageTitle(text: String, modifier: Modifier = Modifier) =
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) =
     Text(text, color = HealthColors.titleColor, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = modifier.padding(top = Space.s))
+
+/** Shape that goes with each tone, so status never depends on colour alone. */
+fun toneSymbol(t: ReadingInsights.Tone) = when (t) {
+    ReadingInsights.Tone.GOOD -> "●"
+    ReadingInsights.Tone.MID -> "◆"
+    ReadingInsights.Tone.LOW -> "▲"
+}

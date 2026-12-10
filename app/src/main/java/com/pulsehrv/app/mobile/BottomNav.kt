@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile
 
+import com.pulsehrv.app.mobile.ui.main.PulseHrvNavTab
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity

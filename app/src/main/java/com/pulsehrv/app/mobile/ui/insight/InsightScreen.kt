@@ -1,4 +1,4 @@
-package com.pulsehrv.app.mobile
+package com.pulsehrv.app.mobile.ui.insight
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -32,6 +32,8 @@ import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import com.pulsehrv.app.mobile.*
+import com.pulsehrv.app.mobile.ui.reading.*
 
 private const val HOUR_MS = 60 * 60 * 1000L
 
