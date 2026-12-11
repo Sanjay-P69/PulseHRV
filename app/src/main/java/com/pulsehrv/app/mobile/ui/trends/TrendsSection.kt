@@ -28,9 +28,9 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import com.pulsehrv.app.mobile.*
 
-private enum class TrendMetric(val label: String, val unit: String, val pick: (ReadingTrends.DayPoint) -> Float?, val base: (ReadingInsights.Baseline) -> Float, val higherIsBetter: Boolean) {
-    RMSSD("RMSSD", "ms", { it.rmssd }, { it.rmssd }, true),
-    HR("Heart rate", "bpm", { it.hr }, { it.hr }, false),
+private enum class TrendMetric(val label: String, val unit: String, val pick: (ReadingTrends.DayPoint) -> Float?, val base: (ReadingInsights.Baseline) -> Float, val higherIsBetter: Boolean, val normal: (PersonalNormal.Ranges) -> PersonalNormal.Range? = { null }) {
+    RMSSD("RMSSD", "ms", { it.rmssd }, { it.rmssd }, true, { it.rmssd }),
+    HR("Heart rate", "bpm", { it.hr }, { it.hr }, false, { it.hr }),
     STRESS("Stress", "%", { it.stress }, { it.stress }, false)
 }
 
@@ -87,13 +87,16 @@ fun TrendsSection(
                 }
             }
             Text(summary, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
-            TrendChart(values, baseVal, sleepHours, exerciseDays, metric.unit)
+            val band = b.normal?.let(metric.normal)
+            TrendChart(values, baseVal, band, metric.higherIsBetter, sleepHours, exerciseDays, metric.unit)
             Row(Modifier.fillMaxWidth()) {
                 Text(fmt.format(Date(points.first().dayStart)), color = HealthColors.captionColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
                 Text(fmt.format(Date(points.last().dayStart)), color = HealthColors.captionColor, fontSize = TypeScale.caption)
             }
             // Legend uses shapes and words, not colour alone.
-            Text("━ daily median   ┄ your baseline (${baseVal.roundToInt()} ${metric.unit})   ▮ sleep hours   ▲ exercise day",
+            val ref = if (band != null) "░ your normal (${band.low.roundToInt()}–${band.high.roundToInt()} ${metric.unit})"
+                else "┄ your baseline (${baseVal.roundToInt()} ${metric.unit})"
+            Text("━ daily median   $ref   ▮ sleep hours   ▲ exercise day",
                 color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
             if (sleep.isEmpty()) Text("Connect Health Connect in Settings to add sleep to this chart.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
         }
@@ -116,11 +119,13 @@ private fun TrendChip(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TrendChart(values: List<Float?>, baseline: Float, sleepHours: List<Float?>, exercise: List<Boolean>, unit: String) {
+private fun TrendChart(values: List<Float?>, baseline: Float, band: PersonalNormal.Range?, higherIsBetter: Boolean, sleepHours: List<Float?>, exercise: List<Boolean>, unit: String) {
     val line = HealthColors.teal; val baseC = HealthColors.subtitleColor
     val sleepC = HealthColors.accent; val exC = HealthColors.moderate
+    val bandC = HealthColors.teal.copy(alpha = 0.18f); val offC = HealthColors.moderate
     val present = values.filterNotNull()
-    val desc = if (present.isEmpty()) "No data" else "Daily values from ${present.min().roundToInt()} to ${present.max().roundToInt()} $unit, baseline ${baseline.roundToInt()}"
+    val desc = if (present.isEmpty()) "No data" else "Daily values from ${present.min().roundToInt()} to ${present.max().roundToInt()} $unit, " +
+        (band?.let { "your normal ${it.low.roundToInt()} to ${it.high.roundToInt()}" } ?: "baseline ${baseline.roundToInt()}")
     Canvas(Modifier.fillMaxWidth().height(170.dp).semantics { contentDescription = desc }) {
         val n = values.size
         val step = if (n > 1) size.width / (n - 1) else size.width
@@ -133,18 +138,22 @@ private fun TrendChart(values: List<Float?>, baseline: Float, sleepHours: List<F
             }
         }
         if (present.isEmpty()) return@Canvas
-        val hi = maxOf(present.max(), baseline) * 1.1f
-        val lo = (minOf(present.min(), baseline) * 0.9f).coerceAtLeast(0f)
+        val hi = maxOf(present.max(), band?.high ?: baseline) * 1.1f
+        val lo = (minOf(present.min(), band?.low ?: baseline) * 0.9f).coerceAtLeast(0f)
         val top = 14f; val h = size.height * 0.62f
         fun y(v: Float) = top + h - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * h
-        drawLine(baseC, Offset(0f, y(baseline)), Offset(size.width, y(baseline)), 2f,
+        // Your normal as a shaded band (tolerance band); the dashed baseline only until 7 readings exist.
+        if (band != null) drawRect(bandC, Offset(0f, y(band.high)), Size(size.width, y(band.low) - y(band.high)))
+        else drawLine(baseC, Offset(0f, y(baseline)), Offset(size.width, y(baseline)), 2f,
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
         val path = Path(); var started = false
         values.forEachIndexed { i, v ->
             if (v == null) return@forEachIndexed
             val p = Offset(i * step, y(v))
             if (!started) { path.moveTo(p.x, p.y); started = true } else path.lineTo(p.x, p.y)
-            drawCircle(line, 4.dp.toPx(), p)
+            // A day on the worse side of your normal gets the caution colour and a bigger dot.
+            val worse = band != null && band.place(v) == (if (higherIsBetter) PersonalNormal.Place.BELOW else PersonalNormal.Place.ABOVE)
+            drawCircle(if (worse) offC else line, (if (worse) 5.5f else 4f).dp.toPx(), p)
         }
         drawPath(path, line, style = Stroke(2.5.dp.toPx()))
         exercise.forEachIndexed { i, ex ->

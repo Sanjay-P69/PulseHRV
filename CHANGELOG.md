@@ -10,6 +10,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Changes
+- The Trends chart now shades your normal range for HRV and heart rate; days outside it on the worse side get a larger amber dot.
+
 ### Features added
 - Each reading card now shows a shaded "your normal" band from your last 30 days, with a dot for this reading and the words within, above or below your normal. It appears once you have 7 good readings.
 
