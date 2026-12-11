@@ -17,6 +17,16 @@ Template:
 
 ---
 
+## 2026-12-11 — Step 5: "Last 7 days" strip on Today's Summary
+- Type: ui
+- What changed: new `ui/feed/WeekStrip.kt`: one bar per day (daily median RMSSD from `ReadingTrends.daily`),
+  amber when below your normal, empty slot when no reading, plus a sentence ("5 of 6 measured days were in or
+  above your normal"). `DailySummaryProgressCard` takes `week` (default empty); FeedScreen passes it.
+  Screenshot `week_strip`.
+- Why: step 5 of the presentation upgrade: opening the app answers "how has my week been?" at a glance.
+- Verified: no Android SDK here; build/tests/screens via CI.
+- Follow-ups: beat chart (step 6), watch tile/complication (step 7).
+
 ## 2026-12-11 — Step 4: "your normal" band on the Trends chart
 - Type: ui
 - What changed: `TrendsSection.kt`: RMSSD and heart-rate charts draw `Baseline.normal` as a shaded band

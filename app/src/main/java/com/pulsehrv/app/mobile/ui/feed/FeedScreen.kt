@@ -132,6 +132,7 @@ fun FeedScreen(
                 briefing = state.briefing,
                 baseline = state.baseline,
                 onExportDayPdf = { viewModel.shareDayPdf(context, packet) },
+                week = remember(state.allSessions) { ReadingTrends.daily(state.allSessions, 7) },
                 footer = {
                     ExerciseSection(
                         packet = packet,
