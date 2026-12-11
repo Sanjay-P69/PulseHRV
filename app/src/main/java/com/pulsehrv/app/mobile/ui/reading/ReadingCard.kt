@@ -65,7 +65,7 @@ fun ReadingExtras(session: MeasurementSession) {
 private fun ReadingExtrasContent(session: MeasurementSession, viewModel: ReadingDetailViewModel) {
     val state by viewModel.state.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Tags", color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text("Tags", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
         TagPicker(state.tags) { viewModel.setTags(it) }
         HorizontalDivider(color = HealthColors.divider)
         BeatDetailSection(
@@ -89,7 +89,7 @@ private fun Chip(text: String, color: Color) {
     Box(
         Modifier.clip(RoundedCornerShape(99.dp)).background(color.copy(alpha = 0.16f))
             .padding(horizontal = 10.dp, vertical = 3.dp)
-    ) { Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+    ) { Text(text, color = color, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold) }
 }
 
 /** Reading card, option D: a plain sentence first, numbers underneath, full write-up on "Read more". */
@@ -117,7 +117,7 @@ fun StoryReadingCardContent(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "$time · ${session.getTriggerLabel()}" + if (session.isLowQuality) " · Low quality" else "",
-                color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f)
+                color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f)
             )
             Chip("${toneSymbol(state.tone)} ${state.title}", color)
             IconButton(onClick = onExportPdf, modifier = Modifier.size(48.dp)) {
@@ -127,16 +127,16 @@ fun StoryReadingCardContent(
                 Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete reading", tint = HealthColors.subtitleColor, modifier = Modifier.size(18.dp))
             }
         }
-        Text(headline, color = HealthColors.titleColor, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
+        Text(headline, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
         Text(
             "RMSSD ${session.rmssdStandard.roundToInt()} ms · HR ${session.heartRateAvg} · Stress ${session.stressBaevsky}%",
-            color = HealthColors.bodyColor, fontSize = 14.sp
+            color = HealthColors.bodyColor, fontSize = TypeScale.body
         )
         if (session.tagList.isNotEmpty()) {
-            Text("Tags: " + session.tagList.joinToString(" · "), color = HealthColors.subtitleColor, fontSize = 13.sp)
+            Text("Tags: " + session.tagList.joinToString(" · "), color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
         }
         TextButton(onClick = { expanded = true }, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) {
-            Text("Read more", color = HealthColors.teal, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text("Read more", color = HealthColors.teal, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body)
         }
         if (expanded) {
             androidx.compose.ui.window.Dialog(
@@ -150,8 +150,8 @@ fun StoryReadingCardContent(
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("$time · ${session.getTriggerLabel()}", color = HealthColors.subtitleColor, fontSize = 13.sp)
-                                Text(state.title, color = color, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Text("$time · ${session.getTriggerLabel()}", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+                                Text(state.title, color = color, fontWeight = FontWeight.Bold, fontSize = TypeScale.title)
                             }
                             TextButton(onClick = { expanded = false }) { Text("Close", color = HealthColors.teal) }
                         }
@@ -170,12 +170,12 @@ fun ReadingWriteUp(session: MeasurementSession, b: ReadingInsights.Baseline) {
     val state = ReadingInsights.state(session, b)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val q = ReadingInsights.quality(session)
-        Text("Reading precision · ${q.label}", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Text(q.explain, color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp)
-        Text("Summary", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Text(ReadingInsights.executiveSummary(session, b), color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp)
-        Text("Recommended", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Text(ReadingInsights.recommendation(state), color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp)
+        Text("Reading precision · ${q.label}", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = TypeScale.body)
+        Text(q.explain, color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
+        Text("Summary", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = TypeScale.body)
+        Text(ReadingInsights.executiveSummary(session, b), color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
+        Text("Recommended", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = TypeScale.body)
+        Text(ReadingInsights.recommendation(state), color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
         HorizontalDivider(color = HealthColors.divider)
         ReadingInsights.parameterNotes(session, b).forEach { p ->
             Column(
@@ -183,8 +183,8 @@ fun ReadingWriteUp(session: MeasurementSession, b: ReadingInsights.Baseline) {
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Row {
-                    Text(p.name, color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Text(p.value, color = HealthColors.teal, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(p.name, color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+                    Text(p.value, color = HealthColors.teal, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body)
                 }
                 NoteLine("What it is", p.whatItIs)
                 NoteLine("Physiology", p.physiology)
@@ -195,9 +195,9 @@ fun ReadingWriteUp(session: MeasurementSession, b: ReadingInsights.Baseline) {
         AdvancedMeasures(session)
         Text(
             if (b.isPersonal) "Compared with your own 7‑day normal." else "Compared with typical adult values until 7 days of readings exist.",
-            color = HealthColors.captionColor, fontSize = 12.sp
+            color = HealthColors.captionColor, fontSize = TypeScale.caption
         )
-        Text("Wellness guidance, not a medical device. See a doctor about symptoms.", color = HealthColors.captionColor, fontSize = 12.sp)
+        Text("Wellness guidance, not a medical device. See a doctor about symptoms.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
     }
 }
 
@@ -210,7 +210,7 @@ internal fun NoteLine(label: String, text: String) {
             pop()
             append(text)
         },
-        color = HealthColors.bodyColor, fontSize = 13.sp, lineHeight = 18.sp
+        color = HealthColors.bodyColor, fontSize = TypeScale.caption, lineHeight = 18.sp
     )
 }
 
@@ -236,8 +236,8 @@ fun AdvancedMeasures(s: MeasurementSession) {
             Modifier.fillMaxWidth().clickable { open = !open }.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Advanced measures", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            Text(if (open) "Hide ▲" else "Show ▼", color = HealthColors.teal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("Advanced measures", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+            Text(if (open) "Hide ▲" else "Show ▼", color = HealthColors.teal, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold)
         }
         if (open) Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             fun f(v: Float, unit: String) = if (v > 0f) "%.1f".format(v) + unit else "n/a"
@@ -255,10 +255,10 @@ fun AdvancedMeasures(s: MeasurementSession) {
                 Triple("Beats used", "${s.validIbiCount} of ${s.rawIbiCount}", "Clean beats kept after the artifact filter.")
             ).forEach { (name, value, line) ->
                 Row {
-                    Text(name, color = HealthColors.titleColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text(value, color = HealthColors.teal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(name, color = HealthColors.titleColor, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(value, color = HealthColors.teal, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold)
                 }
-                Text(line, color = HealthColors.bodyColor, fontSize = 12.sp, lineHeight = 16.sp)
+                Text(line, color = HealthColors.bodyColor, fontSize = TypeScale.caption, lineHeight = 18.sp)
             }
         }
     }

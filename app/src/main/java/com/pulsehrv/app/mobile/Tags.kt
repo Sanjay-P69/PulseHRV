@@ -60,7 +60,7 @@ fun TagPicker(selected: Set<String>, onChange: (Set<String>) -> Unit) {
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text((if (sel) "✓ " else "") + t, color = if (sel) HealthColors.onAccent else HealthColors.subtitleColor,
-                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -87,21 +87,21 @@ fun TagEffectsCard(sessions: List<MeasurementSession>) {
     Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
         border = androidx.compose.foundation.BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("What raises or lowers your HRV", color = HealthColors.titleColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("What raises or lowers your HRV", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
             if (effects.isEmpty()) {
                 Text("Tag readings (coffee, alcohol, stress…) when you start one or from Read more. After 3 tagged and 3 untagged readings for a tag, its effect shows here.",
-                    color = HealthColors.subtitleColor, fontSize = 13.sp)
+                    color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
             } else {
                 effects.take(6).forEach { e ->
                     val up = e.pct >= 0
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (up) "▲" else "▼", color = if (up) HealthColors.optimal else HealthColors.strained, fontSize = 14.sp)
+                        Text(if (up) "▲" else "▼", color = if (up) HealthColors.optimal else HealthColors.strained, fontSize = TypeScale.body)
                         Spacer(Modifier.width(8.dp))
                         Text("${e.tag}: RMSSD ${if (up) "+" else "−"}${abs(e.pct)}% (${if (up) "raises" else "lowers"}, ${e.tagged} readings)",
-                            color = HealthColors.bodyColor, fontSize = 14.sp)
+                            color = HealthColors.bodyColor, fontSize = TypeScale.body)
                     }
                 }
-                Text("Compared with your untagged readings. A pattern, not proof of cause.", color = HealthColors.captionColor, fontSize = 12.sp)
+                Text("Compared with your untagged readings. A pattern, not proof of cause.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
             }
         }
     }

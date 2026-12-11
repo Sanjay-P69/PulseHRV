@@ -115,7 +115,7 @@ fun FeedScreen(
                 lastSession?.let {
                     Text(
                         java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(it.timestamp)),
-                        color = HealthColors.subtitleColor, fontSize = 14.sp, modifier = Modifier.padding(bottom = 2.dp)
+                        color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(bottom = 2.dp)
                     )
                 }
             }
@@ -165,7 +165,7 @@ fun FeedScreen(
                     Text(
                         text = if (selectMode) "${selectedIds.size} selected" else "Today's Readings",
                         maxLines = 1,
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = TypeScale.title, fontWeight = FontWeight.Bold),
                         color = HealthColors.titleColor,
                         modifier = Modifier.weight(1f, fill = false)
                     )
@@ -178,7 +178,7 @@ fun FeedScreen(
                     ) {
                         Text(
                             text = "${todayMeasurements.size}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = TypeScale.caption),
                             color = HealthColors.neutral,
                             maxLines = 1
                         )
@@ -220,7 +220,7 @@ fun FeedScreen(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Export PDF",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = TypeScale.caption),
                         color = HealthColors.titleColor,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1

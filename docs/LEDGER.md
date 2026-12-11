@@ -17,6 +17,18 @@ Template:
 
 ---
 
+## 2026-12-11 — Presentation upgrade step 1: one text-size scale for the phone app
+- Type: ui
+- What changed: `Theme.kt` gains `TypeScale` (13/15/18/20/24/32/44 sp); all 187 raw `fontSize` values in the
+  phone app now use it; smallest text raised from 11–12 to 13 sp; Material label styles 12→13 sp. Hard-coded
+  colours in BottomNav, BackupSettings, MeasurementSettings moved to `HealthColors` (`danger`, `selected`,
+  `onPrimaryDark`). State word on reading cards no longer ALL CAPS; ellipsis on tight labels.
+- Why: step 1 of the approved presentation upgrade (artifact "PulseHRV presentation upgrade"): consistency
+  first, then reading story (step 2, will include owner's meal/nap/sleep/pranayam tags in the summary sentence).
+- Verified: no Android SDK in this cloud session; build, tests and screenshots rely on CI. ui-reviewer run,
+  must-fix items done.
+- Follow-ups: StackedReadings gradient colours and PulseWidget colours still literal; step 2 next.
+
 ## 2026-12-10 — New watch look from the "PulseHRV watch app redesign" canvas
 - Type: ui
 - What changed: wear `WatchTheme.kt` (canvas Tokens board), `WatchComponents.kt` (bezel ring, edge button,

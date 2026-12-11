@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile.ui.reading
 
+import com.pulsehrv.app.mobile.TypeScale
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,10 +27,10 @@ import kotlin.math.roundToInt
 @Composable
 fun MethodComparison(results: List<MethodResult>, beatSource: String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Compare methods", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("Compare methods", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = TypeScale.body)
         val used = if (beatSource == HrvMethods.SOURCE_PULSE) "our beat finder" else "Samsung's beats"
         Text("The same reading, worked out two ways. This reading's numbers come from $used.",
-            color = HealthColors.captionColor, fontSize = 13.sp)
+            color = HealthColors.captionColor, fontSize = TypeScale.caption)
         Row(Modifier.fillMaxWidth()) {
             Text("", Modifier.weight(1f))
             for (h in listOf("RMSSD", "SDNN", "HR", "Kept")) Cell(h, header = true)
@@ -36,28 +38,28 @@ fun MethodComparison(results: List<MethodResult>, beatSource: String) {
         for (r in results) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(Modifier.fillMaxWidth()) {
-                    Text(r.method.title, Modifier.weight(1f), color = HealthColors.bodyColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(r.method.title, Modifier.weight(1f), color = HealthColors.bodyColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
                     if (r.available) {
                         Cell("${r.rmssd.roundToInt()}")
                         Cell("${r.sdnn.roundToInt()}")
                         Cell("${r.heartRate}")
                         Cell("${r.qualityPct}%")
                     } else {
-                        Text("No data", color = HealthColors.captionColor, fontSize = 13.sp)
+                        Text("No data", color = HealthColors.captionColor, fontSize = TypeScale.caption)
                     }
                 }
                 Text(
                     if (r.available && r.isLowQuality) r.method.explain + " Low quality on this reading." else r.method.explain,
-                    color = HealthColors.captionColor, fontSize = 12.sp
+                    color = HealthColors.captionColor, fontSize = TypeScale.caption
                 )
                 if (!r.available) Text(
                     "Readings taken before this update don't have it.",
-                    color = HealthColors.captionColor, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)
+                    color = HealthColors.captionColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 2.dp)
                 )
             }
         }
         Text("RMSSD and SDNN in ms, HR in beats per minute. Kept = share of beats left after cleaning.",
-            color = HealthColors.captionColor, fontSize = 12.sp)
+            color = HealthColors.captionColor, fontSize = TypeScale.caption)
     }
 }
 
@@ -66,7 +68,7 @@ private fun Cell(text: String, header: Boolean = false) {
     Text(
         text, Modifier.width(54.dp), textAlign = TextAlign.End,
         color = if (header) HealthColors.captionColor else HealthColors.bodyColor,
-        fontSize = if (header) 12.sp else 15.sp,
+        fontSize = if (header) TypeScale.caption else TypeScale.body,
         fontWeight = if (header) FontWeight.Normal else FontWeight.SemiBold
     )
 }

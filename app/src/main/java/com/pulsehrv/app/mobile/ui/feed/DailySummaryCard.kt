@@ -75,17 +75,17 @@ fun DailySummaryProgressCard(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(date, color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(date, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
                 IconButton(onClick = onExportDayPdf, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.Download, contentDescription = "Export day PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(20.dp))
                 }
             }
-            Text(brief.headline, color = HealthColors.titleColor, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
+            Text(brief.headline, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
             BriefPara("Night recovery", brief.night)
             BriefPara("Daytime", brief.day)
             BriefPara("Recommended", brief.recommended)
             HorizontalDivider(color = HealthColors.divider)
-            Text("Progress", color = HealthColors.titleColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Progress", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Bold)
             val chipRow = androidx.compose.foundation.lazy.rememberLazyListState()
             LaunchedEffect(pairIdx) { chipRow.animateScrollToItem((pairIdx - 1).coerceAtLeast(0)) }
             androidx.compose.foundation.lazy.LazyRow(
@@ -100,7 +100,7 @@ fun DailySummaryProgressCard(
                             .clickable { scope.launch { pager.animateScrollToPage(i) } }
                             .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
-                        Text(p.label, color = if (sel) HealthColors.onAccent else HealthColors.subtitleColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(p.label, color = if (sel) HealthColors.onAccent else HealthColors.subtitleColor, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }
@@ -112,7 +112,7 @@ fun DailySummaryProgressCard(
                 }
             }
             PagerDots(metricPairs.size, pairIdx)
-            Text("Swipe the chart for the next pair. Shaded band = your normal range. Grey dots = low-quality readings.", color = HealthColors.captionColor, fontSize = 12.sp)
+            Text("Swipe the chart for the next pair. Shaded band = your normal range. Grey dots = low-quality readings.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
             HorizontalDivider(color = HealthColors.divider)
             footer()
         }
@@ -128,15 +128,15 @@ private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: Re
     val latest = pts.lastOrNull()?.let(series.value)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row {
-            Text(series.name, color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(series.name, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text(
                 (latest?.let { if (it >= 10f) "${it.roundToInt()}" else "%.1f".format(it) } ?: "–") + " ${series.unit}" +
                     if (base > 0f) "  ·  normal ${(bandLo).roundToInt()}–${(bandHi).roundToInt()}" else "",
-                color = HealthColors.subtitleColor, fontSize = 13.sp
+                color = HealthColors.subtitleColor, fontSize = TypeScale.caption
             )
         }
         if (pts.size < 2) {
-            Text("Two or more readings today will draw this chart.", color = HealthColors.captionColor, fontSize = 13.sp)
+            Text("Two or more readings today will draw this chart.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
             return@Column
         }
         val vals = pts.map(series.value)

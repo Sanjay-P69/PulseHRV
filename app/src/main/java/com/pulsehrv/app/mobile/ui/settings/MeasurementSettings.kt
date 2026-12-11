@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile.ui.settings
 
+import com.pulsehrv.app.mobile.TypeScale
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -67,14 +69,14 @@ internal fun AutoReadingIntervalCard(intervalMode: String, onSelect: (String) ->
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) Color(0xFF1F6F5B) else HealthColors.innerSurface)
+                            .background(if (selected) HealthColors.selected else HealthColors.innerSurface)
                             .border(1.dp, if (selected) HealthColors.teal else HealthColors.cardBorder, RoundedCornerShape(10.dp))
                             .clickable { onSelect(key) }
                             .padding(horizontal = 10.dp, vertical = 7.dp)
                     ) {
                         Text(
                             text = label,
-                            fontSize = 12.sp,
+                            fontSize = TypeScale.caption,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             color = if (selected) Color.White else HealthColors.subtitleColor
                         )
@@ -100,7 +102,7 @@ internal fun BeatSourceCard(source: String, onPick: (String) -> Unit) {
             BeatFilterChipRow(options.indices.map { it to options[it].second }, options.indexOfFirst { it.first == source }.coerceAtLeast(0)) { onPick(options[it].first) }
             Text("Our beat finder reads the raw pulse signal and matched Welltory closely in tests. " +
                 "If its signal is poor on a reading, Samsung's beats are used for that reading. Applies to new readings.",
-                color = HealthColors.subtitleColor, fontSize = 12.sp)
+                color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
         }
     }
 }
@@ -116,12 +118,12 @@ internal fun BeatFilterCard(tolerance: Int, cap: Int, onChange: (tolerancePct: I
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Beat filter (advanced)", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = HealthColors.titleColor)
-            Text("Filter tolerance", color = HealthColors.bodyColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Filter tolerance", color = HealthColors.bodyColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
             BeatFilterChipRow(listOf(20 to "20%", 25 to "25% (default)", 30 to "30%"), tolerance) { onChange(it, cap) }
-            Text("Higher keeps more natural beat-to-beat swings; lower removes more noise.", color = HealthColors.subtitleColor, fontSize = 12.sp)
-            Text("Beat-difference cap", color = HealthColors.bodyColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Higher keeps more natural beat-to-beat swings; lower removes more noise.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+            Text("Beat-difference cap", color = HealthColors.bodyColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
             BeatFilterChipRow(listOf(150 to "150 ms", 250 to "250 ms", 0 to "Off (default)"), cap) { onChange(tolerance, it) }
-            Text("A cap limits how much one big beat jump can raise RMSSD; Off counts every jump that passed the filter.", color = HealthColors.subtitleColor, fontSize = 12.sp)
+            Text("A cap limits how much one big beat jump can raise RMSSD; Off counts every jump that passed the filter.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
         }
     }
 }
@@ -134,12 +136,12 @@ private fun BeatFilterChipRow(options: List<Pair<Int, String>>, selected: Int, o
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (sel) Color(0xFF1F6F5B) else HealthColors.innerSurface)
+                    .background(if (sel) HealthColors.selected else HealthColors.innerSurface)
                     .border(1.dp, if (sel) HealthColors.teal else HealthColors.cardBorder, RoundedCornerShape(10.dp))
                     .clickable { onPick(v) }
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                Text(label, fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                Text(label, fontSize = TypeScale.caption, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
                     color = if (sel) Color.White else HealthColors.subtitleColor)
             }
         }
@@ -169,12 +171,12 @@ internal fun MorningReadingCard(
                 Column(Modifier.weight(1f)) {
                     Text("Morning reading", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = HealthColors.titleColor)
                     Text("A 2-minute reading the first time you put the watch on after waking. Once you have 3 or more, your baseline uses morning readings.",
-                        color = HealthColors.subtitleColor, fontSize = 12.sp)
+                        color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
                 }
                 Switch(checked = enabled, onCheckedChange = onEnabledChange)
             }
             if (enabled) {
-                Text("Window", color = HealthColors.bodyColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Window", color = HealthColors.bodyColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
                 HourStepper("From", start, onStartEarlier, onStartLater)
                 HourStepper("To", end, onEndEarlier, onEndLater)
             }
@@ -185,10 +187,10 @@ internal fun MorningReadingCard(
 @Composable
 private fun HourStepper(label: String, value: Int, onMinus: () -> Unit, onPlus: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.width(48.dp))
-        TextButton(onClick = onMinus) { Text("−", fontSize = 18.sp) }
+        Text(label, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.widthIn(min = 48.dp))
+        TextButton(onClick = onMinus) { Text("−", fontSize = TypeScale.title) }
         Text("%02d:00".format(value), color = HealthColors.bodyColor, fontWeight = FontWeight.SemiBold)
-        TextButton(onClick = onPlus) { Text("+", fontSize = 18.sp) }
+        TextButton(onClick = onPlus) { Text("+", fontSize = TypeScale.title) }
     }
 }
 
@@ -225,7 +227,7 @@ internal fun AutoReadingTriggerCard(triggerSource: String, onSelect: (String) ->
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) Color(0xFF1F6F5B) else HealthColors.innerSurface)
+                            .background(if (selected) HealthColors.selected else HealthColors.innerSurface)
                             .border(1.dp, if (selected) HealthColors.teal else HealthColors.cardBorder, RoundedCornerShape(10.dp))
                             .clickable { onSelect(key) }
                             .padding(vertical = 8.dp),
@@ -233,7 +235,7 @@ internal fun AutoReadingTriggerCard(triggerSource: String, onSelect: (String) ->
                     ) {
                         Text(
                             text = label,
-                            fontSize = 12.sp,
+                            fontSize = TypeScale.caption,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             color = if (selected) Color.White else HealthColors.subtitleColor
                         )

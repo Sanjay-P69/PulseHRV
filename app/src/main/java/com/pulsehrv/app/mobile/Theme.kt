@@ -93,9 +93,26 @@ object HealthColors {
     val onSurfaceVariant get() = subtitleColor
     val onSurfaceMuted get() = captionColor
     val onAccent get() = pick(0xFF0D1117, 0xFFFFFFFF)
+    val onPrimaryDark = Color(0xFF042F4B)            // text on the blue primary button
+    val selected = Color(0xFF1F6F5B)                 // a chosen chip (white text on it)
+    val danger get() = pick(0xFFDC2626, 0xFFB91C1C)   // stop / delete
 }
 
 /** Spacing scale (4 dp base) and corner radii, so screens share one rhythm. */
+/**
+ * The app's five text sizes. Every screen picks one of these, never a raw number, so text looks
+ * the same everywhere. Smallest is 13 sp (older eyes: nothing smaller).
+ */
+object TypeScale {
+    val caption = 13.sp    // labels, units, footnotes
+    val body = 15.sp       // sentences and list rows
+    val title = 18.sp      // card titles
+    val section = 20.sp    // section headings (one step above cards)
+    val headline = 24.sp   // screen titles, key numbers in cards
+    val display = 32.sp    // the one main number on a screen
+    val hero = 44.sp       // the Energy figure in the ring
+}
+
 object Space { val xs = 4.dp; val s = 8.dp; val m = 12.dp; val l = 16.dp; val xl = 24.dp }
 object Corners { val small = RoundedCornerShape(12.dp); val large = RoundedCornerShape(16.dp) }
 
@@ -143,20 +160,20 @@ private val PulseHrvTypography = Typography(
     ),
     bodySmall = TextStyle(
         fontFamily = PulseHrvFontFamily,
-        fontSize = 12.5.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.Normal,
         lineHeight = 18.sp,
         color = HealthColors.bodyColor
     ),
     labelMedium = TextStyle(
         fontFamily = PulseHrvFontFamily,
-        fontSize = 12.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.Normal,
         color = HealthColors.subtitleColor
     ),
     labelSmall = TextStyle(
         fontFamily = PulseHrvFontFamily,
-        fontSize = 12.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.Medium,
         color = HealthColors.subtitleColor
     )

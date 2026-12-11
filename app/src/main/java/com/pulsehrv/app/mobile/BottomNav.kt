@@ -143,14 +143,14 @@ fun ManualMeasureFab(
     Surface(
         onClick = onMeasureClicked,
         shape = heart,
-        color = if (disabled) HealthColors.innerSurface else Color(0xFFDC2626),
+        color = if (disabled) HealthColors.innerSurface else HealthColors.danger,
         contentColor = if (disabled) HealthColors.subtitleColor else Color.White,
         shadowElevation = 6.dp,
         modifier = Modifier.size(width = 96.dp, height = 88.dp).semantics { contentDescription = label }
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(bottom = 14.dp)) {
             Text(
-                short, fontWeight = FontWeight.Bold, fontSize = if (running) 16.sp else 13.sp, lineHeight = 15.sp,
+                short, fontWeight = FontWeight.Bold, fontSize = if (running) TypeScale.title else TypeScale.caption, lineHeight = if (running) 21.sp else 16.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
             )

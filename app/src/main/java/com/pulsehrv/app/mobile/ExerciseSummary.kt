@@ -105,8 +105,8 @@ fun ExerciseSection(
                 Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = hp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("PulseHRV exercise", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Text(" · $status", color = if (running) HealthColors.strained else HealthColors.subtitleColor, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                Text("PulseHRV exercise", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.title)
+                Text(" · $status", color = if (running) HealthColors.strained else HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f), maxLines = 1)
                 Icon(
                     if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                     contentDescription = if (expanded) "Collapse exercise" else "Expand exercise",
@@ -123,7 +123,7 @@ fun ExerciseSection(
                                 canStart -> "Measure continuously on the watch during a workout."
                                 else -> "Needs the watch connected, on your wrist and off the charger."
                             },
-                            color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f)
+                            color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f)
                         )
                         Spacer(Modifier.width(8.dp))
                         Button(
@@ -135,17 +135,17 @@ fun ExerciseSection(
                     }
                     if (todayWorkouts.isNotEmpty()) {
                         val tf = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
-                        Text("Health Connect workouts today", color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Health Connect workouts today", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
                         todayWorkouts.forEach { w ->
                             Row {
-                                Text(w.title ?: w.type, color = HealthColors.bodyColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                Text("${tf.format(Date(w.start))} · ${w.durationMin} min", color = HealthColors.subtitleColor, fontSize = 13.sp)
+                                Text(w.title ?: w.type, color = HealthColors.bodyColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+                                Text("${tf.format(Date(w.start))} · ${w.durationMin} min", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
                             }
                         }
                         HorizontalDivider(color = HealthColors.divider)
                     }
                     if (sessions.isEmpty()) {
-                        Text("No exercise measured with the watch today.", color = HealthColors.bodyColor, fontSize = 14.sp)
+                        Text("No exercise measured with the watch today.", color = HealthColors.bodyColor, fontSize = TypeScale.body)
                     } else {
                         sessions.forEachIndexed { i, e ->
                             if (i > 0) HorizontalDivider(color = HealthColors.divider)
@@ -154,7 +154,7 @@ fun ExerciseSection(
                                 .maxByOrNull { it.timestamp }
                             ExerciseSessionDetails(e, hc?.let { it.title ?: it.type } ?: "Exercise", pre?.rmssdStandard, baseline.rmssd, userProfile.caloriesKeytel(e.avgHr, e.durationMin))
                         }
-                        Text("HRV during exercise is less precise than at rest, so these readings are left out of your daily averages.", color = HealthColors.captionColor, fontSize = 12.sp)
+                        Text("HRV during exercise is less precise than at rest, so these readings are left out of your daily averages.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
                     }
                 }
             }
@@ -166,8 +166,8 @@ fun ExerciseSection(
 private fun ExerciseSessionDetails(e: ExerciseSession, type: String, preRmssd: Float?, baselineRmssd: Float, calories: Int?) {
     val fmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(type, color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Text("${fmt.format(Date(e.start))}–${fmt.format(Date(e.end))} · ${e.segments.size} segments" + (calories?.let { " · about $it kcal" } ?: ""), color = HealthColors.subtitleColor, fontSize = 13.sp)
+        Text(type, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
+        Text("${fmt.format(Date(e.start))}–${fmt.format(Date(e.end))} · ${e.segments.size} segments" + (calories?.let { " · about $it kcal" } ?: ""), color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ExStat("Duration", "${e.durationMin} min", Modifier.weight(1f))
             ExStat("Avg HR", "${e.avgHr}", Modifier.weight(1f))
@@ -178,15 +178,15 @@ private fun ExerciseSessionDetails(e: ExerciseSession, type: String, preRmssd: F
             ExStat("Cool-down RMSSD", e.cooldown?.rmssdStandard?.takeIf { it > 0f }?.let { "${it.roundToInt()} ms" } ?: "–", Modifier.weight(1f))
             ExStat("Cool-down HR", e.cooldown?.heartRateAvg?.takeIf { it > 0 }?.let { "$it" } ?: "–", Modifier.weight(1f))
         }
-        Text("Time by heart rate", color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text("Time by heart rate", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
         val total = e.zoneMinutes.sumOf { it.second.toDouble() }.toFloat().coerceAtLeast(0.01f)
         e.zoneMinutes.forEach { (label, min) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("$label bpm", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.width(96.dp))
+                Text("$label bpm", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.width(96.dp))
                 Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(HealthColors.innerSurface)) {
                     Box(Modifier.fillMaxWidth(min / total).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(HealthColors.teal))
                 }
-                Text(" ${min.roundToInt()} min", color = HealthColors.bodyColor, fontSize = 13.sp, modifier = Modifier.width(56.dp))
+                Text(" ${min.roundToInt()} min", color = HealthColors.bodyColor, fontSize = TypeScale.caption, modifier = Modifier.width(56.dp))
             }
         }
         val coolRmssd = e.cooldown?.rmssdStandard?.takeIf { it > 0f }
@@ -197,7 +197,7 @@ private fun ExerciseSessionDetails(e: ExerciseSession, type: String, preRmssd: F
             Text(
                 "HRV recovery: cool-down RMSSD ${coolRmssd.roundToInt()} ms, ${if (pct >= 0) "+" else ""}$pct% vs $refName (${ref.roundToInt()} ms). " +
                     if (pct >= -30) "Your nervous system is bouncing back well." else "Still suppressed, as expected right after hard effort; check again in an hour.",
-                color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp
+                color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp
             )
         }
         val drop = e.recoveryDrop
@@ -208,15 +208,15 @@ private fun ExerciseSessionDetails(e: ExerciseSession, type: String, preRmssd: F
                 drop >= 12 -> "Heart rate fell $drop bpm in the first minute: normal recovery."
                 else -> "Heart rate fell only $drop bpm in the first minute. Slow recovery can follow fatigue, heat or dehydration; ease off if it stays low."
             },
-            color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp
+            color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp
         )
     }
 }
 @Composable
 private fun ExStat(label: String, value: String, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(12.dp)).background(HealthColors.innerSurface).padding(8.dp)) {
-        Text(label, color = HealthColors.captionColor, fontSize = 12.sp, maxLines = 1)
-        Text(value, color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = HealthColors.captionColor, fontSize = TypeScale.caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(value, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 

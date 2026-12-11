@@ -10,6 +10,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Changes
+- Text across the phone app now uses one set of sizes, so screens look consistent; the smallest text is a little larger and easier to read.
+
 ### Features added
 - New watch look, from Devasy's design: the Energy score fills a ring round the edge with its word and
   shape, and one big "Take reading" button at the bottom. Swipe down (or turn the bezel) for Exercise,
