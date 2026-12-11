@@ -17,6 +17,14 @@ Template:
 
 ---
 
+## 2026-12-11 — Owner's new app icon (ChatGPT design) on phone and watch
+- Type: ui
+- What changed: launcher icons in `:app` and `:wear` from the owner's 1024 px foreground
+  (`docs/brand/PulseHRV_Foreground_1024.png`, flat red heart with pink pulse line, transparent): adaptive
+  foreground, dark `#0F1519` background (kept), new `<monochrome>` layer (white heart, line cut out) for
+  Android 13+ themed icons, legacy square/round PNGs regenerated. Replaces the interim icon from earlier today.
+- Verified: preview `logo/final_logo_preview.png` in project files; build via CI; owner checks home screen.
+
 ## 2026-12-11 — New app icon; 300-beat reading with live beat counter
 - Type: feat
 - Icon: phone + watch launcher icons: the same red heart (cut out of the old foreground, white disc and
