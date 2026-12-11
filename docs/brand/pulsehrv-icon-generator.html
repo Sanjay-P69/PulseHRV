@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>PulseHRV · Pulse Flow</title>
+<style>
+  body { margin: 48px; font: 16px system-ui; color: #15232b; background: #f3f6f7 }
+  h1 { font-size: 24px }
+  .previews { display: flex; align-items: center; gap: 16px; margin: 24px 0 }
+  button { display: block; margin: 10px 0; padding: 10px 14px; cursor: pointer }
+</style>
+
+<h1>PulseHRV · Pulse Flow</h1>
+<p>48 × 48 px previews</p>
+<div class="previews" id="previews"></div>
+<button data-layer="Foreground">Download transparent red foreground</button>
+<button data-layer="Background">Download dark teal background</button>
+<button data-layer="Monochrome">Download transparent white monochrome icon</button>
+
+<script>
+const size = 1024;
+const heart = new Path2D(
+  "M 512 315 C 439 212 331 197 253 255 " +
+  "C 173 314 165 423 212 516 " +
+  "C 267 623 397 735 512 804 " +
+  "C 627 735 757 623 812 516 " +
+  "C 859 423 851 314 771 255 " +
+  "C 693 197 585 212 512 315 Z"
+);
+const pulse = new Path2D(
+  "M 170 529 H 312 " +
+  "C 341 529 351 492 369 492 " +
+  "C 391 492 399 550 418 550 " +
+  "C 447 550 457 386 479 386 " +
+  "C 505 386 519 635 544 635 " +
+  "C 568 635 586 474 611 474 " +
+  "C 634 474 641 529 671 529 H 854"
+);
+
+function render(layer, pixels = size, crop = "") {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = pixels;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(pixels / size, pixels / size);
+
+  if (crop) {
+    ctx.beginPath();
+    if (crop === "circle") {
+      ctx.arc(512, 512, 512, 0, Math.PI * 2);
+    } else {
+      ctx.roundRect(0, 0, size, size, 230);
+    }
+    ctx.clip();
+  }
+
+  if (layer === "Background" || layer === "Preview") {
+    ctx.fillStyle = "#10252E";
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  if (layer !== "Background") {
+    const monochrome = layer === "Monochrome";
+    ctx.translate(512, 512);
+    ctx.scale(0.94, 0.94);
+    ctx.translate(-512, -512);
+    ctx.fillStyle = monochrome ? "#FFFFFF" : "#E53935";
+    ctx.fill(heart);
+    ctx.clip(heart);
+    ctx.globalCompositeOperation = monochrome ? "destination-out" : "source-over";
+    ctx.strokeStyle = monochrome ? "#FFFFFF" : "#FFD8D3";
+    ctx.lineWidth = 32;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke(pulse);
+  }
+  return canvas;
+}
+
+const previews = document.querySelector("#previews");
+for (const [crop, label] of [
+  ["circle", "Circle"],
+  ["rounded", "Rounded square"]
+]) {
+  const canvas = render("Preview", 48, crop);
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", `${label} at 48 pixels`);
+  previews.append(canvas);
+}
+
+for (const button of document.querySelectorAll("[data-layer]")) {
+  button.onclick = () => {
+    const layer = button.dataset.layer;
+    render(layer).toBlob(blob => {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `PulseHRV_${layer}.png`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, "image/png");
+  };
+}
+</script>
+</html>
