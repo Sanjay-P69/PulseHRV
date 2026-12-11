@@ -26,9 +26,11 @@ import kotlin.math.roundToInt
 @Composable
 fun WeekStrip(week: List<ReadingTrends.DayPoint>, normal: PersonalNormal.Range?) {
     if (week.none { it.rmssd != null }) return
-    val dayFmt = remember { SimpleDateFormat("EEEEE", Locale.getDefault()) }
+    val dayFmt = remember { SimpleDateFormat("EEE", Locale.getDefault()) }
     val values = week.mapNotNull { it.rmssd }
-    val top = maxOf(values.max(), normal?.high ?: 0f) * 1.1f
+    // Bars start from a floor under the lowest value, so day-to-day differences are visible.
+    val top = maxOf(values.max(), normal?.high ?: 0f) * 1.05f
+    val floor = (minOf(values.min(), normal?.low ?: values.min()) * 0.75f).coerceAtLeast(0f)
     val below = normal?.let { n -> week.count { d -> d.rmssd?.let { n.place(it) == PersonalNormal.Place.BELOW } == true } } ?: 0
     val measured = values.size
     val summary = if (normal == null) "$measured of the last 7 days had a reading."
@@ -45,7 +47,7 @@ fun WeekStrip(week: List<ReadingTrends.DayPoint>, normal: PersonalNormal.Range?)
                 val low = v != null && normal?.place(v) == PersonalNormal.Place.BELOW
                 Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(HealthColors.innerSurface), contentAlignment = Alignment.BottomCenter) {
                     if (v != null) Box(
-                        Modifier.fillMaxWidth().fillMaxHeight((v / top).coerceIn(0.08f, 1f))
+                        Modifier.fillMaxWidth().fillMaxHeight(((v - floor) / (top - floor).coerceAtLeast(0.001f)).coerceIn(0.08f, 1f))
                             .clip(RoundedCornerShape(6.dp))
                             .background(if (low) HealthColors.moderate else HealthColors.teal)
                     )
@@ -54,7 +56,7 @@ fun WeekStrip(week: List<ReadingTrends.DayPoint>, normal: PersonalNormal.Range?)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             week.forEach { d ->
-                Text(dayFmt.format(Date(d.dayStart)), color = HealthColors.captionColor, fontSize = TypeScale.caption,
+                Text(dayFmt.format(Date(d.dayStart)).take(2), color = HealthColors.captionColor, fontSize = TypeScale.caption,
                     modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
