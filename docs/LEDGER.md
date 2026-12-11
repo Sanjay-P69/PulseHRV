@@ -17,6 +17,17 @@ Template:
 
 ---
 
+## 2026-12-11 — Step 7: watch tile shows the last 7 days
+- Type: feat
+- What changed: wear `WeekEnergy.kt` (pure, + 4 tests) keeps the last 8 days of Energy in prefs
+  (`energy_week`); `LatestScore.save` appends, `LatestScore.week` reads. `EnergyTileService` adds a 7-bar
+  strip (teal ≥65, amber 45–64, orange <45, dim stub = no reading) and its button now matches the watch app:
+  teal "Take reading", 52 dp tall (was red "Measure", 40 dp).
+- Why: last step of the presentation upgrade; the watch tells a short story too.
+- Verified: no Android SDK here; `:wear` build/tests via CI (Samsung SDK secrets set). Tile has no screenshot
+  test; owner to check the tile on the watch. Strip starts filling from the next reading (no back-fill).
+- Follow-ups: complication could show a ranged value; watch face restyle.
+
 ## 2026-12-11 — Step 6: trust line on the reading card
 - Type: ui
 - What changed: `ReadingCard.kt` `TrustLine`: "✓ 236 clean beats · 99% clean · High precision" under the

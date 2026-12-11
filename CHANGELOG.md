@@ -10,6 +10,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Features added
+- The watch tile now shows your last 7 days of Energy as small bars, and its button matches the app ("Take reading"). The bars fill in from your next reading.
+
 ### Changes
 - Each reading card now says how trustworthy it is, e.g. "236 clean beats · 99% clean · High precision".
 
