@@ -17,6 +17,15 @@ Template:
 
 ---
 
+## 2026-12-11 — Step 6: trust line on the reading card
+- Type: ui
+- What changed: `ReadingCard.kt` `TrustLine`: "✓ 236 clean beats · 99% clean · High precision" under the
+  normal band (⚠ and amber for Fair/Low). Uses existing `ReadingInsights.quality`.
+- Why: step 6 of the presentation upgrade; show the reading is trustworthy, our real strength. The full beat
+  chart stays under Advanced (it needs the stored beats, loaded only when the sheet opens).
+- Verified: no Android SDK here; build/screens via CI.
+- Follow-ups: step 7 watch tile/complication.
+
 ## 2026-12-11 — Step 5: "Last 7 days" strip on Today's Summary
 - Type: ui
 - What changed: new `ui/feed/WeekStrip.kt`: one bar per day (daily median RMSSD from `ReadingTrends.daily`),
