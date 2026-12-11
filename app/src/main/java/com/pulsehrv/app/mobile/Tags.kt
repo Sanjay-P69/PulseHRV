@@ -20,7 +20,10 @@ import kotlin.math.roundToInt
 
 /** Reading tags and what they do to RMSSD. */
 object ReadingTags {
-    val presets = listOf("coffee", "alcohol", "stress", "meditation", "exercise", "poor sleep")
+    val presets = listOf(
+        "breakfast", "lunch", "dinner", "nap", "sleep", "pranayam",
+        "coffee", "alcohol", "stress", "meditation", "exercise", "poor sleep"
+    )
 
     fun join(tags: Collection<String>): String = tags.map { it.trim().lowercase().replace(",", " ") }.filter { it.isNotEmpty() }.distinct().joinToString(",")
 

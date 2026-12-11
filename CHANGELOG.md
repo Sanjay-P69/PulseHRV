@@ -10,6 +10,10 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Features added
+- New tags: breakfast, lunch, dinner, nap, sleep, pranayam. A tagged reading now gets one plain sentence, e.g. "After pranayam, your rest-and-digest side is working well."
+- The beat chart and method comparison are now under "Advanced" in a reading's details, so the summary comes first.
+
 ### Changes
 - Text across the phone app now uses one set of sizes, so screens look consistent; the smallest text is a little larger and easier to read.
 
