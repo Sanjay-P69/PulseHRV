@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile.ui.settings
 
+import com.pulsehrv.app.mobile.TypeScale
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -65,7 +67,7 @@ internal fun GoogleAccountCard(
                     onClick = onSignIn,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = HealthColors.neutral,
-                        contentColor = Color(0xFF042F4B)
+                        contentColor = HealthColors.onPrimaryDark
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -136,7 +138,7 @@ internal fun GoogleAccountCard(
                             ) {
                                 Text(
                                     text = "Connected",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = TypeScale.caption),
                                     color = HealthColors.optimal,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -239,7 +241,7 @@ internal fun DriveSyncCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Auto-Sync",
-                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = TypeScale.body),
                         color = HealthColors.titleColor
                     )
                     Text(
@@ -262,7 +264,7 @@ internal fun DriveSyncCard(
                 enabled = canBackUp,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = HealthColors.neutral,
-                    contentColor = Color(0xFF042F4B),
+                    contentColor = HealthColors.onPrimaryDark,
                     disabledContainerColor = HealthColors.innerSurface,
                     disabledContentColor = HealthColors.captionColor
                 ),

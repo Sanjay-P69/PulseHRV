@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile.ui.settings
 
+import com.pulsehrv.app.mobile.TypeScale
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -23,14 +25,14 @@ internal fun HealthConnectCard(
 ) {
     Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Sleep and workouts from Samsung Health", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text("Sleep and workouts from Samsung Health", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body)
             Text(
                 when {
                     !available -> "Health Connect isn't installed or needs an update on this phone. Install it from the Play Store, then come back."
                     connected -> "Connected. Night recovery uses your real sleep times and workouts appear in the daily summary. In Samsung Health, turn on sharing to Health Connect for Sleep and Exercise."
                     else -> "Let PulseHRV read sleep and exercise sessions, and optionally save each reading's HRV (RMSSD). In Samsung Health, also turn on sharing to Health Connect."
                 },
-                color = HealthColors.bodyColor, fontSize = 14.sp
+                color = HealthColors.bodyColor, fontSize = TypeScale.body
             )
             if (available && !connected) {
                 Button(
@@ -43,7 +45,7 @@ internal fun HealthConnectCard(
                 Text(
                     if (hrvWriteAllowed) "✓ New readings save their HRV (RMSSD) to Health Connect."
                     else "Save HRV: new readings can also store their RMSSD in Health Connect, so other health apps can use it.",
-                    color = HealthColors.subtitleColor, fontSize = 13.sp
+                    color = HealthColors.subtitleColor, fontSize = TypeScale.caption
                 )
                 if (!hrvWriteAllowed) {
                     OutlinedButton(
@@ -70,18 +72,18 @@ internal fun ProfileCard(
 ) {
     Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Your profile (for exercise calories)", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text("Your profile (for exercise calories)", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body)
             Text(
                 "Weight: ${weightKg?.let { "%.1f kg".format(it) + " · from Health Connect" } ?: "not available"}\n" +
                     "Height: ${heightCm?.let { "${it.toInt()} cm · from Health Connect" } ?: "not available"}",
-                color = HealthColors.bodyColor, fontSize = 14.sp
+                color = HealthColors.bodyColor, fontSize = TypeScale.body
             )
             if (connected && (weightKg == null || heightCm == null)) {
                 OutlinedButton(onClick = onRequestPermissions, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Allow weight and height", color = HealthColors.teal)
                 }
             }
-            Text("Health Connect has no age or sex, so enter them once:", color = HealthColors.subtitleColor, fontSize = 13.sp)
+            Text("Health Connect has no age or sex, so enter them once:", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = ageText,

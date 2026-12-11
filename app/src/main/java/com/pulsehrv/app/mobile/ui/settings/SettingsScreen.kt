@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile.ui.settings
 
+import com.pulsehrv.app.mobile.TypeScale
+
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -113,7 +115,7 @@ fun SettingsScreen(
                 Text(
                     text = "Settings",
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 24.sp,
+                        fontSize = TypeScale.headline,
                         fontWeight = FontWeight.Bold
                     ),
                     color = HealthColors.titleColor,
@@ -296,16 +298,16 @@ fun SettingsScreen(
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, color = HealthColors.teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+    Text(text, color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
 }
 
 @Composable
 private fun AboutCard() {
     Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("PulseHRV", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Text("Heart rate variability from your Galaxy Watch, compared with your own 7‑day normal.", color = HealthColors.bodyColor, fontSize = 14.sp)
-            Text("Wellness guidance, not a medical device. See a doctor about symptoms.", color = HealthColors.captionColor, fontSize = 13.sp)
+            Text("PulseHRV", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body)
+            Text("Heart rate variability from your Galaxy Watch, compared with your own 7‑day normal.", color = HealthColors.bodyColor, fontSize = TypeScale.body)
+            Text("Wellness guidance, not a medical device. See a doctor about symptoms.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
         }
     }
 }

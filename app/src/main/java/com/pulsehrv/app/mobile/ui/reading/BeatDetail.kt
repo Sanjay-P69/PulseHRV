@@ -29,12 +29,12 @@ fun BeatDetailSection(
     onCancel: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Beat-to-beat intervals", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("Beat-to-beat intervals", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = TypeScale.body)
         val data = when (beats) {
             BeatsState.Loading -> return@Column
             BeatsState.NotStored -> {
                 Text("Beat intervals are stored for readings taken after this update, so this one can't be drawn or recalculated.",
-                    color = HealthColors.captionColor, fontSize = 13.sp)
+                    color = HealthColors.captionColor, fontSize = TypeScale.caption)
                 return@Column
             }
             is BeatsState.Loaded -> beats
@@ -43,7 +43,7 @@ fun BeatDetailSection(
         val cap = data.capMs
         Tachogram(data.beats, data.kept)
         Text("${data.kept.size} of ${data.beats.size} beats kept by the filter (grey dots were removed).",
-            color = HealthColors.captionColor, fontSize = 12.sp)
+            color = HealthColors.captionColor, fontSize = TypeScale.caption)
         val p = preview
         if (p == null) {
             OutlinedButton(onClick = onRecalculate, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -54,7 +54,7 @@ fun BeatDetailSection(
             Text(
                 "RMSSD ${session.rmssdStandard.roundToInt()} → ${p.rmssdStandard.roundToInt()} ms · SDNN ${session.sdnnStandard.roundToInt()} → ${p.sdnnStandard.roundToInt()} ms · " +
                     "pNN50 ${session.pnn50Standard.roundToInt()} → ${p.pnn50Standard.roundToInt()}% · Energy ${session.energyWelltory} → ${p.energyWelltory}",
-                color = HealthColors.bodyColor, fontSize = 14.sp
+                color = HealthColors.bodyColor, fontSize = TypeScale.body
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onSave, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -96,5 +96,5 @@ fun Tachogram(beats: List<Pair<Int, Int>>, kept: Set<Int>) {
         }
         drawPath(path, line, style = Stroke(1.5.dp.toPx()))
     }
-    Text("${lo.roundToInt()}–${hi.roundToInt()} ms between beats", color = HealthColors.captionColor, fontSize = 12.sp)
+    Text("${lo.roundToInt()}–${hi.roundToInt()} ms between beats", color = HealthColors.captionColor, fontSize = TypeScale.caption)
 }

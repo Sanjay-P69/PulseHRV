@@ -52,7 +52,7 @@ fun SlimHeader(
                 // The words carry the state; the dot is decoration, so colour is never the only cue.
                 Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(color))
                 Spacer(Modifier.width(Space.s))
-                Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(label, color = color, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -63,8 +63,8 @@ fun OfflineBanner(onReconnect: () -> Unit) {
     Surface(shape = Corners.large, color = HealthColors.innerSurface, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = Space.l, end = Space.s, top = Space.s, bottom = Space.s), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Watch not connected", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text("Numbers below are from your last sync.", color = HealthColors.subtitleColor, fontSize = 13.sp)
+                Text("Watch not connected", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body)
+                Text("Numbers below are from your last sync.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
             }
             TextButton(onClick = onReconnect, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Reconnect", color = HealthColors.teal, fontWeight = FontWeight.SemiBold)
@@ -80,8 +80,8 @@ fun ScoreHeroCard(lastSession: MeasurementSession?, baseline: ReadingInsights.Ba
     Surface(shape = Corners.large, color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
         if (lastSession == null) {
             Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Text("No readings yet", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("Wear the watch snugly and tap the heart button to take a 3‑minute reading.", color = HealthColors.subtitleColor, fontSize = 14.sp)
+                Text("No readings yet", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = TypeScale.title)
+                Text("Wear the watch snugly and tap the heart button to take a 3‑minute reading.", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
             }
             return@Surface
         }
@@ -102,16 +102,16 @@ fun ScoreHeroCard(lastSession: MeasurementSession?, baseline: ReadingInsights.Ba
                     drawArc(track, 120f, 300f, false, style = st)
                     drawArc(color, 120f, sweep, false, style = st)
                 }
-                Text("$score", color = HealthColors.titleColor, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text("$score", color = HealthColors.titleColor, fontSize = TypeScale.display, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.width(Space.l))
             Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Text("${toneSymbol(state.tone)} Energy · ${state.title}", color = color, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("${toneSymbol(state.tone)} Energy · ${state.title}", color = color, fontWeight = FontWeight.Bold, fontSize = TypeScale.title)
                 Text(
                     "RMSSD ${lastSession.rmssdStandard.roundToInt()} ms (${if (d >= 0) "+" else ""}$d% vs normal) · HR ${lastSession.heartRateAvg}",
-                    color = HealthColors.bodyColor, fontSize = 14.sp
+                    color = HealthColors.bodyColor, fontSize = TypeScale.body
                 )
-                Text(ReadingInsights.recommendation(state), color = HealthColors.subtitleColor, fontSize = 13.sp)
+                Text(ReadingInsights.recommendation(state), color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
             }
         }
     }
@@ -125,9 +125,9 @@ fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, rmssd: Float, onCanc
     Dialog(onDismissRequest = onHide, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, dismissOnBackPress = true)) {
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.padding(Space.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text("Measuring HRV", color = HealthColors.titleColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("Measuring HRV", color = HealthColors.titleColor, fontSize = TypeScale.headline, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(Space.s))
-                Text("Sit still, breathe normally and keep the watch snug.", color = HealthColors.subtitleColor, fontSize = 15.sp)
+                Text("Sit still, breathe normally and keep the watch snug.", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
                 Spacer(Modifier.height(Space.xl))
                 // Scale by the reading's own length (180 s manual, 120 s morning): the first countdown seen is the total.
                 var totalSec by remember { mutableIntStateOf(0) }
@@ -142,15 +142,15 @@ fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, rmssd: Float, onCanc
                         drawArc(c, -90f, 360f * progress, false, style = st)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("${remainingSeconds / 60}:${"%02d".format(remainingSeconds % 60)}", color = HealthColors.titleColor, fontSize = 44.sp, fontWeight = FontWeight.Bold)
-                        Text(if (heartRate > 0) "$heartRate bpm" else "Finding pulse…", color = HealthColors.subtitleColor, fontSize = 15.sp)
+                        Text("${remainingSeconds / 60}:${"%02d".format(remainingSeconds % 60)}", color = HealthColors.titleColor, fontSize = TypeScale.hero, fontWeight = FontWeight.Bold)
+                        Text(if (heartRate > 0) "$heartRate bpm" else "Finding pulse…", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
                     }
                 }
                 if (signalWeak) {
                     Spacer(Modifier.height(Space.s))
                     Surface(shape = RoundedCornerShape(12.dp), color = HealthColors.moderate.copy(alpha = 0.15f)) {
                         Text("⚠ Signal weak — tighten strap and keep your arm still",
-                            color = HealthColors.moderate, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                            color = HealthColors.moderate, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                     }
                 }
@@ -158,7 +158,7 @@ fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, rmssd: Float, onCanc
                 // Live RMSSD: settles as beats accumulate; the final value is computed when the reading ends.
                 Text(
                     if (trace.isEmpty()) "RMSSD appears after the first beats" else "RMSSD now ${trace.last().roundToInt()} ms",
-                    color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                    color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold
                 )
                 if (trace.size >= 2) {
                     val line = HealthColors.teal
@@ -172,7 +172,7 @@ fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, rmssd: Float, onCanc
                         }
                         drawPath(path, line, style = Stroke(2.5.dp.toPx()))
                     }
-                    Text("Early values swing; they steady after about a minute.", color = HealthColors.captionColor, fontSize = 12.sp)
+                    Text("Early values swing; they steady after about a minute.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
                 }
                 Spacer(Modifier.height(Space.xl))
                 OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp).fillMaxWidth(0.6f)) {
@@ -186,11 +186,11 @@ fun MeasuringOverlay(remainingSeconds: Int, heartRate: Int, rmssd: Float, onCanc
 /** One title style per level, used on every screen. */
 @Composable
 fun PageTitle(text: String, modifier: Modifier = Modifier) =
-    Text(text, color = HealthColors.titleColor, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = modifier)
+    Text(text, color = HealthColors.titleColor, fontSize = TypeScale.headline, fontWeight = FontWeight.Bold, modifier = modifier)
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) =
-    Text(text, color = HealthColors.titleColor, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = modifier.padding(top = Space.s))
+    Text(text, color = HealthColors.titleColor, fontSize = TypeScale.section, fontWeight = FontWeight.Bold, modifier = modifier.padding(top = Space.s))
 
 /** Shape that goes with each tone, so status never depends on colour alone. */
 fun toneSymbol(t: ReadingInsights.Tone) = when (t) {

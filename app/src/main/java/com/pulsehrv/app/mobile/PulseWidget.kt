@@ -77,19 +77,19 @@ class PulseWidget : GlanceAppWidget() {
                 .clickable(actionStartActivity<MainActivity>()),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("PulseHRV Energy", style = TextStyle(color = sub, fontSize = 12.sp))
+            Text("PulseHRV Energy", style = TextStyle(color = sub, fontSize = TypeScale.caption))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(s.energy?.toString() ?: "--", style = TextStyle(color = teal, fontSize = 34.sp, fontWeight = FontWeight.Bold))
+                Text(s.energy?.toString() ?: "--", style = TextStyle(color = teal, fontSize = TypeScale.display, fontWeight = FontWeight.Bold))
                 Spacer(GlanceModifier.width(10.dp))
                 Column {
-                    Text(s.state, style = TextStyle(color = title, fontSize = 14.sp, fontWeight = FontWeight.Medium))
-                    if (s.time.isNotEmpty()) Text(s.time, style = TextStyle(color = sub, fontSize = 12.sp))
+                    Text(s.state, style = TextStyle(color = title, fontSize = TypeScale.body, fontWeight = FontWeight.Medium))
+                    if (s.time.isNotEmpty()) Text(s.time, style = TextStyle(color = sub, fontSize = TypeScale.caption))
                 }
             }
             Spacer(GlanceModifier.height(4.dp))
-            Text(s.todayLine, style = TextStyle(color = title, fontSize = 12.sp))
+            Text(s.todayLine, style = TextStyle(color = title, fontSize = TypeScale.caption))
             if (s.trend.size >= 2) {
-                Text("Today: " + s.trend.joinToString(" → "), style = TextStyle(color = sub, fontSize = 12.sp), maxLines = 1)
+                Text("Today: " + s.trend.joinToString(" → "), style = TextStyle(color = sub, fontSize = TypeScale.caption), maxLines = 1)
             }
         }
     }

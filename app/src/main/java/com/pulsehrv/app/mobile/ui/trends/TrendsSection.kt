@@ -86,16 +86,16 @@ fun TrendsSection(
                         if (change == 0) "." else if (better) " (better)." else " (worse)."
                 }
             }
-            Text(summary, color = HealthColors.titleColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(summary, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
             TrendChart(values, baseVal, sleepHours, exerciseDays, metric.unit)
             Row(Modifier.fillMaxWidth()) {
-                Text(fmt.format(Date(points.first().dayStart)), color = HealthColors.captionColor, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text(fmt.format(Date(points.last().dayStart)), color = HealthColors.captionColor, fontSize = 12.sp)
+                Text(fmt.format(Date(points.first().dayStart)), color = HealthColors.captionColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
+                Text(fmt.format(Date(points.last().dayStart)), color = HealthColors.captionColor, fontSize = TypeScale.caption)
             }
             // Legend uses shapes and words, not colour alone.
             Text("━ daily median   ┄ your baseline (${baseVal.roundToInt()} ${metric.unit})   ▮ sleep hours   ▲ exercise day",
-                color = HealthColors.subtitleColor, fontSize = 12.sp)
-            if (sleep.isEmpty()) Text("Connect Health Connect in Settings to add sleep to this chart.", color = HealthColors.captionColor, fontSize = 12.sp)
+                color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+            if (sleep.isEmpty()) Text("Connect Health Connect in Settings to add sleep to this chart.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
         }
     }
 }
@@ -111,7 +111,7 @@ private fun TrendChip(text: String, selected: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Text((if (selected) "✓ " else "") + text, color = if (selected) HealthColors.onAccent else HealthColors.subtitleColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text((if (selected) "✓ " else "") + text, color = if (selected) HealthColors.onAccent else HealthColors.subtitleColor, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold)
     }
 }
 

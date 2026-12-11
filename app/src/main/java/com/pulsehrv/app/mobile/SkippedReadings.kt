@@ -58,10 +58,10 @@ fun SkippedReadingsCard(skips: List<SkippedReadings.Skip>) {
     if (skips.isEmpty()) return
     val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Skipped auto readings", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("Skipped auto readings", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = TypeScale.body)
         skips.forEach {
             Text("${fmt.format(Date(it.timestamp))} skipped: ${SkippedReadings.describe(it.reason)}",
-                color = HealthColors.bodyColor, fontSize = 13.sp)
+                color = HealthColors.bodyColor, fontSize = TypeScale.caption)
         }
     }
 }

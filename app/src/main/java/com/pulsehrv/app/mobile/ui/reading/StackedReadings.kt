@@ -87,7 +87,7 @@ fun StackedReadings(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "${pager.currentPage + 1} of ${readings.size} · swipe or tap for the next reading",
-                    color = HealthColors.captionColor, fontSize = 12.sp, modifier = Modifier.weight(1f)
+                    color = HealthColors.captionColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f)
                 )
                 if (readings.size > 1) {
                     TextButton(onClick = { fanned = true }) {
@@ -130,26 +130,26 @@ private fun WalletCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
-                Text("${s.getTriggerLabel()} · ${ReadingInsights.quality(s).short}", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.body, maxLines = 1)
+                Text("${s.getTriggerLabel()} · ${ReadingInsights.quality(s).short}", color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("${toneSymbol(state.tone)} ${state.title.uppercase()}", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.sp, maxLines = 1)
+                Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.title)
+                Text("${toneSymbol(state.tone)} ${state.title}", color = Color.White.copy(alpha = 0.75f), fontSize = TypeScale.caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
         if (expanded) {
             Spacer(Modifier.height(18.dp))
-            Text(storyLine(state), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp,
+            Text(storyLine(state), color = Color.White, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp,
                 minLines = 2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("HR ${s.heartRateAvg}  ·  Stress ${s.stressBaevsky}%  ·  SDNN ${s.sdnnStandard.roundToInt()}",
-                    color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    color = Color.White.copy(alpha = 0.85f), fontSize = TypeScale.caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Box(
                     Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White)
                         .clickable { showDetail = true }.padding(horizontal = 14.dp, vertical = 9.dp)
-                ) { Text("View details", color = Color(0xFF111111), fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+                ) { Text("View details", color = Color(0xFF111111), fontWeight = FontWeight.SemiBold, fontSize = TypeScale.caption) }
             }
         }
     }
@@ -161,7 +161,7 @@ private fun WalletCard(
             Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.88f)) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${timeFmt.format(Date(s.timestamp))} · ${s.getTriggerLabel()}", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text("${timeFmt.format(Date(s.timestamp))} · ${s.getTriggerLabel()}", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
                         TextButton(onClick = { onExportPdf(s) }) { Text("PDF", color = HealthColors.teal) }
                         TextButton(onClick = { showDetail = false; onDelete(s) }) { Text("Delete", color = HealthColors.strained) }
                         TextButton(onClick = { showDetail = false }) { Text("Close", color = HealthColors.teal) }

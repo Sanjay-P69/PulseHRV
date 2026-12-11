@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile.ui.main
 
+import com.pulsehrv.app.mobile.TypeScale
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,7 +60,7 @@ fun ActivityPromptDialog(
                     Text(
                         text = "What are you doing right now?",
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontSize = 18.sp,
+                            fontSize = TypeScale.title,
                             fontWeight = FontWeight.Bold
                         ),
                         color = HealthColors.titleColor
@@ -79,18 +81,18 @@ fun ActivityPromptDialog(
                 Text(
                     text = "Tagging your activity helps PulseHRV generate an accurate stage-by-stage daily summary and timeline.",
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.5.sp,
+                        fontSize = TypeScale.caption,
                         lineHeight = 18.sp
                     ),
                     color = HealthColors.subtitleColor
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
-                Text("Tags (optional)", color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Tags (optional)", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(6.dp))
                 TagPicker(tags) { tags = it }
                 Spacer(modifier = Modifier.height(14.dp))
-                Text("Then pick what you're doing to start", color = HealthColors.titleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Then pick what you're doing to start", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -116,7 +118,7 @@ fun ActivityPromptDialog(
                                     Text(
                                         text = title,
                                         style = MaterialTheme.typography.titleSmall.copy(
-                                            fontSize = 14.sp,
+                                            fontSize = TypeScale.body,
                                             fontWeight = FontWeight.SemiBold
                                         ),
                                         color = HealthColors.titleColor
@@ -124,7 +126,7 @@ fun ActivityPromptDialog(
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = desc,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = TypeScale.caption),
                                         color = HealthColors.bodyColor
                                     )
                                 }

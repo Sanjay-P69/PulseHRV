@@ -91,7 +91,7 @@ fun InsightScreen(
             PageTitle("Data Insight")
             Text(
                 if (trends) "Last 7 or 30 days" else if (selectedDay == today) "Today" else titleFmt.format(Date(selectedDay)),
-                color = HealthColors.subtitleColor, fontSize = 14.sp
+                color = HealthColors.subtitleColor, fontSize = TypeScale.body
             )
         }
         // Days / Trends switch
@@ -108,7 +108,7 @@ fun InsightScreen(
                             .clickable { trends = isTrends }.padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(label, color = if (sel) HealthColors.titleColor else HealthColors.subtitleColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(label, color = if (sel) HealthColors.titleColor else HealthColors.subtitleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -135,7 +135,7 @@ fun InsightScreen(
                     val month = monthFmt.format(Date(d))
                     if (month != lastMonth) {
                         if (lastMonth.isNotEmpty()) Spacer(Modifier.width(6.dp))
-                        Text(month, color = HealthColors.captionColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(month, color = HealthColors.captionColor, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold)
                         lastMonth = month
                     }
                     Pill(if (d == today) "Today" else chipFmt.format(Date(d)), d == selectedDay) { selectedDay = d }
@@ -156,7 +156,7 @@ fun InsightScreen(
                             .clickable { night = isNight }.padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(label, color = if (sel) HealthColors.titleColor else HealthColors.subtitleColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(label, color = if (sel) HealthColors.titleColor else HealthColors.subtitleColor, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -165,7 +165,7 @@ fun InsightScreen(
         item {
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (night) "Night recovery" else "Daily summary", color = HealthColors.subtitleColor, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(if (night) "Night recovery" else "Daily summary", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
                     if (day.dayAll.isNotEmpty()) {
                         IconButton(onClick = { viewModel.shareDayPdf(context, day, packet) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Rounded.Download, contentDescription = "Download day PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(20.dp))
@@ -173,9 +173,9 @@ fun InsightScreen(
                     }
                 }
                 if (night) {
-                    Text(briefing.night, color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp)
+                    Text(briefing.night, color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
                 } else {
-                    Text(briefing.headline, color = HealthColors.titleColor, fontSize = 19.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp)
+                    Text(briefing.headline, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Bold, lineHeight = 24.sp)
                     Para("Night recovery", briefing.night)
                     Para("Daytime", briefing.day)
                     Para("Recommended", briefing.recommended)
@@ -193,7 +193,7 @@ fun InsightScreen(
             if (lowCount > 0) {
                 Text(
                     "$lowCount low-quality ${if (lowCount == 1) "reading is" else "readings are"} shown below but left out of these averages.",
-                    color = HealthColors.captionColor, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
+                    color = HealthColors.captionColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 6.dp)
                 )
             }
         }
@@ -241,7 +241,7 @@ fun InsightScreen(
                     Text(
                         if (night) "No readings in the night before this day. Turn on automatic readings (30 min, hourly or night mode) in Settings to track overnight recovery."
                         else "No daytime readings on this day.",
-                        color = HealthColors.bodyColor, fontSize = 14.sp
+                        color = HealthColors.bodyColor, fontSize = TypeScale.body
                     )
                 }
             }
@@ -292,7 +292,7 @@ private fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Text(text, color = if (selected) HealthColors.onAccent else HealthColors.subtitleColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(text, color = if (selected) HealthColors.onAccent else HealthColors.subtitleColor, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -301,8 +301,8 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
     Column(
         modifier.clip(RoundedCornerShape(12.dp)).background(HealthColors.cardBackground).padding(10.dp)
     ) {
-        Text(label, color = HealthColors.captionColor, fontSize = 12.sp, maxLines = 1)
-        Text(value, color = HealthColors.titleColor, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = HealthColors.captionColor, fontSize = TypeScale.caption, maxLines = 1)
+        Text(value, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -313,7 +313,7 @@ private fun Para(label: String, text: String) {
             pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = HealthColors.titleColor))
             append("$label. "); pop(); append(text)
         },
-        color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp
+        color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp
     )
 }
 
@@ -326,10 +326,10 @@ private fun MetricChart(readings: List<MeasurementSession>, metric: Metric, b: R
     Card {
         Text(
             "${metric.label}" + if (base > 0f) "  ·  normal ${(bandLo).roundToInt()}–${(bandHi).roundToInt()} ${metric.unit}" else "",
-            color = HealthColors.subtitleColor, fontSize = 13.sp
+            color = HealthColors.subtitleColor, fontSize = TypeScale.caption
         )
         if (pts.isEmpty()) {
-            Text("No readings to chart.", color = HealthColors.bodyColor, fontSize = 14.sp)
+            Text("No readings to chart.", color = HealthColors.bodyColor, fontSize = TypeScale.body)
             return@Card
         }
         val vals = pts.map(metric.value)
@@ -357,6 +357,6 @@ private fun MetricChart(readings: List<MeasurementSession>, metric: Metric, b: R
             pts.forEach { s -> val xx = x(s.timestamp).coerceIn(18.dp.toPx(), size.width - 18.dp.toPx()); if (xx - lastX > 44.dp.toPx()) { drawContext.canvas.nativeCanvas.drawText(tf.format(java.util.Date(s.timestamp)), xx, size.height - 2.dp.toPx(), paint); lastX = xx } }
         }
         }
-        Text("Shaded band = your normal range. Grey dots = low-quality readings.", color = HealthColors.captionColor, fontSize = 12.sp)
+        Text("Shaded band = your normal range. Grey dots = low-quality readings.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
     }
 }
