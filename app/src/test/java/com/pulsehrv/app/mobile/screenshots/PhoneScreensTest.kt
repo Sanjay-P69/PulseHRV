@@ -25,6 +25,8 @@ import com.pulsehrv.app.mobile.SkippedReadingsCard
 import com.pulsehrv.app.mobile.ui.reading.StackedReadings
 import com.pulsehrv.app.mobile.ui.reading.StoryReadingCardContent
 import com.pulsehrv.app.mobile.ui.trends.TrendsSection
+import com.pulsehrv.app.mobile.ui.feed.WeekStrip
+import com.pulsehrv.app.mobile.ReadingTrends
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +80,7 @@ class PhoneScreensTest {
     @Test @Config(qualifiers = "+h2400dp") fun reports_largeText() = shot("reports_font130", 1.3f) { ReportSection(SampleSessions.history, SampleSessions.baseline, emptyList(), emptyList(), {}) }
     @Test @Config(qualifiers = "+h2400dp") fun reports_noReadings() = shot("reports_empty") { ReportSection(emptyList(), SampleSessions.baseline, emptyList(), emptyList(), {}) }
 
+    @Test fun weekStrip() = shot("week_strip") { WeekStrip(ReadingTrends.daily(SampleSessions.history, 7, SampleSessions.today + 12 * 3_600_000L), SampleSessions.baseline.normal?.rmssd) }
     @Test @Config(qualifiers = "+h2400dp") fun trends() = shot("trends") { TrendsSection(SampleSessions.history, SampleSessions.baseline, sleep = emptyList(), workouts = emptyList()) }
 
     @Test fun advancedMeasures() = shot("advanced_measures") { AdvancedMeasures(SampleSessions.latest) }

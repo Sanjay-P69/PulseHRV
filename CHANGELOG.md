@@ -10,6 +10,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Features added
+- Today's Summary now shows your last 7 days as bars, with days below your normal in amber and a sentence counting your good days.
+
 ### Changes
 - The Trends chart now shades your normal range for HRV and heart rate; days outside it on the worse side get a larger amber dot.
 

@@ -59,6 +59,7 @@ fun DailySummaryProgressCard(
     briefing: ReadingInsights.Briefing,
     baseline: ReadingInsights.Baseline,
     onExportDayPdf: () -> Unit,
+    week: List<ReadingTrends.DayPoint> = emptyList(),
     footer: @Composable () -> Unit = {}
 ) {
     val b = baseline
@@ -84,6 +85,10 @@ fun DailySummaryProgressCard(
             BriefPara("Night recovery", brief.night)
             BriefPara("Daytime", brief.day)
             BriefPara("Recommended", brief.recommended)
+            if (week.any { it.rmssd != null }) {
+                HorizontalDivider(color = HealthColors.divider)
+                WeekStrip(week, b.normal?.rmssd)
+            }
             HorizontalDivider(color = HealthColors.divider)
             Text("Progress", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Bold)
             val chipRow = androidx.compose.foundation.lazy.rememberLazyListState()
