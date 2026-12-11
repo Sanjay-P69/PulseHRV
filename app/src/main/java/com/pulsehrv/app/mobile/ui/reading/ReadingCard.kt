@@ -149,6 +149,7 @@ fun StoryReadingCardContent(
             color = HealthColors.bodyColor, fontSize = TypeScale.body
         )
         b.normal?.let { NormalBand("RMSSD", session.rmssdStandard, it.rmssd, "ms") }
+        TrustLine(session)
         if (session.tagList.isNotEmpty()) {
             Text("Tags: " + session.tagList.joinToString(" · "), color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
         }
@@ -324,4 +325,21 @@ internal fun NormalBand(name: String, value: Float, range: PersonalNormal.Range,
             color = HealthColors.captionColor, fontSize = TypeScale.caption
         )
     }
+}
+
+/**
+ * One line that says how trustworthy the reading is: clean beats and the precision word.
+ * A tick or warning symbol carries the meaning as well as colour.
+ */
+@Composable
+internal fun TrustLine(session: MeasurementSession) {
+    val q = ReadingInsights.quality(session)
+    if (session.validIbiCount <= 0) return
+    val clean = ((1f - session.artifactRatio.coerceIn(0f, 1f)) * 100f).roundToInt()
+    val good = q.label == "High" || q.label == "Good"
+    Text(
+        (if (good) "✓ " else "⚠ ") + "${session.validIbiCount} clean beats · $clean% clean · ${q.label} precision",
+        color = if (good) HealthColors.subtitleColor else HealthColors.moderate,
+        fontSize = TypeScale.caption
+    )
 }

@@ -10,6 +10,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Changes
+- Each reading card now says how trustworthy it is, e.g. "236 clean beats · 99% clean · High precision".
+
 ### Features added
 - Today's Summary now shows your last 7 days as bars, with days below your normal in amber and a sentence counting your good days.
 
