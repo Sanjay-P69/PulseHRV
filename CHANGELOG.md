@@ -10,6 +10,15 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Features added
+- New "300-beat reading" on the watch (swipe down for actions). It stops when 300 clean beats are counted, and the watch and phone show the beat count as it climbs.
+
+### Changes
+- New app icon: the red heart on a dark background, without the white circle.
+
+### Features added
+- The watch tile now shows your last 7 days of Energy as small bars, and its button matches the app ("Take reading"). The bars fill in from your next reading.
+
 ### Changes
 - Each reading card now says how trustworthy it is, e.g. "236 clean beats · 99% clean · High precision".
 

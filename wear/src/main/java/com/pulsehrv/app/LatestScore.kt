@@ -13,8 +13,11 @@ object LatestScore {
     data class Score(val energy: Int, val rmssd: Int, val timestamp: Long)
 
     fun save(context: Context, energy: Int, rmssd: Int, timestamp: Long) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt("latest_energy", energy).putInt("latest_rmssd", rmssd).putLong("latest_ts", timestamp).apply()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val week = WeekEnergy.add(WeekEnergy.decode(prefs.getString("energy_week", null)), timestamp, energy)
+        prefs.edit()
+            .putInt("latest_energy", energy).putInt("latest_rmssd", rmssd).putLong("latest_ts", timestamp)
+            .putString("energy_week", WeekEnergy.encode(week)).apply()
         try {
             TileService.getUpdater(context).requestUpdate(EnergyTileService::class.java)
             ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, EnergyComplicationService::class.java))
@@ -27,6 +30,10 @@ object LatestScore {
         val ts = p.getLong("latest_ts", 0L)
         return if (ts == 0L) null else Score(p.getInt("latest_energy", 0), p.getInt("latest_rmssd", 0), ts)
     }
+
+    /** Last 7 days of Energy (oldest first, null = no reading that day) for the tile strip. */
+    fun week(context: Context, now: Long = System.currentTimeMillis()): List<Int?> =
+        WeekEnergy.days(WeekEnergy.decode(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("energy_week", null)), now)
 
     fun startReadingIntent(context: Context) = Intent(context, WearMainActivity::class.java).apply {
         putExtra(WearMainActivity.EXTRA_START_READING, true)

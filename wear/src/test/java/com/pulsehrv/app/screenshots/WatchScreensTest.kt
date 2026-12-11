@@ -85,6 +85,7 @@ class WatchScreensTest {
     @Test fun home_phoneDisconnected() = shot("home_phone_disconnected") { home(LatestScore.Score(68, 47, todayAt(9, 40)), connected = false) }
 
     @Test fun measuring() = shot("measuring") { ActiveMeasurementScreen(bpm = 64, remainingSec = 95, onStop = {}) }
+    @Test fun measuring_beats() = shot("measuring_beats") { ActiveMeasurementScreen(bpm = 62, remainingSec = 300, onStop = {}, beatTarget = 300, beats = 142) }
     @Test fun measuring_weakSignal() = shot("measuring_weak_signal") { ActiveMeasurementScreen(bpm = 0, remainingSec = 150, onStop = {}, signalWeak = true) }
 
     @Test fun refused_charging() = shot("refused_charging") { RefusedScreen(charging = true) }

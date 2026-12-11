@@ -52,16 +52,16 @@ class EnergyTileService : TileService() {
             ).build()
 
         val button = LayoutElementBuilders.Box.Builder()
-            .setWidth(dp(110f)).setHeight(dp(40f))
+            .setWidth(dp(130f)).setHeight(dp(52f))
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
-                    .setBackground(ModifiersBuilders.Background.Builder().setColor(argb(0xFFD32F2F.toInt()))
-                        .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(20f)).build()).build())
+                    .setBackground(ModifiersBuilders.Background.Builder().setColor(argb(0xFF7DD3C7.toInt()))
+                        .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(26f)).build()).build())
                     .setClickable(ModifiersBuilders.Clickable.Builder().setId("measure").setOnClick(launch).build())
                     .setSemantics(ModifiersBuilders.Semantics.Builder().setContentDescription("Start a 3-minute reading").build())
                     .build()
             )
-            .addContent(text("Measure", 14f, 0xFFFFFFFF.toInt(), bold = true))
+            .addContent(text("Take reading", 15f, 0xFF0B1F1C.toInt(), bold = true))
             .build()
 
         val column = LayoutElementBuilders.Column.Builder()
@@ -69,8 +69,10 @@ class EnergyTileService : TileService() {
             .addContent(text("Energy", 13f, 0xFFA3B1C2.toInt()))
             .addContent(text(energyText, 40f, 0xFF2DD4BF.toInt(), bold = true))
             .addContent(text(label, 13f, 0xFFE6EDF3.toInt()))
-            .addContent(text(sub, 11f, 0xFFA3B1C2.toInt()))
-            .addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(8f)).build())
+            .addContent(text(sub, 12f, 0xFFA3B1C2.toInt()))
+            .addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(6f)).build())
+            .addContent(weekStrip(LatestScore.week(this)))
+            .addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(6f)).build())
             .addContent(button)
             .build()
 
@@ -86,6 +88,35 @@ class EnergyTileService : TileService() {
             .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(root))
             .build()
         return Futures.immediateFuture(tile)
+    }
+
+    /** Seven small bars, one per day (latest Energy), oldest left; a dim stub for a day with no reading. */
+    private fun weekStrip(days: List<Int?>): LayoutElementBuilders.LayoutElement {
+        val row = LayoutElementBuilders.Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_BOTTOM)
+        val measured = days.count { it != null }
+        days.forEachIndexed { i, e ->
+            if (i > 0) row.addContent(LayoutElementBuilders.Spacer.Builder().setWidth(dp(4f)).build())
+            val h = if (e == null) 3f else (6f + (e.coerceIn(0, 100) / 100f) * 18f)
+            val color = when {
+                e == null -> 0xFF3A4450.toInt()
+                e >= 65 -> 0xFF2DD4BF.toInt()
+                e >= 45 -> 0xFFFBBF24.toInt()
+                else -> 0xFFFF8A5B.toInt()
+            }
+            row.addContent(
+                LayoutElementBuilders.Box.Builder().setWidth(dp(8f)).setHeight(dp(h))
+                    .setModifiers(ModifiersBuilders.Modifiers.Builder()
+                        .setBackground(ModifiersBuilders.Background.Builder().setColor(argb(color))
+                            .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(2f)).build()).build())
+                        .build())
+                    .build()
+            )
+        }
+        return LayoutElementBuilders.Box.Builder()
+            .setModifiers(ModifiersBuilders.Modifiers.Builder()
+                .setSemantics(ModifiersBuilders.Semantics.Builder().setContentDescription("Energy over the last 7 days, $measured days measured").build())
+                .build())
+            .addContent(row.build()).build()
     }
 
     override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
