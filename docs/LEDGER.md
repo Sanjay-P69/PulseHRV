@@ -17,6 +17,15 @@ Template:
 
 ---
 
+## 2026-12-11 — Step 4: "your normal" band on the Trends chart
+- Type: ui
+- What changed: `TrendsSection.kt`: RMSSD and heart-rate charts draw `Baseline.normal` as a shaded band
+  instead of the dashed baseline; days on the worse side of the band get a larger amber dot; legend and
+  screen-reader text name the range. Stress keeps the dashed baseline (no personal range for it yet).
+- Why: step 4 of the presentation upgrade; same tolerance-band idea as the reading card.
+- Verified: no Android SDK here; build/tests/screens via CI (`phone_trends` picture).
+- Follow-ups: tag effects list under the chart ("what moved it"), Today feed (step 5).
+
 ## 2026-12-11 — Step 3: "your normal" band on the reading card
 - Type: feat
 - What changed: new pure `PersonalNormal.kt` (+ 6 tests): 30-day interquartile range (25th–75th percentile)
