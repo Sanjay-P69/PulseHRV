@@ -14,7 +14,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - New "300-beat reading" on the watch (swipe down for actions). It stops when 300 clean beats are counted, and the watch and phone show the beat count as it climbs.
 
 ### Changes
-- New app icon: the red heart on a dark background, without the white circle.
+- New app icon: a flat red heart with a pulse line, on a dark background. It also follows your wallpaper colours when themed icons are turned on.
 
 ### Features added
 - The watch tile now shows your last 7 days of Energy as small bars, and its button matches the app ("Take reading"). The bars fill in from your next reading.
