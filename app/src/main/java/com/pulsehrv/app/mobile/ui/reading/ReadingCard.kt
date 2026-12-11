@@ -143,7 +143,9 @@ fun StoryReadingCardContent(
             Text(it, color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
         }
         Text(
-            "RMSSD ${session.rmssdStandard.roundToInt()} ms · HR ${session.heartRateAvg} · Stress ${session.stressBaevsky}%",
+            // RMSSD gets its own band line below once "your normal" exists, so it is not shown twice.
+            (if (b.normal == null) "RMSSD ${session.rmssdStandard.roundToInt()} ms · " else "") +
+                "HR ${session.heartRateAvg} · Stress ${session.stressBaevsky}%",
             color = HealthColors.bodyColor, fontSize = TypeScale.body
         )
         b.normal?.let { NormalBand("RMSSD", session.rmssdStandard, it.rmssd, "ms") }
@@ -294,7 +296,9 @@ internal fun NormalBand(name: String, value: Float, range: PersonalNormal.Range,
         PersonalNormal.Place.WITHIN -> "within your normal"
         PersonalNormal.Place.ABOVE -> "above your normal"
     }
-    val dot = if (place == PersonalNormal.Place.WITHIN) HealthColors.optimal else HealthColors.moderate
+    // For HRV, higher than usual is good news: only "below" gets the amber caution colour.
+    val tint = if (place == PersonalNormal.Place.BELOW) HealthColors.moderate else HealthColors.optimal
+    val dot = tint
     val band = HealthColors.teal.copy(alpha = 0.22f)
     val track = HealthColors.innerSurface
     // Scale: from 40% under the band's low edge to 40% over its high edge, widened to include the value.
@@ -305,7 +309,7 @@ internal fun NormalBand(name: String, value: Float, range: PersonalNormal.Range,
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("$name ${value.roundToInt()} $unit", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
-            Text(word, color = if (place == PersonalNormal.Place.WITHIN) HealthColors.optimal else HealthColors.moderate, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold)
+            Text(word, color = tint, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold)
         }
         Canvas(Modifier.fillMaxWidth().height(20.dp)) {
             val mid = size.height / 2
