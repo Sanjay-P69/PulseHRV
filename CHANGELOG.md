@@ -11,6 +11,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 ### Features added
+- Each reading card now shows a shaded "your normal" band from your last 30 days, with a dot for this reading and the words within, above or below your normal. It appears once you have 7 good readings.
+
+### Features added
 - New tags: breakfast, lunch, dinner, nap, sleep, pranayam. A tagged reading now gets one plain sentence, e.g. "After pranayam, your rest-and-digest side is working well."
 - The beat chart and method comparison are now under "Advanced" in a reading's details, so the summary comes first.
 

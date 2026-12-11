@@ -17,6 +17,18 @@ Template:
 
 ---
 
+## 2026-12-11 — Step 3: "your normal" band on the reading card
+- Type: feat
+- What changed: new pure `PersonalNormal.kt` (+ 6 tests): 30-day interquartile range (25th–75th percentile)
+  of clean readings for RMSSD and HR, null under 7 readings. `Baseline.normal` carries it (default null, so
+  callers are unchanged). Reading card shows a `NormalBand` gauge: shaded band = your normal, dot = this
+  reading, words "within / above / below your normal". New screenshot `reading_card_normal`.
+- Why: the signature idea of the presentation upgrade (tolerance band); owner's own range means more than
+  population ranges.
+- Decision: IQR not mean ± SD, so one bad night does not widen the band (robust statistics).
+- Verified: no Android SDK here; build/tests/screens via CI.
+- Follow-ups: band on trends charts (step 4), HR band, Energy ring on reading sheet.
+
 ## 2026-12-11 — Step 2: tag sentences in the reading summary, engineering views tucked away
 - Type: feat
 - What changed: new pure `TagContext.kt` (+ `TagContextTest`, 8 tests): one plain sentence linking the first

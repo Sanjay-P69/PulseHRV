@@ -68,6 +68,7 @@ class PhoneScreensTest {
     @Test fun homeScore_noReadings() = shot("home_score_empty") { ScoreHeroCard(null, noHistory) }
 
     @Test fun readingCard() = shot("reading_card") { StoryReadingCardContent(SampleSessions.latest, noHistory, {}, {}) }
+    @Test fun readingCard_withNormal() = shot("reading_card_normal") { StoryReadingCardContent(SampleSessions.latest, SampleSessions.baseline, {}, {}) }
     @Test fun readingCard_lowQuality() = shot("reading_card_low_quality") { StoryReadingCardContent(SampleSessions.lowQuality, noHistory, {}, {}) }
 
     @Test fun todayReadings() = shot("today_readings") { StackedReadings(SampleSessions.todayReadings, noHistory, {}, {}) }
