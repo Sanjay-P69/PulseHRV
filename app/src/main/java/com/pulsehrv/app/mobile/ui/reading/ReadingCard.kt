@@ -143,9 +143,12 @@ fun StoryReadingCardContent(
             Text(it, color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
         }
         Text(
-            "RMSSD ${session.rmssdStandard.roundToInt()} ms · HR ${session.heartRateAvg} · Stress ${session.stressBaevsky}%",
+            // RMSSD gets its own band line below once "your normal" exists, so it is not shown twice.
+            (if (b.normal == null) "RMSSD ${session.rmssdStandard.roundToInt()} ms · " else "") +
+                "HR ${session.heartRateAvg} · Stress ${session.stressBaevsky}%",
             color = HealthColors.bodyColor, fontSize = TypeScale.body
         )
+        b.normal?.let { NormalBand("RMSSD", session.rmssdStandard, it.rmssd, "ms") }
         if (session.tagList.isNotEmpty()) {
             Text("Tags: " + session.tagList.joinToString(" · "), color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
         }
@@ -278,5 +281,47 @@ fun AdvancedMeasures(s: MeasurementSession) {
                 Text(line, color = HealthColors.bodyColor, fontSize = TypeScale.caption, lineHeight = 18.sp)
             }
         }
+    }
+}
+
+/**
+ * A tolerance band: the shaded strip is your normal (middle half of your last 30 days), the dot is
+ * this reading. Words say where it falls, so the meaning never depends on colour alone.
+ */
+@Composable
+internal fun NormalBand(name: String, value: Float, range: PersonalNormal.Range, unit: String) {
+    val place = range.place(value)
+    val word = when (place) {
+        PersonalNormal.Place.BELOW -> "below your normal"
+        PersonalNormal.Place.WITHIN -> "within your normal"
+        PersonalNormal.Place.ABOVE -> "above your normal"
+    }
+    // For HRV, higher than usual is good news: only "below" gets the amber caution colour.
+    val tint = if (place == PersonalNormal.Place.BELOW) HealthColors.moderate else HealthColors.optimal
+    val dot = tint
+    val band = HealthColors.teal.copy(alpha = 0.22f)
+    val track = HealthColors.innerSurface
+    // Scale: from 40% under the band's low edge to 40% over its high edge, widened to include the value.
+    val span = (range.high - range.low).coerceAtLeast(1f)
+    val min = minOf(range.low - span * 0.8f, value - span * 0.1f).coerceAtLeast(0f)
+    val max = maxOf(range.high + span * 0.8f, value + span * 0.1f)
+    fun x(v: Float, w: Float) = ((v - min) / (max - min)).coerceIn(0f, 1f) * w
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("$name ${value.roundToInt()} $unit", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+            Text(word, color = tint, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold)
+        }
+        Canvas(Modifier.fillMaxWidth().height(20.dp)) {
+            val mid = size.height / 2
+            drawRoundRect(track, topLeft = Offset(0f, mid - 4.dp.toPx()), size = Size(size.width, 8.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+            val l = x(range.low, size.width); val h = x(range.high, size.width)
+            drawRoundRect(band, topLeft = Offset(l, mid - 8.dp.toPx()), size = Size(h - l, 16.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+            drawCircle(dot, radius = 7.dp.toPx(), center = Offset(x(value, size.width), mid))
+            drawCircle(HealthColors.cardBackground, radius = 7.dp.toPx(), center = Offset(x(value, size.width), mid), style = Stroke(2.dp.toPx()))
+        }
+        Text(
+            "Shaded: your normal, ${range.low.roundToInt()}–${range.high.roundToInt()} $unit (middle half of your last 30 days)",
+            color = HealthColors.captionColor, fontSize = TypeScale.caption
+        )
     }
 }

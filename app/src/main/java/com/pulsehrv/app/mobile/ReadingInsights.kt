@@ -30,7 +30,9 @@ object ReadingInsights {
         val breathing: Float,
         val si: Float,
         val days: Int,
-        val fromMorning: Boolean = false
+        val fromMorning: Boolean = false,
+        /** Your 30-day middle-half ranges ("your normal"), null until 7 clean readings exist. */
+        val normal: PersonalNormal.Ranges? = null
     ) {
         val isPersonal: Boolean get() = days >= 7 || fromMorning
     }
@@ -47,7 +49,8 @@ object ReadingInsights {
         // Morning readings are the most comparable (same time, same state): use them once 3 exist (last 14 days).
         val morning = clean.filter { it.isMorning && it.timestamp >= now - 14 * DAY_MS }
         val window = if (morning.size >= 3) morning else clean.filter { it.timestamp >= now - 7 * DAY_MS }
-        if (window.size < (if (morning.size >= 3) 3 else 5)) return populationBaseline
+        val normal = PersonalNormal.ranges(all, now)
+        if (window.size < (if (morning.size >= 3) 3 else 5)) return populationBaseline.copy(normal = normal)
         val spanDays = ((now - window.minOf { it.timestamp }) / DAY_MS).toInt() + 1
         // pNN50 of 0 is a real measurement (no beat pair differed by >50 ms); for the others 0 means missing.
         fun med(zeroValid: Boolean = false, sel: (MeasurementSession) -> Float): Float {
@@ -63,7 +66,8 @@ object ReadingInsights {
             breathing = med { it.breathingRateAvg },
             si = med { it.baevskySi },
             days = spanDays,
-            fromMorning = morning.size >= 3
+            fromMorning = morning.size >= 3,
+            normal = normal
         )
     }
 
