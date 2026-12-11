@@ -65,7 +65,8 @@ internal fun IdleWatchHomeScreen(
     onExercise: (Boolean) -> Unit,
     onStartManual180s: () -> Unit,
     onOpenRecentSheet: () -> Unit,
-    startOnActions: Boolean = false
+    startOnActions: Boolean = false,
+    onBeatReading: () -> Unit = {}
 ) {
     val pager = rememberPagerState(initialPage = if (startOnActions) 1 else 0) { 2 }
     val canMeasure = hardwareState != "CHARGING" && hardwareState != "OFF_BODY"
@@ -78,7 +79,8 @@ internal fun IdleWatchHomeScreen(
                 ActionsPage(
                     isMobileConnected, hourlySyncOn, intervalMode, lastSkip, canMeasure,
                     onExercise = { onExercise(true) },
-                    onToggleMobileConnection, onToggleHourlySync, onOpenRecentSheet
+                    onToggleMobileConnection, onToggleHourlySync, onOpenRecentSheet,
+                    onBeatReading = onBeatReading
                 )
             }
         }
@@ -164,9 +166,14 @@ private fun ActionsPage(
     onExercise: () -> Unit,
     onToggleMobileConnection: () -> Unit,
     onToggleHourlySync: () -> Unit,
-    onOpenLatest: () -> Unit
+    onOpenLatest: () -> Unit,
+    onBeatReading: () -> Unit = {}
 ) = WatchList {
     item { ClockText() }
+    item {
+        RowButton("300-beat reading", if (canExercise) "Stops at 300 clean beats" else "Can't start now",
+            icon = Icons.Outlined.FavoriteBorder, enabled = canExercise, onClick = onBeatReading)
+    }
     item {
         RowButton("Exercise", if (canExercise) "Start a workout" else "Can't start now",
             icon = Icons.AutoMirrored.Rounded.DirectionsRun, enabled = canExercise, onClick = onExercise)
@@ -210,9 +217,13 @@ internal fun ActiveMeasurementScreen(
     onStop: () -> Unit,
     totalSec: Int = 180,
     signalWeak: Boolean = false,
-    kind: String = "Manual reading"
+    kind: String = "Manual reading",
+    beatTarget: Int = 0,
+    beats: Int = 0
 ) {
-    val progress = (totalSec - remainingSec).coerceIn(0, totalSec) / totalSec.toFloat()
+    // A beat reading fills the ring by beats and shows the beat count as the big number.
+    val progress = if (beatTarget > 0) (beats.coerceIn(0, beatTarget) / beatTarget.toFloat())
+        else (totalSec - remainingSec).coerceIn(0, totalSec) / totalSec.toFloat()
     // The countdown keeps running with a weak signal, so the ring keeps its colour.
     WatchScaffold(
         ring = { BezelRing(progress, WatchTheme.primary) },
@@ -224,7 +235,12 @@ internal fun ActiveMeasurementScreen(
             } else {
                 Text(if (kind == "Manual reading") "Sit still" else kind, style = WatchTheme.titleMedium, color = WatchTheme.onSurface)
             }
-            Text(mmss(remainingSec), style = WatchTheme.numeralLarge, color = WatchTheme.onSurface)
+            if (beatTarget > 0) {
+                Text("$beats", style = WatchTheme.numeralLarge, color = WatchTheme.onSurface)
+                Body("of $beatTarget beats", color = WatchTheme.onSurfaceVariant)
+            } else {
+                Text(mmss(remainingSec), style = WatchTheme.numeralLarge, color = WatchTheme.onSurface)
+            }
             if (signalWeak) Body("Tighten the strap a little", color = WatchTheme.onSurface, modifier = Modifier.padding(top = 4.dp))
             else HeartRateLine(bpm, Modifier.padding(top = 4.dp))
         }

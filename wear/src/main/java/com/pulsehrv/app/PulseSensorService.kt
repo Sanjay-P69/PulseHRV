@@ -61,6 +61,9 @@ class PulseSensorService : Service(), SensorEventListener {
     private val sessionHeartRates = mutableListOf<Int>()
     private var currentTriggerType = "MANUAL_180S"
     private var measurementLengthSec = 180
+    /** Beat target asked for by the start intent; applied when the reading actually starts. */
+    private var pendingBeatTarget = 0
+    private var measureStartMs = 0L
     @Volatile private var isExercising = false
     @Volatile private var exerciseStopRequested = false
     private var exerciseJob: Job? = null
@@ -79,12 +82,20 @@ class PulseSensorService : Service(), SensorEventListener {
         @Volatile var measurementTotalSec = 180
         /** Kind of the running reading for the watch screen: MANUAL_180S, HOURLY_SCHEDULED or MORNING. */
         @Volatile var activeTrigger = "MANUAL_180S"
+        /** Beat target of the running reading (0 = timed reading) and clean beats counted so far. */
+        @Volatile var beatTarget = 0
+        @Volatile var beatsCounted = 0
         /** Last blocked or aborted reading: "CHARGING" / "OFF_BODY", and when. The watch screen shows it for 3 s. */
         @Volatile var startRejectedReason = ""
         @Volatile var startRejectedAtMs = 0L
         @Volatile var exerciseStartMs = 0L
         const val ACTION_INIT = "com.pulsehrv.app.INIT"
         const val ACTION_START_MANUAL_180S = "com.pulsehrv.app.START_MANUAL_180S"
+        /** Manual reading that stops at [BEAT_TARGET] clean beats instead of after 3 minutes. */
+        const val ACTION_START_MANUAL_BEATS = "com.pulsehrv.app.START_MANUAL_BEATS"
+        const val BEAT_TARGET = 300
+        /** Safety cap for a beat reading: 300 beats at 45 bpm is under 7 minutes. */
+        const val BEAT_READING_MAX_SEC = 420
         const val ACTION_CANCEL_180S = "com.pulsehrv.app.CANCEL_180S"
         const val ACTION_START_HOURLY_180S = "com.pulsehrv.app.START_HOURLY_180S"
         const val ACTION_START_HOURLY_PRECHECK = "com.pulsehrv.app.START_HOURLY_PRECHECK"
@@ -171,7 +182,12 @@ class PulseSensorService : Service(), SensorEventListener {
                 broadcastHardwareState(force = true)
                 if (!isMeasuring180s && !isExercising) stopServiceCleanly()
             }
+            ACTION_START_MANUAL_BEATS -> {
+                if (!isMeasuring180s && !isExercising) pendingBeatTarget = BEAT_TARGET
+                runPointInTimeCheckAndMeasure(bringToFront = true, trigger = "MANUAL_180S")
+            }
             ACTION_START_MANUAL_180S -> {
+                if (!isMeasuring180s && !isExercising) pendingBeatTarget = 0
                 // Same checks as auto readings: charger (plugged counts) and a fresh off-body check
                 // before anything starts; a blocked start is reported to the watch screen and phone.
                 runPointInTimeCheckAndMeasure(bringToFront = true, trigger = "MANUAL_180S")
@@ -501,14 +517,23 @@ class PulseSensorService : Service(), SensorEventListener {
             return
         }
         countdownJob?.cancel()
-        wakeLock?.acquire(4 * 60 * 1000L) // 4 minutes safety timeout
+        val target = if (currentTriggerType == "MANUAL_180S") pendingBeatTarget else 0
+        pendingBeatTarget = 0
+        wakeLock?.acquire(if (target > 0) 8 * 60 * 1000L else 4 * 60 * 1000L) // safety timeout
         registerSensors()
 
         hrvEngine.clear()
         ibiTracker.acceptFrom(System.currentTimeMillis())
         sessionHeartRates.clear()
         isMeasuring180s = true
-        measurementLengthSec = if (currentTriggerType == MorningReading.TRIGGER) MorningReading.DURATION_SEC else 180
+        measurementLengthSec = when {
+            target > 0 -> BEAT_READING_MAX_SEC
+            currentTriggerType == MorningReading.TRIGGER -> MorningReading.DURATION_SEC
+            else -> 180
+        }
+        beatTarget = target
+        beatsCounted = 0
+        measureStartMs = System.currentTimeMillis()
         remainingSeconds = measurementLengthSec
         measurementTotalSec = measurementLengthSec
         activeTrigger = currentTriggerType
@@ -543,6 +568,9 @@ class PulseSensorService : Service(), SensorEventListener {
 
                 // Signal hint: after 20 s, more than 20 % rejected beats means a loose strap or movement.
                 val fr = hrvEngine.getFilteredResult()
+                beatsCounted = fr.validIbiCount
+                // A beat reading ends as soon as it has its clean beats (or at the time cap).
+                if (beatTarget > 0 && beatsCounted >= beatTarget) remainingSeconds = 0
                 signalWeak = (measurementLengthSec - remainingSeconds) >= 20 &&
                     fr.totalBeatCount >= 15 && fr.artifactRatio > 0.20
 
@@ -583,7 +611,8 @@ class PulseSensorService : Service(), SensorEventListener {
                     isCharging = isCharging,
                     hardwareState = hardwareState,
                     isMobileConnected = isMobileConnected,
-                    signalWeak = signalWeak
+                    signalWeak = signalWeak,
+                    beatTarget = beatTarget
                 )
 
                 lastPacket = packet
@@ -712,7 +741,9 @@ class PulseSensorService : Service(), SensorEventListener {
         Log.i(tag, "180s Measurement Finished! Finalizing and dispatching to phone...")
         signalWeak = false
 
-        val session = buildSessionFromEngine(measurementLengthSec, currentTriggerType)
+        val elapsed = ((System.currentTimeMillis() - measureStartMs) / 1000L).toInt().coerceIn(1, measurementLengthSec)
+        val session = buildSessionFromEngine(if (beatTarget > 0) elapsed else measurementLengthSec, currentTriggerType)
+        beatTarget = 0
         if (currentTriggerType == MorningReading.TRIGGER) MorningReading.markDone(this)
         if (!session.isLowQuality) LatestScore.save(this, session.energyWelltory, session.rmssdStandard.toInt(), session.timestamp)
         lastSession = session
@@ -829,6 +860,7 @@ class PulseSensorService : Service(), SensorEventListener {
 
     private fun cancelMeasurement180s() {
         signalWeak = false
+        beatTarget = 0
         countdownJob?.cancel()
         isMeasuring180s = false
         remainingSeconds = 0

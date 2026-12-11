@@ -112,20 +112,25 @@ fun ManualMeasureFab(
     isConnected: Boolean = true,
     isOnBody: Boolean = true,
     isCharging: Boolean = false,
+    beats: Int = 0,
+    beatTarget: Int = 0,
     onMeasureClicked: () -> Unit
 ) {
     val running = isMeasuring && remainingSeconds > 0
+    // A 300-beat reading (started on the watch) counts beats instead of time.
+    val progressText = if (beatTarget > 0) "$beats/$beatTarget"
+        else "${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}"
     val canStart = isConnected && isOnBody && !isCharging
     val disabled = !canStart && !running
     val label = when {
-        running -> "Stop • ${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}"
+        running -> "Stop • $progressText"
         disabled && isCharging -> "Watch charging"
         disabled && !isConnected -> "Watch offline"
         disabled -> "Wear watch"
         else -> "Manual reading"
     }
     val short = when {
-        running -> "Stop\n${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}"
+        running -> "Stop\n$progressText"
         disabled && isCharging -> "Charging"
         disabled && !isConnected -> "Offline"
         disabled -> "Wear\nwatch"

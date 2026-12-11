@@ -17,6 +17,23 @@ Template:
 
 ---
 
+## 2026-12-11 — New app icon; 300-beat reading with live beat counter
+- Type: feat
+- Icon: phone + watch launcher icons: the same red heart (cut out of the old foreground, white disc and
+  shadow removed), on the app's dark ink `#0F1519` instead of white. Decision: dark background, not a thin
+  white ring, because launchers mask icons to different shapes and a ring gets clipped. Preview:
+  project file `logo/new_logo_preview.png`. Heart is upscaled from a 116 px source, slightly soft at xxxhdpi;
+  a vector redraw would be sharper (follow-up if the owner wants).
+- 300-beat reading: watch actions list "300-beat reading" → `ACTION_START_MANUAL_BEATS`; same checks and
+  trigger as a manual reading (MANUAL_180S, so result screen and phone flow unchanged), but stops when the
+  filter has 300 clean beats (`beatsCounted = validIbiCount`), safety cap 7 min (wake lock 8 min). Session
+  duration = real elapsed seconds. Watch measuring screen shows "142 / of 300 beats" and fills the ring by
+  beats (new screenshot `measuring_beats`). `TelemetryPacket.beatTarget` (both copies) lets the phone's
+  measure button show "Stop 142/300".
+- Why: owner asked (Welltory-style beat-based reading); 300 beats is a common short-term HRV length.
+- Verified: no Android SDK here; build/tests/screens via CI. Owner to check on device: start from the watch
+  actions list, counter climbs, reading ends near 300 beats, result appears on watch and phone.
+
 ## 2026-12-11 — Step 7: watch tile shows the last 7 days
 - Type: feat
 - What changed: wear `WeekEnergy.kt` (pure, + 4 tests) keeps the last 8 days of Energy in prefs

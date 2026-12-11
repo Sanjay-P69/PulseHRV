@@ -32,7 +32,10 @@ data class ServiceSnapshot(
     val startRejectedReason: String = "",
     val startRejectedAtMs: Long = 0L,
     /** Auto-reading interval chosen on the phone. */
-    val intervalMode: String = "1H"
+    val intervalMode: String = "1H",
+    /** 300 for a beat reading (stops at 300 clean beats), 0 for a timed one; beats counted so far. */
+    val beatTarget: Int = 0,
+    val beatsCounted: Int = 0
 )
 
 /** The screen the watch shows, picked in this order. */
@@ -101,6 +104,8 @@ interface WatchServiceLink {
     /** Starts the service if it isn't running (after the sensor permission is granted). */
     fun startServiceIfNeeded()
     fun startReading()
+    /** Starts a reading that stops at 300 clean beats. */
+    fun startBeatReading() {}
     fun cancelReading()
     fun setExercise(start: Boolean)
     fun toggleAutoReadings()
@@ -126,7 +131,9 @@ class ServiceLink(context: Context) : WatchServiceLink {
         activeTrigger = PulseSensorService.activeTrigger,
         startRejectedReason = PulseSensorService.startRejectedReason,
         startRejectedAtMs = PulseSensorService.startRejectedAtMs,
-        intervalMode = prefs.getString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, "1H") ?: "1H"
+        intervalMode = prefs.getString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, "1H") ?: "1H",
+        beatTarget = PulseSensorService.beatTarget,
+        beatsCounted = PulseSensorService.beatsCounted
     )
 
     override fun latestScore() = LatestScore.load(app)
@@ -136,6 +143,7 @@ class ServiceLink(context: Context) : WatchServiceLink {
         if (!PulseSensorService.isRunning) app.startForegroundService(intent(PulseSensorService.ACTION_INIT))
     }
     override fun startReading() { app.startForegroundService(intent(PulseSensorService.ACTION_START_MANUAL_180S)) }
+    override fun startBeatReading() { app.startForegroundService(intent(PulseSensorService.ACTION_START_MANUAL_BEATS)) }
     override fun cancelReading() { app.startService(intent(PulseSensorService.ACTION_CANCEL_180S)) }
     override fun setExercise(start: Boolean) {
         if (start) app.startForegroundService(intent(PulseSensorService.ACTION_START_EXERCISE))
@@ -184,6 +192,7 @@ class WearMainViewModel(
 
     fun onSensorPermissionGranted() = link.startServiceIfNeeded()
     fun startReading() = link.startReading()
+    fun startBeatReading() = link.startBeatReading()
     fun cancelReading() { watch = ReadingWatch(); link.cancelReading() }
     fun dismissResult() { result.value = null }
     fun retryReading() { dismissResult(); startReading() }

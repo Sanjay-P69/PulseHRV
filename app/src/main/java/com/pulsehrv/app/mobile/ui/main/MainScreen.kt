@@ -128,6 +128,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                 isConnected = isConnected,
                 isOnBody = packet.isOnBody,
                 isCharging = isWatchCharging,
+                beats = packet.ibiCount,
+                beatTarget = packet.beatTarget,
                 onMeasureClicked = {
                     when (viewModel.onMeasureButtonTapped()) {
                         MeasureTap.CANCELLED -> showMessage("Measurement session cancelled.")

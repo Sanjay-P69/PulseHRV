@@ -56,7 +56,9 @@ data class TelemetryPacket(
     val exerciseElapsedSec: Int = 0,
     val exerciseCoolDown: Boolean = false,
     /** True while measuring when too many beats are being rejected (loose strap / movement). */
-    val signalWeak: Boolean = false
+    val signalWeak: Boolean = false,
+    /** 300 during a 300-beat reading (then [ibiCount] is the clean beats so far), 0 for a timed reading. */
+    val beatTarget: Int = 0
 ) {
     companion object {
         fun fromJson(json: String): TelemetryPacket? {

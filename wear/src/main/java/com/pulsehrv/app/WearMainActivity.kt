@@ -90,7 +90,9 @@ fun WearAppScreen(viewModel: WearMainViewModel) {
             onStop = viewModel::cancelReading,
             totalSec = service.measurementTotalSec,
             signalWeak = service.packet.signalWeak,
-            kind = WatchState.triggerLabel(service.activeTrigger)
+            kind = WatchState.triggerLabel(service.activeTrigger),
+            beatTarget = service.beatTarget,
+            beats = service.beatsCounted
         )
         WearScreen.EXERCISE -> ExerciseScreen(
             coolDown = service.exerciseCoolDown,
@@ -122,6 +124,7 @@ fun WearAppScreen(viewModel: WearMainViewModel) {
                 onToggleHourlySync = viewModel::toggleAutoReadings,
                 onStartManual180s = viewModel::startReading,
                 onExercise = viewModel::setExercise,
+                onBeatReading = viewModel::startBeatReading,
                 onOpenRecentSheet = { showRecentSheet = true }
             )
         }
