@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,17 +69,27 @@ private fun ReadingExtrasContent(session: MeasurementSession, viewModel: Reading
         Text("Tags", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
         TagPicker(state.tags) { viewModel.setTags(it) }
         HorizontalDivider(color = HealthColors.divider)
-        BeatDetailSection(
-            session = session,
-            beats = state.beats,
-            preview = state.preview,
-            onRecalculate = viewModel::previewRecalc,
-            onSave = viewModel::saveRecalc,
-            onCancel = viewModel::cancelRecalc
-        )
-        if (state.comparison.isNotEmpty()) {
-            HorizontalDivider(color = HealthColors.divider)
-            MethodComparison(state.comparison, session.beatSource)
+        // Engineering views (beat chart, filter, method comparison) stay one tap away, closed by default.
+        var advanced by rememberSaveable(session.id) { mutableStateOf(false) }
+        TextButton(onClick = { advanced = !advanced }, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) {
+            Text(
+                if (advanced) "Hide advanced: beats and methods" else "Advanced: beats and methods",
+                color = HealthColors.teal, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body
+            )
+        }
+        if (advanced) {
+            BeatDetailSection(
+                session = session,
+                beats = state.beats,
+                preview = state.preview,
+                onRecalculate = viewModel::previewRecalc,
+                onSave = viewModel::saveRecalc,
+                onCancel = viewModel::cancelRecalc
+            )
+            if (state.comparison.isNotEmpty()) {
+                HorizontalDivider(color = HealthColors.divider)
+                MethodComparison(state.comparison, session.beatSource)
+            }
         }
     }
 }
@@ -128,6 +139,9 @@ fun StoryReadingCardContent(
             }
         }
         Text(headline, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
+        TagContext.sentence(session.tagList, state)?.let {
+            Text(it, color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
+        }
         Text(
             "RMSSD ${session.rmssdStandard.roundToInt()} ms · HR ${session.heartRateAvg} · Stress ${session.stressBaevsky}%",
             color = HealthColors.bodyColor, fontSize = TypeScale.body
@@ -173,6 +187,9 @@ fun ReadingWriteUp(session: MeasurementSession, b: ReadingInsights.Baseline) {
         Text("Reading precision · ${q.label}", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = TypeScale.body)
         Text(q.explain, color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
         Text("Summary", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = TypeScale.body)
+        TagContext.sentence(session.tagList, state)?.let {
+            Text(it, color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
+        }
         Text(ReadingInsights.executiveSummary(session, b), color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
         Text("Recommended", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = TypeScale.body)
         Text(ReadingInsights.recommendation(state), color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)

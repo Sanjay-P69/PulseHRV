@@ -17,6 +17,18 @@ Template:
 
 ---
 
+## 2026-12-11 — Step 2: tag sentences in the reading summary, engineering views tucked away
+- Type: feat
+- What changed: new pure `TagContext.kt` (+ `TagContextTest`, 8 tests): one plain sentence linking the first
+  known tag (pranayam/meditation, breakfast/lunch/dinner, sleep/nap, exercise, coffee/tea, alcohol) to the
+  reading's state; shown under the card headline and in the Summary. Tag presets gain breakfast, lunch, dinner,
+  nap, sleep, pranayam (owner's ask). Beat chart, filter and method comparison now behind "Advanced: beats and
+  methods" in the reading sheet.
+- Why: owner wants tags in the story so he adapts quickly; step 2 of the presentation upgrade.
+- Physiology: meals lower HRV for ~1–2 h (postprandial), slow breathing raises vagal tone.
+- Verified: no Android SDK here; tests/build/screens via CI.
+- Follow-ups: step 3 personal-normal band; ring and metric cards on the reading sheet.
+
 ## 2026-12-11 — Presentation upgrade step 1: one text-size scale for the phone app
 - Type: ui
 - What changed: `Theme.kt` gains `TypeScale` (13/15/18/20/24/32/44 sp); all 187 raw `fontSize` values in the
