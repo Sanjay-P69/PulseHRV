@@ -41,6 +41,32 @@ Template:
   goes back (not out of the app); a reading ends on the result; charger mid-reading shows Can't measure
   until OK.
 - Follow-ups: weak-signal timer pause; cool-down skip in the service; tile/complication restyle.
+## 2026-12-10 — Our beat finder is the default; steadier beat timing and a noisy-beats fallback
+- Type: feat
+- What changed: watch works every measure out from our PPG beats (`HrvEngine.loadBeats`), falling back to
+  Samsung's when ours are poor (`HrvMethods.pulseUsable`) or much noisier (`pulseNoisy`: RMSSD > 1.5x
+  Samsung + 5 ms). Beat time = steepest upslope instead of peak. Settings "How beats are found"
+  (`/set_beat_source`). Readings keep `samsungIbis` + `beatSource`. Raw PPG of the last 20 readings is
+  kept on the watch in files/ppg/*.csv for tuning. Strict-cleaning method removed (never differed).
+- Why: owner picked our beat finder as default after Welltory pairs (RMSSD W/ours/Samsung: 29/27/22,
+  33/31/27, 39/37/27, 35/63/29, 29/35/26). Pairs 4-5 showed 50-150 ms peak-timing jitter.
+- Verified: unit tests + builds. Fix not yet checked on device / against Welltory.
+
+## 2026-12-10 — Three HRV methods compared side by side on each reading
+- Type: feat
+- What changed: `shared/hrv/PpgBeatDetector.kt` (own beat finder on raw green PPG: 0.5–8 Hz Butterworth
+  filtfilt, Elgendi 2013 two-moving-average peaks, parabolic refinement), `shared/hrv/HrvMethods.kt`
+  (Samsung beats; Samsung beats at 15% tolerance = Kubios "strong"; own PPG beats). Watch records
+  PPG_CONTINUOUS green alongside HEART_RATE_CONTINUOUS and sends our beats as `ppgIbis` in the reading
+  JSON (no DB migration). Phone "Read more" sheet shows `MethodComparison`.
+- Why: owner doubts readings (RMSSD 35 vs Welltory 30 on the same watch) and wants to pick a method.
+- Decisions: Welltory's model is proprietary; Hale-MTU/OpenWatch is AGPL-3.0 with only exploratory
+  raw-PPG HRV, so nothing was ported. The stored/official numbers are unchanged; choosing a default
+  method is a follow-up once comparisons on real readings exist.
+- Verified: unit tests (synthetic 25 Hz PPG) + phone/watch builds. On-device: not yet (that the
+  watch delivers PPG together with the HR tracker, the sample rate, battery).
+- Sources: Elgendi et al. 2013 PLoS ONE 8(10):e76585; Kubios artefact correction levels; RBJ biquad cookbook.
+
 ## 2026-12-10 — Feed, Insights and Trends screens now only draw; watch, readings and PDFs go through ViewModels
 - Type: refactor
 - What changed: commit 1 moves only (`ui/main`, `ui/feed`, `ui/insight`, `ui/trends`, `ui/reading`;

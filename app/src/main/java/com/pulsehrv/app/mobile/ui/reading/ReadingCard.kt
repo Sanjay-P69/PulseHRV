@@ -76,6 +76,10 @@ private fun ReadingExtrasContent(session: MeasurementSession, viewModel: Reading
             onSave = viewModel::saveRecalc,
             onCancel = viewModel::cancelRecalc
         )
+        if (state.comparison.isNotEmpty()) {
+            HorizontalDivider(color = HealthColors.divider)
+            MethodComparison(state.comparison, session.beatSource)
+        }
     }
 }
 

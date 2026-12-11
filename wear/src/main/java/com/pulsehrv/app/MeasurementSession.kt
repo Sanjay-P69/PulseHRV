@@ -51,6 +51,13 @@ data class MeasurementSession(
     val ibiRaw: String = "",
     val ibiTotalBeats: Int = 0,
     val ibiSensorHr: Int = 0,
+    /** Our own beats from the raw pulse signal ("seq:ms,..."), for comparing HRV methods; "" = not recorded. */
+    val ppgIbis: String = "",
+    /** Samsung's beats ("seq:ms,...") and its total beat count, kept for comparison. */
+    val samsungIbis: String = "",
+    val samsungTotalBeats: Int = 0,
+    /** Beats this reading was worked out from: "PULSE" (our beat finder) or "SAMSUNG"; "" = older reading (Samsung). */
+    val beatSource: String = "",
     /** HRV maths version this reading was computed with (HrvMaths.VERSION); 0 = before versions existed. */
     val mathsVersion: Int = 0
 ) {

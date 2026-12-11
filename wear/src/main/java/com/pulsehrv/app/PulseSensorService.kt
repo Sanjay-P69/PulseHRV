@@ -615,14 +615,26 @@ class PulseSensorService : Service(), SensorEventListener {
         // Pull in any beats the SDK batched while the screen was off, before computing anything.
         ibiTracker.flushAndWait()
         syncSensorHrAvg()
-        val filtered = hrvEngine.getFilteredResult()
-        val rmssdStd = hrvEngine.calculateRmssdStandard()
-        val sdnnStd = hrvEngine.calculateSdnnStandard()
-        val pnn50Std = hrvEngine.calculatePnn50Standard()
+        // Which beats the reading is worked out from: our own beat finder (default), unless its
+        // signal is poor on this reading or the user chose Samsung's beats in Settings.
+        val samsungExport = hrvEngine.exportRaw()
+        val ppg = ibiTracker.ppgBeats()
+        val tol = IbiArtifactFilter.medianTolerance
+        val noisy = HrvMethods.pulseNoisy(ppg, hrvEngine.rawBeats(), samsungExport.second, samsungExport.third, tol)
+        val usePulse = BeatFilterSettings.usePulseSignal(this) &&
+            HrvMethods.pulseUsable(ppg, samsungExport.third, tol) && !noisy
+        val engine = if (usePulse) HrvEngine().also { it.loadBeats(ppg, samsungExport.third) } else hrvEngine
+        Log.i(tag, "Beat source: ${if (usePulse) "our beat finder" else "Samsung"} (pulse beats=${ppg.size}, noisy=$noisy)")
+        ibiTracker.saveRawSignal(filesDir)
+
+        val filtered = engine.getFilteredResult()
+        val rmssdStd = engine.calculateRmssdStandard()
+        val sdnnStd = engine.calculateSdnnStandard()
+        val pnn50Std = engine.calculatePnn50Standard()
         val meanIbi = filtered.meanIbiMs // recomputed from the cleaned IBIs
-        val spectral = hrvEngine.calculateSpectral()
-        val scores = hrvEngine.calculateScores(rmssdStd, sdnnStd, pnn50Std, spectral)
-        val breathingRate = hrvEngine.calculateBreathingRate(isResting)
+        val spectral = engine.calculateSpectral()
+        val scores = engine.calculateScores(rmssdStd, sdnnStd, pnn50Std, spectral)
+        val breathingRate = engine.calculateBreathingRate(isResting)
 
         val sensorAvgHr = if (sessionHeartRates.isNotEmpty()) sessionHeartRates.average().toInt() else currentHeartRate
         val minHr = if (sessionHeartRates.isNotEmpty()) sessionHeartRates.minOrNull() ?: currentHeartRate else currentHeartRate
@@ -638,7 +650,7 @@ class PulseSensorService : Service(), SensorEventListener {
                 "acceptedAtSensor=${hrvEngine.getAcceptedRawIbis().size} sensorHrAvg=$sensorAvgHr"
         )
 
-        val ibiExport = hrvEngine.exportRaw()
+        val ibiExport = engine.exportRaw()
         val session = MeasurementSession(
             timestamp = System.currentTimeMillis(),
             triggerType = triggerType,
@@ -686,6 +698,10 @@ class PulseSensorService : Service(), SensorEventListener {
             ibiRaw = ibiExport.first,
             ibiTotalBeats = ibiExport.second,
             ibiSensorHr = ibiExport.third,
+            ppgIbis = PpgBeatDetector.export(ppg),
+            samsungIbis = samsungExport.first,
+            samsungTotalBeats = samsungExport.second,
+            beatSource = if (usePulse) HrvMethods.SOURCE_PULSE else HrvMethods.SOURCE_SAMSUNG,
             mathsVersion = HrvMaths.VERSION
         )
 
