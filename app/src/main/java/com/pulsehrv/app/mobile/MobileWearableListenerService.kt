@@ -42,6 +42,7 @@ class MobileWearableListenerService : WearableListenerService() {
                 Log.i(tag, "Received /pulse_disconnect from watch (battery saver)")
                 TelemetryRepository.onWatchDisconnectedByBatterySaver()
             }
+            Spo2Bridge.REQUEST_PATH -> Spo2Bridge.answer(applicationContext, messageEvent.sourceNodeId)
             else -> {
                 super.onMessageReceived(messageEvent)
             }

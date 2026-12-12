@@ -11,6 +11,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 ### Features added
+- Three new readings for your watch face: your state in one word (such as "Balanced") with its shape, your HRV, and your latest blood oxygen from Samsung Health. Each PulseHRV reading updates the first two; blood oxygen is checked every 15 minutes. To see blood oxygen, tap "Allow blood oxygen" in the phone app's Settings.
+
+### Features added
 - New "300-beat reading" on the watch (swipe down for actions). It stops when 300 clean beats are counted, and the watch and phone show the beat count as it climbs.
 
 ### Changes

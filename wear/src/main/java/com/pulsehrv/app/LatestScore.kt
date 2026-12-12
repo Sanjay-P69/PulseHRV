@@ -6,7 +6,7 @@ import android.content.Intent
 import androidx.wear.tiles.TileService
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 
-/** Latest Energy score, kept in prefs for the tile and complication (they run without the app open). */
+/** Latest Energy score, kept in prefs for the tile and complications (they run without the app open). */
 object LatestScore {
     private const val PREFS = "pulse_prefs"
 
@@ -20,8 +20,11 @@ object LatestScore {
             .putString("energy_week", WeekEnergy.encode(week)).apply()
         try {
             TileService.getUpdater(context).requestUpdate(EnergyTileService::class.java)
-            ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, EnergyComplicationService::class.java))
-                .requestUpdateAll()
+            for (source in listOf(
+                EnergyComplicationService::class.java, HrvComplicationService::class.java, StateComplicationService::class.java
+            )) {
+                ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, source)).requestUpdateAll()
+            }
         } catch (_: Exception) {}
     }
 

@@ -8,6 +8,7 @@ import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -34,6 +35,9 @@ object HealthConnectRepository {
     /** Body measurements from Health Connect, for calorie estimates. */
     data class Profile(val weightKg: Float? = null, val heightCm: Float? = null)
 
+    /** One blood-oxygen value, for the watch face. */
+    data class Spo2(val percent: Double, val time: Long)
+
     /** Needed for the sleep and workout card. */
     private val corePermissions = setOf(
         HealthPermission.getReadPermission(SleepSessionRecord::class),
@@ -45,8 +49,13 @@ object HealthConnectRepository {
     )
     /** Lets PulseHRV save each reading's RMSSD to Health Connect (optional). */
     val writeHrvPermission = HealthPermission.getWritePermission(HeartRateVariabilityRmssdRecord::class)
-    /** Everything the Connect button asks for; weight, height and HRV writing are optional. */
-    val permissions = corePermissions + bodyPermissions + writeHrvPermission
+    /** Blood oxygen for the watch face (optional). The watch asks while this app is closed, hence "background". */
+    private val spo2Permissions = setOf(
+        HealthPermission.getReadPermission(OxygenSaturationRecord::class),
+        HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
+    )
+    /** Everything the Connect button asks for; all but sleep and exercise are optional. */
+    val permissions = corePermissions + bodyPermissions + writeHrvPermission + spo2Permissions
 
     /**
      * Saves one reading's RMSSD as a HeartRateVariabilityRmssdRecord, if the user allowed it.
@@ -85,6 +94,30 @@ object HealthConnectRepository {
     private val _hrvWriteAllowed = MutableStateFlow(false)
     val hrvWriteAllowed: StateFlow<Boolean> = _hrvWriteAllowed.asStateFlow()
 
+    private val _spo2Allowed = MutableStateFlow(false)
+    val spo2Allowed: StateFlow<Boolean> = _spo2Allowed.asStateFlow()
+
+    /** Newest blood oxygen of the last two days, or null (none, or not allowed). */
+    suspend fun latestSpo2(context: Context): Spo2? {
+        if (!isAvailable(context)) return null
+        return try {
+            val now = Instant.now()
+            HealthConnectClient.getOrCreate(context).readRecords(
+                ReadRecordsRequest(
+                    OxygenSaturationRecord::class,
+                    timeRangeFilter = TimeRangeFilter.between(now.minusSeconds(48L * 3600), now),
+                    ascendingOrder = false,
+                    pageSize = 1
+                )
+            ).records.firstOrNull()?.let { Spo2(it.percentage.value, it.time.toEpochMilli()) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Health Connect blood oxygen read failed", e)
+            null
+        }
+    }
+
     fun isAvailable(context: Context): Boolean =
         HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
 
@@ -98,6 +131,7 @@ object HealthConnectRepository {
             val granted = client.permissionController.getGrantedPermissions()
             _connected.value = granted.containsAll(corePermissions)
             _hrvWriteAllowed.value = writeHrvPermission in granted
+            _spo2Allowed.value = granted.containsAll(spo2Permissions)
             if (!_connected.value) return
             val end = Instant.now()
             val start = end.minusSeconds(31L * 24 * 3600)

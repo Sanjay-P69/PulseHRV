@@ -21,6 +21,7 @@ internal fun HealthConnectCard(
     available: Boolean,
     connected: Boolean,
     hrvWriteAllowed: Boolean,
+    spo2Allowed: Boolean,
     onRequestPermissions: () -> Unit
 ) {
     Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
@@ -52,6 +53,17 @@ internal fun HealthConnectCard(
                         onClick = onRequestPermissions,
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) { Text("Allow saving HRV", color = HealthColors.teal) }
+                }
+                Text(
+                    if (spo2Allowed) "✓ Blood oxygen can show on the watch face."
+                    else "Blood oxygen: the watch face can show Samsung Health's latest value. Allow blood oxygen and background reading.",
+                    color = HealthColors.subtitleColor, fontSize = TypeScale.caption
+                )
+                if (!spo2Allowed) {
+                    OutlinedButton(
+                        onClick = onRequestPermissions,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Allow blood oxygen", color = HealthColors.teal) }
                 }
             }
         }

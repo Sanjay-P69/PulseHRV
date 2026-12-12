@@ -48,7 +48,7 @@ The main user is the owner: a person who wears a Galaxy Watch, wants regular HRV
 | F25 | Google Drive backup / restore (auto-sync) | `GoogleDriveBackupManager.kt`, `SettingsView.kt` | PARTIAL (new file every change, C7) |
 | F26 | Health Connect: write RMSSD; read sleep, exercise, weight, height | `HealthConnectRepository.kt`, `UserProfile.kt` | OK |
 | F27 | Phone home-screen widget (Energy + today's RMSSD) | `PulseWidget.kt` | OK |
-| F28 | Watch tile and complication (latest Energy, tap to measure) | `wear/.../EnergyTileService.kt`, `EnergyComplicationService.kt`, `LatestScore.kt` | OK |
+| F28 | Watch tile and complications (Energy, state word, HRV: tap to measure; blood oxygen via the phone) | `wear/.../EnergyTileService.kt`, `EnergyComplicationService.kt`, `MetricComplicationServices.kt`, `Spo2ComplicationService.kt`, `LatestScore.kt`, `app/.../Spo2Bridge.kt` | OK (new slots not yet checked on the watch) |
 | F29 | Watch face (WFF) with configurable colour and complications | `watchface/src/main/res/raw/watchface.xml` | PARTIAL (three options do nothing, U10) |
 | F30 | Readability / accessibility (contrast test, shapes + colour) | `Theme.kt`, `app/src/test/.../PaletteContrastTest.kt` | OK |
 | F31 | "Hourly trigger source" setting | `SettingsView.kt:333-390`, `WatchWearableListenerService.kt:34-43` | DEAD (U2) |
@@ -284,6 +284,12 @@ As the owner, I want my latest Energy as a complication on any watch face, so th
 - It shows the number, or "--" when there is no reading.
 - A tap starts a reading.
 - It updates after each good reading.
+
+**H3. State, HRV and blood oxygen on the watch face** (built, not yet checked on the watch)
+As the owner, I want my state in one word, my HRV and my blood oxygen on my watch face, so that I see them without opening an app.
+- The state shows as a word with its shape, and matches the word in the watch app.
+- HRV shows in ms. State and HRV update after each good reading; a tap starts a reading.
+- Blood oxygen shows Samsung Health's latest value, and "--" when it is more than 36 hours old.
 
 ---
 

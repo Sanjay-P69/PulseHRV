@@ -83,6 +83,8 @@ class WatchWearableListenerService : WearableListenerService() {
                 }
                 if (start && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
             }
+            Spo2ComplicationService.REPLY_PATH ->
+                Spo2ComplicationService.store(this, String(messageEvent.data ?: ByteArray(0)))
             "/pulse_command_cancel_180s" -> {
                 val intent = Intent(this, PulseSensorService::class.java).apply {
                     action = PulseSensorService.ACTION_CANCEL_180S

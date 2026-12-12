@@ -17,6 +17,25 @@ Template:
 
 ---
 
+## 2026-12-12 — Watch face slots: state word, HRV and blood oxygen
+- Type: feat
+- What changed: three new complications in `:wear`: `StateComplicationService` (word + shape; ranged value = step 1-4
+  on the state scale, 0 = no reading), `HrvComplicationService` (RMSSD ms, short text) and `Spo2ComplicationService`.
+  Energy's ring now carries the state's shape as its icon. Phone: `Spo2Bridge` answers the watch from Health Connect,
+  with a permission button in Settings.
+- Why: the owner's own face ("Ultra", separate project `UltraWatchFace`) shows these in the "On his watch face" board of the
+  watch redesign. An earlier version of HRV/SpO2 lived only on the unmerged branch `feat/watchface-complications`, so
+  installing main on the watch removed them.
+- Decisions: the word replaces the Stress number (Stress runs opposite to Energy). The face picks the state colour from
+  the step, because WFF can't take a colour from a complication in a documented way for every version. The watch asks
+  every 15 min and the phone has no background job (battery). Blood oxygen older than 36 h shows "--".
+  Stress, Altitude and Pressure from the old branch were left out.
+- Verified (automated): `:app:testDebugUnitTest` 128 pass, `:wear:testDebugUnitTest` 46 pass, both `assembleDebug`. Not yet on
+  the watch: slots, tap, blood oxygen round trip.
+- Sources: https://developer.android.com/reference/wear-os/wff/common/condition ,
+  https://developer.android.com/reference/wear-os/wff/complication/complication
+- Follow-ups: tile still uses its own state colours; `:watchface` in this repo is not the face the owner wears.
+
 ## 2026-12-11 — Owner's new app icon (ChatGPT design) on phone and watch
 - Type: ui
 - What changed: launcher icons in `:app` and `:wear` from the owner's 1024 px foreground

@@ -38,6 +38,7 @@ fun SettingsScreen(
     val profile by viewModel.profile.collectAsState()
     val hcConnected by viewModel.healthConnectConnected.collectAsState()
     val hrvWrite by viewModel.hrvWriteAllowed.collectAsState()
+    val spo2Allowed by viewModel.spo2Allowed.collectAsState()
     val hcProfile by viewModel.healthProfile.collectAsState()
 
     val user by viewModel.signedInUser.collectAsState()
@@ -155,6 +156,7 @@ fun SettingsScreen(
                 available = viewModel.healthConnectAvailable,
                 connected = hcConnected,
                 hrvWriteAllowed = hrvWrite,
+                spo2Allowed = spo2Allowed,
                 onRequestPermissions = { healthPermissionLauncher.launch(viewModel.healthPermissions) }
             )
         }
