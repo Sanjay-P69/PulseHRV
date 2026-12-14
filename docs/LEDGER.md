@@ -17,6 +17,15 @@ Template:
 
 ---
 
+## 2026-12-14 — App icon replaced with owner's 3D "HRV" heart (option 2, zoomed)
+- Type: ui
+- What changed: launcher PNGs in `:app`/`:wear` now come from the owner's Gemini image
+  (`docs/brand/hrv-icon-source.png`, 1024 px copy). Crop: centre (1030,1000) of 2048 px source,
+  1080 px = visible 72 dp; foreground = 1620 px crop (108 dp). Monochrome layer removed (a raster 3D
+  picture can't make a one-colour themed icon), so Android 13 themed icons show it unthemed.
+  Replaces the badge version below before it merged.
+- Verified: preview `logo/hrv_final_icon_preview.png`; CI build; owner checks phone + watch.
+
 ## 2026-12-14 — "HRV" badge added to the app icon (owner chose option C)
 - Type: ui
 - What changed: white "HRV" pill (dark outline) on the lower right of the heart, composited onto all
