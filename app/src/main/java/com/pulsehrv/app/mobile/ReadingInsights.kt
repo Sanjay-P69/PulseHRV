@@ -281,7 +281,7 @@ object ReadingInsights {
     data class Briefing(val headline: String, val night: String, val day: String, val recommended: String)
 
     fun dailyBriefing(today: List<MeasurementSession>, all: List<MeasurementSession>, b: Baseline, now: Long = System.currentTimeMillis()): Briefing {
-        val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+        val fmt = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
         val n = nightRecovery(all, b, now)
         val day = today.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }.sortedBy { it.timestamp }
 

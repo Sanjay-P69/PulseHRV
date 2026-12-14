@@ -17,6 +17,18 @@ Template:
 
 ---
 
+## 2026-12-14 — Polish list: FAB, times, screen-on, clipping fixes, chart dates, version
+- Type: ui / fix
+- What changed: Take-reading button hidden on Settings and slides away while scrolling down
+  (back on scroll up, always shown while measuring); list bottom padding 88 dp. All phone times use
+  12-hour "1:03 PM" (Daytime/Night summary, charts, skipped list, trend tap) instead of a mix with 24-hour.
+  Screen kept on during a reading (`View.keepScreenOn` tied to isMeasuring = FLAG_KEEP_SCREEN_ON).
+  Interval chips equal width (3 + Night only), Compare-methods headers no wrap, 7/30/90 chips equal width,
+  wallet cards wrap instead of "…", "Readings" stat auto-shrinks instead of clipping, trend bars get
+  first/middle/last date labels, "Data Insights" title, version in About. Stacked on PR 24 (icon).
+- Verified: no Android SDK in the cloud session; CI builds. Owner checks on phone.
+- Follow-ups: optional 5-min breathing pacer not done.
+
 ## 2026-12-14 — Icon final: phone = owner's design with rings; watch = heart only, no background
 - Type: ui
 - What changed: `:app` icons cropped wider (centre 1030,990; 1360 px visible) so the rings show.

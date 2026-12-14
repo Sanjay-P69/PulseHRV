@@ -127,7 +127,7 @@ fun DailySummaryProgressCard(
 @Composable
 private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: ReadingInsights.Baseline, lineColor: Color) {
     val pts = all.filter { series.value(it) > 0f }
-    val fmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val fmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val base = series.base(b)
     val (bandLo, bandHi) = ReadingInsights.normalBand(series.name, base)
     val latest = pts.lastOrNull()?.let(series.value)
@@ -162,7 +162,7 @@ private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: Re
             pts.forEach { s -> drawCircle(if (s.isLowQuality) HealthColors.captionColor else lineColor, 3.5.dp.toPx(), Offset(x(s.timestamp), y(series.value(s)))) }
             // Time under every reading so the scrolled chart stays readable
             val paint = android.graphics.Paint().apply { color = labelColor; textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.CENTER; isAntiAlias = true }
-            val tf = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            val tf = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
             var lastX = -1000f
             pts.forEach { s -> val xx = x(s.timestamp).coerceIn(18.dp.toPx(), size.width - 18.dp.toPx()); if (xx - lastX > 44.dp.toPx()) { drawContext.canvas.nativeCanvas.drawText(tf.format(java.util.Date(s.timestamp)), xx, size.height - 2.dp.toPx(), paint); lastX = xx } }
         }

@@ -1,7 +1,14 @@
 package com.pulsehrv.app.mobile.ui.main
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -101,7 +108,28 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         }
     }
 
+    // Keep the display on for the whole reading (same as FLAG_KEEP_SCREEN_ON, released afterwards).
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(isMeasuring) {
+        view.keepScreenOn = isMeasuring
+        onDispose { view.keepScreenOn = false }
+    }
+
+    // FAB hides while scrolling down a list and comes back on scroll up (Material 3 guidance).
+    var fabScrolledAway by remember { mutableStateOf(false) }
+    LaunchedEffect(activeTab) { fabScrolledAway = false }
+    val fabScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < -4f) fabScrolledAway = true else if (available.y > 4f) fabScrolledAway = false
+                return Offset.Zero
+            }
+        }
+    }
+    val showFab = activeTab != PulseHrvNavTab.SETTINGS && (isMeasuring || !fabScrolledAway)
+
     Scaffold(
+        modifier = Modifier.nestedScroll(fabScroll),
         containerColor = HealthColors.background,
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
@@ -122,6 +150,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         },
         floatingActionButtonPosition = FabPosition.End,
         floatingActionButton = {
+          AnimatedVisibility(visible = showFab, enter = scaleIn(), exit = scaleOut()) {
             ManualMeasureFab(
                 isMeasuring = isMeasuring,
                 remainingSeconds = remainingSeconds,
@@ -139,6 +168,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                     }
                 }
             )
+          }
         }
     ) { innerPadding ->
         when (activeTab) {

@@ -10,6 +10,13 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Improvements
+- The Take reading button hides on Settings and slides out of the way while you scroll down.
+- Times in the daily summary now read "1:03 PM", the same as everywhere else.
+- The phone screen stays on during a reading.
+- No more cut-off labels in Settings, Compare methods, the 7/30/90 days buttons and reading cards.
+- Trend bar charts show dates underneath; the About card shows the app version.
+
 ### Features added
 - New "300-beat reading" on the watch (swipe down for actions). It stops when 300 clean beats are counted, and the watch and phone show the beat count as it climbs.
 
