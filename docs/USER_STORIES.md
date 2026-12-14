@@ -222,6 +222,13 @@ As the owner, I want 7- and 30-day trends of RMSSD, heart rate and stress, with 
 - Daily medians against the baseline.
 - Low-quality and exercise readings are excluded.
 
+**E4. Read any point on a chart** (OK, device check pending)
+As the owner, I want to tap or slide my finger along the Trends chart and the beat-to-beat chart, so that I can read exact values without guessing dates or numbers.
+- Both charts have labelled side scales (ms, bpm, %) and dates / seconds along the bottom.
+- Each Trends metric card shows a green "Personal baseline" band (14-day average ± 1 SD) once 7 days have readings.
+- Touching a point shows a card with the date or beat time, the value, the difference from baseline and any tags; a light tick is felt as the finger moves to each point.
+- Sliding sideways on a chart moves the crosshair; sliding up/down still scrolls the page.
+
 **E3. Home-screen widget** (OK)
 As the owner, I want a phone widget with my latest Energy and today's RMSSD vs normal, so that I don't have to open the app.
 - The widget updates after each new reading.

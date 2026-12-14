@@ -11,6 +11,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 ### Features added
+- Trends charts (Data Insight → Trends) and the beat-to-beat chart (open a reading → Read more) now have labelled scales and dates or seconds along the bottom. Tap or slide your finger along a chart to read the exact value, the date or time, how far it is from your normal (in words), and any tags; you feel a light tick at each point. Trends charts also show a green "Personal baseline" band once you have 7 days of readings.
 - New "300-beat reading" on the watch (swipe down for actions). It stops when 300 clean beats are counted, and the watch and phone show the beat count as it climbs.
 
 ### Changes

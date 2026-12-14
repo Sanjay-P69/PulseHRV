@@ -17,6 +17,32 @@ Template:
 
 ---
 
+## 2026-12-14 — Interactive Trends and beat-to-beat charts (axes, baseline band, touch readout)
+- Type: feat
+- What changed: Data Insight → Trends metric cards (`ReportSection.kt`): the old `TrendBars` is replaced by
+  `ui/trends/MetricTrendChart.kt` (Y gridlines with unit, date marks first/middle/"Today", green personal
+  baseline band + "Personal baseline" legend, tap/drag crosshair with tooltip: time, value, delta in words,
+  best/worst, tags). Reading detail: `ui/reading/Tachogram.kt` split out of `BeatDetail.kt` (RR ms scale fitted
+  to clean beats, removed outliers pinned to the edge, 0s/60s/120s/180s marks, same touch readout incl. beat
+  bpm and delta vs the reading's mean). Shared `ui/charts/` (`ChartScrub.kt`: gestures, haptic tick,
+  Popup tooltip, TalkBack Next/Previous actions + live region; `ChartAxes.kt`). Pure `ChartMath.kt`;
+  `PeriodReport.Point.tags` and `MetricStats.band` added. 6 new tests (148 total).
+- Decision: band = 14-day mean ± 1 SD of daily medians (owner's spec), needs 7 days with readings.
+  Tooltip delta says "within / above / below your normal (better/worse)" in words, not colour alone.
+- Decision: tooltip in a `Popup` with a custom PopupPositionProvider: above the chart, below it if no room,
+  clamped inside the screen, hidden when the chart scrolls away. Horizontal drag via
+  `detectHorizontalDragGestures` (starts only after sideways slop, consumes it) so list scrolling still
+  works; neither chart sits in a HorizontalPager (tachogram is in the reading dialog).
+- Found: `ui/trends/TrendsSection.kt` is not used by any screen (only a screenshot test). Left unchanged;
+  candidate for deletion in a cleanup PR.
+- Verified (automated): `:app:testDebugUnitTest :app:assembleDebug :watchface:assembleDebug` BUILD SUCCESSFUL
+  locally (SDK installed in-session; Maven Central via Google's mirror, repo.maven.apache.org gave 429).
+  Screenshots `phone_trend_chart*`, `phone_tachogram*` incl. touch states and 130% text. ui-reviewer run;
+  must-fixes addressed. Watch not built (no Samsung SDK here; no watch code changed).
+- Owner to check on phone: haptic tick while sliding, drag vs page scroll, card position near screen edges.
+- Sources: developer.android.com/develop/ui/compose/touch-input/pointer-input (drag, tap, nested gestures);
+  Compose `Popup`/`PopupPositionProvider` API docs; Compose accessibility custom actions docs.
+
 ## 2026-12-11 — Owner's new app icon (ChatGPT design) on phone and watch
 - Type: ui
 - What changed: launcher icons in `:app` and `:wear` from the owner's 1024 px foreground

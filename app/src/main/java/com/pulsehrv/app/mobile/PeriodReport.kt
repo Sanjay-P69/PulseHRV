@@ -37,7 +37,7 @@ object PeriodReport {
         LOW("Low", ReadingInsights.Tone.LOW)
     }
 
-    data class Point(val ts: Long, val value: Float, val tone: ReadingInsights.Tone, val morning: Boolean)
+    data class Point(val ts: Long, val value: Float, val tone: ReadingInsights.Tone, val morning: Boolean, val tags: List<String> = emptyList())
 
     data class MetricStats(
         val metric: Metric,
@@ -48,7 +48,9 @@ object PeriodReport {
         val verdict: Verdict?,
         val best: Point?,
         val worst: Point?,
-        val morningAverage: Float?
+        val morningAverage: Float?,
+        /** Personal baseline band (14-day mean ± 1 SD of daily medians); null under 7 days of data. */
+        val band: ChartMath.Band? = null
     ) {
         /** One plain sentence for the card footer. */
         val sentence: String get() {
@@ -86,7 +88,7 @@ object PeriodReport {
         val c = clean(all).filter { metric.value(it) > 0f || (metric == Metric.STRESS && it.stressBaevsky >= 0) }
         val inPeriod = c.filter { it.timestamp in start..now }.sortedBy { it.timestamp }
         val prev = c.filter { it.timestamp in (start - days * DAY_MS) until start }
-        val pts = inPeriod.map { Point(it.timestamp, metric.value(it), verdict(metric, metric.value(it), b).tone, it.isMorning) }
+        val pts = inPeriod.map { Point(it.timestamp, metric.value(it), verdict(metric, metric.value(it), b).tone, it.isMorning, it.tagList) }
         val avg = pts.takeIf { it.isNotEmpty() }?.map { it.value }?.average()?.toFloat()
         val pAvg = prev.takeIf { it.size >= 2 }?.map(metric.value)?.average()?.toFloat()
         val change = if (avg != null && pAvg != null && pAvg > 0f) ((avg - pAvg) / pAvg * 100).roundToInt() else null
@@ -94,7 +96,18 @@ object PeriodReport {
         val worst = if (metric.higherIsBetter) pts.minByOrNull { it.value } else pts.maxByOrNull { it.value }
         val m = pts.filter { it.morning }
         return MetricStats(metric, pts, avg, pAvg, change, avg?.let { verdict(metric, it, b) }, best, worst,
-            m.takeIf { it.isNotEmpty() }?.map { it.value }?.average()?.toFloat())
+            m.takeIf { it.isNotEmpty() }?.map { it.value }?.average()?.toFloat(), baselineBand(c, metric, now))
+    }
+
+    /** Daily medians of [metric] over the last 14 calendar days (oldest first), then mean ± 1 SD. */
+    fun baselineBand(clean: List<MeasurementSession>, metric: Metric, now: Long): ChartMath.Band? {
+        val byDay = clean.filter { it.timestamp <= now }.groupBy { ReadingTrends.dayStart(it.timestamp) }
+        val today = ReadingTrends.dayStart(now)
+        val daily = (ChartMath.BASELINE_WINDOW_DAYS - 1 downTo 0).map { back ->
+            val d = java.util.Calendar.getInstance().apply { timeInMillis = today; add(java.util.Calendar.DAY_OF_YEAR, -back) }.timeInMillis
+            byDay[d]?.map(metric.value)?.sorted()?.let { it[it.size / 2] }
+        }
+        return ChartMath.baselineBand(daily)
     }
 
     data class Score(val name: String, val value: Int, val line: String)

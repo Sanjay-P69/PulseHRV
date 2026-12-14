@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pulsehrv.app.mobile.ui.trends.MetricTrendChart
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -141,8 +142,6 @@ fun LearningCard(r: PersonalLearning.Result) = ReportCard {
 @Composable
 private fun MetricTrendCard(st: PeriodReport.MetricStats, days: Int, morningOnly: Boolean) {
     val pts = if (morningOnly) st.points.filter { it.morning } else st.points
-    var picked by remember(st, morningOnly) { mutableStateOf<PeriodReport.Point?>(null) }
-    val timeFmt = remember { SimpleDateFormat("EEE d MMM, HH:mm", Locale.getDefault()) }
     ReportCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(st.metric.label, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -156,13 +155,7 @@ private fun MetricTrendCard(st: PeriodReport.MetricStats, days: Int, morningOnly
                 color = HealthColors.captionColor, fontSize = TypeScale.caption)
             return@ReportCard
         }
-        TrendBars(pts, st, onPick = { picked = it })
-        val p = picked
-        Text(
-            if (p != null) "${timeFmt.format(Date(p.ts))}: ${PeriodReport.fmt(p.value)} ${st.metric.unit}"
-            else "Tap a bar to see its time. Dot = best, ✕ = lowest.",
-            color = if (p != null) HealthColors.titleColor else HealthColors.captionColor, fontSize = TypeScale.caption
-        )
+        MetricTrendChart(st, pts)
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 Text("AVERAGE", color = HealthColors.captionColor, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold)
@@ -180,51 +173,3 @@ private fun MetricTrendCard(st: PeriodReport.MetricStats, days: Int, morningOnly
     }
 }
 
-@Composable
-private fun TrendBars(pts: List<PeriodReport.Point>, st: PeriodReport.MetricStats, onPick: (PeriodReport.Point) -> Unit) {
-    val avgC = HealthColors.subtitleColor; val morningC = HealthColors.teal
-    val colors = ReadingInsights.Tone.values().associateWith { reportToneColor(it) }
-    val markC = HealthColors.titleColor
-    val desc = "${st.metric.label}: ${pts.size} readings from ${PeriodReport.fmt(pts.minOf { it.value })} to ${PeriodReport.fmt(pts.maxOf { it.value })} ${st.metric.unit}"
-    val hi = pts.maxOf { it.value } * 1.12f
-    Canvas(
-        Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = desc }
-            .pointerInput(pts) {
-                detectTapGestures { o ->
-                    val slot = size.width / pts.size.toFloat()
-                    pts.getOrNull((o.x / slot).toInt().coerceIn(0, pts.size - 1))?.let(onPick)
-                }
-            }
-    ) {
-        val slot = size.width / pts.size
-        val barW = (slot * 0.7f).coerceIn(2f, 28.dp.toPx())
-        val top = 16f
-        fun y(v: Float) = top + (size.height - top) * (1f - v / hi.coerceAtLeast(0.001f))
-        pts.forEachIndexed { i, p ->
-            val x = i * slot + (slot - barW) / 2
-            drawRect(colors.getValue(p.tone), Offset(x, y(p.value)), Size(barW, size.height - y(p.value)))
-        }
-        st.average?.let { a ->
-            drawLine(avgC, Offset(0f, y(a)), Offset(size.width, y(a)), 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
-        }
-        // Morning readings joined by a line, so the cleanest trend stands out.
-        val morning = pts.withIndex().filter { it.value.morning }
-        if (morning.size >= 2) {
-            val path = Path()
-            morning.forEachIndexed { k, (i, p) ->
-                val o = Offset(i * slot + slot / 2, y(p.value))
-                if (k == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
-            }
-            drawPath(path, morningC, style = Stroke(2.dp.toPx()))
-        }
-        fun mark(p: PeriodReport.Point?, star: Boolean) {
-            val i = pts.indexOf(p); if (i < 0) return
-            val cx = i * slot + slot / 2; val cy = y(p!!.value) - 9f
-            if (star) drawCircle(markC, 5.dp.toPx() / 1.5f, Offset(cx, cy))
-            else { val r = 4.dp.toPx(); drawLine(markC, Offset(cx - r, cy - r), Offset(cx + r, cy + r), 4f); drawLine(markC, Offset(cx - r, cy + r), Offset(cx + r, cy - r), 4f) }
-        }
-        if (pts.size > 1) { mark(pts.firstOrNull { it == st.best }, true); mark(pts.firstOrNull { it == st.worst }, false) }
-    }
-    Text("Bars: ● good  ◆ watch  ▲ low against your normal.  ┄ average" + if (pts.count { it.morning } >= 2) "  ━ morning" else "",
-        color = HealthColors.captionColor, fontSize = TypeScale.caption)
-}

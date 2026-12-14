@@ -53,4 +53,20 @@ class PeriodReportTest {
         assertNotNull(r.outlook)
         assertTrue(r.insights.any { it.title.contains("Alcohol") && it.title.contains("lowers") })
     }
+
+    @Test
+    fun statsCarryTagsAndAFourteenDayBaselineBand() {
+        val list = (0 until 8).map { d -> s("d$d", now - d * day, 40f + d, tags = if (d == 0) "coffee" else "") }
+        val st = PeriodReport.stats(list, PeriodReport.Metric.RMSSD, 7, b, now)
+        assertEquals(listOf("coffee"), st.points.last().tags)
+        val band = st.band!!
+        assertEquals(43.5f, band.mean, 0.01f) // daily values 40..47
+        assertEquals(8, band.days)
+    }
+
+    @Test
+    fun noBaselineBandUnderSevenDays() {
+        val list = (0 until 6).map { d -> s("d$d", now - d * day, 40f) }
+        assertNull(PeriodReport.stats(list, PeriodReport.Metric.RMSSD, 7, b, now).band)
+    }
 }
