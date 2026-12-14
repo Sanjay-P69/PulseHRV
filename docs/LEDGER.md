@@ -17,6 +17,15 @@ Template:
 
 ---
 
+## 2026-12-14 — "HRV" badge added to the app icon (owner chose option C)
+- Type: ui
+- What changed: white "HRV" pill (dark outline) on the lower right of the heart, composited onto all
+  launcher PNGs in `:app` and `:wear` (foreground, legacy square/round; monochrome gets a cut-out pill).
+  Kept inside the adaptive-icon safe zone. Script was one-off (PIL, DejaVu Sans Bold).
+- Why: owner asked for HRV in the icon; options sheet `logo/hrv_icon_options.png` in project files.
+  Warned that text is unreadable at watch size; owner still chose C.
+- Verified: preview `logo/hrv_badge_icon_preview.png`; build via CI; owner checks phone + watch.
+
 ## 2026-12-11 — Owner's new app icon (ChatGPT design) on phone and watch
 - Type: ui
 - What changed: launcher icons in `:app` and `:wear` from the owner's 1024 px foreground

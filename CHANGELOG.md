@@ -15,6 +15,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ### Changes
 - New app icon: a flat red heart with a pulse line, on a dark background. It also follows your wallpaper colours when themed icons are turned on.
+- The app icon now has a small "HRV" tag on the heart, on the phone and the watch.
 
 ### Features added
 - The watch tile now shows your last 7 days of Energy as small bars, and its button matches the app ("Take reading"). The bars fill in from your next reading.
