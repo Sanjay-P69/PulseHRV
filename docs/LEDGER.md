@@ -17,6 +17,14 @@ Template:
 
 ---
 
+## 2026-12-14 — Icon final: phone = owner's design with rings; watch = heart only, no background
+- Type: ui
+- What changed: `:app` icons cropped wider (centre 1030,990; 1360 px visible) so the rings show.
+  `:wear` icons = heart cut out of the source (colour mask + hole fill + mirror for symmetry),
+  transparent background (`ic_launcher_background` #00000000 in wear).
+- Why: owner switched to option 1 and asked for a watch icon with no black background.
+- Verified: preview `logo/hrv_final_icon_preview_v2.png`; CI; owner checks on devices.
+
 ## 2026-12-14 — App icon replaced with owner's 3D "HRV" heart (option 2, zoomed)
 - Type: ui
 - What changed: launcher PNGs in `:app`/`:wear` now come from the owner's Gemini image
