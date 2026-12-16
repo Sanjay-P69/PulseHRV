@@ -70,8 +70,12 @@ data class MeasurementSession(
 
     val isMorning: Boolean get() = triggerType == "MORNING"
 
+    /** Taken with the phone's camera and flash (fingertip on the lens), not the watch. Phone only. */
+    val isCamera: Boolean get() = triggerType == CAMERA_TRIGGER
+
     fun getTriggerLabel(): String {
         if (isMorning) return "Morning"
+        if (isCamera) return "Phone camera"
         if (triggerType == "EXERCISE") return if (stageTag == "EXERCISE_COOLDOWN") "Cool-down" else "Exercise"
         if (!triggerType.contains("HOURLY")) return "Manual"
         return when (intervalMode) {
@@ -88,6 +92,8 @@ data class MeasurementSession(
     fun toJson(): String = Gson().toJson(this)
 
     companion object {
+        const val CAMERA_TRIGGER = "CAMERA"
+
         fun fromJson(json: String): MeasurementSession? {
             return try {
                 Gson().fromJson(json, MeasurementSession::class.java)

@@ -23,6 +23,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Trend bar charts show dates underneath; the About card shows the app version.
 
 ### Features added
+- Camera reading: tap the small camera button, rest a fingertip on the phone's back camera and flash, and get an HRV reading in 2 minutes. "Camera and watch together" takes both at once (3 min) and shows them side by side. Camera readings are labelled "Phone camera" and are not used for your personal normal yet.
 - New "300-beat reading" on the watch (swipe down for actions). It stops when 300 clean beats are counted, and the watch and phone show the beat count as it climbs.
 
 ### Changes
