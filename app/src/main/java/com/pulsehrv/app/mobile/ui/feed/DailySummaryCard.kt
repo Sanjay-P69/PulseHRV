@@ -164,7 +164,14 @@ private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: Re
             val paint = android.graphics.Paint().apply { color = labelColor; textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.CENTER; isAntiAlias = true }
             val tf = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
             var lastX = -1000f
-            pts.forEach { s -> val xx = x(s.timestamp).coerceIn(18.dp.toPx(), size.width - 18.dp.toPx()); if (xx - lastX > 44.dp.toPx()) { drawContext.canvas.nativeCanvas.drawText(tf.format(java.util.Date(s.timestamp)), xx, size.height - 2.dp.toPx(), paint); lastX = xx } }
+            var lastHalf = 0f
+            pts.forEach { s ->
+                val label = tf.format(java.util.Date(s.timestamp))
+                val half = paint.measureText(label) / 2f
+                val xx = x(s.timestamp).coerceIn(half, size.width - half)
+                // Skip a label that would touch the previous one
+                if (xx - half > lastX + lastHalf + 8.dp.toPx()) { drawContext.canvas.nativeCanvas.drawText(label, xx, size.height - 2.dp.toPx(), paint); lastX = xx; lastHalf = half }
+            }
         }
         }
     }
