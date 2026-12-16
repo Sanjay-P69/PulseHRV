@@ -3,7 +3,9 @@ package com.pulsehrv.app.mobile.data
 import android.content.Context
 import com.pulsehrv.app.mobile.MeasurementSession
 import com.pulsehrv.app.mobile.PdfReportGenerator
+import com.pulsehrv.app.mobile.NightPdfReport
 import com.pulsehrv.app.mobile.TelemetryPacket
+import com.pulsehrv.app.mobile.insights.NightInsight
 
 /**
  * Makes a PDF and offers it to the user. [screen] must be the screen's own context (the Activity):
@@ -14,6 +16,8 @@ interface ReportExporter {
     fun shareReading(screen: Context, session: MeasurementSession)
     /** The 7/30/90-day report from all readings. */
     fun sharePeriod(screen: Context, sessions: List<MeasurementSession>, days: Int)
+    /** One night: verdict, night HRV chart, sleep, balance, last 7 nights and the night's readings. */
+    fun shareNight(screen: Context, night: NightInsight.Summary, readings: List<MeasurementSession>)
 }
 
 class PdfReportExporter : ReportExporter {
@@ -25,5 +29,8 @@ class PdfReportExporter : ReportExporter {
     }
     override fun sharePeriod(screen: Context, sessions: List<MeasurementSession>, days: Int) {
         PdfReportGenerator.generatePeriodReport(screen, sessions, days)
+    }
+    override fun shareNight(screen: Context, night: NightInsight.Summary, readings: List<MeasurementSession>) {
+        NightPdfReport.generate(screen, night, readings)
     }
 }

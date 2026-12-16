@@ -78,6 +78,17 @@ object HrvSpectrum {
         )
     }
 
+    /**
+     * The spectrum itself for drawing: (frequency Hz, power ms²/Hz) up to 0.40 Hz, from the same
+     * Welch estimate as [analyze], so the chart and the numbers always agree. Null when too short.
+     */
+    fun curve(kept: List<RawIbi>, raw: List<RawIbi>): List<Pair<Double, Double>>? {
+        if (kept.size < 20) return null
+        val (psd, span) = spectrum(kept, raw) ?: return null
+        if (span < MIN_SPECTRUM_SECONDS) return null
+        return psd.power.indices.map { psd.freq(it) to psd.power[it] }.filter { it.first <= 0.40 }
+    }
+
     /** Breaths per minute (one decimal), or 0 when not available. Same as `analyze(...).breathingRate`. */
     fun breathingRate(kept: List<RawIbi>, raw: List<RawIbi>): Float = analyze(kept, raw).breathingRate
 

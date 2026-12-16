@@ -24,7 +24,7 @@ import java.time.Instant
 object HealthConnectRepository {
     private const val TAG = "HealthConnect"
 
-    data class Sleep(val start: Long, val end: Long, val stages: Map<String, Long>) {
+    data class Sleep(val start: Long, val end: Long, val stages: Map<String, Long>, val awakenings: Int = 0) {
         val durationMin: Long get() = (end - start) / 60000
     }
     data class Workout(val start: Long, val end: Long, val type: String, val title: String?) {
@@ -105,7 +105,14 @@ object HealthConnectRepository {
             _sleep.value = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, range)).records.map { r ->
                 val stages = r.stages.groupBy { stageName(it.stage) }
                     .mapValues { (_, list) -> list.sumOf { (it.endTime.toEpochMilli() - it.startTime.toEpochMilli()) / 60000 } }
-                Sleep(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), stages)
+                // An awakening = an awake stage between two sleep stages (lying awake before sleep or after waking doesn't count).
+                val ordered = r.stages.sortedBy { it.startTime }
+                val firstSleep = ordered.indexOfFirst { stageName(it.stage) != "Awake" }
+                val lastSleep = ordered.indexOfLast { stageName(it.stage) != "Awake" }
+                val wakes = if (firstSleep < 0) 0 else (firstSleep..lastSleep).count { i ->
+                    stageName(ordered[i].stage) == "Awake" && (i == firstSleep || stageName(ordered[i - 1].stage) != "Awake")
+                }
+                Sleep(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), stages, wakes)
             }.sortedByDescending { it.start }
             _workouts.value = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records.map { r ->
                 Workout(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), exerciseName(r.exerciseType), r.title)

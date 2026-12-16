@@ -84,7 +84,7 @@ fun InsightScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 168.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -161,29 +161,28 @@ fun InsightScreen(
                 }
             }
         }
-        // Summary
-        item {
+        // Summary (night: the full Night Insight; day: the daily briefing)
+        if (night) item {
+            val n = remember(state, selectedDay) { nightSummary(state, selectedDay) }
+            NightInsightSection(n, onExportPdf = if (n.points.isNotEmpty() || n.sleep != null) ({ viewModel.shareNightPdf(context, n) }) else null)
+        } else item {
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (night) "Night recovery" else "Daily summary", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
+                    Text("Daily summary", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
                     if (day.dayAll.isNotEmpty()) {
                         IconButton(onClick = { viewModel.shareDayPdf(context, day, packet) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Rounded.Download, contentDescription = "Download day PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
-                if (night) {
-                    Text(briefing.night, color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
-                } else {
-                    Text(briefing.headline, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Bold, lineHeight = 24.sp)
-                    Para("Night recovery", briefing.night)
-                    Para("Daytime", briefing.day)
-                    Para("Recommended", briefing.recommended)
-                }
+                Text(briefing.headline, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Bold, lineHeight = 24.sp)
+                Para("Night recovery", briefing.night)
+                Para("Daytime", briefing.day)
+                Para("Recommended", briefing.recommended)
             }
         }
-        // Key figures (same metrics everywhere: readings, RMSSD, HR, stress)
-        item {
+        // Key figures (same metrics everywhere: readings, RMSSD, HR, stress); Night Insight has its own
+        if (!night) item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Stat("Readings", "${day.goodCount}", Modifier.weight(1f))
                 Stat("RMSSD", day.rmssdAvg?.let { "$it ms" } ?: "–", Modifier.weight(1f))
@@ -250,6 +249,7 @@ fun InsightScreen(
                 StackedReadings(
                     readings = inWindow,
                     baseline = b,
+                    history = state.sessions,
                     onExportPdf = { s -> viewModel.shareReadingPdf(context, s) },
                     onDelete = { s -> onDeleteSession(s) },
                     selectMode = selectMode,

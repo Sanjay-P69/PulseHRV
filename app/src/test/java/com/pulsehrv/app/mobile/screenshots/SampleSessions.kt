@@ -61,6 +61,15 @@ object SampleSessions {
         )
     }.filter { it.timestamp <= System.currentTimeMillis() || it.timestamp < today }
 
+    /** Night auto readings (hours 0–5) for the last 7 nights; last night rises through the night. */
+    val nights: List<MeasurementSession> = (6 downTo 0).flatMap { d ->
+        (0..5).map { h ->
+            val base = if (d == 3) 30f else 40f
+            val rise = if (d == 0) h * 3f else h * 1f
+            reading("n${d}_$h", d, h, base + rise, 56 - h, 30, 65, interval = "NIGHT")
+        }
+    }
+
     /** Readings from today, fixed so the "today" cards always have content. */
     val todayReadings: List<MeasurementSession> = listOf(
         reading("t1", 0, 7, 53f, 57, 30, 76, trigger = "MORNING"),

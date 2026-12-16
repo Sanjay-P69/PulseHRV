@@ -12,6 +12,7 @@ import com.pulsehrv.app.mobile.UserProfile
 import com.pulsehrv.app.mobile.data.ReadingsRepository
 import com.pulsehrv.app.mobile.data.ReportExporter
 import com.pulsehrv.app.mobile.data.WatchLink
+import com.pulsehrv.app.mobile.insights.NightInsight
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.robolectric.Shadows.shadowOf
 import java.time.Duration
@@ -67,6 +68,7 @@ class FakeReports : ReportExporter {
     override fun shareDay(screen: Context, readings: List<MeasurementSession>, packet: TelemetryPacket) { shared += "day:${readings.map { it.id }}" }
     override fun shareReading(screen: Context, session: MeasurementSession) { shared += "reading:${session.id}" }
     override fun sharePeriod(screen: Context, sessions: List<MeasurementSession>, days: Int) { shared += "period:$days:${sessions.size}" }
+    override fun shareNight(screen: Context, night: NightInsight.Summary, readings: List<MeasurementSession>) { shared += "night:${night.day}:${readings.size}" }
 }
 
 /** Any context will do for the fake PDF maker. */

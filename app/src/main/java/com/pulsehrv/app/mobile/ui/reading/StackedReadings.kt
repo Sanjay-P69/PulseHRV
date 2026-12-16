@@ -47,7 +47,9 @@ fun StackedReadings(
     onDelete: (MeasurementSession) -> Unit,
     selectMode: Boolean = false,
     selectedIds: Set<String> = emptySet(),
-    onToggleSelect: (MeasurementSession) -> Unit = {}
+    onToggleSelect: (MeasurementSession) -> Unit = {},
+    /** All readings, for the sparklines on each card. */
+    history: List<MeasurementSession> = emptyList()
 ) {
     if (readings.isEmpty()) return
     val b = baseline
@@ -60,7 +62,7 @@ fun StackedReadings(
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (fanned || selectMode) {
             readings.forEach { s ->
-                ReadingSurface(s, b, onExportPdf, onDelete, selectMode, s.id in selectedIds, onToggleSelect)
+                ReadingSurface(s, b, onExportPdf, onDelete, selectMode, s.id in selectedIds, onToggleSelect, history)
             }
             if (!selectMode && readings.size > 1) {
                 TextButton(onClick = { fanned = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -191,7 +193,8 @@ private fun ReadingSurface(
     onDelete: (MeasurementSession) -> Unit,
     selectMode: Boolean,
     selected: Boolean,
-    onToggleSelect: (MeasurementSession) -> Unit
+    onToggleSelect: (MeasurementSession) -> Unit,
+    history: List<MeasurementSession> = emptyList()
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
@@ -207,7 +210,7 @@ private fun ReadingSurface(
                 )
             }
             Box(Modifier.weight(1f)) {
-                StoryReadingCardContent(session = s, baseline = baseline, onExportPdf = { onExportPdf(s) }, onDelete = { onDelete(s) })
+                StoryReadingCardContent(session = s, baseline = baseline, onExportPdf = { onExportPdf(s) }, onDelete = { onDelete(s) }, history = history)
             }
         }
     }

@@ -25,6 +25,32 @@ Template:
 - Why: owner chose today's icon over the one merged in #25.
 - Verified: CI; owner checks on phone + watch.
 
+## 2026-12-16 — Gemini follow-ups: pillars, night extras, interactive charts, HRV Lab, spectrum
+- Type: feat
+- What changed: reading card 3 pillars (Recovery/Stress/Balance) with 7-reading sparklines; Night Insight adds overnight HR
+  vs normal + early/late dip, 7-night dot grid (length/schedule/recovery/stability), wake-ups (Health Connect stage order),
+  sleep debt (target 7h30 default) and tonight's bedtime window; Feed "This morning" readiness card (until 2 PM);
+  `ui/charts/ChartScrub.kt` tap/slide readout + haptic + Y grid on Trends, tachogram (time axis), HRV Lab
+  (`insights/HrvGeometry.kt`: 50 ms histogram, Poincaré SD1/SD2) and spectrum card (reuses `HrvSpectrum`, new `curve()`);
+  Trends "Compare with" second metric; reading PDF adds SD1/SD2.
+- Decisions: kept 30-day middle-half "your normal" (not Gemini's 14-day mean±1SD); 50 ms histogram bins (match AMo50/SI,
+  not 20 ms); no Night Score %, no Health/Focus; no bedtime countdown; no second spectrum calculator; LF/HF explained as a
+  rough hint; breathing overlay skipped (daily breathing not in trends data yet); LF/HF ms² not in PDF (not stored).
+- Verified: CI unit tests (InsightsMathTest, HrvGeometryTest). Device: owner checks charts by touch and Night with real data.
+
+## 2026-12-16 — Welltory-style additions: Energy on card, HRV score, rest/alert, Night Insight + PDF
+- Type: feat
+- What changed: reading card line adds Energy; Advanced measures add HRV score (ln RMSSD on 0–100),
+  rest vs alert split and "x of 5 measures in your normal" (pure `insights/ReadingScores.kt`).
+  Data Insight → Night now shows `NightInsightSection` (verdict, asleep/night HRV/lowest HR, HRV-through-the-night
+  chart vs normal night, Samsung sleep stages, rest/alert bar, last 7 nights) from `insights/NightInsight.kt`,
+  plus a one-page Night PDF (`NightPdfReport.kt`; PdfReportGenerator helpers made internal, not grown).
+- Why: owner compared with Welltory (videos 16 Dec). Decision: no Health/Focus/sleep "%" scores — Welltory's formulas
+  are unpublished, so we would be inventing numbers. Rest/alert uses Kubios' PNS/SNS idea but against the user's own
+  normal (population norm tables not verified). Night uses existing auto readings + Health Connect sleep: no extra battery.
+- Verified: local Gradle cannot run here (JDK 25 toolchain download blocked, no Android SDK); CI runs unit tests
+  (`InsightsMathTest`) and screenshots. On device: owner opens Data Insight → Night and taps the PDF icon.
+- Sources: Kubios HRV user guide (PNS/SNS index); Elite HRV / M. Altini ln(RMSSD) 0–100 scale.
 ## 2026-12-14 — Polish list: FAB, times, screen-on, clipping fixes, chart dates, version
 - Type: ui / fix
 - What changed: Take-reading button hidden on Settings and slides away while scrolling down

@@ -91,7 +91,7 @@ fun FeedScreen(
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 168.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Header: title + one status chip (details live in Settings)
@@ -121,6 +121,10 @@ fun FeedScreen(
             }
         }
         // One score card replaces the old overview (waveform + rings) so the summary isn't repeated
+        // Morning readiness (until 2 PM): last night in one sentence plus Activity / Daily load chips
+        state.lastNight?.takeIf { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) < 14 }?.let { n ->
+            item { MorningReadinessCard(n) }
+        }
         item { ScoreHeroCard(lastSession = lastSession, baseline = state.baseline) }
 
         // SECTION 2: TODAY'S SUMMARY — one card: headline, night recovery (with Health Connect sleep),
@@ -284,6 +288,7 @@ fun FeedScreen(
                 StackedReadings(
                     readings = todayMeasurements,
                     baseline = state.baseline,
+                    history = state.allSessions,
                     onExportPdf = { session -> viewModel.shareReadingPdf(context, session) },
                     onDelete = { session -> onDeleteSession(session) },
                     selectMode = selectMode,
