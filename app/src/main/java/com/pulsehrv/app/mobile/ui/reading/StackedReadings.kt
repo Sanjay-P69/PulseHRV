@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.reading
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -49,7 +50,9 @@ fun StackedReadings(
     selectedIds: Set<String> = emptySet(),
     onToggleSelect: (MeasurementSession) -> Unit = {},
     /** All readings, for the sparklines on each card. */
-    history: List<MeasurementSession> = emptyList()
+    history: List<MeasurementSession> = emptyList(),
+    /** Long press on a card: start selecting, with that card selected. */
+    onLongPress: (MeasurementSession) -> Unit = {}
 ) {
     if (readings.isEmpty()) return
     val b = baseline
@@ -62,7 +65,7 @@ fun StackedReadings(
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (fanned || selectMode) {
             readings.forEach { s ->
-                ReadingSurface(s, b, onExportPdf, onDelete, selectMode, s.id in selectedIds, onToggleSelect, history)
+                ReadingSurface(s, b, onExportPdf, onDelete, selectMode, s.id in selectedIds, onToggleSelect, history, onLongPress)
             }
             if (!selectMode && readings.size > 1) {
                 TextButton(onClick = { fanned = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -84,7 +87,7 @@ fun StackedReadings(
                 val s = readings[page]
                 WalletCard(s, b, timeFmt, expanded = true, onClick = {
                     scope.launch { pager.animateScrollToPage((page + 1) % readings.size) }
-                }, onExportPdf = onExportPdf, onDelete = onDelete)
+                }, onLongClick = { onLongPress(s) }, onExportPdf = onExportPdf, onDelete = onDelete)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -116,6 +119,7 @@ private fun WalletCard(
     timeFmt: SimpleDateFormat,
     expanded: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onExportPdf: (MeasurementSession) -> Unit,
     onDelete: (MeasurementSession) -> Unit
 ) {
@@ -127,7 +131,7 @@ private fun WalletCard(
             .clip(RoundedCornerShape(18.dp))
             .background(Brush.linearGradient(walletGradient(state)))
             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -199,12 +203,13 @@ private fun ReadingSurface(
     selectMode: Boolean,
     selected: Boolean,
     onToggleSelect: (MeasurementSession) -> Unit,
-    history: List<MeasurementSession> = emptyList()
+    history: List<MeasurementSession> = emptyList(),
+    onLongPress: (MeasurementSession) -> Unit = {}
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) HealthColors.teal else HealthColors.cardBorder),
-        modifier = Modifier.fillMaxWidth().then(if (selectMode) Modifier.clickable { onToggleSelect(s) } else Modifier)
+        modifier = Modifier.fillMaxWidth().then(if (selectMode) Modifier.clickable { onToggleSelect(s) } else Modifier.combinedClickable(onClick = {}, onLongClick = { onLongPress(s) }))
     ) {
         Row(verticalAlignment = Alignment.Top) {
             if (selectMode) {
