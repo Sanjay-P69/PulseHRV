@@ -50,6 +50,7 @@ fun HrvLab(beats: List<Pair<Int, Int>>, kept: Set<Int>) {
             "Poincaré plot", listOf("SD1 ${poin.sd1.roundToInt()} ms", "SD2 ${poin.sd2.roundToInt()} ms", "SD1/SD2 ${"%.2f".format(poin.ratio)}"),
             HrvGeometry.poincareMeaning(poin) + " Each dot is one beat against the next; SD1 is the cloud's width (fast, rest-and-repair changes), SD2 its length (slower, overall changes)."
         ) { PoincareChart(poin) }
+        SpectrumCard(beats, kept)
     }
 }
 

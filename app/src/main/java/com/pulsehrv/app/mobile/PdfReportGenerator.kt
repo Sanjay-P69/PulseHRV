@@ -133,7 +133,10 @@ object PdfReportGenerator {
             Metric("Stress load", s.stressBaevsky.toFloat(), b.stress, "%", "%.0f", lowerIsBetter = true, bandKey = "Stress"),
             Metric("Stress index · Baevsky SI", s.baevskySi, b.si, "", "%.0f", lowerIsBetter = true, bandKey = "SI"),
             Metric("Breathing rate", s.breathingRateAvg, b.breathing, "/min", "%.1f", bandKey = "Breathing"),
-            Metric("Balance · LF/HF", s.lfHfRatio, 0f, "", "%.2f")
+            Metric("Balance · LF/HF", s.lfHfRatio, 0f, "", "%.2f"),
+            // Poincaré widths from the stored RMSSD/SDNN (Brennan 2001): SD1 = RMSSD/√2, SD2 = √(2·SDNN² − SD1²).
+            Metric("Poincaré · SD1", sd1(s.rmssdStandard), sd1(b.rmssd), "ms", "%.0f"),
+            Metric("Poincaré · SD2", sd2(s.sdnnStandard, s.rmssdStandard), sd2(b.sdnn, b.rmssd), "ms", "%.0f")
         )
         y = metricTable(c, p, rows, y) + 14f
 
@@ -441,6 +444,9 @@ object PdfReportGenerator {
     }
 
     internal data class Tile(val label: String, val value: String, val sub: String)
+
+    private fun sd1(rmssd: Float) = if (rmssd > 0f) rmssd / kotlin.math.sqrt(2f) else 0f
+    private fun sd2(sdnn: Float, rmssd: Float) = if (sdnn > 0f) kotlin.math.sqrt((2 * sdnn * sdnn - sd1(rmssd) * sd1(rmssd)).coerceAtLeast(0f)) else 0f
 
     internal fun signed(p: Int) = if (p >= 0) "+$p%" else "$p%"
     private fun refWord(b: ReadingInsights.Baseline) = if (b.isPersonal) "your normal" else "typical adult"

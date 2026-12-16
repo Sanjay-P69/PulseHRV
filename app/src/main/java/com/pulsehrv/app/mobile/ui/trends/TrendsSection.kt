@@ -16,6 +16,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +51,7 @@ fun TrendsSection(
 ) {
     var days by rememberSaveableInt(7)
     var metricIdx by rememberSaveableInt(0)
+    var compareIdx by rememberSaveableInt(-1)   // -1 = none
     val metric = TrendMetric.values()[metricIdx]
     val points = remember(sessions, days) { ReadingTrends.daily(sessions, days) }
     // Sleep hours per day (main sleep ending that day) and exercise days (watch or Health Connect).
@@ -77,6 +80,13 @@ fun TrendsSection(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TrendMetric.values().forEachIndexed { i, m -> TrendChip(m.label, i == metricIdx) { metricIdx = i } }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Compare with", color = HealthColors.captionColor, fontSize = TypeScale.caption)
+                TrendChip("None", compareIdx < 0 || compareIdx == metricIdx) { compareIdx = -1 }
+                TrendMetric.values().forEachIndexed { k, m -> if (k != metricIdx) TrendChip(m.label, k == compareIdx) { compareIdx = k } }
+            }
+            val compare = TrendMetric.values().getOrNull(compareIdx)?.takeIf { compareIdx != metricIdx }
+            val compareValues = compare?.let { c -> points.map(c.pick) }
             val baseVal = metric.base(b)
             val summary = when {
                 values.all { it == null } -> "No readings in the last $days days."
@@ -102,14 +112,16 @@ fun TrendsSection(
                 val d = (v - ref).roundToInt()
                 listOfNotNull(
                     fmt.format(Date(points[i].dayStart)) + " · ${points[i].count} reading${if (points[i].count == 1) "" else "s"}",
-                    "${metric.label}: ${v.roundToInt()} ${metric.unit}",
+                    "${metric.label}: ${v.roundToInt()} ${metric.unit}" +
+                        (compare?.let { c -> compareValues!![i]?.let { " · ${c.label}: ${it.roundToInt()} ${c.unit}" } } ?: ""),
                     "${if (d >= 0) "+$d" else "$d"} ${metric.unit} vs your normal",
                     sleepHours[i]?.let { "Sleep %.1f h".format(it) },
                     dayTags[i].takeIf { it.isNotEmpty() }?.let { "Tags: " + it.joinToString(", ") }
                 )
             } else if (i in values.indices) listOf(fmt.format(Date(points[i].dayStart)), "No reading this day") else emptyList()
             ScrubbedChart(xs.getOrNull(i), readout) {
-                TrendChart(values, baseVal, band, metric.higherIsBetter, sleepHours, exerciseDays, metric.unit, i, { xs = it }, { sel.intValue = it })
+                TrendChart(values, baseVal, band, metric.higherIsBetter, sleepHours, exerciseDays, metric.unit, i, { xs = it }, { sel.intValue = it },
+                    compareValues, compare?.unit ?: "")
             }
             Row(Modifier.fillMaxWidth()) {
                 Text(fmt.format(Date(points.first().dayStart)), color = HealthColors.captionColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
@@ -121,7 +133,7 @@ fun TrendsSection(
             // Legend uses shapes and words, not colour alone.
             val ref = if (band != null) "░ your normal (${band.low.roundToInt()}–${band.high.roundToInt()} ${metric.unit})"
                 else "┄ your baseline (${baseVal.roundToInt()} ${metric.unit})"
-            Text("━ daily median   $ref   ▮ sleep hours   ▲ exercise day",
+            Text("━ daily median   $ref   ▮ sleep hours   ▲ exercise day" + (compare?.let { "   ┅ ${it.label} (right scale)" } ?: ""),
                 color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
             if (sleep.isEmpty()) Text("Connect Health Connect in Settings to add sleep to this chart.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
         }
@@ -146,8 +158,10 @@ private fun TrendChip(text: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun TrendChart(
     values: List<Float?>, baseline: Float, band: PersonalNormal.Range?, higherIsBetter: Boolean, sleepHours: List<Float?>, exercise: List<Boolean>, unit: String,
-    selected: Int = -1, onXs: (List<Float>) -> Unit = {}, onSelect: (Int) -> Unit = {}
+    selected: Int = -1, onXs: (List<Float>) -> Unit = {}, onSelect: (Int) -> Unit = {},
+    compare: List<Float?>? = null, compareUnit: String = ""
 ) {
+    val cmpC = HealthColors.accent
     var widthPx by remember { mutableIntStateOf(0) }
     val xsLocal = remember(widthPx, values.size) {
         val n = values.size
@@ -196,6 +210,19 @@ private fun TrendChart(
             drawCircle(if (worse) offC else line, (if (worse) 5.5f else 4f).dp.toPx(), p)
         }
         drawPath(path, line, style = Stroke(2.5.dp.toPx()))
+        // Second metric: dashed line on its own right-hand scale.
+        compare?.filterNotNull()?.takeIf { it.isNotEmpty() }?.let { cv ->
+            val cLo = cv.min() * 0.9f; val cHi = cv.max() * 1.1f
+            fun cy(v: Float) = top + h - (v - cLo) / (cHi - cLo).coerceAtLeast(0.001f) * h
+            val cp = Path(); var cs = false
+            compare.forEachIndexed { k, v -> if (v != null) { val pt = Offset(k * step, cy(v)); if (!cs) { cp.moveTo(pt.x, pt.y); cs = true } else cp.lineTo(pt.x, pt.y) } }
+            drawPath(cp, cmpC, style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))))
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = cmpC.toArgb(); textSize = labelPx; textAlign = android.graphics.Paint.Align.RIGHT
+            }
+            drawContext.canvas.nativeCanvas.drawText("${cHi.roundToInt()} $compareUnit", size.width - 2f, top + labelPx, paint)
+            drawContext.canvas.nativeCanvas.drawText("${cLo.roundToInt()} $compareUnit", size.width - 2f, top + h - 3f, paint)
+        }
         exercise.forEachIndexed { i, ex ->
             if (ex) {
                 val x = i * step; val t = Path().apply { moveTo(x, 0f); lineTo(x - 6f, 11f); lineTo(x + 6f, 11f); close() }
