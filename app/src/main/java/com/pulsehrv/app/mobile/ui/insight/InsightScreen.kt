@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.insight
 
+import com.pulsehrv.app.mobile.ui.charts.revealChip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -199,7 +200,7 @@ fun InsightScreen(
         // Metric chips + chart
         item {
             val chipRow = androidx.compose.foundation.lazy.rememberLazyListState()
-            LaunchedEffect(metricPager.currentPage) { chipRow.animateScrollToItem((metricPager.currentPage - 1).coerceAtLeast(0)) }
+            LaunchedEffect(metricPager.currentPage) { chipRow.revealChip(metricPager.currentPage) }
             androidx.compose.foundation.lazy.LazyRow(state = chipRow, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(Metric.values().toList()) { m -> Pill(m.label, m == metric) { scope.launch { metricPager.animateScrollToPage(m.ordinal) } } }
             }
@@ -341,7 +342,24 @@ private fun MetricChart(readings: List<MeasurementSession>, metric: Metric, b: R
         val t0 = pts.first().timestamp
         val t1 = maxOf(pts.last().timestamp, t0 + 1)
         val labelColor = HealthColors.captionColor.toArgb()
-        Box(Modifier.fillMaxWidth()) {
+        com.pulsehrv.app.mobile.ui.charts.TapToReadChart(
+            key = pts.size,
+            points = { sz ->
+                val plotH = sz.height - 18.dp.toPx()
+                pts.map { s ->
+                    Offset(if (pts.size == 1) sz.width / 2 else (s.timestamp - t0).toFloat() / (t1 - t0) * sz.width,
+                        plotH - (metric.value(s) - lo) / (hi - lo).coerceAtLeast(0.001f) * plotH)
+                }
+            },
+            lines = { i ->
+                val s = pts[i]
+                listOfNotNull(
+                    fmt.format(java.util.Date(s.timestamp)),
+                    "${metric.label} ${com.pulsehrv.app.mobile.ui.charts.fmtValue(metric.value(s))} ${metric.unit}",
+                    if (s.isLowQuality) "Low quality" else null
+                )
+            }
+        ) {
         Canvas(Modifier.fillMaxWidth().height(178.dp)) {
             val plotH = size.height - 18.dp.toPx()
             fun x(t: Long) = if (pts.size == 1) size.width / 2 else (t - t0).toFloat() / (t1 - t0) * size.width
