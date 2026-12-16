@@ -17,6 +17,14 @@ Template:
 
 ---
 
+## 2026-12-16 — App icon: owner's textured square HRV heart (phone + watch)
+- Type: ui
+- What changed: all launcher PNGs in `:app`/`:wear` from `docs/brand/hrv-icon-source.png` (owner's
+  2026-12-16 Gemini image made full-bleed square, label removed; 1024 px = visible 72 dp, navy
+  #1A233A fill outside). Watch no longer uses the cut-out heart; same square, masked round.
+- Why: owner chose today's icon over the one merged in #25.
+- Verified: CI; owner checks on phone + watch.
+
 ## 2026-12-14 — Polish list: FAB, times, screen-on, clipping fixes, chart dates, version
 - Type: ui / fix
 - What changed: Take-reading button hidden on Settings and slides away while scrolling down

@@ -10,6 +10,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Changes
+- App icon updated to your newest design (textured red heart with "HRV"), on the phone and the watch.
+
 ### Improvements
 - The Take reading button hides on Settings and slides out of the way while you scroll down.
 - Times in the daily summary now read "1:03 PM", the same as everywhere else.
