@@ -66,7 +66,7 @@ fun MethodComparison(results: List<MethodResult>, beatSource: String) {
 @Composable
 private fun Cell(text: String, header: Boolean = false) {
     Text(
-        text, Modifier.width(54.dp), textAlign = TextAlign.End,
+        text, Modifier.width(58.dp), textAlign = TextAlign.End, maxLines = 1, softWrap = false,
         color = if (header) HealthColors.captionColor else HealthColors.bodyColor,
         fontSize = if (header) TypeScale.caption else TypeScale.body,
         fontWeight = if (header) FontWeight.Normal else FontWeight.SemiBold
