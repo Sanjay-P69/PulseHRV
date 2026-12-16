@@ -133,12 +133,16 @@ private fun WalletCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.body, maxLines = 1)
-                Text("${s.getTriggerLabel()} · ${ReadingInsights.quality(s).short}", color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption)
+                Text(s.getTriggerLabel(), color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption, maxLines = 1)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.title)
-                Text("${toneSymbol(state.tone)} ${state.title}", color = Color.White.copy(alpha = 0.75f), fontSize = TypeScale.caption, maxLines = 1, softWrap = false)
-            }
+            Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.title)
+        }
+        // Third line: reading quality on the left, the state word on the right (said once, not again below).
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(ReadingInsights.quality(s).short, color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption,
+                maxLines = 1, modifier = Modifier.weight(1f))
+            Text("${toneSymbol(state.tone)} ${state.title}", color = Color.White, fontWeight = FontWeight.SemiBold,
+                fontSize = TypeScale.caption, maxLines = 1, softWrap = false)
         }
         if (expanded) {
             Spacer(Modifier.height(18.dp))
@@ -178,11 +182,12 @@ private fun WalletCard(
 }
 
 private fun storyLine(state: ReadingInsights.State) = when (state) {
-    ReadingInsights.State.CALM -> "Calm and recovered. Your nervous system is in rest mode."
-    ReadingInsights.State.BALANCED -> "Balanced. Calm and alert systems are in step."
-    ReadingInsights.State.BUSY -> "Mildly busy. A little more alert than your usual."
-    ReadingInsights.State.STRAINED -> "Strained. Your body is in fight-or-flight mode."
-    ReadingInsights.State.LOW_RECOVERY -> "Low recovery. Your system is still catching up."
+    // The state word is already on the card's third line, so the story only explains it.
+    ReadingInsights.State.CALM -> "Your nervous system is in rest mode."
+    ReadingInsights.State.BALANCED -> "Calm and alert systems are in step."
+    ReadingInsights.State.BUSY -> "A little more alert than your usual."
+    ReadingInsights.State.STRAINED -> "Your body is in fight-or-flight mode."
+    ReadingInsights.State.LOW_RECOVERY -> "Your system is still catching up."
 }
 
 @Composable
