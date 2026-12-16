@@ -55,7 +55,29 @@ object CameraPulse {
     }
 
     /** Beats found so far, for the live counter and the final reading. */
-    fun beats(times: LongArray, values: FloatArray): List<RawIbi> = PpgBeatDetector.detect(times, values)
+    fun beats(times: LongArray, values: FloatArray): List<RawIbi> = dropMissedAndSplit(PpgBeatDetector.detect(times, values))
+
+    /**
+     * A fingertip signal is noisier than the watch's, so the detector sometimes misses a beat (one
+     * interval about twice as long) or splits one (two short intervals). Both pass its 300–2000 ms
+     * range, and even one per minute inflates RMSSD several times over. Any interval more than
+     * [MAX_DEVIATION] away from the median of the 11 around it is dropped, and its sequence number
+     * is skipped, so RMSSD never pairs a good interval with a bad one.
+     */
+    fun dropMissedAndSplit(ibis: List<RawIbi>): List<RawIbi> {
+        if (ibis.size < 5) return ibis
+        val ms = ibis.map { it.ibiMs }
+        val out = ArrayList<RawIbi>(ibis.size)
+        for (i in ibis.indices) {
+            val window = ms.subList(maxOf(0, i - 5), minOf(ms.size, i + 6)).sorted()
+            val med = window[window.size / 2].toDouble()
+            if (kotlin.math.abs(ms[i] - med) <= MAX_DEVIATION * med) out.add(ibis[i])
+        }
+        return out
+    }
+
+    /** Largest accepted difference between a beat interval and its neighbours' median (25 %). */
+    const val MAX_DEVIATION = 0.25
 
     /**
      * The new reading and its beats, ready for [com.pulsehrv.app.mobile.ReadingRecalc.recalc] which

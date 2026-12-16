@@ -59,6 +59,14 @@ class CameraPulseTest {
     }
 
     @Test
+    fun dropMissedAndSplit_removesDoubledAndSplitBeatsAndBreaksAdjacency() {
+        val ms = listOf(800, 810, 790, 1600, 805, 400, 395, 800, 820, 790, 800)
+        val ibis = ms.mapIndexed { i, m -> com.pulsehrv.app.RawIbi(i, m) }
+        val kept = CameraPulse.dropMissedAndSplit(ibis)
+        assertEquals(listOf(0, 1, 2, 4, 7, 8, 9, 10), kept.map { it.seq })
+    }
+
+    @Test
     fun finger_detectsCoveredLens() {
         assertEquals(CameraPulse.Finger.ON_LENS, CameraPulse.finger(meanY = 90.0, meanV = 200.0))
         assertEquals(CameraPulse.Finger.NO_FINGER, CameraPulse.finger(meanY = 120.0, meanV = 130.0))

@@ -143,9 +143,20 @@ class CameraReadingViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val (session, beats) = result
+        if (ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) withContext(Dispatchers.IO) { saveSignal(ctx, session.id) }
         MeasurementHistoryRepository.addSession(session)
         MeasurementHistoryRepository.saveIbis(session.id, beats.raw, beats.totalBeats, beats.sensorHrAvg)
         _state.update { it.copy(phase = CameraPhase.DONE, resultId = session.id) }
+    }
+
+    /** Debug builds only: the frame-by-frame red level, for checking the beat finder against it. */
+    private fun saveSignal(ctx: Application, id: String) {
+        val (t, v) = synchronized(lock) { times.toLongArray() to values.toFloatArray() }
+        val dir = java.io.File(ctx.filesDir, "camera_debug").apply { mkdirs() }
+        java.io.File(dir, "$id.csv").bufferedWriter().use { w ->
+            w.write("t_ms,red\n")
+            for (i in t.indices) w.write("${t[i]},${v[i]}\n")
+        }
     }
 
     companion object {

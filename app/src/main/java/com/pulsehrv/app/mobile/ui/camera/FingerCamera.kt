@@ -40,9 +40,23 @@ class FingerCamera(private val context: Context) {
                 Camera2Interop.Extender(builder)
                     .setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(30, 30))
                 val analysis = builder.build()
+                var cam: androidx.camera.core.Camera? = null
+                var fingerFrames = 0
+                var locked = false
                 analysis.setAnalyzer(exec) { image ->
                     try {
                         val (y, v) = means(image)
+                        // Auto-exposure keeps re-adjusting to the bright red fingertip, and every
+                        // adjustment is a step in the signal that hides or fakes a beat. Once the
+                        // finger has been on the lens for 2 s, freeze exposure and white balance;
+                        // release them if the finger comes off, so they settle again next time.
+                        val onLens = v >= 150.0 && y >= 25.0
+                        fingerFrames = if (onLens) fingerFrames + 1 else 0
+                        val wantLock = fingerFrames >= 60
+                        if (wantLock != locked) {
+                            locked = wantLock
+                            cam?.let { c -> ContextCompat.getMainExecutor(context).execute { setLock(c, wantLock) } }
+                        }
                         // Sensor timestamp of the frame: steadier than the clock when the frame arrives
                         onFrame(image.imageInfo.timestamp / 1_000_000L, y, v)
                     } finally {
@@ -51,12 +65,22 @@ class FingerCamera(private val context: Context) {
                 }
                 p.unbindAll()
                 val camera = p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, analysis)
+                cam = camera
                 if (camera.cameraInfo.hasFlashUnit()) camera.cameraControl.enableTorch(true)
                 else onError("This phone's back camera has no flash, so it can't take a camera reading.")
             } catch (e: Exception) {
                 onError("Camera couldn't start: ${e.message}")
             }
         }, ContextCompat.getMainExecutor(context))
+    }
+
+    @OptIn(ExperimentalCamera2Interop::class)
+    private fun setLock(camera: androidx.camera.core.Camera, lock: Boolean) {
+        val opts = androidx.camera.camera2.interop.CaptureRequestOptions.Builder()
+            .setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, lock)
+            .setCaptureRequestOption(CaptureRequest.CONTROL_AWB_LOCK, lock)
+            .build()
+        androidx.camera.camera2.interop.Camera2CameraControl.from(camera.cameraControl).addCaptureRequestOptions(opts)
     }
 
     /** Turns the flash off and releases the camera. */
