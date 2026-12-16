@@ -24,7 +24,8 @@ object PersonalNormal {
 
     fun ranges(all: List<MeasurementSession>, now: Long): Ranges? {
         val clean = all.filter {
-            !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f &&
+            // Camera readings stay out until the owner has compared them with the watch
+            !it.isLowQuality && !it.isExercise && !it.isCamera && it.rmssdStandard > 0f &&
                 it.timestamp <= now && it.timestamp > now - 30 * DAY_MS
         }
         val rmssd = range(clean.map { it.rmssdStandard }) ?: return null

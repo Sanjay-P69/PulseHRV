@@ -17,6 +17,22 @@ Template:
 
 ---
 
+## 2026-12-16 — Camera reading (fingertip on phone camera + flash), paired with the watch
+- Type: feat
+- What changed: `:app` `camera/CameraPulse.kt` (pure: finger-on-lens check from frame Y/V means, red level,
+  faint-pulse check, builds the reading), `ui/camera/` (CameraX ImageAnalysis 30 fps + torch, screen, VM,
+  comparison cards). Beats found by the existing shared `PpgBeatDetector`; metrics by `ReadingRecalc.recalc`, so
+  same maths as the watch. triggerType `CAMERA`, label "Phone camera". Small camera FAB above the reading FAB.
+  "Camera and watch together" starts the watch's 3-min reading at the same moment; pairing = closest watch reading
+  within 4 min (no schema change). Camera readings excluded from PersonalNormal and not written to Health Connect
+  until the owner compares 3 paired readings and decides.
+- Why: owner wants Welltory-style camera readings; decision on personal normal after 3 paired comparisons.
+- Decision: CameraX 1.4.2 (official, handles torch + per-device quirks) over raw Camera2. 10 s warm-up dropped.
+- Verified: unit tests in `CameraPulseTest` (synthetic 30 fps signal → intervals ±12 ms, RMSSD ±10). Built by CI only
+  (no Android SDK in the session). On-device: NOT verified (finger detection thresholds, torch, frame rate).
+- Sources: CameraX analyze guide (developer.android.com/media/camera/camerax/analyze); Elgendi 2013 (already used);
+  smartphone PPG validation e.g. Plews et al. 2017 (camera vs ECG RMSSD agreement at rest).
+
 ## 2026-12-11 — Owner's new app icon (ChatGPT design) on phone and watch
 - Type: ui
 - What changed: launcher icons in `:app` and `:wear` from the owner's 1024 px foreground

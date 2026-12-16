@@ -1,7 +1,14 @@
 package com.pulsehrv.app.mobile.ui.main
 
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -33,6 +40,8 @@ import com.pulsehrv.app.mobile.ManualMeasureFab
 import com.pulsehrv.app.mobile.MeasurementSession
 import com.pulsehrv.app.mobile.MeasuringOverlay
 import com.pulsehrv.app.mobile.PulseHrvBottomNavigation
+import com.pulsehrv.app.mobile.Space
+import com.pulsehrv.app.mobile.ui.camera.CameraReadingScreen
 import com.pulsehrv.app.mobile.data.isWatchCharging
 import com.pulsehrv.app.mobile.ui.feed.FeedScreen
 import com.pulsehrv.app.mobile.ui.insight.InsightScreen
@@ -57,6 +66,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
 
     var activeTab by remember { mutableStateOf(PulseHrvNavTab.FEED) }
     var showActivityPromptDialog by remember { mutableStateOf(false) }
+    var showCameraReading by remember { mutableStateOf(false) }
     var sessionPendingDelete by remember { mutableStateOf<MeasurementSession?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -101,6 +111,16 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         }
     }
 
+    // Camera reading takes the whole screen (no tabs or buttons over it)
+    if (showCameraReading) {
+        CameraReadingScreen(
+            // Paired: the watch's own 3-minute rest reading, started at the same moment
+            onStartWatch = { viewModel.startReading("REST", emptySet()) },
+            onClose = { showCameraReading = false }
+        )
+        return
+    }
+
     Scaffold(
         containerColor = HealthColors.background,
         snackbarHost = {
@@ -122,6 +142,13 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         },
         floatingActionButtonPosition = FabPosition.End,
         floatingActionButton = {
+          Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.m)) {
+            // Camera reading: fingertip on the phone's camera and flash (no watch needed)
+            SmallFloatingActionButton(
+                onClick = { showCameraReading = true },
+                containerColor = HealthColors.innerSurface,
+                contentColor = HealthColors.titleColor
+            ) { Icon(Icons.Outlined.PhotoCamera, contentDescription = "Camera reading") }
             ManualMeasureFab(
                 isMeasuring = isMeasuring,
                 remainingSeconds = remainingSeconds,
@@ -139,6 +166,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                     }
                 }
             )
+          }
         }
     ) { innerPadding ->
         when (activeTab) {
