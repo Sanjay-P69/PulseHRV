@@ -10,12 +10,20 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Improvements
+- The Take reading button hides on Settings and slides out of the way while you scroll down.
+- Times in the daily summary now read "1:03 PM", the same as everywhere else.
+- The phone screen stays on during a reading.
+- No more cut-off labels in Settings, Compare methods, the 7/30/90 days buttons and reading cards.
+- Trend bar charts show dates underneath; the About card shows the app version.
+
 ### Features added
 - Camera reading: tap the small camera button, rest a fingertip on the phone's back camera and flash, and get an HRV reading in 2 minutes. "Camera and watch together" takes both at once (3 min) and shows them side by side. Camera readings are labelled "Phone camera" and are not used for your personal normal yet.
 - New "300-beat reading" on the watch (swipe down for actions). It stops when 300 clean beats are counted, and the watch and phone show the beat count as it climbs.
 
 ### Changes
 - New app icon: a flat red heart with a pulse line, on a dark background. It also follows your wallpaper colours when themed icons are turned on.
+- New app icon from your design: a shiny red heart with "HRV" and a pulse line. The phone shows it with the rings, and the watch shows the heart alone.
 
 ### Features added
 - The watch tile now shows your last 7 days of Energy as small bars, and its button matches the app ("Take reading"). The bars fill in from your next reading.

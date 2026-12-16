@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.settings
 
+import androidx.compose.foundation.layout.heightIn
 import com.pulsehrv.app.mobile.TypeScale
 
 import androidx.compose.foundation.BorderStroke
@@ -28,10 +29,10 @@ import com.pulsehrv.app.mobile.HealthColors
 @Composable
 internal fun AutoReadingIntervalCard(intervalMode: String, onSelect: (String) -> Unit) {
     val intervals = listOf(
-        "30M" to "30 Min (Heavy)",
-        "1H" to "1 Hour (Rec.)",
-        "2H" to "2 Hours (Saver)",
-        "NIGHT" to "Night Only"
+        "30M" to "30 min",
+        "1H" to "1 hour",
+        "2H" to "2 hours",
+        "NIGHT" to "Night only"
     )
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -58,28 +59,32 @@ internal fun AutoReadingIntervalCard(intervalMode: String, onSelect: (String) ->
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                intervals.forEach { (key, label) ->
-                    val selected = intervalMode == key
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) HealthColors.selected else HealthColors.innerSurface)
-                            .border(1.dp, if (selected) HealthColors.teal else HealthColors.cardBorder, RoundedCornerShape(10.dp))
-                            .clickable { onSelect(key) }
-                            .padding(horizontal = 10.dp, vertical = 7.dp)
-                    ) {
-                        Text(
-                            text = label,
-                            fontSize = TypeScale.caption,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) Color.White else HealthColors.subtitleColor
-                        )
+            // Equal-width cells so no label is clipped: three intervals in a row, night-only below.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (rowItems in listOf(intervals.take(3), intervals.drop(3))) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowItems.forEach { (key, label) ->
+                            val selected = intervalMode == key
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) HealthColors.selected else HealthColors.innerSurface)
+                                    .border(1.dp, if (selected) HealthColors.teal else HealthColors.cardBorder, RoundedCornerShape(10.dp))
+                                    .clickable { onSelect(key) }
+                                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = TypeScale.caption,
+                                    maxLines = 1,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) Color.White else HealthColors.subtitleColor
+                                )
+                            }
+                        }
                     }
                 }
             }

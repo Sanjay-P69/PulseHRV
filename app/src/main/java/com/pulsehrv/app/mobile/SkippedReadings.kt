@@ -56,7 +56,7 @@ object SkippedReadings {
 @Composable
 fun SkippedReadingsCard(skips: List<SkippedReadings.Skip>) {
     if (skips.isEmpty()) return
-    val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+    val fmt = SimpleDateFormat("h:mm a", Locale.getDefault())
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Skipped auto readings", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = TypeScale.body)
         skips.forEach {
