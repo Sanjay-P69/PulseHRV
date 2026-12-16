@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.reading
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -134,28 +135,31 @@ private fun WalletCard(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
+        // Row 1: time | RMSSD.  Row 2: source | state.  Row 3: quality with beat count.
+        // Every text is one line (two for the story), so all cards are the same height.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.body, maxLines = 1)
-                Text(s.getTriggerLabel(), color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption, maxLines = 1)
-            }
-            Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.title)
-        }
-        // Third line: reading quality on the left, the state word on the right (said once, not again below).
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(ReadingInsights.quality(s).short, color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption,
+            Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.body,
                 maxLines = 1, modifier = Modifier.weight(1f))
+            Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.title, maxLines = 1)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(s.getTriggerLabel(), color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text("${toneSymbol(state.tone)} ${state.title}", color = Color.White, fontWeight = FontWeight.SemiBold,
                 fontSize = TypeScale.caption, maxLines = 1, softWrap = false)
         }
+        val q = ReadingInsights.quality(s)
+        Text(q.short + if (s.validIbiCount > 0) " · ${s.validIbiCount} beats" else "",
+            color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (expanded) {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
             Text(storyLine(state), color = Color.White, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp,
-                minLines = 2)
+                minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("HR ${s.heartRateAvg}  ·  Stress ${s.stressBaevsky}%  ·  SDNN ${s.sdnnStandard.roundToInt()}",
-                    color = Color.White.copy(alpha = 0.85f), fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
+                    color = Color.White.copy(alpha = 0.85f), fontSize = TypeScale.caption, maxLines = 2, minLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Box(
                     Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White)
                         .clickable { showDetail = true }.padding(horizontal = 14.dp, vertical = 9.dp)
