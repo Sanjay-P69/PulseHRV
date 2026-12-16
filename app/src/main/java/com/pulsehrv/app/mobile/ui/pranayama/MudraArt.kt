@@ -136,8 +136,8 @@ private fun DrawScope.drawTwoHands(d: HandDiagram.TwoHands, color: Color, stroke
 
 /** Small line icon for a breath cue: nose, mouth, left/right nostril, hold (pause) or empty. */
 @Composable
-fun CueIcon(route: CueRoute, color: Color, modifier: Modifier = Modifier, size: Dp = 18.dp) {
-    Canvas(modifier.size(size)) {
+fun CueIcon(route: CueRoute, color: Color, modifier: Modifier = Modifier, iconSize: Dp = 18.dp) {
+    Canvas(modifier.size(iconSize)) {
         val s = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         fun line(vararg pts: Pair<Float, Float>) = drawPath(Path().apply {
             pts.forEachIndexed { i, (x, y) -> val o = p(x, y); if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
