@@ -249,6 +249,7 @@ fun InsightScreen(
                 StackedReadings(
                     readings = inWindow,
                     baseline = b,
+                    history = state.sessions,
                     onExportPdf = { s -> viewModel.shareReadingPdf(context, s) },
                     onDelete = { s -> onDeleteSession(s) },
                     selectMode = selectMode,

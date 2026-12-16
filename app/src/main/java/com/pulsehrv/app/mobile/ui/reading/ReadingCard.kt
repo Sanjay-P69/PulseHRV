@@ -110,7 +110,9 @@ fun StoryReadingCardContent(
     session: MeasurementSession,
     baseline: ReadingInsights.Baseline,
     onExportPdf: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    /** All readings, for the pillars' 7-reading sparklines. */
+    history: List<MeasurementSession> = emptyList()
 ) {
     val b = baseline
     val state = remember(session, b) { ReadingInsights.state(session, b) }
@@ -143,12 +145,8 @@ fun StoryReadingCardContent(
         TagContext.sentence(session.tagList, state)?.let {
             Text(it, color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
         }
-        Text(
-            // RMSSD gets its own band line below once "your normal" exists, so it is not shown twice.
-            (if (b.normal == null) "RMSSD ${session.rmssdStandard.roundToInt()} ms · " else "") +
-                "HR ${session.heartRateAvg} · Stress ${session.stressBaevsky}% · Energy ${session.energyWelltory}",
-            color = HealthColors.bodyColor, fontSize = TypeScale.body
-        )
+        ReadingPillars(session, b, history)
+        Text("Heart rate ${session.heartRateAvg} bpm · Energy ${session.energyWelltory}/100", color = HealthColors.bodyColor, fontSize = TypeScale.body)
         b.normal?.let { NormalBand("RMSSD", session.rmssdStandard, it.rmssd, "ms") }
         TrustLine(session)
         if (session.tagList.isNotEmpty()) {

@@ -47,7 +47,9 @@ fun StackedReadings(
     onDelete: (MeasurementSession) -> Unit,
     selectMode: Boolean = false,
     selectedIds: Set<String> = emptySet(),
-    onToggleSelect: (MeasurementSession) -> Unit = {}
+    onToggleSelect: (MeasurementSession) -> Unit = {},
+    /** All readings, for the sparklines on each card. */
+    history: List<MeasurementSession> = emptyList()
 ) {
     if (readings.isEmpty()) return
     val b = baseline
@@ -207,7 +209,7 @@ private fun ReadingSurface(
                 )
             }
             Box(Modifier.weight(1f)) {
-                StoryReadingCardContent(session = s, baseline = baseline, onExportPdf = { onExportPdf(s) }, onDelete = { onDelete(s) })
+                StoryReadingCardContent(session = s, baseline = baseline, onExportPdf = { onExportPdf(s) }, onDelete = { onDelete(s) }, history = history)
             }
         }
     }

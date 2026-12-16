@@ -284,6 +284,7 @@ fun FeedScreen(
                 StackedReadings(
                     readings = todayMeasurements,
                     baseline = state.baseline,
+                    history = state.allSessions,
                     onExportPdf = { session -> viewModel.shareReadingPdf(context, session) },
                     onDelete = { session -> onDeleteSession(session) },
                     selectMode = selectMode,
