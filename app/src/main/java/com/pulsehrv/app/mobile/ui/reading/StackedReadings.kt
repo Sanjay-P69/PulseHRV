@@ -62,7 +62,7 @@ fun StackedReadings(
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (fanned || selectMode) {
             readings.forEach { s ->
-                ReadingSurface(s, b, onExportPdf, onDelete, selectMode, s.id in selectedIds, onToggleSelect)
+                ReadingSurface(s, b, onExportPdf, onDelete, selectMode, s.id in selectedIds, onToggleSelect, history)
             }
             if (!selectMode && readings.size > 1) {
                 TextButton(onClick = { fanned = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -193,7 +193,8 @@ private fun ReadingSurface(
     onDelete: (MeasurementSession) -> Unit,
     selectMode: Boolean,
     selected: Boolean,
-    onToggleSelect: (MeasurementSession) -> Unit
+    onToggleSelect: (MeasurementSession) -> Unit,
+    history: List<MeasurementSession> = emptyList()
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
