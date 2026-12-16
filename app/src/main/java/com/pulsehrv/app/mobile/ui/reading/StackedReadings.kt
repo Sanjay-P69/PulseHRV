@@ -64,7 +64,13 @@ fun StackedReadings(
     val timeFmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
 
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (fanned || selectMode) {
+        if (selectMode) {
+            // Selecting: the same wallet cards, same size, one under another; tap to tick or untick.
+            readings.forEach { s ->
+                WalletCard(s, b, timeFmt, expanded = true, onClick = { onToggleSelect(s) }, onLongClick = { onToggleSelect(s) },
+                    onExportPdf = onExportPdf, onDelete = onDelete, selected = s.id in selectedIds)
+            }
+        } else if (fanned) {
             readings.forEach { s ->
                 ReadingSurface(s, b, onExportPdf, onDelete, selectMode, s.id in selectedIds, onToggleSelect, history, onLongPress)
             }
@@ -122,7 +128,9 @@ private fun WalletCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onExportPdf: (MeasurementSession) -> Unit,
-    onDelete: (MeasurementSession) -> Unit
+    onDelete: (MeasurementSession) -> Unit,
+    /** In selection mode: whether this card is ticked; null when not selecting. */
+    selected: Boolean? = null
 ) {
     val state = ReadingInsights.state(s, b)
     var showDetail by remember(s.id) { mutableStateOf(false) }
@@ -131,13 +139,22 @@ private fun WalletCard(
             .shadow(10.dp, RoundedCornerShape(18.dp))
             .clip(RoundedCornerShape(18.dp))
             .background(Brush.linearGradient(walletGradient(state)))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+            .border(if (selected == true) 3.dp else 1.dp,
+                if (selected == true) HealthColors.teal else Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
         // Row 1: time | RMSSD.  Row 2: source | state.  Row 3: quality with beat count.
         // Every text is one line (two for the story), so all cards are the same height.
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (selected != null) {
+                Box(
+                    Modifier.padding(end = 10.dp).size(22.dp).clip(RoundedCornerShape(50))
+                        .background(if (selected) Color.White else Color.Transparent)
+                        .border(2.dp, Color.White, RoundedCornerShape(50)),
+                    contentAlignment = Alignment.Center
+                ) { if (selected) Text("✓", color = Color(0xFF111111), fontWeight = FontWeight.Bold, fontSize = TypeScale.caption) }
+            }
             Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.body,
                 maxLines = 1, modifier = Modifier.weight(1f))
             Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.title, maxLines = 1)
