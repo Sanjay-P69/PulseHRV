@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -25,6 +26,18 @@ import com.pulsehrv.app.mobile.pranayama.Mudra
  */
 @Composable
 fun MudraIcon(mudra: Mudra, color: Color, modifier: Modifier = Modifier, size: Dp = 56.dp) {
+    // A drawn picture (res/drawable/mudra_<id>.png) wins when one is bundled; else the sketch below.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val resId = androidx.compose.runtime.remember(mudra.id) {
+        context.resources.getIdentifier("mudra_${mudra.id}", "drawable", context.packageName)
+    }
+    if (resId != 0) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(resId), contentDescription = mudra.name,
+            modifier = modifier.size(size).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+        )
+        return
+    }
     Canvas(modifier.size(size)) {
         val stroke = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         when (val d = mudra.diagram) {
