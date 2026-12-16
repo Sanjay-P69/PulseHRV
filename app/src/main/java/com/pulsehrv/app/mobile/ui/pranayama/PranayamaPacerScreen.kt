@@ -137,7 +137,7 @@ fun PranayamaPacerScreen(
 
         // Countdown + phase name (no rings around it)
         Spacer(Modifier.weight(1f))
-        val color = if (phase?.type == BreathPhaseType.EXHALE || phase?.type == BreathPhaseType.HOLD_OUT) HealthColors.strained else HealthColors.teal
+        val color = HealthColors.teal  // one colour; the word below says the phase
         val secondsLeft = if (elapsed < 0) ceil(-elapsed).toInt() else phase?.let { ceil(it.endSec - elapsed).toInt() } ?: 0
         Text(secondsLeft.toString().padStart(2, '0'), color = color, fontSize = 96.sp, fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
@@ -176,7 +176,7 @@ fun PranayamaPacerScreen(
                                 border = BorderStroke(1.dp, HealthColors.cardBorder)) {
                                 Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = HealthColors.subtitleColor, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(Space.xs))
-                                Text("Tap for #${next + 1} ${mudras[next].name}", color = HealthColors.bodyColor, fontSize = TypeScale.caption, maxLines = 1)
+                                Text("Next: ${mudras[next].name}", color = HealthColors.bodyColor, fontSize = TypeScale.body, maxLines = 1)
                             }
                         }
                     }
@@ -200,7 +200,7 @@ fun PranayamaPacerScreen(
                 Text(if (paused) "Resume" else "Pause", fontSize = TypeScale.title)
             }
             FilledIconButton(onClick = { finish(completed = false) }, modifier = Modifier.size(56.dp), shape = CircleShape,
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = HealthColors.danger, contentColor = androidx.compose.ui.graphics.Color.White)) {
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = HealthColors.danger, contentColor = HealthColors.onAccent)) {
                 Icon(Icons.Filled.Stop, contentDescription = "Stop session")
             }
         }
