@@ -111,6 +111,20 @@ class PhoneScreensTest {
         compose.onRoot().captureRoboImage("build/screenshots/phone_$name.png")
     }
 
+    @Test fun pranayamaFeedCard() = shot("pranayama_feed_card") {
+        com.pulsehrv.app.mobile.ui.pranayama.PranayamaFeedCard(SampleSessions.history, onStart = {}, onBrowse = {})
+    }
+
+    /** The breath line mid-exhale on "Before Sleep" (clock stopped: the wave animates forever). */
+    @Test fun pranayamaPacerLine() {
+        compose.mainClock.autoAdvance = false
+        shot("pranayama_pacer_line") {
+            val cfg = com.pulsehrv.app.mobile.pranayama.SessionConfig(com.pulsehrv.app.mobile.pranayama.PranayamaCatalog.byId("before_sleep")!!)
+            com.pulsehrv.app.mobile.ui.pranayama.VLineGroovePacerCanvas(
+                com.pulsehrv.app.mobile.pranayama.BreathTimeline.build(cfg), elapsedSec = 3 * 28.5 + 20.5, paused = false, calming = true)
+        }
+    }
+
     @Test @Config(qualifiers = "+h2400dp") fun settings() = screen("settings") { SettingsScreen(sessionsCount = 42, onShowMessage = {}) }
     @Test @Config(qualifiers = "+h2400dp") fun settings_largeText() = screen("settings_font130", 1.3f) { SettingsScreen(sessionsCount = 42, onShowMessage = {}) }
 }

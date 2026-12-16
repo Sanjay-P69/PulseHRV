@@ -76,6 +76,8 @@ fun FeedScreen(
     onStopMeasuring: () -> Unit,
     onDeleteSession: (MeasurementSession) -> Unit = {},
     onConnectClicked: () -> Unit,
+    onStartPractice: (String) -> Unit = {},
+    onBrowsePractices: () -> Unit = {},
     viewModel: FeedViewModel = viewModel(factory = FeedViewModel.Factory)
 ) {
     val state by viewModel.state.collectAsState()
@@ -126,6 +128,7 @@ fun FeedScreen(
             item { MorningReadinessCard(n) }
         }
         item { ScoreHeroCard(lastSession = lastSession, baseline = state.baseline) }
+        item { com.pulsehrv.app.mobile.ui.pranayama.PranayamaFeedCard(state.allSessions, onStartPractice, onBrowsePractices) }
 
         // SECTION 2: TODAY'S SUMMARY — one card: headline, night recovery (with Health Connect sleep),
         // daytime, recommendation, progress charts, then PulseHRV exercise (collapsed) at the bottom.

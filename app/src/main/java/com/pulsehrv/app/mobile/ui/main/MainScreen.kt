@@ -49,6 +49,7 @@ import com.pulsehrv.app.mobile.MeasuringOverlay
 import com.pulsehrv.app.mobile.PulseHrvBottomNavigation
 import com.pulsehrv.app.mobile.Space
 import com.pulsehrv.app.mobile.ui.camera.CameraReadingScreen
+import com.pulsehrv.app.mobile.ui.pranayama.*
 import com.pulsehrv.app.mobile.data.isWatchCharging
 import com.pulsehrv.app.mobile.ui.feed.FeedScreen
 import com.pulsehrv.app.mobile.ui.insight.InsightScreen
@@ -74,6 +75,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     var activeTab by remember { mutableStateOf(PulseHrvNavTab.FEED) }
     var showActivityPromptDialog by remember { mutableStateOf(false) }
     var showCameraReading by remember { mutableStateOf(false) }
+    var pranayama by remember { mutableStateOf<PranayamaRoute?>(null) }
     var sessionPendingDelete by remember { mutableStateOf<MeasurementSession?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -137,6 +139,30 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         }
     }
     val showFab = activeTab != PulseHrvNavTab.SETTINGS && (isMeasuring || !fabScrolledAway)
+
+    // Breathing practice screens take the whole screen, like the camera reading
+    when (val route = pranayama) {
+        PranayamaRoute.Browse -> {
+            PranayamaBrowseScreen(sessions, onBack = { pranayama = null }, onOpen = { pranayama = PranayamaRoute.Setup(it) })
+            return
+        }
+        is PranayamaRoute.Setup -> {
+            PranayamaSetupScreen(route.practiceId, onBack = { pranayama = null },
+                onStart = { c, m, i -> pranayama = PranayamaRoute.Pacer(c, m, i) })
+            return
+        }
+        is PranayamaRoute.Pacer -> {
+            PranayamaPacerScreen(route.config, route.mudras, route.startMudra,
+                onClose = { pranayama = null },
+                onCheckHrv = {
+                    // Same 3-minute rest reading as the heart button, tagged so Data Insights can compare.
+                    pranayama = null
+                    viewModel.startReading("REST", setOf("pranayam"))
+                })
+            return
+        }
+        null -> Unit
+    }
 
     // Camera reading takes the whole screen (no tabs or buttons over it)
     if (showCameraReading) {
@@ -213,6 +239,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                         showMessage("Measurement session stopped.")
                     },
                     onDeleteSession = { session -> sessionPendingDelete = session },
+                    onStartPractice = { pranayama = PranayamaRoute.Setup(it) },
+                    onBrowsePractices = { pranayama = PranayamaRoute.Browse },
                     onConnectClicked = {
                         viewModel.reconnect()
                         showMessage("Connecting to Galaxy Watch 7 PulseHRV app...")
