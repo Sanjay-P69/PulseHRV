@@ -40,8 +40,16 @@ fun ReadingPillars(s: MeasurementSession, b: ReadingInsights.Baseline, history: 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Pillar(
             "Recovery", "${s.rmssdStandard.roundToInt()} ms",
-            (if (pct >= 0) "↑ $pct%" else "↓ ${-pct}%") + " vs normal",
-            if (pct >= -10) HealthColors.optimal else HealthColors.moderate,
+            // Same reference as the "your normal" band below when it exists, so the two never disagree.
+            b.normal?.rmssd?.let { r ->
+                when (r.place(s.rmssdStandard)) {
+                    com.pulsehrv.app.mobile.PersonalNormal.Place.BELOW -> "Below normal"
+                    com.pulsehrv.app.mobile.PersonalNormal.Place.WITHIN -> "Normal"
+                    com.pulsehrv.app.mobile.PersonalNormal.Place.ABOVE -> "Above normal"
+                }
+            } ?: (if (pct >= 0) "↑ $pct%" else "↓ ${-pct}%"),
+            if (b.normal?.rmssd?.place(s.rmssdStandard) == com.pulsehrv.app.mobile.PersonalNormal.Place.BELOW || (b.normal == null && pct < -10))
+                HealthColors.moderate else HealthColors.optimal,
             recent.map { it.rmssdStandard }, b.rmssd, Modifier.weight(1f)
         )
         Pillar(
