@@ -91,3 +91,28 @@ class InsightsMathTest {
         assertEquals(NightInsight.Tone.GOOD, s.dots.last().schedule)
     }
 }
+
+class HrvGeometryTest {
+    @Test fun histogram_50msBinsAndMode() {
+        val h = HrvGeometry.histogram(listOf(810, 820, 830, 870, 790))
+        assertEquals(listOf(750, 800, 850), h.bins.map { it.fromMs })
+        assertEquals(825, h.modeMs)
+        assertEquals(60f, h.amoPct, 0.01f)
+    }
+
+    @Test fun poincare_sd1IsRmssdOverRoot2ForAlternatingBeats() {
+        // Alternating 800/840: successive differences ±40 → SD1 = sqrt(var(diff)/2) ≈ 40·sqrt(n/(n-1))/√2
+        val beats = (0 until 21).map { it to if (it % 2 == 0) 800 else 840 }
+        val p = HrvGeometry.poincare(beats, beats.map { it.first }.toSet())
+        assertEquals(20, beats.size - 1)
+        assertTrue(p.sd1 in 28f..30f)
+        assertTrue(p.sd2 < 5f)
+    }
+
+    @Test fun poincare_removedBeatMarksPairsNotKept_andGapBreaksPairs() {
+        val beats = listOf(0 to 800, 1 to 810, 2 to 400, 3 to 805, 5 to 800)
+        val p = HrvGeometry.poincare(beats, setOf(0, 1, 3, 5))
+        assertEquals(3, p.pairs.size)            // 3→5 is not consecutive
+        assertEquals(1, p.pairs.count { it.kept })
+    }
+}

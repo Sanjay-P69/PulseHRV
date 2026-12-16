@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.trends
 
+import com.pulsehrv.app.mobile.ui.charts.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -10,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -88,10 +90,33 @@ fun TrendsSection(
             }
             Text(summary, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
             val band = b.normal?.let(metric.normal)
-            TrendChart(values, baseVal, band, metric.higherIsBetter, sleepHours, exerciseDays, metric.unit)
+            val dayTags = remember(points, sessions) {
+                points.map { p -> sessions.filter { it.timestamp in p.dayStart until p.dayStart + 86_400_000L }.flatMap { it.tagList }.distinct() }
+            }
+            val sel = rememberScrubIndex(Pair(days, metricIdx))
+            var xs by remember { mutableStateOf(emptyList<Float>()) }
+            val i = sel.intValue
+            val readout = if (i in values.indices && values[i] != null) {
+                val v = values[i]!!
+                val ref = band?.let { (it.low + it.high) / 2f } ?: baseVal
+                val d = (v - ref).roundToInt()
+                listOfNotNull(
+                    fmt.format(Date(points[i].dayStart)) + " · ${points[i].count} reading${if (points[i].count == 1) "" else "s"}",
+                    "${metric.label}: ${v.roundToInt()} ${metric.unit}",
+                    "${if (d >= 0) "+$d" else "$d"} ${metric.unit} vs your normal",
+                    sleepHours[i]?.let { "Sleep %.1f h".format(it) },
+                    dayTags[i].takeIf { it.isNotEmpty() }?.let { "Tags: " + it.joinToString(", ") }
+                )
+            } else if (i in values.indices) listOf(fmt.format(Date(points[i].dayStart)), "No reading this day") else emptyList()
+            ScrubbedChart(xs.getOrNull(i), readout) {
+                TrendChart(values, baseVal, band, metric.higherIsBetter, sleepHours, exerciseDays, metric.unit, i, { xs = it }, { sel.intValue = it })
+            }
             Row(Modifier.fillMaxWidth()) {
                 Text(fmt.format(Date(points.first().dayStart)), color = HealthColors.captionColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
-                Text(fmt.format(Date(points.last().dayStart)), color = HealthColors.captionColor, fontSize = TypeScale.caption)
+                Text(fmt.format(Date(points[points.size / 2].dayStart)), color = HealthColors.captionColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text("Today", color = HealthColors.captionColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
             // Legend uses shapes and words, not colour alone.
             val ref = if (band != null) "░ your normal (${band.low.roundToInt()}–${band.high.roundToInt()} ${metric.unit})"
@@ -119,14 +144,27 @@ private fun TrendChip(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TrendChart(values: List<Float?>, baseline: Float, band: PersonalNormal.Range?, higherIsBetter: Boolean, sleepHours: List<Float?>, exercise: List<Boolean>, unit: String) {
+private fun TrendChart(
+    values: List<Float?>, baseline: Float, band: PersonalNormal.Range?, higherIsBetter: Boolean, sleepHours: List<Float?>, exercise: List<Boolean>, unit: String,
+    selected: Int = -1, onXs: (List<Float>) -> Unit = {}, onSelect: (Int) -> Unit = {}
+) {
+    var widthPx by remember { mutableIntStateOf(0) }
+    val xsLocal = remember(widthPx, values.size) {
+        val n = values.size
+        List(n) { if (n > 1) it * widthPx.toFloat() / (n - 1) else widthPx.toFloat() }
+    }
+    LaunchedEffect(xsLocal) { onXs(xsLocal) }
     val line = HealthColors.teal; val baseC = HealthColors.subtitleColor
     val sleepC = HealthColors.accent; val exC = HealthColors.moderate
     val bandC = HealthColors.teal.copy(alpha = 0.18f); val offC = HealthColors.moderate
     val present = values.filterNotNull()
     val desc = if (present.isEmpty()) "No data" else "Daily values from ${present.min().roundToInt()} to ${present.max().roundToInt()} $unit, " +
         (band?.let { "your normal ${it.low.roundToInt()} to ${it.high.roundToInt()}" } ?: "baseline ${baseline.roundToInt()}")
-    Canvas(Modifier.fillMaxWidth().height(170.dp).semantics { contentDescription = desc }) {
+    val selC = HealthColors.titleColor
+    val labelPx = with(androidx.compose.ui.platform.LocalDensity.current) { TypeScale.caption.toPx() * 0.85f }
+    Canvas(Modifier.fillMaxWidth().height(170.dp).semantics { contentDescription = desc }
+        .onSizeChanged { widthPx = it.width }
+        .scrub({ xsLocal }, onSelect)) {
         val n = values.size
         val step = if (n > 1) size.width / (n - 1) else size.width
         // Sleep bars in the lower third (0–10 h).
@@ -142,6 +180,8 @@ private fun TrendChart(values: List<Float?>, baseline: Float, band: PersonalNorm
         val lo = (minOf(present.min(), band?.low ?: baseline) * 0.9f).coerceAtLeast(0f)
         val top = 14f; val h = size.height * 0.62f
         fun y(v: Float) = top + h - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * h
+        yGrid(niceTicks(lo, hi), ::y, { "${it.roundToInt()} $unit" }, labelPx)
+        if (selected in 0 until n) drawLine(selC.copy(alpha = 0.6f), Offset(selected * step, 0f), Offset(selected * step, size.height), 1.5f)
         // Your normal as a shaded band (tolerance band); the dashed baseline only until 7 readings exist.
         if (band != null) drawRect(bandC, Offset(0f, y(band.high)), Size(size.width, y(band.low) - y(band.high)))
         else drawLine(baseC, Offset(0f, y(baseline)), Offset(size.width, y(baseline)), 2f,
