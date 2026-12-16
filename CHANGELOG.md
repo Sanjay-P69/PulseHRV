@@ -4,6 +4,7 @@ What changed in each version, written for the owner (plain language, what you'll
 Every PR that changes something visible adds a line under `[Unreleased]`.
 - Night Insight: Data Insight → Night now explains how you recovered overnight, with charts, Samsung sleep and a downloadable Night PDF.
 - Each reading also shows Energy, an HRV score (0–100) and a rest-vs-alert balance.
+- Breathing practices: a Feed card suggests a breathing exercise and three hand positions (mudras) for right now; 24 practices with a guided moving breath line, adjustable pace and length, and a button to take a reading afterwards.
 When a version is installed/released, rename `[Unreleased]` to the version and date
 and start a new empty `[Unreleased]`. Format adapted from Devasy/RepForge
 `docs/changelog-format.md`.
