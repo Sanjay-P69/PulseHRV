@@ -40,41 +40,41 @@ import kotlin.math.roundToInt
  */
 object PdfReportGenerator {
 
-    private const val PAGE_W = 595
-    private const val PAGE_H = 842
-    private const val M = 36f
-    private const val CW = PAGE_W - 2 * M
-    private const val FOOTER_Y = 806f
+    internal const val PAGE_W = 595
+    internal const val PAGE_H = 842
+    internal const val M = 36f
+    internal const val CW = PAGE_W - 2 * M
+    internal const val FOOTER_Y = 806f
 
-    private val INK = Color.parseColor("#0F172A")
-    private val BODY = Color.parseColor("#334155")
-    private val MUTED = Color.parseColor("#64748B")
-    private val LINE = Color.parseColor("#E2E8F0")
-    private val PANEL = Color.parseColor("#F8FAFC")
-    private val ACCENT = Color.parseColor("#0D9488")
-    private val BAND = Color.parseColor("#D1FAE5")
-    private val GOOD = Color.parseColor("#15803D")
-    private val MID = Color.parseColor("#B45309")
-    private val LOW = Color.parseColor("#B91C1C")
-    private val BLUE = Color.parseColor("#0284C7")
+    internal val INK = Color.parseColor("#0F172A")
+    internal val BODY = Color.parseColor("#334155")
+    internal val MUTED = Color.parseColor("#64748B")
+    internal val LINE = Color.parseColor("#E2E8F0")
+    internal val PANEL = Color.parseColor("#F8FAFC")
+    internal val ACCENT = Color.parseColor("#0D9488")
+    internal val BAND = Color.parseColor("#D1FAE5")
+    internal val GOOD = Color.parseColor("#15803D")
+    internal val MID = Color.parseColor("#B45309")
+    internal val LOW = Color.parseColor("#B91C1C")
+    internal val BLUE = Color.parseColor("#0284C7")
     private val GREY_DOT = Color.parseColor("#94A3B8")
 
-    private val REG = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-    private val BOLD = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    internal val REG = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+    internal val BOLD = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
 
-    private val dayFmt = SimpleDateFormat("EEEE d MMMM yyyy", Locale.getDefault())
-    private val timeFmt = SimpleDateFormat("h:mm a", Locale.getDefault())
+    internal val dayFmt = SimpleDateFormat("EEEE d MMMM yyyy", Locale.getDefault())
+    internal val timeFmt = SimpleDateFormat("h:mm a", Locale.getDefault())
     private val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val fileTimeFmt = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
-    private val fileDayFmt = SimpleDateFormat("yyyyMMdd", Locale.getDefault())
+    internal val fileDayFmt = SimpleDateFormat("yyyyMMdd", Locale.getDefault())
 
-    private fun toneColor(t: ReadingInsights.Tone) = when (t) {
+    internal fun toneColor(t: ReadingInsights.Tone) = when (t) {
         ReadingInsights.Tone.GOOD -> GOOD
         ReadingInsights.Tone.MID -> MID
         ReadingInsights.Tone.LOW -> LOW
     }
 
-    private fun allSessions() = MeasurementHistoryRepository.sessions.value
+    internal fun allSessions() = MeasurementHistoryRepository.sessions.value
 
     // ============================================================================ Reading report
 
@@ -440,14 +440,14 @@ object PdfReportGenerator {
         val hasValue get() = value > 0f || (zeroValid && value == 0f)
     }
 
-    private data class Tile(val label: String, val value: String, val sub: String)
+    internal data class Tile(val label: String, val value: String, val sub: String)
 
-    private fun signed(p: Int) = if (p >= 0) "+$p%" else "$p%"
+    internal fun signed(p: Int) = if (p >= 0) "+$p%" else "$p%"
     private fun refWord(b: ReadingInsights.Baseline) = if (b.isPersonal) "your normal" else "typical adult"
     private fun baselineNote(b: ReadingInsights.Baseline) =
         if (b.isPersonal) "Normal ranges come from your own last 7 days of good-quality readings."
         else "Normal ranges use typical adult values until 7 days of readings exist."
-    private fun fmtMin(min: Long) = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
+    internal fun fmtMin(min: Long) = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
 
     private fun startOfDay(ts: Long) = Calendar.getInstance().apply {
         timeInMillis = ts
@@ -455,7 +455,7 @@ object PdfReportGenerator {
     }.timeInMillis
 
     /** Header band; returns the y where content starts. */
-    private fun header(c: Canvas, p: Paint, title: String, line1: String, line2: String): Float {
+    internal fun header(c: Canvas, p: Paint, title: String, line1: String, line2: String): Float {
         p.style = Paint.Style.FILL
         p.color = ACCENT
         c.drawRect(0f, 0f, PAGE_W.toFloat(), 5f, p)
@@ -472,7 +472,7 @@ object PdfReportGenerator {
         return 80f
     }
 
-    private fun footer(c: Canvas, p: Paint, n: Int, total: Int) {
+    internal fun footer(c: Canvas, p: Paint, n: Int, total: Int) {
         p.color = LINE; p.strokeWidth = 1f
         c.drawLine(M, FOOTER_Y, M + CW, FOOTER_Y, p)
         p.typeface = REG; p.textSize = 7.5f; p.color = MUTED
@@ -483,14 +483,14 @@ object PdfReportGenerator {
         p.textAlign = Paint.Align.LEFT
     }
 
-    private fun sectionTitle(c: Canvas, p: Paint, text: String, y: Float): Float {
+    internal fun sectionTitle(c: Canvas, p: Paint, text: String, y: Float): Float {
         p.typeface = BOLD; p.textSize = 11.5f; p.color = INK
         c.drawText(text, M, y + 11f, p)
         return y + 18f
     }
 
     /** Word-wrapped text; returns the y below the last line. */
-    private fun paragraph(c: Canvas, p: Paint, text: String, x: Float, y: Float, w: Float, size: Float, color: Int, bold: Boolean = false): Float {
+    internal fun paragraph(c: Canvas, p: Paint, text: String, x: Float, y: Float, w: Float, size: Float, color: Int, bold: Boolean = false): Float {
         p.typeface = if (bold) BOLD else REG; p.textSize = size; p.color = color
         val lineH = size * 1.38f
         var yy = y + size
@@ -509,7 +509,7 @@ object PdfReportGenerator {
         return yy + size * 0.38f
     }
 
-    private fun callout(c: Canvas, p: Paint, title: String, text: String, y: Float): Float {
+    internal fun callout(c: Canvas, p: Paint, title: String, text: String, y: Float): Float {
         // Measure first by drawing off-page height estimate: wrap to compute height.
         p.typeface = REG; p.textSize = 10.5f
         val lines = wrapCount(p, text, CW - 28f)
@@ -616,7 +616,7 @@ object PdfReportGenerator {
         return y
     }
 
-    private fun tileRow(c: Canvas, p: Paint, tiles: List<Tile>, y: Float): Float {
+    internal fun tileRow(c: Canvas, p: Paint, tiles: List<Tile>, y: Float): Float {
         val gap = 8f
         val w = (CW - gap * (tiles.size - 1)) / tiles.size
         val h = 56f
@@ -634,7 +634,7 @@ object PdfReportGenerator {
         return y + h
     }
 
-    private fun sleepBar(c: Canvas, p: Paint, stages: Map<String, Long>, y: Float): Float {
+    internal fun sleepBar(c: Canvas, p: Paint, stages: Map<String, Long>, y: Float): Float {
         val order = listOf("Deep" to Color.parseColor("#1E3A8A"), "REM" to Color.parseColor("#6366F1"),
             "Light" to Color.parseColor("#93C5FD"), "Awake" to Color.parseColor("#FCA5A5"))
         val total = order.sumOf { stages[it.first] ?: 0L }.toFloat()
@@ -649,7 +649,7 @@ object PdfReportGenerator {
         return y + 18f
     }
 
-    private fun lineChart(
+    internal fun lineChart(
         c: Canvas, p: Paint, box: RectF, title: String, data: List<MeasurementSession>,
         value: (MeasurementSession) -> Float, band: Pair<Float, Float>, color: Int
     ) {
@@ -700,7 +700,7 @@ object PdfReportGenerator {
         }
     }
 
-    private fun logTable(c: Canvas, p: Paint, rows: List<MeasurementSession>, b: ReadingInsights.Baseline, y0: Float, withDate: Boolean = false): Float {
+    internal fun logTable(c: Canvas, p: Paint, rows: List<MeasurementSession>, b: ReadingInsights.Baseline, y0: Float, withDate: Boolean = false): Float {
         val cols = floatArrayOf(M + 6f, M + 52f, M + 128f, M + 188f, M + 290f, M + 336f, M + 386f, M + 432f, M + 478f)
         var y = y0
         p.style = Paint.Style.FILL; p.color = PANEL
@@ -738,7 +738,7 @@ object PdfReportGenerator {
 
     // ============================================================================ Saving and sharing
 
-    private fun saveAndPresentPdf(context: Context, pdfDocument: PdfDocument, fileName: String, dialogTitle: String, dialogMessage: String): File {
+    internal fun saveAndPresentPdf(context: Context, pdfDocument: PdfDocument, fileName: String, dialogTitle: String, dialogMessage: String): File {
         val reportsDir = File(context.filesDir, "reports").apply { if (!exists()) mkdirs() }
         val file = File(reportsDir, fileName)
         FileOutputStream(file).use { pdfDocument.writeTo(it) }

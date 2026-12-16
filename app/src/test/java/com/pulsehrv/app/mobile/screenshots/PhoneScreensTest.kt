@@ -83,7 +83,20 @@ class PhoneScreensTest {
     @Test fun weekStrip() = shot("week_strip") { WeekStrip(ReadingTrends.daily(SampleSessions.history, 7, SampleSessions.today + 12 * 3_600_000L), SampleSessions.baseline.normal?.rmssd) }
     @Test @Config(qualifiers = "+h2400dp") fun trends() = shot("trends") { TrendsSection(SampleSessions.history, SampleSessions.baseline, sleep = emptyList(), workouts = emptyList()) }
 
-    @Test fun advancedMeasures() = shot("advanced_measures") { AdvancedMeasures(SampleSessions.latest) }
+    @Test fun advancedMeasures() = shot("advanced_measures") { AdvancedMeasures(SampleSessions.latest, SampleSessions.baseline) }
+
+    @Test @Config(qualifiers = "+h2400dp") fun nightInsight() = shot("night_insight") {
+        val sleep = com.pulsehrv.app.mobile.HealthConnectRepository.Sleep(
+            SampleSessions.today - 75 * 60_000L, SampleSessions.today + 6 * 3_600_000L + 20 * 60_000L,
+            mapOf("Deep" to 70L, "REM" to 95L, "Light" to 240L, "Awake" to 30L)
+        )
+        val state = com.pulsehrv.app.mobile.ui.insight.InsightUiState(SampleSessions.history + SampleSessions.nights, SampleSessions.baseline, emptyList(), sleep = listOf(sleep))
+        com.pulsehrv.app.mobile.ui.insight.NightInsightSection(com.pulsehrv.app.mobile.ui.insight.nightSummary(state, SampleSessions.today), onExportPdf = {})
+    }
+    @Test fun nightInsight_empty() = shot("night_insight_empty") {
+        val state = com.pulsehrv.app.mobile.ui.insight.InsightUiState(emptyList(), SampleSessions.baseline, emptyList())
+        com.pulsehrv.app.mobile.ui.insight.NightInsightSection(com.pulsehrv.app.mobile.ui.insight.nightSummary(state, SampleSessions.today), onExportPdf = null)
+    }
 
     @Test fun skippedReadings() = shot("skipped_readings") { SkippedReadingsCard(SampleSessions.skips) }
 

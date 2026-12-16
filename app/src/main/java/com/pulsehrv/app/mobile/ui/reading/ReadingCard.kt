@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.reading
 
+import com.pulsehrv.app.mobile.insights.ReadingScores
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.AnimatedVisibility
@@ -145,7 +146,7 @@ fun StoryReadingCardContent(
         Text(
             // RMSSD gets its own band line below once "your normal" exists, so it is not shown twice.
             (if (b.normal == null) "RMSSD ${session.rmssdStandard.roundToInt()} ms · " else "") +
-                "HR ${session.heartRateAvg} · Stress ${session.stressBaevsky}%",
+                "HR ${session.heartRateAvg} · Stress ${session.stressBaevsky}% · Energy ${session.energyWelltory}",
             color = HealthColors.bodyColor, fontSize = TypeScale.body
         )
         b.normal?.let { NormalBand("RMSSD", session.rmssdStandard, it.rmssd, "ms") }
@@ -213,7 +214,7 @@ fun ReadingWriteUp(session: MeasurementSession, b: ReadingInsights.Baseline) {
                 NoteLine("If low or off", p.ifOff)
             }
         }
-        AdvancedMeasures(session)
+        AdvancedMeasures(session, b)
         Text(
             if (b.isPersonal) "Compared with your own 7‑day normal." else "Compared with typical adult values until 7 days of readings exist.",
             color = HealthColors.captionColor, fontSize = TypeScale.caption
@@ -250,7 +251,7 @@ internal fun PagerDots(count: Int, current: Int) {
 
 /** Specialist measures, collapsed by default, each with one plain line. */
 @Composable
-fun AdvancedMeasures(s: MeasurementSession) {
+fun AdvancedMeasures(s: MeasurementSession, b: ReadingInsights.Baseline? = null) {
     var open by remember(s.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(HealthColors.innerSurface)) {
         Row(
@@ -262,8 +263,19 @@ fun AdvancedMeasures(s: MeasurementSession) {
         }
         if (open) Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             fun f(v: Float, unit: String) = if (v > 0f) "%.1f".format(v) + unit else "n/a"
-            val cv = if (s.meanIbiMs > 0) s.sdnnStandard / s.meanIbiMs * 100f else 0f
-            listOf(
+            val cv = ReadingScores.cvPct(s.sdnnStandard, s.meanIbiMs) ?: 0f
+            val score = ReadingScores.hrvScore(s.rmssdStandard)
+            val rest = b?.let { ReadingScores.restSharePct(s.rmssdStandard, s.heartRateAvg.toFloat(), s.baevskySi, it.rmssd, it.hr, it.si) }
+            val inNormal = b?.let {
+                ReadingScores.inNormalCount(listOf(
+                    s.rmssdStandard to it.rmssd, s.sdnnStandard to it.sdnn, s.heartRateAvg.toFloat() to it.hr,
+                    s.baevskySi to it.si, s.breathingRateAvg to it.breathing
+                ))
+            }
+            listOfNotNull(
+                Triple("HRV score", score?.let { "$it / 100 · ${ReadingScores.hrvScoreWord(it)}" } ?: "n/a", "RMSSD on a 0 to 100 scale (natural log), the way Elite HRV shows it. Most adults at rest sit between 50 and 70."),
+                rest?.let { Triple("Rest vs alert", "$it% rest · ${100 - it}% alert", ReadingScores.balanceSentence(it) + " 50/50 means the same balance as your normal.") },
+                inNormal?.takeIf { it.second > 0 }?.let { Triple("Measures in your normal", "${it.first} of ${it.second}", "RMSSD, SDNN, heart rate, stress index and breathing within 20% of your normal.") },
                 Triple("Mean beat interval", if (s.meanIbiMs > 0) "${s.meanIbiMs} ms" else "n/a", "Average time between beats; 60000 divided by it is your heart rate."),
                 Triple("pNN50", "%.0f%%".format(s.pnn50Standard), "Share of beat pairs that differ by more than 50 ms. Higher means more relaxed."),
                 Triple("Mode", if (s.modaMs > 0) "${s.modaMs} ms" else "n/a", "The most common beat interval in the reading."),

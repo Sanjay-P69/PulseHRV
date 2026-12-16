@@ -17,6 +17,20 @@ Template:
 
 ---
 
+## 2026-12-16 — Welltory-style additions: Energy on card, HRV score, rest/alert, Night Insight + PDF
+- Type: feat
+- What changed: reading card line adds Energy; Advanced measures add HRV score (ln RMSSD on 0–100),
+  rest vs alert split and "x of 5 measures in your normal" (pure `insights/ReadingScores.kt`).
+  Data Insight → Night now shows `NightInsightSection` (verdict, asleep/night HRV/lowest HR, HRV-through-the-night
+  chart vs normal night, Samsung sleep stages, rest/alert bar, last 7 nights) from `insights/NightInsight.kt`,
+  plus a one-page Night PDF (`NightPdfReport.kt`; PdfReportGenerator helpers made internal, not grown).
+- Why: owner compared with Welltory (videos 16 Dec). Decision: no Health/Focus/sleep "%" scores — Welltory's formulas
+  are unpublished, so we would be inventing numbers. Rest/alert uses Kubios' PNS/SNS idea but against the user's own
+  normal (population norm tables not verified). Night uses existing auto readings + Health Connect sleep: no extra battery.
+- Verified: local Gradle cannot run here (JDK 25 toolchain download blocked, no Android SDK); CI runs unit tests
+  (`InsightsMathTest`) and screenshots. On device: owner opens Data Insight → Night and taps the PDF icon.
+- Sources: Kubios HRV user guide (PNS/SNS index); Elite HRV / M. Altini ln(RMSSD) 0–100 scale.
+
 ## 2026-12-11 — Owner's new app icon (ChatGPT design) on phone and watch
 - Type: ui
 - What changed: launcher icons in `:app` and `:wear` from the owner's 1024 px foreground
