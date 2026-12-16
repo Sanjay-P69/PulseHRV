@@ -84,11 +84,11 @@ fun InsightScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 160.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            PageTitle("Data Insight")
+            PageTitle("Data Insights")
             Text(
                 if (trends) "Last 7 or 30 days" else if (selectedDay == today) "Today" else titleFmt.format(Date(selectedDay)),
                 color = HealthColors.subtitleColor, fontSize = TypeScale.body
@@ -299,10 +299,13 @@ private fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun Stat(label: String, value: String, modifier: Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(HealthColors.cardBackground).padding(10.dp)
+        modifier.clip(RoundedCornerShape(12.dp)).background(HealthColors.cardBackground).padding(horizontal = 8.dp, vertical = 10.dp)
     ) {
-        Text(label, color = HealthColors.captionColor, fontSize = TypeScale.caption, maxLines = 1)
-        Text(value, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Bold, maxLines = 1)
+        // Shrinks slightly instead of clipping ("Readings" was cut to "Reading" on narrow phones).
+        Text(label, color = HealthColors.captionColor, maxLines = 1, softWrap = false,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = TypeScale.caption))
+        Text(value, color = HealthColors.titleColor, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = TypeScale.title))
     }
 }
 
@@ -320,7 +323,7 @@ private fun Para(label: String, text: String) {
 @Composable
 private fun MetricChart(readings: List<MeasurementSession>, metric: Metric, b: ReadingInsights.Baseline) {
     val pts = readings.filter { metric.value(it) > 0f }.sortedBy { it.timestamp }
-    val fmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val fmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val base = metric.base(b)
     val (bandLo, bandHi) = ReadingInsights.normalBand(metric.label, base)
     Card {
@@ -352,7 +355,7 @@ private fun MetricChart(readings: List<MeasurementSession>, metric: Metric, b: R
             }
             // Time under every reading so the scrolled chart stays readable
             val paint = android.graphics.Paint().apply { color = labelColor; textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.CENTER; isAntiAlias = true }
-            val tf = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            val tf = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
             var lastX = -1000f
             pts.forEach { s -> val xx = x(s.timestamp).coerceIn(18.dp.toPx(), size.width - 18.dp.toPx()); if (xx - lastX > 44.dp.toPx()) { drawContext.canvas.nativeCanvas.drawText(tf.format(java.util.Date(s.timestamp)), xx, size.height - 2.dp.toPx(), paint); lastX = xx } }
         }

@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -46,12 +48,13 @@ private fun ReportCard(content: @Composable ColumnScope.() -> Unit) = Surface(
 ) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) }
 
 @Composable
-private fun PeriodChip(text: String, selected: Boolean, onClick: () -> Unit) = Box(
-    Modifier.clip(RoundedCornerShape(50)).background(if (selected) HealthColors.teal else HealthColors.innerSurface)
-        .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp)
+private fun PeriodChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
+    modifier.clip(RoundedCornerShape(50)).background(if (selected) HealthColors.teal else HealthColors.innerSurface)
+        .clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 10.dp),
+    contentAlignment = Alignment.Center
 ) {
     Text((if (selected) "✓ " else "") + text, color = if (selected) HealthColors.onAccent else HealthColors.subtitleColor,
-        fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold)
+        fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
 }
 
 /**
@@ -77,7 +80,7 @@ fun ReportSection(
         ReportCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                    listOf(7, 30, 90).forEach { d -> PeriodChip("$d days", days == d) { days = d } }
+                    listOf(7, 30, 90).forEach { d -> PeriodChip("$d days", days == d, Modifier.weight(1f)) { days = d } }
                 }
                 IconButton(onClick = { onExportPdf(days) }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.Download, contentDescription = "Export $days-day report PDF", tint = HealthColors.subtitleColor)
@@ -142,7 +145,7 @@ fun LearningCard(r: PersonalLearning.Result) = ReportCard {
 private fun MetricTrendCard(st: PeriodReport.MetricStats, days: Int, morningOnly: Boolean) {
     val pts = if (morningOnly) st.points.filter { it.morning } else st.points
     var picked by remember(st, morningOnly) { mutableStateOf<PeriodReport.Point?>(null) }
-    val timeFmt = remember { SimpleDateFormat("EEE d MMM, HH:mm", Locale.getDefault()) }
+    val timeFmt = remember { SimpleDateFormat("EEE d MMM, h:mm a", Locale.getDefault()) }
     ReportCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(st.metric.label, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -224,6 +227,15 @@ private fun TrendBars(pts: List<PeriodReport.Point>, st: PeriodReport.MetricStat
             else { val r = 4.dp.toPx(); drawLine(markC, Offset(cx - r, cy - r), Offset(cx + r, cy + r), 4f); drawLine(markC, Offset(cx - r, cy + r), Offset(cx + r, cy - r), 4f) }
         }
         if (pts.size > 1) { mark(pts.firstOrNull { it == st.best }, true); mark(pts.firstOrNull { it == st.worst }, false) }
+    }
+    // X-axis date anchors: first, middle and last bar, so the chart can be read against the calendar.
+    val dayFmt = remember { SimpleDateFormat("d MMM", Locale.getDefault()) }
+    Row(Modifier.fillMaxWidth()) {
+        Text(dayFmt.format(Date(pts.first().ts)), color = HealthColors.captionColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
+        if (pts.size >= 3) Text(dayFmt.format(Date(pts[pts.size / 2].ts)), color = HealthColors.captionColor, fontSize = TypeScale.caption,
+            textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        if (pts.size >= 2) Text(dayFmt.format(Date(pts.last().ts)), color = HealthColors.captionColor, fontSize = TypeScale.caption,
+            textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
     Text("Bars: ● good  ◆ watch  ▲ low against your normal.  ┄ average" + if (pts.count { it.morning } >= 2) "  ━ morning" else "",
         color = HealthColors.captionColor, fontSize = TypeScale.caption)

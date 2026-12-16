@@ -43,6 +43,43 @@ Template:
 - Verified: local Gradle cannot run here (JDK 25 toolchain download blocked, no Android SDK); CI runs unit tests
   (`InsightsMathTest`) and screenshots. On device: owner opens Data Insight → Night and taps the PDF icon.
 - Sources: Kubios HRV user guide (PNS/SNS index); Elite HRV / M. Altini ln(RMSSD) 0–100 scale.
+## 2026-12-14 — Polish list: FAB, times, screen-on, clipping fixes, chart dates, version
+- Type: ui / fix
+- What changed: Take-reading button hidden on Settings and slides away while scrolling down
+  (back on scroll up, always shown while measuring); list bottom padding 88 dp. All phone times use
+  12-hour "1:03 PM" (Daytime/Night summary, charts, skipped list, trend tap) instead of a mix with 24-hour.
+  Screen kept on during a reading (`View.keepScreenOn` tied to isMeasuring = FLAG_KEEP_SCREEN_ON).
+  Interval chips equal width (3 + Night only), Compare-methods headers no wrap, 7/30/90 chips equal width,
+  wallet cards wrap instead of "…", "Readings" stat auto-shrinks instead of clipping, trend bars get
+  first/middle/last date labels, "Data Insights" title, version in About. Stacked on PR 24 (icon).
+- Verified: no Android SDK in the cloud session; CI builds. Owner checks on phone.
+- Follow-ups: optional 5-min breathing pacer not done.
+
+## 2026-12-14 — Icon final: phone = owner's design with rings; watch = heart only, no background
+- Type: ui
+- What changed: `:app` icons cropped wider (centre 1030,990; 1360 px visible) so the rings show.
+  `:wear` icons = heart cut out of the source (colour mask + hole fill + mirror for symmetry),
+  transparent background (`ic_launcher_background` #00000000 in wear).
+- Why: owner switched to option 1 and asked for a watch icon with no black background.
+- Verified: preview `logo/hrv_final_icon_preview_v2.png`; CI; owner checks on devices.
+
+## 2026-12-14 — App icon replaced with owner's 3D "HRV" heart (option 2, zoomed)
+- Type: ui
+- What changed: launcher PNGs in `:app`/`:wear` now come from the owner's Gemini image
+  (`docs/brand/hrv-icon-source.png`, 1024 px copy). Crop: centre (1030,1000) of 2048 px source,
+  1080 px = visible 72 dp; foreground = 1620 px crop (108 dp). Monochrome layer removed (a raster 3D
+  picture can't make a one-colour themed icon), so Android 13 themed icons show it unthemed.
+  Replaces the badge version below before it merged.
+- Verified: preview `logo/hrv_final_icon_preview.png`; CI build; owner checks phone + watch.
+
+## 2026-12-14 — "HRV" badge added to the app icon (owner chose option C)
+- Type: ui
+- What changed: white "HRV" pill (dark outline) on the lower right of the heart, composited onto all
+  launcher PNGs in `:app` and `:wear` (foreground, legacy square/round; monochrome gets a cut-out pill).
+  Kept inside the adaptive-icon safe zone. Script was one-off (PIL, DejaVu Sans Bold).
+- Why: owner asked for HRV in the icon; options sheet `logo/hrv_icon_options.png` in project files.
+  Warned that text is unreadable at watch size; owner still chose C.
+- Verified: preview `logo/hrv_badge_icon_preview.png`; build via CI; owner checks phone + watch.
 
 ## 2026-12-11 — Owner's new app icon (ChatGPT design) on phone and watch
 - Type: ui

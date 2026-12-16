@@ -133,21 +133,21 @@ private fun WalletCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.body, maxLines = 1)
-                Text("${s.getTriggerLabel()} · ${ReadingInsights.quality(s).short}", color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text("${s.getTriggerLabel()} · ${ReadingInsights.quality(s).short}", color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.title)
-                Text("${toneSymbol(state.tone)} ${state.title}", color = Color.White.copy(alpha = 0.75f), fontSize = TypeScale.caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text("${toneSymbol(state.tone)} ${state.title}", color = Color.White.copy(alpha = 0.75f), fontSize = TypeScale.caption, maxLines = 1, softWrap = false)
             }
         }
         if (expanded) {
             Spacer(Modifier.height(18.dp))
             Text(storyLine(state), color = Color.White, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp,
-                minLines = 2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                minLines = 2)
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("HR ${s.heartRateAvg}  ·  Stress ${s.stressBaevsky}%  ·  SDNN ${s.sdnnStandard.roundToInt()}",
-                    color = Color.White.copy(alpha = 0.85f), fontSize = TypeScale.caption, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    color = Color.White.copy(alpha = 0.85f), fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
                 Box(
                     Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White)
                         .clickable { showDetail = true }.padding(horizontal = 14.dp, vertical = 9.dp)
