@@ -62,4 +62,32 @@ class InsightsMathTest {
         assertNull(s.avgRmssd)
         assertEquals("No night readings", s.title)
     }
+
+    @Test fun sleepDebt_sumsShortfallOnly() {
+        assertEquals(90L, NightInsight.sleepDebt(listOf(420L, 390L, 480L), 450L))
+    }
+
+    @Test fun stability_usesWakeupsAndAwakeMinutes() {
+        assertEquals(NightInsight.Tone.GOOD, NightInsight.stabilityTone(NightInsight.SleepInfo(0, 1, mapOf("Awake" to 10L), 1)))
+        assertEquals(NightInsight.Tone.LOW, NightInsight.stabilityTone(NightInsight.SleepInfo(0, 1, mapOf("Awake" to 60L), 6)))
+    }
+
+    @Test fun earlyDip_lowestHrInFirstHalf() {
+        fun hp(h: Double, hr: Int) = NightInsight.Point(day + (h * H).toLong(), 40f, hr, 80f, 30, false)
+        assertEquals(true, NightInsight.earlyDip(listOf(hp(0.0, 60), hp(1.0, 52), hp(4.0, 56), hp(6.0, 58))))
+        assertEquals(false, NightInsight.earlyDip(listOf(hp(0.0, 60), hp(2.0, 59), hp(5.0, 52), hp(6.0, 55))))
+    }
+
+    @Test fun summarize_tonightWindowFromUsualWakeAndDebt() {
+        // Every night: bed 23:00, wake 06:00 → 7 h asleep, 30 min short of 7h30 → debt 7×30 = 210 min.
+        val sleepFor = { d: Long -> NightInsight.SleepInfo(d - 1 * H, d + 6 * H, emptyMap()) }
+        val s = NightInsight.summarize(day, emptyList(), sleepFor, 60f, 100f)
+        val t = s.tonight!!
+        assertEquals(210L, t.debtMin)
+        assertEquals(450L + 52L, t.needMin)
+        assertEquals(12 * 60, t.wakeMin)           // 06:00 = 12 h after 18:00
+        assertEquals(12 * 60 - 502 - 15, t.bedFromMin)
+        assertEquals(NightInsight.Tone.GOOD, s.dots.last().length)  // 30 min short is still within range
+        assertEquals(NightInsight.Tone.GOOD, s.dots.last().schedule)
+    }
 }

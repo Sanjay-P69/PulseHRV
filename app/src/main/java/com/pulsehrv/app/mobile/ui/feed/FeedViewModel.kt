@@ -41,7 +41,9 @@ data class FeedUiState(
     val briefing: ReadingInsights.Briefing,
     /** Health Connect workouts and the user's body data, for the exercise card. */
     val workouts: List<HealthConnectRepository.Workout> = emptyList(),
-    val userProfile: UserProfile = UserProfile(null, null, null, null)
+    val userProfile: UserProfile = UserProfile(null, null, null, null),
+    /** Last night, for the morning readiness card; null until there is a night reading or Samsung sleep. */
+    val lastNight: com.pulsehrv.app.mobile.insights.NightInsight.Summary? = null
 )
 
 /** Builds the Feed state from all saved readings ("today" = the calendar day of [now]). */
@@ -80,8 +82,13 @@ class FeedViewModel(
 
     // Sleep or workouts arriving from Health Connect change the summary text, so they rebuild the state too.
     // Runs only while the Feed is on screen (the minute check stops 5 s after it leaves).
-    val state: StateFlow<FeedUiState> = combine(readings.sessions, readings.sleep, readings.workouts, readings.healthProfile, day) { sessions, _, workouts, profile, _ ->
-        feedUiState(sessions, now()).copy(workouts = workouts, userProfile = readings.userProfile(profile))
+    val state: StateFlow<FeedUiState> = combine(readings.sessions, readings.sleep, readings.workouts, readings.healthProfile, day) { sessions, sleep, workouts, profile, _ ->
+        val base = feedUiState(sessions, now())
+        val night = com.pulsehrv.app.mobile.ui.insight.nightSummary(
+            com.pulsehrv.app.mobile.ui.insight.InsightUiState(sessions, base.baseline, emptyList(), sleep = sleep),
+            com.pulsehrv.app.mobile.ReadingTrends.dayStart(now())
+        ).takeIf { it.goodCount > 0 || it.sleep != null }
+        base.copy(workouts = workouts, userProfile = readings.userProfile(profile), lastNight = night)
     }.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000L),
         feedUiState(readings.sessions.value, now()).copy(

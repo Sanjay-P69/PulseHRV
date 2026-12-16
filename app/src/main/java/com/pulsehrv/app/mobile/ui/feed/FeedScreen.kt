@@ -121,6 +121,10 @@ fun FeedScreen(
             }
         }
         // One score card replaces the old overview (waveform + rings) so the summary isn't repeated
+        // Morning readiness (until 2 PM): last night in one sentence plus Activity / Daily load chips
+        state.lastNight?.takeIf { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) < 14 }?.let { n ->
+            item { MorningReadinessCard(n) }
+        }
         item { ScoreHeroCard(lastSession = lastSession, baseline = state.baseline) }
 
         // SECTION 2: TODAY'S SUMMARY — one card: headline, night recovery (with Health Connect sleep),

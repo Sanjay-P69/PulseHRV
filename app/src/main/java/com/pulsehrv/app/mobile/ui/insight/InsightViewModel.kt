@@ -82,7 +82,7 @@ fun insightDay(state: InsightUiState, day: Long, night: Boolean): InsightDay {
 /** Samsung sleep for the night ending on [day]: the longest session ending 18:00 the day before to 14:00 on [day]. */
 fun sleepFor(sleep: List<HealthConnectRepository.Sleep>, day: Long): NightInsight.SleepInfo? =
     sleep.filter { it.end in (day - 6 * HOUR_MS)..(day + 14 * HOUR_MS) }.maxByOrNull { it.durationMin }
-        ?.let { NightInsight.SleepInfo(it.start, it.end, it.stages) }
+        ?.let { NightInsight.SleepInfo(it.start, it.end, it.stages, it.awakenings) }
 
 /** Night Insight for the night that ends on the morning of [day] (a midnight). */
 fun nightSummary(state: InsightUiState, day: Long): NightInsight.Summary = NightInsight.summarize(
