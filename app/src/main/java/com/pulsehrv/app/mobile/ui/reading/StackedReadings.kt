@@ -56,6 +56,11 @@ fun StackedReadings(
     onLongPress: (MeasurementSession) -> Unit = {}
 ) {
     if (readings.isEmpty()) return
+    // The card you long-pressed moves to the top while selecting, so you can see it is the one ticked.
+    var anchorId by remember { mutableStateOf<String?>(null) }
+    val outerLongPress = onLongPress
+    @Suppress("NAME_SHADOWING") val onLongPress: (MeasurementSession) -> Unit = { s -> anchorId = s.id; outerLongPress(s) }
+    if (!selectMode) anchorId = null
     val b = baseline
     var featuredId by remember { mutableStateOf<String?>(null) }
     var fanned by remember { mutableStateOf(false) }
@@ -66,7 +71,7 @@ fun StackedReadings(
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (selectMode) {
             // Selecting: the same wallet cards, same size, one under another; tap to tick or untick.
-            readings.forEach { s ->
+            readings.sortedByDescending { it.id == anchorId }.forEach { s ->
                 WalletCard(s, b, timeFmt, expanded = true, onClick = { onToggleSelect(s) }, onLongClick = { onToggleSelect(s) },
                     onExportPdf = onExportPdf, onDelete = onDelete, selected = s.id in selectedIds)
             }

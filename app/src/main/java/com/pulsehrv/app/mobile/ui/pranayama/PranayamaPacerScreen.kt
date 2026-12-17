@@ -99,7 +99,7 @@ fun PranayamaPacerScreen(
     fun record(completed: Boolean): PracticeRecord {
         val t = elapsed.coerceIn(0.0, total)
         val idx = BreathTimeline.indexAt(phases, t)
-        val cycles = if (completed) config.cycles else (phases.getOrNull(idx)?.cycle ?: 1) - 1
+        val cycles = if (completed) (run?.config?.cycles ?: config.cycles) else (phases.getOrNull(idx)?.cycle ?: 1) - 1
         return PracticeRecord(practice.id, cycles, t.toInt(), config.baseInhaleSec,
             mudras.getOrNull(mudraIndex)?.name, System.currentTimeMillis() - (t * 1000).toLong(), completed, practice.name)
     }
@@ -155,7 +155,7 @@ fun PranayamaPacerScreen(
                 maxLines = 1, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(Space.s))
             Surface(shape = RoundedCornerShape(50), color = HealthColors.optimal.copy(alpha = 0.15f)) {
-                Text("Cycle ${phase?.cycle ?: 1} of ${config.cycles}", color = HealthColors.optimal, fontSize = TypeScale.caption,
+                Text("Cycle ${phase?.cycle ?: 1} of ${run?.config?.cycles ?: config.cycles}", color = HealthColors.optimal, fontSize = TypeScale.caption,
                     fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = Space.m, vertical = Space.xs))
             }
             Spacer(Modifier.weight(1f))
@@ -178,6 +178,11 @@ fun PranayamaPacerScreen(
 
         VLineGroovePacerCanvas(phases, elapsed, paused, practice.calming, Modifier.alpha(dim))
 
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            OutlinedButton(onClick = { BreathingSession.addCycles() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(if (practice.isMultiStage) "Add one more round" else "Add 2 more cycles", fontSize = TypeScale.body)
+            }
+        }
         LiveHeartRate(onMeasureLive)
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
             Text("Ratio ${phase?.let { BreathTimeline.ratioText(it.cycleSec) } ?: ""}", color = HealthColors.subtitleColor,
@@ -224,7 +229,7 @@ fun PranayamaPacerScreen(
         // Controls
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.m), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
-            FilledTonalIconButton(onClick = { BreathingSession.toggleAmbient() }, modifier = Modifier.size(56.dp),
+            FilledTonalIconButton(onClick = { BreathingSession.toggleAmbient(context) }, modifier = Modifier.size(56.dp),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.titleColor)) {
                 Icon(if (run?.ambient == true) Icons.Filled.Waves else Icons.Outlined.Waves,
                     contentDescription = if (run?.ambient == true) "Background sound on. Tap to turn off" else "Background sound off. Tap to turn on")

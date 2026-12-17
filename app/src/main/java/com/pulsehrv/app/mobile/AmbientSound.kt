@@ -28,6 +28,9 @@ class AmbientSound {
             val swell = 0.6 + 0.4 * kotlin.math.sin(2 * Math.PI * i / n)      // one slow swell per loop
             pcm[i] = (last * 3.5 * swell * Short.MAX_VALUE * 0.5).toInt().coerceIn(-32767, 32767).toShort()
         }
+        // Normalise so the sound is clearly audible but soft (peak about 60 % of full scale).
+        val peak = pcm.maxOf { kotlin.math.abs(it.toInt()) }.coerceAtLeast(1)
+        for (i in 0 until n) pcm[i] = (pcm[i] * 0.6 * Short.MAX_VALUE / peak).toInt().coerceIn(-32767, 32767).toShort()
         // Fade the loop seam so it doesn't click.
         val fade = rate / 4
         for (i in 0 until fade) {
@@ -45,7 +48,7 @@ class AmbientSound {
                 .build().apply {
                     write(pcm, 0, n)
                     setLoopPoints(0, n, -1)
-                    setVolume(0.35f)
+                    setVolume(0.8f)
                     play()
                 }
         }.getOrNull()

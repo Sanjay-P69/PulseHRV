@@ -3,14 +3,17 @@ package com.pulsehrv.app.mobile.ui.pranayama
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -48,36 +51,47 @@ fun PranayamaFeedCard(
     val first = remember(p.id) { BreathTimeline.build(config.copy(cycles = 1)).firstOrNull()?.cycleSec ?: emptyList() }
     val total = remember(p.id) { BreathTimeline.totalSec(config) }
 
+    var open by rememberSaveable { mutableStateOf(false) }
+    var mudrasOpen by rememberSaveable { mutableStateOf(false) }
     Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, border = BorderStroke(1.dp, HealthColors.cardBorder),
         modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-            Text("Breathing for you now", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
-            Text(p.name, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
-            Text("${p.subtitle}. ${rec.reason}.", color = HealthColors.bodyColor, fontSize = TypeScale.body)
-            Text("${config.cycles} cycles · ${BreathTimeline.durationText(total)}" +
-                if (p.isMultiStage) " · ${p.stages.size} stages" else " · Ratio ${BreathTimeline.ratioText(first)}",
-                color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
-            if (!p.isMultiStage) {
-                BreathShape(first, Modifier.fillMaxWidth().height(72.dp))
-                PhaseValues(first)
+        Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            // Folded: a title, a short body and Start. Tap the header to see more.
+            Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Breathing for you now", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+                    Text(p.name, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
+                }
+                Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (open) "Show less" else "Show more",
+                    tint = HealthColors.subtitleColor)
             }
-            Text("Suggested mudras (out of 30)", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
-            rec.mudras.forEachIndexed { i, m ->
-                Surface(shape = RoundedCornerShape(12.dp), color = HealthColors.innerSurface, modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = CircleShape, color = if (i == 0) HealthColors.teal else HealthColors.cardBorder, modifier = Modifier.size(24.dp)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("${i + 1}", color = if (i == 0) HealthColors.onAccent else HealthColors.titleColor, fontSize = TypeScale.caption, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Spacer(Modifier.width(Space.s))
-                        MudraIcon(m, HealthColors.bodyColor, size = 28.dp)
-                        Spacer(Modifier.width(Space.s))
+            Text("${p.subtitle}. ${rec.reason}. ${config.cycles} cycles, ${BreathTimeline.durationText(total)}.",
+                color = HealthColors.bodyColor, fontSize = TypeScale.body, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            if (open) {
+                if (!p.isMultiStage) {
+                    BreathShape(first, Modifier.fillMaxWidth().height(64.dp))
+                    PhaseValues(first)
+                }
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { mudrasOpen = !mudrasOpen },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Suggested hand positions", color = HealthColors.titleColor, fontSize = TypeScale.body,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Icon(if (mudrasOpen) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = HealthColors.subtitleColor)
+                }
+                if (mudrasOpen) rec.mudras.forEach { m ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                        MudraIcon(m, HealthColors.bodyColor, size = 40.dp)
+                        Spacer(Modifier.width(Space.m))
                         Column {
                             Text(m.name, color = HealthColors.titleColor, fontSize = TypeScale.body)
                             Text(m.focus, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, maxLines = 1)
                         }
                     }
+                }
+                TextButton(onClick = onBrowse, modifier = Modifier.fillMaxWidth()) {
+                    Text("Change settings or choose another", fontSize = TypeScale.body)
+                    Spacer(Modifier.width(Space.xs))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.size(18.dp))
                 }
             }
             Button(onClick = { onStart(p.id) }, modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -85,11 +99,6 @@ fun PranayamaFeedCard(
                 Icon(Icons.Filled.PlayArrow, null)
                 Spacer(Modifier.width(Space.s))
                 Text("Start session", fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
-            }
-            TextButton(onClick = onBrowse, modifier = Modifier.fillMaxWidth()) {
-                Text("Customise or browse all 24", fontSize = TypeScale.body)
-                Spacer(Modifier.width(Space.xs))
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.size(18.dp))
             }
         }
     }

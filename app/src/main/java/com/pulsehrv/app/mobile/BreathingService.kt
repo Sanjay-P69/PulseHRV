@@ -54,12 +54,29 @@ object BreathingSession {
     val run: StateFlow<BreathingRun?> get() = state
 
     fun start(context: Context, config: SessionConfig) {
-        state.value = BreathingRun(config, BreathTimeline.build(config), -LEAD_IN_SEC)
+        val ambientOn = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AMBIENT, true)
+        state.value = BreathingRun(config, BreathTimeline.build(config), -LEAD_IN_SEC, ambient = ambientOn)
         ContextCompat.startForegroundService(context, Intent(context, BreathingService::class.java))
     }
     fun togglePause(context: Context) = send(context, BreathingService.ACTION_PAUSE)
     fun toggleMute() { state.value = state.value?.let { it.copy(muted = !it.muted) } }
-    fun toggleAmbient() { state.value = state.value?.let { it.copy(ambient = !it.ambient) } }
+    /** Background sound is on by default; the choice is remembered for the next session. */
+    fun toggleAmbient(context: Context) {
+        val r = state.value ?: return
+        state.value = r.copy(ambient = !r.ambient)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AMBIENT, !r.ambient).apply()
+    }
+
+    /** Adds cycles to the running session; the time already done stays the same. */
+    fun addCycles() {
+        val r = state.value ?: return
+        if (r.finished) return
+        val p = r.config.practice
+        val c = r.config.copy(cycles = r.config.cycles + if (p.isMultiStage) p.cyclesPerPass else 2)
+        state.value = r.copy(config = c, phases = BreathTimeline.build(c))
+    }
+    private const val PREFS = "pranayama_prefs"
+    private const val KEY_AMBIENT = "ambient_sound" 
     fun stop(context: Context) = send(context, BreathingService.ACTION_STOP)
     /** Forget a finished or stopped session once the summary has been shown. */
     fun clear() { state.value = null }
