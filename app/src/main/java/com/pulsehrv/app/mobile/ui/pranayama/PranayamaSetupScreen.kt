@@ -179,7 +179,7 @@ fun PranayamaSetupScreen(
             }
         }
 
-        Button(onClick = { onStart(c, s.mudras, s.selectedMudra) },
+        Button(onClick = { viewModel.rememberCurrent(); onStart(c, s.mudras, s.selectedMudra) },
             modifier = Modifier.fillMaxWidth().padding(Space.l).height(56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) {
             Text("Start practice", fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)

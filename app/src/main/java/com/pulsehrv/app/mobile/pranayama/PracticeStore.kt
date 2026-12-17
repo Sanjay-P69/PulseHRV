@@ -1,52 +1,61 @@
 package com.pulsehrv.app.mobile.pranayama
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
-
-/** One finished (or stopped) breathing session. */
-data class PracticeRecord(
-    val practiceId: String,
-    val completedCycles: Int,
-    val durationSec: Int,
-    val baseInhaleSec: Double,
-    val mudraUsed: String?,
-    val timestamp: Long,
-    val completed: Boolean
-)
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Keeps practice history and the per-practice "uninterrupted completions" count in a small
- * preferences file (JSON), like the app's other settings. Readings stay in Room untouched, so no
- * database migration is needed. Kept on the phone only.
+ * Keeps the breathing tab's data ([PracticeData]) in a small preferences file, on the phone only,
+ * and in the Drive backup through [exportJson] / [importJson]. One shared state so every screen
+ * sees the same log.
  */
 class PracticeStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("pranayama_prefs", Context.MODE_PRIVATE)
 
-    fun completions(practiceId: String): Int = prefs.getInt("done_$practiceId", 0)
+    val data: StateFlow<PracticeData> get() = shared(prefs)
 
-    fun autoIncrease(): Boolean = prefs.getBoolean("auto_increase", false)
-    fun setAutoIncrease(on: Boolean) = prefs.edit().putBoolean("auto_increase", on).apply()
-
-    fun save(r: PracticeRecord) {
-        val arr = JSONArray(prefs.getString("history", "[]"))
-        arr.put(JSONObject().apply {
-            put("practiceId", r.practiceId); put("cycles", r.completedCycles); put("durationSec", r.durationSec)
-            put("base", r.baseInhaleSec); put("mudra", r.mudraUsed ?: ""); put("ts", r.timestamp); put("completed", r.completed)
-        })
-        // Keep the newest 500 sessions; that is over a year of daily practice.
-        val trimmed = if (arr.length() > 500) JSONArray((arr.length() - 500 until arr.length()).map { arr.get(it) }) else arr
-        val e = prefs.edit().putString("history", trimmed.toString())
-        if (r.completed) e.putInt("done_${r.practiceId}", completions(r.practiceId) + 1)
-        e.apply()
+    fun update(change: (PracticeData) -> PracticeData) {
+        val flow = shared(prefs)
+        val next = change(flow.value)
+        flow.value = next
+        prefs.edit().putString(KEY, next.toJson()).apply()
     }
 
-    fun history(): List<PracticeRecord> {
-        val arr = JSONArray(prefs.getString("history", "[]"))
-        return (0 until arr.length()).map { k ->
-            val o = arr.getJSONObject(k)
-            PracticeRecord(o.getString("practiceId"), o.getInt("cycles"), o.getInt("durationSec"), o.getDouble("base"),
-                o.getString("mudra").ifEmpty { null }, o.getLong("ts"), o.getBoolean("completed"))
+    fun save(r: PracticeRecord) = update { it.withRecord(r) }
+    fun completions(practiceId: String): Int = data.value.completions[practiceId] ?: 0
+    fun settings(practiceId: String): SavedSettings? = data.value.settings[practiceId]
+    fun remember(practiceId: String, s: SavedSettings) = update { it.copy(settings = it.settings + (practiceId to s)) }
+    fun forget(practiceId: String) = update { it.copy(settings = it.settings - practiceId) }
+    fun toggleFavourite(id: String) = update { d -> d.copy(favourites = if (id in d.favourites) d.favourites - id else d.favourites + id) }
+
+    fun exportJson(): String = data.value.toJson()
+    fun importJson(json: String, merge: Boolean) = update { it.mergedWith(PracticeData.fromJson(json), merge) }
+
+    companion object {
+        private const val KEY = "data_v2"
+        @Volatile private var state: MutableStateFlow<PracticeData>? = null
+
+        private fun shared(prefs: android.content.SharedPreferences): MutableStateFlow<PracticeData> =
+            state ?: synchronized(this) {
+                state ?: MutableStateFlow(PracticeData.fromJson(prefs.getString(KEY, null)).let { migrateOld(prefs, it) }).also { state = it }
+            }
+
+        /** The first trial build kept history and counts under old keys; carry them over once. */
+        private fun migrateOld(prefs: android.content.SharedPreferences, d: PracticeData): PracticeData {
+            if (prefs.contains(KEY) || !prefs.contains("history")) return d
+            val arr = runCatching { org.json.JSONArray(prefs.getString("history", "[]")) }.getOrNull() ?: return d
+            val old = (0 until arr.length()).mapNotNull { k ->
+                runCatching {
+                    val o = arr.getJSONObject(k)
+                    PracticeRecord(o.getString("practiceId"), o.getInt("cycles"), o.getInt("durationSec"), o.getDouble("base"),
+                        o.optString("mudra").ifEmpty { null }, o.getLong("ts"), o.getBoolean("completed"))
+                }.getOrNull()
+            }
+            val counts = prefs.all.filterKeys { it.startsWith("done_") }.mapNotNull { (k, v) -> (v as? Int)?.let { k.removePrefix("done_") to it } }.toMap()
+            val merged = d.copy(history = old, completions = counts)
+            prefs.edit().putString(KEY, merged.toJson()).apply()
+            return merged
         }
     }
 }

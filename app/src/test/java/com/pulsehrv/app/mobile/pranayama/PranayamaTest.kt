@@ -90,4 +90,20 @@ class PranayamaTest {
         val nostril = PranayamaRecommender.topMudras(p("anulom_vilom"), PranayamaRecommender.Input(hour = 9))
         assertEquals("vishnu", nostril[0].id)
     }
+
+    @Test fun everyPracticeHasGuideAndSection() {
+        PranayamaCatalog.all.forEach { p ->
+            val g = p.guide!!
+            assertTrue(p.id, g.howTo.isNotEmpty() && g.benefits.isNotBlank() && g.takeCare.isNotBlank())
+        }
+        PracticeSection.entries.forEach { assertTrue(it.name, PranayamaCatalog.inSection(it).isNotEmpty()) }
+        assertEquals(2, PranayamaCatalog.all.count { it.advanced })
+    }
+
+    @Test fun searchBySituation() {
+        assertTrue(PranayamaCatalog.search("can't sleep").any { it.id == "four_seven_eight" })
+        assertTrue(PranayamaCatalog.search("feeling cold").any { it.id == "surya_bhedana" })
+        assertTrue(PranayamaCatalog.search("Bhramari").any { it.id == "bhramari" })
+        assertEquals(24, PranayamaCatalog.search("").size)
+    }
 }

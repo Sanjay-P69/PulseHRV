@@ -75,7 +75,7 @@ fun PranayamaPacerScreen(
         val idx = BreathTimeline.indexAt(phases, t)
         val cycles = if (completed) config.cycles else (phases.getOrNull(idx)?.cycle ?: 1) - 1
         val record = PracticeRecord(practice.id, cycles, t.toInt(), config.baseInhaleSec,
-            mudras.getOrNull(mudraIndex)?.name, System.currentTimeMillis(), completed)
+            mudras.getOrNull(mudraIndex)?.name, System.currentTimeMillis() - (t * 1000).toLong(), completed, practice.name)
         if (t >= 10.0) store.save(record)
         finished = record
     }

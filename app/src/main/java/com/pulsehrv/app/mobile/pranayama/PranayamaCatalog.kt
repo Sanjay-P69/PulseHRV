@@ -2,8 +2,13 @@ package com.pulsehrv.app.mobile.pranayama
 
 import com.pulsehrv.app.mobile.pranayama.CueRoute.*
 import com.pulsehrv.app.mobile.pranayama.PracticeGroup.*
+import com.pulsehrv.app.mobile.pranayama.PracticeSection.*
 
-/** The 24 breathing practices. Ratios are In : HoldIn : Exhale : HoldOut. */
+/**
+ * The 24 breathing practices, with plain names first and the traditional name underneath.
+ * Ratios are In : HoldIn : Out : HoldOut in units of the inhale base. Guide text is written fresh
+ * (plain words, "may help"), from the agreed features document of 17 Dec 2026.
+ */
 object PranayamaCatalog {
     private val N = BreathCue(NOSE)
     private val M = BreathCue(MOUTH)
@@ -13,103 +18,203 @@ object PranayamaCatalog {
     private fun nose(sound: String) = BreathCue(NOSE, sound)
     private val L = BreathCue(LEFT_NOSTRIL)
     private val R = BreathCue(RIGHT_NOSTRIL)
+    private val NOSE_CUES = listOf(N, H, N, E)
 
     private fun r(i: Double, h: Double, e: Double, o: Double) = listOf(i, h, e, o)
+    private fun g(trad: String, how: List<String>, benefits: String, care: String, vararg words: String) =
+        PracticeGuide(trad, how, benefits, care, words.toList())
+
+    private const val HOLD_CARE = "If your blood pressure is high or not controlled, shorten the hold or skip it. Stop and breathe normally if you feel dizzy."
+    private const val SAFE_CARE = "Gentle and safe for most people. Stop and breathe normally if you feel lightheaded."
+    private const val STRONG_CARE = "Skip it if you have high blood pressure, heart disease, glaucoma, epilepsy, a hernia, recent surgery, or are pregnant. " +
+        "Practise on an empty stomach, seated, never while driving or in water. Stop at once if dizzy."
 
     private fun single(
-        id: String, name: String, subtitle: String, group: PracticeGroup, ratio: List<Double>, base: Double,
-        cycles: Int, cues: List<BreathCue>, tags: List<String>,
-        avoidAtNight: Boolean = false, avoidHighStress: Boolean = false, hasLongHold: Boolean = false,
-        nostrils: NostrilPattern = NostrilPattern.NONE, calming: Boolean = false,
-        rampFrom: Double? = null, rampTo: Double? = null
+        id: String, name: String, subtitle: String, section: PracticeSection, ratio: List<Double>, base: Double,
+        cycles: Int, cues: List<BreathCue>, tags: List<String>, guide: PracticeGuide,
+        group: PracticeGroup = GOAL, avoidAtNight: Boolean = false, avoidHighStress: Boolean = false,
+        hasLongHold: Boolean = false, nostrils: NostrilPattern = NostrilPattern.NONE, calming: Boolean = false,
+        rampFrom: Double? = null, rampTo: Double? = null, advanced: Boolean = false
     ) = PranayamaPractice(
         id, name, subtitle, group, PracticeKind.SINGLE_STAGE, listOf(BreathStage(name, cycles, ratio, cues)),
         defaultBaseInhaleSec = base, defaultCycles = cycles, tags = tags, avoidAtNight = avoidAtNight,
-        avoidHighStress = avoidHighStress, hasLongHold = hasLongHold, nostrils = nostrils, calming = calming,
-        holdOutRampFrom = rampFrom, holdOutRampTo = rampTo
+        avoidHighStress = avoidHighStress, hasLongHold = hasLongHold, holdOutRampFrom = rampFrom, holdOutRampTo = rampTo,
+        nostrils = nostrils, calming = calming, section = section, guide = guide, advanced = advanced
     )
 
-    private val boxCues = listOf(N, H, N, E)
-    private val twoCues = listOf(N, H, N, E)   // a 0 s phase is skipped, so the same four cues fit every shape
-
-    // Bright Morning stage seconds at base 2.0 s, expressed as multiples of the base.
+    // Stage seconds written as plain seconds, turned into multiples of the base.
     private fun s(i: Double, h: Double, e: Double, o: Double, base: Double) = r(i / base, h / base, e / base, o / base)
 
     val all: List<PranayamaPractice> = listOf(
-        PranayamaPractice(
-            "bright_morning", "Bright Morning", "Multi-stage energising breath", FEATURED, PracticeKind.MULTI_STAGE,
+        // ---- Calm & de-stress
+        single("calm_six", "Calm Six", "Six slow, even breaths a minute", CALM, r(1.0, 0.0, 1.0, 0.0), 5.0, 30, NOSE_CUES,
+            listOf("High Stress", "Anxiety", "Daily Balance"), calming = true, group = FEATURED, guide = g("Coherent / resonance breathing",
+                listOf("Sit comfortably with your back supported and shoulders loose.",
+                    "Breathe in through the nose, letting the belly rise first.",
+                    "Breathe out through the nose at the same slow speed.",
+                    "Keep it smooth and quiet; there is no pause at the top or bottom."),
+                "May raise your HRV and settle the heart rate. Slow breathing near six a minute is the best-studied breathing method for HRV.",
+                SAFE_CARE, "stress", "stressed", "anxious", "calm", "before reading", "coherent", "resonance", "hrv")),
+        single("long_out", "Long Out-breath", "Out-breath twice as long as the in-breath", CALM, r(1.0, 0.0, 2.0, 0.0), 4.0, 25, listOf(N, H, M, E),
+            listOf("High Stress", "Anxiety", "Work Focus"), calming = true, guide = g("Extended exhale (1 : 2)",
+                listOf("Breathe in through the nose, gently.", "Breathe out slowly through soft, slightly parted lips.",
+                    "Let the out-breath be twice as long, without forcing the end."),
+                "May calm a racing heart quickly; a long out-breath slows the heart on each breath.",
+                SAFE_CARE, "stress", "anxious", "panic", "nervous", "exhale")),
+        single("sigh", "Sigh Release", "Two sniffs in, one long sigh out", CALM, r(1.0, 0.0, 3.0, 0.0), 2.0, 20, listOf(nose("Sniff, sniff"), H, mouth("Haaa"), E),
+            listOf("High Stress", "Anxiety", "Quick Reset"), calming = true, guide = g("Physiological sigh",
+                listOf("Breathe in through the nose, then take a second short sniff on top.", "Let it all go in one long, slow sigh through the mouth.",
+                    "Repeat calmly; one or two minutes is enough."),
+                "May bring calm within a minute or two when stress hits suddenly.",
+                SAFE_CARE, "stress", "panic", "sudden", "upset", "sigh", "quick")),
+        single("progressive_empty", "Growing Pause", "The rest after breathing out grows slowly", CALM, r(1.0, 0.0, 0.75, 0.25), 4.0, 25, listOf(N, H, N, E),
+            listOf("High Stress"), calming = true, rampFrom = 0.25, rampTo = 1.5, guide = g("Progressive empty pause",
+                listOf("Breathe in through the nose.", "Breathe out through the nose, easily.",
+                    "Rest with empty lungs; the rest grows a little each cycle.", "If you need to gasp, the pause was too long: breathe normally for a moment."),
+                "May build calm tolerance to the urge to breathe and settle the nervous system.",
+                SAFE_CARE, "stress", "calm", "co2", "pause")),
+        single("deep_calm", "Evening Settle", "Long out-breath and a rest", CALM, r(1.0, 0.0, 2.0, 2.0), 4.0, 22, listOf(N, H, N, E),
+            listOf("Evening", "Wind Down"), calming = true, guide = g("Deep calm 1 : 2 : 2",
+                listOf("Breathe in through the nose.", "Breathe out slowly through the nose for twice as long.", "Rest with empty lungs, relaxed."),
+                "May lower the day's tension before evening.", SAFE_CARE, "evening", "wind down", "relax", "after work")),
+        // ---- Sleep
+        single("four_seven_eight", "Sleep Unwind", "In 4, hold 7, out 8", SLEEP, r(1.0, 1.75, 2.0, 0.0), 4.0, 16, listOf(N, H, mouth("Whoosh"), E),
+            listOf("Before Sleep", "Poor Sleep", "High Stress"), calming = true, guide = g("4-7-8 / Visama Vritti",
+                listOf("Sit or lie down; rest the tongue behind the top teeth.", "Breathe in quietly through the nose.",
+                    "Hold the breath gently, throat soft.", "Breathe out through the mouth with a soft whoosh."),
+                "May help you fall asleep and slow a racing mind.", HOLD_CARE, "can't sleep", "sleep", "insomnia", "bed", "night", "4-7-8")),
+        single("before_sleep", "Bedtime Slow-Down", "A slower 4-7-8 for deep wind-down", SLEEP, r(1.0, 1.75, 2.0, 0.0), 6.0, 16, listOf(N, H, mouth("Hhhaa"), E),
+            listOf("Before Sleep", "Poor Sleep"), calming = true, group = FEATURED, guide = g("Before Sleep (4-7-8, slow)",
+                listOf("Lie down with the lights low.", "Breathe in through the nose.", "Hold gently.", "Sigh out through the mouth, long and slow."),
+                "May deepen the wind-down when ordinary 4-7-8 feels too quick.", HOLD_CARE, "can't sleep", "sleep", "bedtime", "night", "poor sleep")),
+        single("bhramari", "Humming Bee", "Hum on the out-breath", SLEEP, r(1.0, 0.0, 2.0, 0.0), 4.0, 15, listOf(N, H, nose("Hmmm"), E),
+            listOf("High Stress", "Before Sleep"), calming = true, guide = g("Bhramari",
+                listOf("Sit tall, eyes closed; gently close the ears with the thumbs if you like.", "Breathe in through the nose.",
+                    "Breathe out with a steady, low humming sound, lips closed.", "Feel the hum in the face and head."),
+                "May calm the mind and ease a tension headache; humming may also help airflow in the nose.",
+                "Skip it with an ear infection. Keep the hum soft.", "can't sleep", "stress", "headache", "hum", "bee", "bhramari")),
+        single("udgeeth", "Om Breath", "Chant Om on a long out-breath", SLEEP, r(1.0, 0.0, 3.0, 0.0), 4.0, 15, listOf(N, H, mouth("Ommm"), E),
+            listOf("Before Sleep", "Evening"), calming = true, guide = g("Udgeeth",
+                listOf("Sit tall and relaxed.", "Breathe in deeply through the nose.", "Chant a long \"Ooo\" that closes into \"mmm\" as you breathe out."),
+                "May slow breathing to about four a minute and bring a quiet mind.", SAFE_CARE, "evening", "low mood", "om", "chant", "udgeeth", "sleep")),
+        // ---- Balance
+        single("anulom_vilom", "Side-to-Side", "Alternate nostrils, no hold", BALANCE, r(1.0, 0.0, 1.0, 0.0), 4.0, 27, listOf(L, H, R, E),
+            listOf("Exercise", "Daily Balance"), nostrils = NostrilPattern.ALTERNATE, calming = true, guide = g("Anulom Vilom",
+                listOf("Right hand: fold the index and middle fingers in (Vishnu mudra).", "Close the right nostril with the thumb and breathe in through the left.",
+                    "Close the left with the ring finger, open the right, breathe out.", "Breathe in through the right, swap, and keep alternating."),
+                "May bring calm balance; a good cool-down after exercise.",
+                "Practise only when both nostrils are clear. Press lightly; never block the nose hard.", "balance", "after exercise", "alternate nostril", "anulom")),
+        single("nadi_shodhana", "Side-to-Side with Hold", "Alternate nostrils with a short hold", BALANCE, r(1.0, 1.0, 2.0, 0.0), 4.0, 20, listOf(L, H, R, E),
+            listOf("Morning Rest", "Evening"), nostrils = NostrilPattern.ALTERNATE, calming = true, guide = g("Nadi Shodhana",
+                listOf("Same hand position as Side-to-Side.", "Breathe in through one nostril.", "Close both and hold gently.",
+                    "Breathe out through the other nostril, slowly.", "In through the side you just breathed out of."),
+                "May steady attention and calm the mind.", HOLD_CARE, "balance", "morning", "evening", "nadi", "alternate nostril")),
+        single("ujjayi", "Ocean Breath", "A soft ocean sound in the throat", BALANCE, r(1.0, 0.0, 1.5, 0.0), 4.0, 20, listOf(N, H, nose("Haaa"), E),
+            listOf("Exercise", "Work Focus"), guide = g("Ujjayi",
+                listOf("Breathe through the nose, mouth closed.", "Narrow the back of the throat slightly, as if fogging a mirror.",
+                    "Let both breaths make a soft ocean sound."),
+                "May help focus and slow the breath; often used in yoga and to cool down after exercise.",
+                "Never strain the throat; the sound should be soft.", "focus", "after exercise", "ocean", "ujjayi", "yoga")),
+        // ---- Cool or warm
+        single("chandra_bhedana", "Cooling Left", "In through the left, out through the right", TEMPERATURE, r(1.0, 2.0, 2.0, 0.0), 4.0, 18, listOf(L, H, R, E),
+            listOf("Before Sleep", "Cooling"), nostrils = NostrilPattern.LEFT_IN_RIGHT_OUT, calming = true, guide = g("Chandra Bhedana",
+                listOf("Right hand in Vishnu mudra.", "Close the right nostril; breathe in through the left.", "Hold gently.", "Close the left; breathe out through the right."),
+                "Traditionally cooling and calming; may help on hot days or before bed.",
+                "Avoid when you feel cold or low. $HOLD_CARE", "hot", "feeling hot", "cool", "sleep", "chandra")),
+        single("sheetali", "Cool Tongue", "Breathe in through a curled tongue", TEMPERATURE, r(1.0, 0.0, 2.0, 0.0), 4.0, 15, listOf(mouth("Sss"), H, N, E),
+            listOf("Cooling"), calming = true, guide = g("Sheetali / Sitkari",
+                listOf("Curl the tongue like a tube (or breathe through closed teeth if you can't).", "Breathe in slowly through it, feeling the cool air.",
+                    "Close the mouth and breathe out through the nose."),
+                "May cool you down on a hot day or after effort.",
+                "Avoid with a cold, a sore throat or asthma, and in cold weather.", "hot", "feeling hot", "heat", "summer", "sheetali", "sitkari")),
+        single("surya_bhedana", "Warming Right", "In through the right, out through the left", TEMPERATURE, r(1.0, 2.0, 2.0, 0.0), 4.0, 18, listOf(R, H, L, E),
+            listOf("Morning Rest", "Pre-Workout"), avoidAtNight = true, avoidHighStress = true, guide = g("Surya Bhedana",
+                listOf("Right hand in Vishnu mudra.", "Close the left nostril; breathe in through the right.", "Hold gently.", "Close the right; breathe out through the left."),
+                "Traditionally warming and alerting; may help when you feel cold or sluggish.",
+                "Avoid at night and with high blood pressure: it is stimulating.", "cold", "feeling cold", "warm", "sluggish", "surya")),
+        // ---- Focus & quick reset
+        single("box", "Four Corners", "Four equal sides: in, hold, out, rest", FOCUS, r(1.0, 1.0, 1.0, 1.0), 4.0, 20, listOf(N, H, N, E),
+            listOf("Work Focus", "High Stress"), guide = g("Sama Vritti / box breathing",
+                listOf("Breathe in through the nose.", "Hold, throat soft.", "Breathe out through the nose.", "Rest empty. All four sides take the same time."),
+                "May steady attention and calm nerves before a task.", HOLD_CARE, "focus", "work", "exam", "meeting", "box", "sama vritti")),
+        single("harmonic_retention", "Focus Holds", "In, long hold, out, short rest", FOCUS, r(1.0, 3.0, 2.0, 1.0), 3.5, 15, listOf(N, H, N, E),
+            listOf("Work Focus", "Midday"), hasLongHold = true, guide = g("Harmonic retention",
+                listOf("Breathe in through the nose.", "Hold calmly; keep the shoulders and face loose.", "Breathe out slowly.", "Rest briefly empty."),
+                "May sharpen alertness for focused work.", HOLD_CARE, "focus", "concentrate", "work", "midday")),
+        single("craving_reset", "Craving Reset", "Even in, hold, out to ride out an urge", FOCUS, r(1.0, 1.0, 1.0, 0.0), 5.0, 12, listOf(N, H, N, E),
+            listOf("Impulse Control"), guide = g("Even 1 : 1 : 1",
+                listOf("Notice the urge without acting on it.", "Breathe in, hold, breathe out, all the same length.", "Keep going until the urge fades."),
+                "May help an urge pass; most cravings peak and fade within minutes.", SAFE_CARE, "craving", "urge", "smoking", "snack", "impulse")),
+        single("habit_breaker", "Two-Minute Reset", "A short reset between tasks", FOCUS, r(1.0, 0.5, 1.25, 0.25), 4.0, 10, listOf(N, H, M, E),
+            listOf("Quick Reset", "Office Break"), guide = g("Habit breaker",
+                listOf("Stop what you are doing and sit back.", "Breathe in, a short hold, a longer out through the mouth, a short rest."),
+                "May clear the head between tasks.", SAFE_CARE, "break", "office", "quick", "reset", "tired")),
+        single("simha", "Lion's Release", "Mouth wide, tongue out, \"haaa\"", FOCUS, r(1.0, 0.0, 1.5, 0.0), 2.0, 8, listOf(N, H, mouth("Haaa"), E),
+            listOf("Morning Rest"), avoidAtNight = true, guide = g("Simha",
+                listOf("Sit, hands on knees, fingers spread.", "Breathe in through the nose.", "Open the mouth wide, stick the tongue out and breathe out with a strong \"haaa\"."),
+                "May release jaw and face tension and lift a low mood.", SAFE_CARE, "jaw", "tension", "low mood", "feeling low", "lion", "simha")),
+        // ---- Energy & advanced
+        PranayamaPractice("bright_morning", "Morning Wake-Up", "Six stages from slow to brisk", FEATURED, PracticeKind.MULTI_STAGE,
             stages = listOf(
-                BreathStage("Warm-up", 8, s(2.0, 0.0, 2.0, 0.0, 2.0), twoCues),
-                BreathStage("Hold & focus", 2, s(4.0, 4.0, 4.0, 4.0, 2.0), boxCues),
-                BreathStage("Fast rhythmic", 10, s(1.5, 0.0, 1.5, 0.0, 2.0), twoCues),
-                BreathStage("Deep retention", 3, s(6.0, 4.0, 6.0, 4.0, 2.0), boxCues),
-                BreathStage("Peak rhythm", 10, s(1.0, 0.0, 1.0, 0.0, 2.0), twoCues),
-                BreathStage("Long retention", 2, s(8.0, 4.0, 8.0, 4.0, 2.0), boxCues)
+                BreathStage("Warm-up", 8, s(2.0, 0.0, 2.0, 0.0, 2.0), NOSE_CUES),
+                BreathStage("Hold & focus", 2, s(4.0, 4.0, 4.0, 4.0, 2.0), NOSE_CUES),
+                BreathStage("Fast rhythmic", 10, s(1.5, 0.0, 1.5, 0.0, 2.0), NOSE_CUES),
+                BreathStage("Deep retention", 3, s(6.0, 4.0, 6.0, 4.0, 2.0), NOSE_CUES),
+                BreathStage("Peak rhythm", 10, s(1.0, 0.0, 1.0, 0.0, 2.0), NOSE_CUES),
+                BreathStage("Long retention", 2, s(8.0, 4.0, 8.0, 4.0, 2.0), NOSE_CUES)
             ),
             defaultPasses = 2, defaultBaseInhaleSec = 2.0, tags = listOf("Morning Rest", "Morning Power"),
-            avoidAtNight = true, avoidHighStress = true
-        ),
-        single("before_sleep", "Before Sleep", "Long hold and slow sighing out-breath", FEATURED,
-            r(1.0, 1.75, 2.0, 0.0), 6.0, 16, listOf(N, H, mouth("Hhhaa"), E), listOf("Before Sleep", "Poor Sleep"), calming = true),
-
-        single("ext_exhale_3", "3x Extended Exhale", "Out-breath three times the in-breath", GOAL,
-            r(1.0, 0.0, 3.0, 0.0), 4.0, 10, listOf(N, H, M, E), listOf("Work Focus", "Office Break"), calming = true),
-        single("ext_exhale_4", "4x Extended Exhale", "Very long sighing out-breath", GOAL,
-            r(1.0, 0.0, 4.0, 0.0), 3.5, 10, listOf(N, H, mouth("Hhhaa"), E), listOf("Work Focus", "Afternoon Dip"), calming = true),
-        single("progressive_empty", "Progressive Empty Pause", "The pause after breathing out grows slowly", GOAL,
-            r(1.0, 0.0, 0.75, 0.25), 4.0, 25, listOf(N, H, N, E), listOf("High Stress"), calming = true,
-            rampFrom = 0.25, rampTo = 1.5),
-        single("deep_calm", "Deep Calm", "Long out-breath and a rest", GOAL,
-            r(1.0, 0.0, 2.0, 2.0), 4.0, 22, listOf(N, H, N, E), listOf("Evening", "Wind Down"), calming = true),
-        single("balanced_holds", "Balanced Holds", "Equal holds after in and out", GOAL,
-            r(1.0, 2.0, 1.0, 2.0), 3.0, 21, boxCues, listOf("High Stress", "Anxiety"), calming = true),
-        single("energizing_retention", "Energizing Retention", "Hold full, then breathe out", GOAL,
-            r(1.0, 3.0, 2.0, 0.0), 3.5, 21, listOf(N, H, N, E), listOf("Morning Rest", "Pre-Workout"), avoidAtNight = true),
-        single("harmonic_retention", "Harmonic Retention", "Steady holds for focus", GOAL,
-            r(1.0, 3.0, 2.0, 1.0), 3.5, 21, boxCues, listOf("Work Focus", "Midday")),
-        single("classic_kumbhaka", "Classic Kumbhaka", "Traditional 1 : 4 : 2 retention", GOAL,
-            r(1.0, 4.0, 2.0, 0.0), 3.5, 10, listOf(N, H, N, E), listOf("Morning Rest"), avoidAtNight = true, hasLongHold = true),
-        single("craving_reset", "Craving Reset", "Even rhythm to ride out an urge", GOAL,
-            r(1.0, 1.0, 1.0, 0.0), 5.0, 40, listOf(N, H, N, E), listOf("Impulse Control")),
-        single("habit_breaker", "2-Minute Habit Breaker", "A short reset between tasks", GOAL,
-            r(1.0, 0.5, 1.25, 0.25), 4.0, 10, listOf(N, H, M, E), listOf("Quick Reset")),
-        single("bedtime_unwind", "Bedtime Unwind", "Sighing out-breath and a long rest", GOAL,
-            r(1.0, 0.0, 2.0, 3.0), 3.5, 16, listOf(N, H, mouth("Hhhaa"), E), listOf("Before Sleep"), calming = true),
-        single("morning_energy_flow", "Morning Energy Flow", "Hold and long out-breath to wake up", GOAL,
-            r(1.0, 2.0, 2.0, 0.0), 4.0, 18, listOf(N, H, N, E), listOf("Morning Rest"), avoidAtNight = true),
-
-        single("box", "Square / Box Breathing", "Four equal sides", CLASSICAL,
-            r(1.0, 1.0, 1.0, 1.0), 4.0, 21, boxCues, listOf("Work Focus", "High Stress")),
-        single("four_seven_eight", "4-7-8 Relaxing Breath", "In 4, hold 7, out 8", CLASSICAL,
-            r(1.0, 1.75, 2.0, 0.0), 4.0, 19, listOf(N, H, mouth("Hhhaa"), E), listOf("Before Sleep", "High Stress"), calming = true),
-        single("anulom_vilom", "Anulom Vilom", "Alternate nostrils, no hold", CLASSICAL,
-            r(1.0, 0.0, 1.0, 0.0), 4.0, 27, listOf(L, H, R, E), listOf("Exercise", "Daily Balance"),
-            nostrils = NostrilPattern.ALTERNATE, calming = true),
-        single("nadi_shodhana", "Nadi Shodhana", "Alternate nostrils with a hold", CLASSICAL,
-            r(1.0, 1.0, 1.0, 0.0), 4.0, 20, listOf(L, H, R, E), listOf("Morning Rest", "Evening"),
-            nostrils = NostrilPattern.ALTERNATE, calming = true),
-        single("bhramari", "Bhramari (Humming)", "Humming bee out-breath", CLASSICAL,
-            r(1.0, 0.5, 2.0, 0.0), 4.0, 24, listOf(N, H, nose("Hmmm"), E), listOf("High Stress", "Before Sleep"), calming = true),
-        single("udgeeth", "Udgeeth (Om Breath)", "Chant Om on the out-breath", CLASSICAL,
-            r(1.0, 0.0, 3.0, 0.0), 4.0, 17, listOf(N, H, mouth("Ommm"), E), listOf("Before Sleep", "Evening"), calming = true),
-        single("ujjayi", "Ujjayi (Ocean Breath)", "Soft throat sound breathing out", CLASSICAL,
-            r(1.0, 0.0, 1.5, 0.0), 4.0, 20, listOf(N, H, nose("Haaa"), E), listOf("Exercise", "Work Focus")),
-        single("chandra_bhedana", "Chandra Bhedana", "In through the left, out through the right", CLASSICAL,
-            r(1.0, 2.0, 2.0, 0.0), 4.0, 18, listOf(L, H, R, E), listOf("Before Sleep", "Cooling"),
-            nostrils = NostrilPattern.LEFT_IN_RIGHT_OUT, calming = true),
-        single("simha", "Simha (Lion's Breath)", "Strong open-mouth out-breath", CLASSICAL,
-            r(1.0, 0.0, 1.5, 0.0), 2.0, 12, listOf(N, H, mouth("Haaa"), E), listOf("Morning Rest"), avoidAtNight = true),
-        PranayamaPractice(
-            "three_speed", "3-Speed Rhythmic Breath", "Slow, medium, then fast", CLASSICAL, PracticeKind.MULTI_STAGE,
+            avoidAtNight = true, avoidHighStress = true, section = ENERGY, guide = g("Bright Morning (multi-stage)",
+                listOf("Sit up after waking, before breakfast.", "Follow each stage: the pace changes between quick and slow with holds.",
+                    "Breathe through the nose throughout."),
+                "May wake you up and lift energy for the morning.", "Not at night or when stressed. $HOLD_CARE",
+                "morning", "wake up", "energy", "tired", "sluggish")),
+        PranayamaPractice("three_speed", "Three-Speed Rhythm", "Slow, then medium, then brisk", CLASSICAL, PracticeKind.MULTI_STAGE,
             stages = listOf(
-                BreathStage("Slow", 20, s(4.0, 0.0, 4.0, 0.0, 4.0), twoCues),
-                BreathStage("Medium", 20, s(2.0, 0.0, 2.0, 0.0, 4.0), twoCues),
-                BreathStage("Fast", 40, s(1.0, 0.0, 1.0, 0.0, 4.0), twoCues)
+                BreathStage("Slow", 20, s(4.0, 0.0, 4.0, 0.0, 4.0), NOSE_CUES),
+                BreathStage("Medium", 20, s(2.0, 0.0, 2.0, 0.0, 4.0), NOSE_CUES),
+                BreathStage("Brisk", 40, s(1.0, 0.0, 1.0, 0.0, 4.0), NOSE_CUES)
             ),
             defaultPasses = 1, defaultBaseInhaleSec = 4.0, tags = listOf("Morning Rest"),
-            avoidAtNight = true, avoidHighStress = true
-        )
+            avoidAtNight = true, avoidHighStress = true, section = ENERGY, guide = g("Rhythmic 3-speed",
+                listOf("Breathe through the nose, even in and out.", "The pace doubles twice; keep the breaths small when it is fast."),
+                "May warm you up on a cold morning.", "Not at night or when stressed. Stop if dizzy.", "cold", "feeling cold", "morning", "warm up")),
+        PranayamaPractice("bhastrika", "Bellows Breath", "Strong, even breaths in and out", CLASSICAL, PracticeKind.MULTI_STAGE,
+            stages = listOf(
+                BreathStage("Bellows", 20, r(1.0, 0.0, 1.0, 0.0), listOf(nose("In"), H, nose("Out"), E)),
+                BreathStage("Rest", 5, r(3.0, 0.0, 3.0, 0.0), NOSE_CUES)
+            ),
+            defaultPasses = 3, defaultBaseInhaleSec = 1.0, tags = listOf("Pre-Workout", "Morning Power"),
+            avoidAtNight = true, avoidHighStress = true, section = ENERGY, advanced = true, guide = g("Bhastrika",
+                listOf("Sit tall, hands on knees, empty stomach.", "Breathe in and out through the nose forcefully and evenly, about one second each.",
+                    "After each round, breathe slowly and normally to rest."),
+                "May warm you and lift low energy.", STRONG_CARE, "cold", "feeling cold", "energy", "low energy", "bhastrika", "bellows")),
+        PranayamaPractice("kapalabhati", "Skull-Shining", "Short sharp puffs out, passive in", CLASSICAL, PracticeKind.MULTI_STAGE,
+            stages = listOf(
+                BreathStage("Puffs", 30, r(0.5, 0.0, 0.5, 0.0), listOf(nose("In"), H, nose("Puff"), E)),
+                BreathStage("Rest", 5, r(3.0, 0.0, 3.0, 0.0), NOSE_CUES)
+            ),
+            defaultPasses = 3, defaultBaseInhaleSec = 1.0, tags = listOf("Morning Power"),
+            avoidAtNight = true, avoidHighStress = true, section = ENERGY, advanced = true, guide = g("Kapalabhati",
+                listOf("Sit tall, empty stomach.", "Pull the belly in sharply to puff air out of the nose.",
+                    "Let the in-breath happen by itself.", "Rest with slow breaths between rounds."),
+                "May bring alertness in the morning.", STRONG_CARE, "morning", "sluggish", "alert", "kapalabhati"))
     )
 
     fun byId(id: String): PranayamaPractice? = all.firstOrNull { it.id == id }
+
+    fun inSection(section: PracticeSection) = all.filter { it.section == section }
+
+    /** Search by situation, name, old name or benefit. Each word must match somewhere. */
+    fun search(query: String): List<PranayamaPractice> {
+        val words = query.lowercase().split(' ', ',').map { it.trim() }.filter { it.length >= 2 }
+        if (words.isEmpty()) return all
+        return all.filter { p ->
+            val hay = buildString {
+                append(p.name).append(' ').append(p.subtitle).append(' ').append(p.tags.joinToString(" "))
+                p.guide?.let { append(' ').append(it.traditionalName).append(' ').append(it.benefits).append(' ').append(it.searchWords.joinToString(" ")) }
+            }.lowercase().replace("'", "")
+            words.all { w -> w.replace("'", "") in hay }
+        }
+    }
 }

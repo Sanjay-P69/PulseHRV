@@ -22,6 +22,22 @@ data class BreathCue(val route: CueRoute, val sound: String? = null) {
 enum class PracticeKind { SINGLE_STAGE, MULTI_STAGE }
 enum class PracticeGroup { FEATURED, GOAL, CLASSICAL }
 
+/** The six shelves of the Breathing tab: practices of the same nature sit together. */
+enum class PracticeSection(val label: String) {
+    CALM("Calm & de-stress"), SLEEP("Sleep"), BALANCE("Balance"), TEMPERATURE("Cool or warm"),
+    FOCUS("Focus & quick reset"), ENERGY("Energy & advanced")
+}
+
+/** Plain-language guide text shown on the practice page and, one sentence at a time, during a session. */
+data class PracticeGuide(
+    val traditionalName: String,
+    val howTo: List<String>,
+    val benefits: String,
+    val takeCare: String,
+    /** Words people type in search: situations ("can't sleep", "cold") and old names. */
+    val searchWords: List<String>
+)
+
 /** How the nostril cues change from cycle to cycle. */
 enum class NostrilPattern { NONE, ALTERNATE, LEFT_IN_RIGHT_OUT }
 
@@ -60,7 +76,11 @@ data class PranayamaPractice(
     val holdOutRampTo: Double? = null,
     val nostrils: NostrilPattern = NostrilPattern.NONE,
     /** Calming practices get a slower wave on the pacer. */
-    val calming: Boolean = false
+    val calming: Boolean = false,
+    val section: PracticeSection = PracticeSection.CALM,
+    val guide: PracticeGuide? = null,
+    /** Strong breathing or holds over 10 s: a warning and a tick box before Start. */
+    val advanced: Boolean = false
 ) {
     val isMultiStage get() = kind == PracticeKind.MULTI_STAGE
     val cyclesPerPass get() = stages.sumOf { it.cycles }

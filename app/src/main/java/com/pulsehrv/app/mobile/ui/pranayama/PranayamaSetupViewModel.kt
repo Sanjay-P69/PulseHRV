@@ -17,6 +17,7 @@ import com.pulsehrv.app.mobile.pranayama.PranayamaPractice
 import com.pulsehrv.app.mobile.pranayama.PranayamaRecommender
 import com.pulsehrv.app.mobile.pranayama.RecommendInput
 import com.pulsehrv.app.mobile.pranayama.SessionConfig
+import com.pulsehrv.app.mobile.pranayama.SavedSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +34,10 @@ data class PranayamaSetupUiState(
     val selectedMudra: Int = 0,
     val expandedMudra: Int? = null,
     /** Shown instead of starting when the practice isn't advised right now (night / high stress). */
-    val caution: String? = null
+    val caution: String? = null,
+    /** True when the settings shown are the user's last ones, not the defaults. */
+    val isRemembered: Boolean = false,
+    val isFavourite: Boolean = false
 ) {
     val practice: PranayamaPractice get() = config.practice
     val progressionLevel: Int get() = BreathTimeline.progressionLevel(completions)
@@ -57,10 +61,18 @@ class PranayamaSetupViewModel(
         val now = clock()
         val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
         val input = RecommendInput.from(readings.sessions.value, now, hour)
-        val auto = store.autoIncrease()
+        val saved = store.settings(practice.id)
+        val auto = saved?.autoIncrease ?: false
         val done = store.completions(practice.id)
-        val base = if (auto) BreathTimeline.progressedBase(practice.defaultBaseInhaleSec, done) else practice.defaultBaseInhaleSec
-        val config = SessionConfig(practice, baseInhaleSec = base, warmUp = auto)
+        // Remembered settings reopen as last used; auto-increase adds its steps on top of the default base.
+        val base = when {
+            auto -> maxOf(saved?.baseInhaleSec ?: 0.0, BreathTimeline.progressedBase(practice.defaultBaseInhaleSec, done))
+            saved != null -> saved.baseInhaleSec
+            else -> practice.defaultBaseInhaleSec
+        }
+        val difficulty = saved?.difficulty?.let { d -> Difficulty.entries.firstOrNull { it.name == d } } ?: Difficulty.L2
+        val config = SessionConfig(practice, baseInhaleSec = base, cycles = saved?.cycles ?: practice.defaultCycles,
+            difficulty = difficulty, warmUp = auto)
         val caution = when {
             !PranayamaRecommender.allowed(practice, input) && input.highStress ->
                 "Your stress is high. Long holds and fast breathing are better left for a calmer moment."
@@ -68,8 +80,13 @@ class PranayamaSetupViewModel(
                 "This is an energising practice. Close to bedtime it can make sleep harder."
             else -> null
         }
-        _state.value = PranayamaSetupUiState(config, BreathTimeline.totalSec(config), auto, done,
-            PranayamaRecommender.topMudras(practice, input), caution = caution)
+        val mudras = PranayamaRecommender.topMudras(practice, input).let { top ->
+            val chosen = saved?.mudraId?.let { com.pulsehrv.app.mobile.pranayama.MudraCatalog.byId(it) }
+            if (chosen == null || chosen in top) top else listOf(chosen) + top.take(2)
+        }
+        val sel = saved?.mudraId?.let { id -> mudras.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: 0
+        _state.value = PranayamaSetupUiState(config, BreathTimeline.totalSec(config), auto, done, mudras, selectedMudra = sel,
+            caution = caution, isRemembered = saved != null, isFavourite = practice.id in store.data.value.favourites)
     }
 
     private fun update(c: SessionConfig) {
@@ -104,9 +121,29 @@ class PranayamaSetupViewModel(
 
     fun setDifficulty(d: Difficulty) { _state.value?.let { update(it.config.copy(difficulty = d)) } }
 
+    /** Called on Start: the next visit reopens with these settings. */
+    fun rememberCurrent() {
+        val s = _state.value ?: return
+        store.remember(s.practice.id, SavedSettings(s.config.baseInhaleSec, s.config.cycles, s.config.difficulty.name,
+            s.autoIncrease, s.mudras.getOrNull(s.selectedMudra)?.id))
+        _state.value = s.copy(isRemembered = true)
+    }
+
+    fun resetToDefault() {
+        val s = _state.value ?: return
+        store.forget(s.practice.id)
+        val c = SessionConfig(s.practice)
+        _state.value = s.copy(config = c, totalSec = BreathTimeline.totalSec(c), autoIncrease = false, isRemembered = false, selectedMudra = 0)
+    }
+
+    fun toggleFavourite() {
+        val s = _state.value ?: return
+        store.toggleFavourite(s.practice.id)
+        _state.value = s.copy(isFavourite = !s.isFavourite)
+    }
+
     fun setAutoIncrease(on: Boolean) {
         val s = _state.value ?: return
-        store.setAutoIncrease(on)
         val p = s.practice
         val base = if (on) BreathTimeline.progressedBase(p.defaultBaseInhaleSec, s.completions) else p.defaultBaseInhaleSec
         _state.value = s.copy(autoIncrease = on)
