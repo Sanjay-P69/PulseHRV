@@ -1,7 +1,17 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
-import android.media.AudioManager
-import android.media.ToneGenerator
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.alpha
+import com.pulsehrv.app.mobile.BreathingNotices
+import com.pulsehrv.app.mobile.BreathingSession
+import kotlinx.coroutines.launch
+import com.pulsehrv.app.mobile.pranayama.BreathPhaseType
+import com.pulsehrv.app.mobile.pranayama.SessionCues
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -15,6 +25,8 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Waves
+import androidx.compose.material.icons.outlined.Waves
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Timer
@@ -33,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import com.pulsehrv.app.mobile.HealthColors
 import com.pulsehrv.app.mobile.Space
 import com.pulsehrv.app.mobile.TypeScale
-import com.pulsehrv.app.mobile.pranayama.BreathPhaseType
 import com.pulsehrv.app.mobile.pranayama.BreathTimeline
 import com.pulsehrv.app.mobile.pranayama.Mudra
 import com.pulsehrv.app.mobile.pranayama.PracticeRecord
@@ -42,7 +53,6 @@ import com.pulsehrv.app.mobile.pranayama.SessionConfig
 import kotlin.math.ceil
 import kotlin.math.max
 
-private const val LEAD_IN_SEC = 3.0
 
 /**
  * The live guide. A frame clock moves the breath line; phase changes give a light buzz and, unless
@@ -54,30 +64,58 @@ fun PranayamaPacerScreen(
     mudras: List<Mudra>,
     startMudra: Int,
     onClose: () -> Unit,
-    onCheckHrv: () -> Unit
+    onCheckHrv: () -> Unit,
+    onMeasureLive: () -> Unit = {}
 ) {
     val practice = config.practice
-    val phases = remember(config) { BreathTimeline.build(config) }
+    val context = LocalContext.current
+    val store = remember { PracticeStore(context) }
+    // The session runs in BreathingService so it keeps going with the screen off; this screen only draws it.
+    LaunchedEffect(config) {
+        val r = BreathingSession.run.value
+        if (r == null || r.config != config) BreathingSession.start(context, config)
+    }
+    val run by BreathingSession.run.collectAsState()
+    val built = remember(config) { BreathTimeline.build(config) }
+    val phases = run?.phases ?: built
     val total = phases.lastOrNull()?.endSec ?: 0.0
-    var elapsed by remember { mutableDoubleStateOf(-LEAD_IN_SEC) }
-    var paused by remember { mutableStateOf(false) }
-    var muted by remember { mutableStateOf(false) }
+    val paused = run?.paused == true
+    val muted = run?.muted == true
     var finished by remember { mutableStateOf<PracticeRecord?>(null) }
     var mudraIndex by remember { mutableIntStateOf(startMudra.coerceIn(0, max(0, mudras.size - 1))) }
     var showMudraSteps by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val store = remember { PracticeStore(context) }
 
-    fun finish(completed: Boolean) {
-        if (finished != null) return
+    // Smooth the service's 20-a-second clock into every frame.
+    val serviceElapsed = run?.elapsedSec ?: -BreathingSession.LEAD_IN_SEC
+    var elapsed by remember { mutableDoubleStateOf(serviceElapsed) }
+    LaunchedEffect(serviceElapsed, paused) {
+        elapsed = serviceElapsed
+        if (paused) return@LaunchedEffect
+        val t0 = withFrameNanos { it }
+        while (true) withFrameNanos { now -> elapsed = serviceElapsed + minOf(0.1, (now - t0) / 1e9) }
+    }
+
+    fun record(completed: Boolean): PracticeRecord {
         val t = elapsed.coerceIn(0.0, total)
         val idx = BreathTimeline.indexAt(phases, t)
         val cycles = if (completed) config.cycles else (phases.getOrNull(idx)?.cycle ?: 1) - 1
-        val record = PracticeRecord(practice.id, cycles, t.toInt(), config.baseInhaleSec,
+        return PracticeRecord(practice.id, cycles, t.toInt(), config.baseInhaleSec,
             mudras.getOrNull(mudraIndex)?.name, System.currentTimeMillis() - (t * 1000).toLong(), completed, practice.name)
-        if (t >= 10.0) store.save(record)
-        finished = record
+    }
+    fun finish(completed: Boolean) {
+        if (finished != null) return
+        val rec = record(completed)
+        if (rec.durationSec >= 10) {
+            store.save(rec)
+            val app = context.applicationContext
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { BreathingNotices.writeMindfulness(app, rec) }
+        }
+        finished = rec
+        if (BreathingSession.run.value?.finished != true) BreathingSession.stop(context)
+    }
+    LaunchedEffect(run?.finished) {
+        if (run?.finished == true) finish(completed = run!!.elapsedSec >= total)
     }
 
     // Keep the display on while the guide runs (same as FLAG_KEEP_SCREEN_ON).
@@ -87,35 +125,27 @@ fun PranayamaPacerScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    LaunchedEffect(paused, finished) {
-        if (paused || finished != null) return@LaunchedEffect
-        var last = withFrameNanos { it }
-        while (elapsed < total) {
-            withFrameNanos { now -> elapsed += (now - last) / 1e9; last = now }
-        }
-        finish(completed = true)
-    }
-
     val idx = BreathTimeline.indexAt(phases, elapsed.coerceAtLeast(0.0))
     val phase = phases.getOrNull(idx)
     val haptics = LocalHapticFeedback.current
-    val tone = remember { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 35) }.getOrNull() }
-    DisposableEffect(Unit) { onDispose { tone?.release() } }
     LaunchedEffect(idx, elapsed >= 0) {
-        if (elapsed >= 0 && finished == null) {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            if (!muted) tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
-        }
+        if (elapsed >= 0 && finished == null) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
+    val tips = remember(practice) { SessionCues.tips(practice) }
+    val tip = SessionCues.tipAt(tips, phase?.cycle ?: 1)
+    // Resting empty: the screen dims to about 40 % so it doesn't pull you out of the stillness.
+    val dim by animateFloatAsState(if (elapsed >= 0 && !paused && phase?.type == BreathPhaseType.HOLD_OUT) 0.4f else 1f,
+        tween(800), label = "rest dim")
 
     BackHandler { finish(completed = false) }
 
     finished?.let { rec ->
-        PracticeSummary(practice.name, rec, onCheckHrv = onCheckHrv, onDone = onClose)
+        PracticeSummary(practice.name, rec, onCheckHrv = { BreathingSession.clear(); onCheckHrv() },
+            onDone = { BreathingSession.clear(); onClose() })
         return
     }
 
-    Column(Modifier.fillMaxSize().background(HealthColors.background).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(HealthColors.background).alpha(dim).statusBarsPadding().navigationBarsPadding()) {
         // Top bar
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.s, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { finish(completed = false) }) {
@@ -148,6 +178,7 @@ fun PranayamaPacerScreen(
 
         VLineGroovePacerCanvas(phases, elapsed, paused, practice.calming)
 
+        LiveHeartRate(onMeasureLive)
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
             Text("Ratio ${phase?.let { BreathTimeline.ratioText(it.cycleSec) } ?: ""}", color = HealthColors.subtitleColor,
                 fontSize = TypeScale.body, modifier = Modifier.weight(1f))
@@ -156,6 +187,11 @@ fun PranayamaPacerScreen(
             val left = (total - elapsed.coerceAtLeast(0.0)).coerceAtLeast(0.0).toInt()
             Text("Time remaining: %02d:%02d".format(left / 60, left % 60), color = HealthColors.subtitleColor, fontSize = TypeScale.body,
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+        }
+        AnimatedContent(tip, transitionSpec = { fadeIn(tween(900)) togetherWith fadeOut(tween(600)) }, label = "tip",
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.m)) { t ->
+            Text(t ?: "", color = HealthColors.titleColor, fontSize = TypeScale.title, textAlign = TextAlign.Center,
+                maxLines = 2, lineHeight = TypeScale.title * 1.3f, modifier = Modifier.fillMaxWidth())
         }
         Spacer(Modifier.weight(1f))
 
@@ -188,12 +224,17 @@ fun PranayamaPacerScreen(
         // Controls
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.m), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
-            FilledTonalIconButton(onClick = { muted = !muted }, modifier = Modifier.size(56.dp),
+            FilledTonalIconButton(onClick = { BreathingSession.toggleAmbient() }, modifier = Modifier.size(56.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.titleColor)) {
+                Icon(if (run?.ambient == true) Icons.Filled.Waves else Icons.Outlined.Waves,
+                    contentDescription = if (run?.ambient == true) "Background sound on. Tap to turn off" else "Background sound off. Tap to turn on")
+            }
+            FilledTonalIconButton(onClick = { BreathingSession.toggleMute() }, modifier = Modifier.size(56.dp),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.titleColor)) {
                 Icon(if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                     contentDescription = if (muted) "Sound off. Tap to turn on" else "Sound on. Tap to mute")
             }
-            Button(onClick = { paused = !paused }, modifier = Modifier.height(56.dp).widthIn(min = 160.dp),
+            Button(onClick = { BreathingSession.togglePause(context) }, modifier = Modifier.height(56.dp).widthIn(min = 160.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.titleColor)) {
                 Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, contentDescription = null)
                 Spacer(Modifier.width(Space.s))
@@ -232,3 +273,16 @@ fun MudraStepsDialog(m: Mudra, onDismiss: () -> Unit) = AlertDialog(
     }
 )
 
+
+/** Heart rate from the watch while a reading runs; otherwise a button to start one. */
+@Composable
+private fun LiveHeartRate(onMeasure: () -> Unit) {
+    val packet by com.pulsehrv.app.mobile.TelemetryRepository.currentPacket.collectAsState()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); now = System.currentTimeMillis() } }
+    val live = packet.heartRate > 0 && now - packet.timestamp < 10_000
+    Row(Modifier.fillMaxWidth().padding(horizontal = Space.xl), horizontalArrangement = Arrangement.Center) {
+        if (live) Text("Heart rate ${packet.heartRate} bpm", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
+        else TextButton(onClick = onMeasure) { Text("Show my heart rate from the watch") }
+    }
+}

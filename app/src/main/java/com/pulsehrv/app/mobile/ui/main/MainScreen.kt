@@ -76,6 +76,21 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     var showActivityPromptDialog by remember { mutableStateOf(false) }
     var showCameraReading by remember { mutableStateOf(false) }
     var pranayama by remember { mutableStateOf<PranayamaRoute?>(null) }
+    // A breathing notification's Start opens that practice; an unfinished session reopens its live guide.
+    val openPractice by com.pulsehrv.app.mobile.BreathingNotices.openPractice.collectAsState()
+    LaunchedEffect(openPractice) {
+        openPractice?.let { id ->
+            activeTab = PulseHrvNavTab.BREATHING
+            if (pranayama !is PranayamaRoute.Pacer) pranayama = PranayamaRoute.Setup(id)
+            com.pulsehrv.app.mobile.BreathingNotices.openPractice.value = null
+        }
+    }
+    LaunchedEffect(Unit) {
+        com.pulsehrv.app.mobile.BreathingSession.run.value?.takeIf { !it.finished }?.let {
+            activeTab = PulseHrvNavTab.BREATHING
+            pranayama = PranayamaRoute.Pacer(it.config, emptyList(), 0)
+        }
+    }
     var sessionPendingDelete by remember { mutableStateOf<MeasurementSession?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -158,7 +173,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                     // Same 3-minute rest reading as the heart button, tagged so Data Insights can compare.
                     pranayama = null
                     viewModel.startReading("REST", setOf("pranayam"))
-                })
+                },
+                onMeasureLive = { viewModel.startReading("REST", setOf("pranayam")) })
             return
         }
         null -> Unit

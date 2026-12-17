@@ -46,7 +46,7 @@ object HealthConnectRepository {
     /** Lets PulseHRV save each reading's RMSSD to Health Connect (optional). */
     val writeHrvPermission = HealthPermission.getWritePermission(HeartRateVariabilityRmssdRecord::class)
     /** Everything the Connect button asks for; weight, height and HRV writing are optional. */
-    val permissions = corePermissions + bodyPermissions + writeHrvPermission
+    val permissions = corePermissions + bodyPermissions + writeHrvPermission + BreathingNotices.mindfulnessPermission
 
     /**
      * Saves one reading's RMSSD as a HeartRateVariabilityRmssdRecord, if the user allowed it.

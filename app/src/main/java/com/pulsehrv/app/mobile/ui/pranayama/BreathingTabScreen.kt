@@ -67,9 +67,11 @@ fun BreathingTabScreen(
         }
         item { BreathingCalendar(s.practiceDays, s.streak, s.monthMinutes) { day = it } }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                listOf(BreathingExtra.BEST_PACE to "Find my best pace", BreathingExtra.PLANS to "Plans", BreathingExtra.HOLD_CHECK to "Breath-hold check")
-                    .forEach { (e, label) -> AssistChip(onClick = { onExtra(e) }, label = { Text(label, fontSize = TypeScale.caption) }, modifier = Modifier.height(40.dp)) }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                items(listOf(BreathingExtra.BEST_PACE to "Find my best pace", BreathingExtra.PLANS to "Plans",
+                    BreathingExtra.HOLD_CHECK to "Breath-hold check", BreathingExtra.REMINDERS to "Reminders")) { (e, label) ->
+                    AssistChip(onClick = { onExtra(e) }, label = { Text(label, fontSize = TypeScale.body) }, modifier = Modifier.heightIn(min = 48.dp))
+                }
             }
         }
         if (s.effects.isNotEmpty()) item { WhatWorksCard(s.effects) }
@@ -98,7 +100,7 @@ fun BreathingTabScreen(
     mudraOpen?.let { id -> MudraCatalog.byId(id)?.let { MudraStepsDialog(it) { mudraOpen = null } } }
 }
 
-enum class BreathingExtra { BEST_PACE, PLANS, HOLD_CHECK }
+enum class BreathingExtra { BEST_PACE, PLANS, HOLD_CHECK, REMINDERS }
 
 @Composable
 private fun Shelf(title: String, list: List<PranayamaPractice>, onOpen: (String) -> Unit) = Column {

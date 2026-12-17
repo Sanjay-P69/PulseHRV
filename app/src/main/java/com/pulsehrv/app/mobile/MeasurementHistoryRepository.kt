@@ -105,6 +105,7 @@ object MeasurementHistoryRepository {
         if (stale && hasBeats) pendingHealthConnect.add(session.id)
         addSession(session)
         val ctx = appContext ?: return
+        runCatching { BreathingNotices.afterReading(ctx, session) }
         if (!stale || !hasBeats) {
             scope.launch { HealthConnectRepository.writeHrv(ctx, session) }
             return

@@ -136,6 +136,31 @@ class PranayamaSetupViewModel(
         _state.value = s.copy(config = c, totalSec = BreathTimeline.totalSec(c), autoIncrease = false, isRemembered = false, selectedMudra = 0)
     }
 
+    fun ownVersions(): List<com.pulsehrv.app.mobile.pranayama.OwnVersion> {
+        val id = _state.value?.practice?.id ?: return emptyList()
+        return store.data.value.ownVersions.filter { it.practiceId == id }
+    }
+
+    /** "Save my version": keeps these settings under a name and adds the practice to Favourites. */
+    fun saveOwnVersion(name: String) {
+        val s = _state.value ?: return
+        val set = SavedSettings(s.config.baseInhaleSec, s.config.cycles, s.config.difficulty.name, s.autoIncrease, s.mudras.getOrNull(s.selectedMudra)?.id)
+        val v = com.pulsehrv.app.mobile.pranayama.OwnVersion("own_${System.currentTimeMillis()}", name.trim().ifEmpty { "My ${s.practice.name}" }, s.practice.id, set)
+        store.update { d -> d.copy(ownVersions = d.ownVersions + v, favourites = d.favourites + s.practice.id) }
+        _state.value = s.copy(isFavourite = true)
+    }
+
+    fun applyOwnVersion(v: com.pulsehrv.app.mobile.pranayama.OwnVersion) {
+        val s = _state.value ?: return
+        val d = Difficulty.entries.firstOrNull { it.name == v.settings.difficulty } ?: Difficulty.L2
+        update(s.config.copy(baseInhaleSec = v.settings.baseInhaleSec, cycles = v.settings.cycles, difficulty = d))
+        val sel = v.settings.mudraId?.let { id -> s.mudras.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+        _state.value = _state.value?.copy(autoIncrease = v.settings.autoIncrease, selectedMudra = sel ?: s.selectedMudra)
+    }
+
+    fun deleteOwnVersion(v: com.pulsehrv.app.mobile.pranayama.OwnVersion) =
+        store.update { d -> d.copy(ownVersions = d.ownVersions.filter { it.id != v.id }) }
+
     fun toggleFavourite() {
         val s = _state.value ?: return
         store.toggleFavourite(s.practice.id)
