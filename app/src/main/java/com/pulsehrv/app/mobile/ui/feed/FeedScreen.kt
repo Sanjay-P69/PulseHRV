@@ -293,7 +293,8 @@ fun FeedScreen(
                     onDelete = { session -> onDeleteSession(session) },
                     selectMode = selectMode,
                     selectedIds = selectedIds,
-                    onToggleSelect = { s -> selectedIds = if (s.id in selectedIds) selectedIds - s.id else selectedIds + s.id }
+                    onToggleSelect = { s -> selectedIds = if (s.id in selectedIds) selectedIds - s.id else selectedIds + s.id },
+                    onLongPress = { s -> selectMode = true; selectedIds = setOf(s.id) }
                 )
             }
         }

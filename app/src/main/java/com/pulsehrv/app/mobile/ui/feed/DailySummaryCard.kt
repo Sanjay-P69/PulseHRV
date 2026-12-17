@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.feed
 
+import com.pulsehrv.app.mobile.ui.charts.revealChip
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.AnimatedVisibility
@@ -92,7 +93,7 @@ fun DailySummaryProgressCard(
             HorizontalDivider(color = HealthColors.divider)
             Text("Progress", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Bold)
             val chipRow = androidx.compose.foundation.lazy.rememberLazyListState()
-            LaunchedEffect(pairIdx) { chipRow.animateScrollToItem((pairIdx - 1).coerceAtLeast(0)) }
+            LaunchedEffect(pairIdx) { chipRow.revealChip(pairIdx) }
             androidx.compose.foundation.lazy.LazyRow(
                 state = chipRow, modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -150,7 +151,24 @@ private fun MiniSeriesChart(all: List<MeasurementSession>, series: Series, b: Re
         val t0 = pts.first().timestamp
         val t1 = maxOf(pts.last().timestamp, t0 + 1)
         val labelColor = HealthColors.captionColor.toArgb()
-        Box(Modifier.fillMaxWidth()) {
+        com.pulsehrv.app.mobile.ui.charts.TapToReadChart(
+            key = pts.size,
+            points = { sz ->
+                val plotH = sz.height - 18.dp.toPx()
+                pts.map { s ->
+                    Offset((s.timestamp - t0).toFloat() / (t1 - t0) * sz.width,
+                        plotH - (series.value(s) - lo) / (hi - lo).coerceAtLeast(0.001f) * plotH)
+                }
+            },
+            lines = { i ->
+                val s = pts[i]
+                listOfNotNull(
+                    fmt.format(java.util.Date(s.timestamp)),
+                    "${series.name} ${com.pulsehrv.app.mobile.ui.charts.fmtValue(series.value(s))} ${series.unit}",
+                    if (s.isLowQuality) "Low quality" else null
+                )
+            }
+        ) {
         Canvas(Modifier.fillMaxWidth().height(114.dp)) {
             val plotH = size.height - 18.dp.toPx()
             fun x(t: Long) = (t - t0).toFloat() / (t1 - t0) * size.width

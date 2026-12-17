@@ -34,7 +34,8 @@ data class MeasureState(
     val localRemainingSeconds: Int = 180,
     val awaitingStart: Boolean = false
 ) {
-    fun isMeasuring(packet: TelemetryPacket) = localMeasuring || packet.isMeasuring180s
+    fun isMeasuring(packet: TelemetryPacket) =
+        localMeasuring || (packet.isMeasuring180s && packet.remainingSeconds180s > 0)
     /** The watch's own countdown when it sends one, otherwise the phone's. */
     fun remainingSeconds(packet: TelemetryPacket) =
         if (packet.isMeasuring180s && packet.remainingSeconds180s > 0) packet.remainingSeconds180s else localRemainingSeconds
@@ -80,9 +81,11 @@ class MainViewModel(
         // The watch reports a reading running (or finished): follow its countdown.
         viewModelScope.launch {
             watch.packet.map { it.isMeasuring180s to it.remainingSeconds180s }.distinctUntilChanged().collect { (running, remaining) ->
-                if (running) {
+                // The watch's last packet of a reading says "measuring" with 0 s left. Taking that as
+                // a running reading opened a fresh 3:00 countdown on app open after a reading.
+                if (running && remaining > 0) {
                     setAwaitingStart(false)
-                    if (remaining > 0) _measure.update { it.copy(localRemainingSeconds = remaining) }
+                    _measure.update { it.copy(localRemainingSeconds = remaining) }
                     setLocalMeasuring(true)
                 } else if (_measure.value.localMeasuring) {
                     stopLocal()

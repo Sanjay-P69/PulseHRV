@@ -87,13 +87,23 @@ internal fun Sparkline(values: List<Float>, normal: Float, description: String) 
     if (values.size < 2) { Spacer(Modifier.height(24.dp)); return }
     val line = HealthColors.teal
     val band = HealthColors.optimal.copy(alpha = 0.16f)
+    val all = values + if (normal > 0f) listOf(normal * 1.15f, normal * 0.85f) else emptyList()
+    val lo = all.min(); val hi = all.max()
+    com.pulsehrv.app.mobile.ui.charts.TapToReadChart(
+        key = values,
+        points = { sz ->
+            values.mapIndexed { i, v ->
+                Offset(i * sz.width / (values.size - 1), sz.height - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * sz.height)
+            }
+        },
+        lines = { i -> listOf(com.pulsehrv.app.mobile.ui.charts.fmtValue(values[i])) }
+    ) {
     Canvas(Modifier.fillMaxWidth().height(24.dp).semantics { contentDescription = description }) {
-        val all = values + if (normal > 0f) listOf(normal * 1.15f, normal * 0.85f) else emptyList()
-        val lo = all.min(); val hi = all.max()
         fun x(i: Int) = i * size.width / (values.size - 1)
         fun y(v: Float) = size.height - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * size.height
         if (normal > 0f) drawRect(band, Offset(0f, y(normal * 1.15f)), Size(size.width, y(normal * 0.85f) - y(normal * 1.15f)))
         for (i in 1 until values.size) drawLine(line, Offset(x(i - 1), y(values[i - 1])), Offset(x(i), y(values[i])), 3f)
         drawCircle(line, 5f, Offset(x(values.size - 1), y(values.last())))
+    }
     }
 }

@@ -188,6 +188,15 @@ private fun NightChart(n: NightInsight.Summary) {
     val values = good.map { it.rmssd } + listOfNotNull(n.normalNightRmssd)
     val lo = (values.minOrNull() ?: 0f) * 0.85f
     val hi = (values.maxOrNull() ?: 1f) * 1.15f
+    com.pulsehrv.app.mobile.ui.charts.TapToReadChart(
+        key = good.size,
+        points = { sz ->
+            val t0 = n.windowStart.toFloat(); val t1 = n.windowEnd.toFloat()
+            good.map { Offset(((it.time - t0) / (t1 - t0)).coerceIn(0f, 1f) * sz.width,
+                sz.height - (it.rmssd - lo) / (hi - lo).coerceAtLeast(0.001f) * sz.height) }
+        },
+        lines = { i -> listOf(hourFmt.format(Date(good[i].time)), "RMSSD ${good[i].rmssd.roundToInt()} ms") }
+    ) {
     Canvas(Modifier.fillMaxWidth().height(150.dp).semantics { contentDescription = "Night HRV chart, ${good.size} readings" }) {
         val t0 = n.windowStart.toFloat(); val t1 = n.windowEnd.toFloat()
         fun x(t: Long) = ((t - t0) / (t1 - t0)).coerceIn(0f, 1f) * size.width
@@ -202,6 +211,7 @@ private fun NightChart(n: NightInsight.Summary) {
         }
         good.forEach { drawCircle(line, 8f, Offset(x(it.time), y(it.rmssd))) }
         if (good.size == 1) drawCircle(line, 10f, Offset(x(good[0].time), y(good[0].rmssd)), style = Stroke(3f))
+    }
     }
     Row(Modifier.fillMaxWidth()) {
         Text(hourFmt.format(Date(n.windowStart)), color = HealthColors.captionColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
