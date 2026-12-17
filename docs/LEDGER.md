@@ -17,6 +17,19 @@ Template:
 
 ---
 
+## 2026-12-16 — Pranayama & Mudra: 24 breathing practices, 30 mudras, guided breath line
+- Type: feat
+- What changed: pure `pranayama/` (models, `PranayamaCatalog` 24, `MudraCatalog` 30, `BreathTimeline` ratio-lock /
+  cycles⇄duration / L1–L4 / warm-up ramp / +0.5 s per 3 completions, `PranayamaRecommender`, `RecommendInput`),
+  `PracticeStore` (prefs JSON, no Room migration). UI `ui/pranayama/`: Feed card, browse (context chips), setup,
+  live pacer (`VLineGroovePacerCanvas`), summary → "Check post-practice HRV" starts the watch reading tagged `pranayam`.
+- Decisions vs the Gemini spec: uses the app's 30-day "your normal" (not a new 14-day baseline); high stress = stress ≥ 65 %
+  (same as the reading card's "High"); "near bedtime" = from 19:00 (assumed 22:00 bedtime, no bedtime setting yet);
+  Bright Morning's stated stage times add up to 7m24s (2 × 222 s), not 10m13s — kept the stage times; 3-Speed split
+  20/20/40 cycles; dropped "Estimated RMSSD boost +12 %" (invented number) and emoji icons; mudra drawings are simple schematics.
+- Verified: `PranayamaTest` (10) passes with standalone kotlinc; app compile + screenshots via CI.
+  On device: owner runs a session, feels buzz on phase change, takes the post-practice reading.
+
 ## 2026-12-16 — App icon: owner's textured square HRV heart (phone + watch)
 - Type: ui
 - What changed: all launcher PNGs in `:app`/`:wear` from `docs/brand/hrv-icon-source.png` (owner's

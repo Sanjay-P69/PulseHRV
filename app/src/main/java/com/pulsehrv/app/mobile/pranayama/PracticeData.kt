@@ -1,0 +1,83 @@
+package com.pulsehrv.app.mobile.pranayama
+
+import com.google.gson.Gson
+
+/** One finished (or stopped) breathing session. */
+data class PracticeRecord(
+    val practiceId: String,
+    val completedCycles: Int,
+    val durationSec: Int,
+    val baseInhaleSec: Double,
+    val mudraUsed: String?,
+    val timestamp: Long,
+    val completed: Boolean,
+    /** Name shown in the log (a saved own version keeps its own name). */
+    val name: String? = null
+) {
+    val endTs: Long get() = timestamp + durationSec * 1000L
+}
+
+/** What the user last chose for a practice; reopens next time. */
+data class SavedSettings(
+    val baseInhaleSec: Double,
+    val cycles: Int,
+    val difficulty: String = Difficulty.L2.name,
+    val autoIncrease: Boolean = false,
+    val mudraId: String? = null
+)
+
+/** "Save my version": a practice with the user's own settings and name. */
+data class OwnVersion(val id: String, val name: String, val practiceId: String, val settings: SavedSettings)
+
+/** Everything the breathing tab keeps. Stored as one JSON blob and carried in the Drive backup. */
+data class PracticeData(
+    val history: List<PracticeRecord> = emptyList(),
+    val settings: Map<String, SavedSettings> = emptyMap(),
+    val completions: Map<String, Int> = emptyMap(),
+    val favourites: Set<String> = emptySet(),
+    val ownVersions: List<OwnVersion> = emptyList(),
+    val reminderMinuteOfDay: Int? = null,
+    val lowReadingPrompts: Boolean = true,
+    val lastPromptTs: Long = 0L,
+    /** Breaths a minute that gave the highest HRV in the best-pace test. */
+    val bestPaceBpm: Double? = null,
+    /** Breath-hold check results: timestamp → seconds. */
+    val holdChecks: List<Pair<Long, Int>> = emptyList(),
+    val activePlan: ActivePlan? = null
+) {
+    fun withRecord(r: PracticeRecord): PracticeData = copy(
+        history = (history + r).takeLast(MAX_HISTORY),
+        completions = if (r.completed) completions + (r.practiceId to (completions[r.practiceId] ?: 0) + 1) else completions
+    )
+
+    /** Restore: merge keeps both histories (no duplicates); replace takes the backup as it is. */
+    fun mergedWith(other: PracticeData, merge: Boolean): PracticeData = if (!merge) other else copy(
+        history = (history + other.history).distinctBy { it.timestamp to it.practiceId }.sortedBy { it.timestamp }.takeLast(MAX_HISTORY),
+        settings = other.settings + settings,
+        completions = (completions.keys + other.completions.keys).associateWith { maxOf(completions[it] ?: 0, other.completions[it] ?: 0) },
+        favourites = favourites + other.favourites,
+        ownVersions = (ownVersions + other.ownVersions).distinctBy { it.id },
+        holdChecks = (holdChecks + other.holdChecks).distinctBy { it.first }.sortedBy { it.first }
+    )
+
+    fun toJson(): String = gson.toJson(this)
+
+    companion object {
+        const val MAX_HISTORY = 2000
+        private val gson = Gson()
+        fun fromJson(json: String?): PracticeData =
+            json?.let { runCatching { gson.fromJson(it, PracticeData::class.java) }.getOrNull() }?.normalised() ?: PracticeData()
+
+        // Gson leaves missing fields null in Kotlin data classes; put the defaults back.
+        @Suppress("SENSELESS_COMPARISON")
+        private fun PracticeData.normalised() = PracticeData(
+            history = history ?: emptyList(), settings = settings ?: emptyMap(), completions = completions ?: emptyMap(),
+            favourites = favourites ?: emptySet(), ownVersions = ownVersions ?: emptyList(), reminderMinuteOfDay = reminderMinuteOfDay,
+            lowReadingPrompts = lowReadingPrompts, lastPromptTs = lastPromptTs, bestPaceBpm = bestPaceBpm,
+            holdChecks = holdChecks ?: emptyList(), activePlan = activePlan
+        )
+    }
+}
+
+/** A 7- or 14-day plan: one practice a day, stepping up gently. */
+data class ActivePlan(val planId: String, val startedAt: Long)
