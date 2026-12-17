@@ -113,8 +113,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     var overlayHidden by remember { mutableStateOf(false) }
     LaunchedEffect(measure.localMeasuring) { if (measure.localMeasuring) overlayHidden = false }
 
-    LaunchedEffect(measure.localMeasuring, packet.isMeasuring180s) {
-        if (measure.localMeasuring || packet.isMeasuring180s) {
+    LaunchedEffect(measure.localMeasuring) {
+        if (measure.localMeasuring) {
             activeTab = PulseHrvNavTab.FEED
             feedListState.animateScrollToItem(1)
         }

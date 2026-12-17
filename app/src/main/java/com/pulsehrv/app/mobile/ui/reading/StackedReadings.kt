@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile.ui.reading
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -49,7 +51,9 @@ fun StackedReadings(
     selectedIds: Set<String> = emptySet(),
     onToggleSelect: (MeasurementSession) -> Unit = {},
     /** All readings, for the sparklines on each card. */
-    history: List<MeasurementSession> = emptyList()
+    history: List<MeasurementSession> = emptyList(),
+    /** Long press on a card: start selecting, with that card selected. */
+    onLongPress: (MeasurementSession) -> Unit = {}
 ) {
     if (readings.isEmpty()) return
     val b = baseline
@@ -60,9 +64,15 @@ fun StackedReadings(
     val timeFmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
 
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (fanned || selectMode) {
+        if (selectMode) {
+            // Selecting: the same wallet cards, same size, one under another; tap to tick or untick.
             readings.forEach { s ->
-                ReadingSurface(s, b, onExportPdf, onDelete, selectMode, s.id in selectedIds, onToggleSelect, history)
+                WalletCard(s, b, timeFmt, expanded = true, onClick = { onToggleSelect(s) }, onLongClick = { onToggleSelect(s) },
+                    onExportPdf = onExportPdf, onDelete = onDelete, selected = s.id in selectedIds)
+            }
+        } else if (fanned) {
+            readings.forEach { s ->
+                ReadingSurface(s, b, onExportPdf, onDelete, selectMode, s.id in selectedIds, onToggleSelect, history, onLongPress)
             }
             if (!selectMode && readings.size > 1) {
                 TextButton(onClick = { fanned = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -84,7 +94,7 @@ fun StackedReadings(
                 val s = readings[page]
                 WalletCard(s, b, timeFmt, expanded = true, onClick = {
                     scope.launch { pager.animateScrollToPage((page + 1) % readings.size) }
-                }, onExportPdf = onExportPdf, onDelete = onDelete)
+                }, onLongClick = { onLongPress(s) }, onExportPdf = onExportPdf, onDelete = onDelete)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -116,8 +126,11 @@ private fun WalletCard(
     timeFmt: SimpleDateFormat,
     expanded: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onExportPdf: (MeasurementSession) -> Unit,
-    onDelete: (MeasurementSession) -> Unit
+    onDelete: (MeasurementSession) -> Unit,
+    /** In selection mode: whether this card is ticked; null when not selecting. */
+    selected: Boolean? = null
 ) {
     val state = ReadingInsights.state(s, b)
     var showDetail by remember(s.id) { mutableStateOf(false) }
@@ -126,28 +139,44 @@ private fun WalletCard(
             .shadow(10.dp, RoundedCornerShape(18.dp))
             .clip(RoundedCornerShape(18.dp))
             .background(Brush.linearGradient(walletGradient(state)))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
+            .border(if (selected == true) 3.dp else 1.dp,
+                if (selected == true) HealthColors.teal else Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
+        // Row 1: time | RMSSD.  Row 2: source | state.  Row 3: quality with beat count.
+        // Every text is one line (two for the story), so all cards are the same height.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.body, maxLines = 1)
-                Text("${s.getTriggerLabel()} · ${ReadingInsights.quality(s).short}", color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption)
+            if (selected != null) {
+                Box(
+                    Modifier.padding(end = 10.dp).size(22.dp).clip(RoundedCornerShape(50))
+                        .background(if (selected) Color.White else Color.Transparent)
+                        .border(2.dp, Color.White, RoundedCornerShape(50)),
+                    contentAlignment = Alignment.Center
+                ) { if (selected) Text("✓", color = Color(0xFF111111), fontWeight = FontWeight.Bold, fontSize = TypeScale.caption) }
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.title)
-                Text("${toneSymbol(state.tone)} ${state.title}", color = Color.White.copy(alpha = 0.75f), fontSize = TypeScale.caption, maxLines = 1, softWrap = false)
-            }
+            Text(timeFmt.format(Date(s.timestamp)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.body,
+                maxLines = 1, modifier = Modifier.weight(1f))
+            Text("${s.rmssdStandard.roundToInt()} ms", color = Color.White, fontWeight = FontWeight.Bold, fontSize = TypeScale.title, maxLines = 1)
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(s.getTriggerLabel(), color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text("${toneSymbol(state.tone)} ${state.title}", color = Color.White, fontWeight = FontWeight.SemiBold,
+                fontSize = TypeScale.caption, maxLines = 1, softWrap = false)
+        }
+        val q = ReadingInsights.quality(s)
+        Text(q.short + if (s.validIbiCount > 0) " · ${s.validIbiCount} beats" else "",
+            color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (expanded) {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
             Text(storyLine(state), color = Color.White, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp,
-                minLines = 2)
+                minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("HR ${s.heartRateAvg}  ·  Stress ${s.stressBaevsky}%  ·  SDNN ${s.sdnnStandard.roundToInt()}",
-                    color = Color.White.copy(alpha = 0.85f), fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
+                    color = Color.White.copy(alpha = 0.85f), fontSize = TypeScale.caption, maxLines = 2, minLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Box(
                     Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White)
                         .clickable { showDetail = true }.padding(horizontal = 14.dp, vertical = 9.dp)
@@ -178,11 +207,12 @@ private fun WalletCard(
 }
 
 private fun storyLine(state: ReadingInsights.State) = when (state) {
-    ReadingInsights.State.CALM -> "Calm and recovered. Your nervous system is in rest mode."
-    ReadingInsights.State.BALANCED -> "Balanced. Calm and alert systems are in step."
-    ReadingInsights.State.BUSY -> "Mildly busy. A little more alert than your usual."
-    ReadingInsights.State.STRAINED -> "Strained. Your body is in fight-or-flight mode."
-    ReadingInsights.State.LOW_RECOVERY -> "Low recovery. Your system is still catching up."
+    // The state word is already on the card's third line, so the story only explains it.
+    ReadingInsights.State.CALM -> "Your nervous system is in rest mode."
+    ReadingInsights.State.BALANCED -> "Calm and alert systems are in step."
+    ReadingInsights.State.BUSY -> "A little more alert than your usual."
+    ReadingInsights.State.STRAINED -> "Your body is in fight-or-flight mode."
+    ReadingInsights.State.LOW_RECOVERY -> "Your system is still catching up."
 }
 
 @Composable
@@ -194,12 +224,13 @@ private fun ReadingSurface(
     selectMode: Boolean,
     selected: Boolean,
     onToggleSelect: (MeasurementSession) -> Unit,
-    history: List<MeasurementSession> = emptyList()
+    history: List<MeasurementSession> = emptyList(),
+    onLongPress: (MeasurementSession) -> Unit = {}
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) HealthColors.teal else HealthColors.cardBorder),
-        modifier = Modifier.fillMaxWidth().then(if (selectMode) Modifier.clickable { onToggleSelect(s) } else Modifier)
+        modifier = Modifier.fillMaxWidth().then(if (selectMode) Modifier.clickable { onToggleSelect(s) } else Modifier.combinedClickable(onClick = {}, onLongClick = { onLongPress(s) }))
     ) {
         Row(verticalAlignment = Alignment.Top) {
             if (selectMode) {

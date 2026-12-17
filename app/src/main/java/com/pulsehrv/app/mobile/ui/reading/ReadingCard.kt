@@ -120,11 +120,12 @@ fun StoryReadingCardContent(
     var expanded by remember(session.id) { mutableStateOf(false) }
     val time = remember(session.timestamp) { SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(session.timestamp)) }
     val headline = when (state) {
-        ReadingInsights.State.CALM -> "Calm and recovered. Your nervous system is in rest mode."
-        ReadingInsights.State.BALANCED -> "Balanced. Calm and alert systems are in step."
-        ReadingInsights.State.BUSY -> "Mildly busy. A little more alert than your usual."
-        ReadingInsights.State.STRAINED -> "Strained. Your body is in fight-or-flight mode."
-        ReadingInsights.State.LOW_RECOVERY -> "Low recovery. Your system is still catching up."
+        // The chip beside the time already names the state; the headline only explains it.
+        ReadingInsights.State.CALM -> "Your nervous system is in rest mode."
+        ReadingInsights.State.BALANCED -> "Calm and alert systems are in step."
+        ReadingInsights.State.BUSY -> "A little more alert than your usual."
+        ReadingInsights.State.STRAINED -> "Your body is in fight-or-flight mode."
+        ReadingInsights.State.LOW_RECOVERY -> "Your system is still catching up."
     }
 
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

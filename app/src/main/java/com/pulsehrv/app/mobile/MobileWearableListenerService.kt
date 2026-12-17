@@ -51,6 +51,7 @@ class MobileWearableListenerService : WearableListenerService() {
     /** A reading from the watch (live message or the stored copy). The same reading twice is stored once. */
     private fun receiveSession(json: String) {
         MeasurementSession.fromJson(json)?.let { received ->
+            TelemetryRepository.onReadingFinished()
             if (MeasurementHistoryRepository.sessions.value.any { it.id == received.id }) return
             // Beat intervals go to their own table; the reading row stays small.
             if (received.ibiRaw.isNotEmpty()) {

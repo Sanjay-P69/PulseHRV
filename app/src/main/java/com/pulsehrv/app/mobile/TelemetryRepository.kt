@@ -120,7 +120,35 @@ object TelemetryRepository {
         }
     }
 
-    fun onPacketReceived(packet: TelemetryPacket) {
+    /** When the last finished reading arrived; a "measuring" packet sent before this is out of date. */
+    @Volatile private var readingFinishedAtMs = 0L
+
+    /**
+     * A finished reading arrived from the watch: its 3-minute countdown is over. Without this the last
+     * "measuring" packet the watch sent before it went quiet stayed current, and opening the app
+     * showed the reading screen for a reading that had already ended.
+     */
+    fun onReadingFinished() {
+        readingFinishedAtMs = System.currentTimeMillis()
+        clearMeasuring()
+    }
+
+    private fun clearMeasuring() {
+        val cur = _currentPacket.value
+        if (cur.isMeasuring180s || cur.remainingSeconds180s != 0) {
+            _currentPacket.value = cur.copy(isMeasuring180s = false, remainingSeconds180s = 0)
+        }
+        if (wasSessionNotificationActive) {
+            appContext?.let { MobileSessionNotificationService.stop(it) }
+            wasSessionNotificationActive = false
+        }
+    }
+
+    fun onPacketReceived(incoming: TelemetryPacket) {
+        // "Measuring" with no time left, or sent before the reading's result came in, is not a reading.
+        val packet = if (incoming.isMeasuring180s &&
+            (incoming.remainingSeconds180s <= 0 || incoming.timestamp in 1..readingFinishedAtMs)
+        ) incoming.copy(isMeasuring180s = false, remainingSeconds180s = 0) else incoming
         if (!packet.isMobileConnected) {
             onWatchDisconnectedByBatterySaver()
             return
@@ -214,6 +242,8 @@ object TelemetryRepository {
                     continue
                 }
                 val now = System.currentTimeMillis()
+                // The watch went quiet mid-"reading" (it finished or slept): no reading is running.
+                if (_currentPacket.value.isMeasuring180s && now - lastPacketTimeMs > 10_000L) clearMeasuring()
                 if (lastPacketTimeMs > 0 && (now - lastPacketTimeMs > 15000L)) {
                     // Check if bluetooth wearable nodes are still available before declaring disconnected
                     try {
@@ -270,6 +300,7 @@ object TelemetryRepository {
                                     MeasurementHistoryRepository.saveIbis(received.id, received.ibiRaw, received.ibiTotalBeats, received.ibiSensorHr)
                                 }
                                 MeasurementHistoryRepository.addFromWatch(applyPending(received.copy(ibiRaw = "")), hasBeats = received.ibiRaw.isNotEmpty())
+                                onReadingFinished()
                             }
                         } else {
                             TelemetryPacket.fromJson(trimmed)?.let { packet ->
