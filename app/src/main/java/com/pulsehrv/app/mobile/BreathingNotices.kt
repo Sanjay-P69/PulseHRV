@@ -1,3 +1,5 @@
+@file:OptIn(androidx.health.connect.client.feature.ExperimentalMindfulnessSessionApi::class)
+
 package com.pulsehrv.app.mobile
 
 import android.app.AlarmManager
