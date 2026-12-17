@@ -1,6 +1,8 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -63,7 +65,7 @@ fun MyVersionsRow(
         AlertDialog(onDismissRequest = { naming = false },
             title = { Text("Name this version") },
             text = { OutlinedTextField(name, { name = it }, singleLine = true, placeholder = { Text("For example: Evening, slower") }) },
-            confirmButton = { TextButton(onClick = { onSave(name); naming = false }) { Text("Save") } },
+            confirmButton = { TextButton(onClick = { onSave(name.trim()); naming = false }, enabled = name.isNotBlank()) { Text("Save") } },
             dismissButton = { TextButton(onClick = { naming = false }) { Text("Cancel") } })
     }
 }
@@ -71,9 +73,11 @@ fun MyVersionsRow(
 /** Advanced practices need a tick before Start works. */
 @Composable
 fun AdvancedConsent(checked: Boolean, onChange: (Boolean) -> Unit) {
-    Surface(shape = RoundedCornerShape(12.dp), color = HealthColors.danger.copy(alpha = 0.10f), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(Space.m), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = checked, onCheckedChange = onChange)
+    Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.danger.copy(alpha = 0.10f), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = onChange).padding(Space.m),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(androidx.compose.material.icons.Icons.Outlined.WarningAmber, contentDescription = null, tint = HealthColors.danger)
+            Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(horizontal = Space.s))
             Text("Advanced practice. I have read the take-care note and I'm not pregnant, and have no heart, blood-pressure, " +
                 "eye-pressure or recent surgery problems.", color = HealthColors.bodyColor, fontSize = TypeScale.body)
         }

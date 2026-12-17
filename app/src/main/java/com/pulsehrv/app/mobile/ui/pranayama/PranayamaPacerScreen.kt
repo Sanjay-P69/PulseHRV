@@ -145,7 +145,7 @@ fun PranayamaPacerScreen(
         return
     }
 
-    Column(Modifier.fillMaxSize().background(HealthColors.background).alpha(dim).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(HealthColors.background).statusBarsPadding().navigationBarsPadding()) {
         // Top bar
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.s, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { finish(completed = false) }) {
@@ -176,7 +176,7 @@ fun PranayamaPacerScreen(
             fontSize = TypeScale.headline, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(Space.xl))
 
-        VLineGroovePacerCanvas(phases, elapsed, paused, practice.calming)
+        VLineGroovePacerCanvas(phases, elapsed, paused, practice.calming, Modifier.alpha(dim))
 
         LiveHeartRate(onMeasureLive)
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
@@ -189,9 +189,9 @@ fun PranayamaPacerScreen(
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
         }
         AnimatedContent(tip, transitionSpec = { fadeIn(tween(900)) togetherWith fadeOut(tween(600)) }, label = "tip",
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.m)) { t ->
+            modifier = Modifier.fillMaxWidth().alpha(dim).padding(horizontal = Space.xl, vertical = Space.m)) { t ->
             Text(t ?: "", color = HealthColors.titleColor, fontSize = TypeScale.title, textAlign = TextAlign.Center,
-                maxLines = 2, lineHeight = TypeScale.title * 1.3f, modifier = Modifier.fillMaxWidth())
+                maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, lineHeight = TypeScale.title * 1.3f, modifier = Modifier.fillMaxWidth())
         }
         Spacer(Modifier.weight(1f))
 

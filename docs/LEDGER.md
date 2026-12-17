@@ -15,6 +15,14 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2026-12-17 — Breathing guide runs with screen off, speaks, shows on the watch
+- Type: feat
+- What changed: BreathingService (mediaPlayback foreground service, TTS, tones, wake lock, phone + bridged watch notification), AmbientSound, BreathingNotices (low-reading suggestion, daily reminder, Health Connect MindfulnessSessionRecord), pacer tips/dimming, setup guide/favourite/my versions/advanced consent.
+- Why: Sanjay's stage-3 list: nothing left out.
+- Verified: 15 pure tests pass locally; CI builds. Screen-off, voice, watch notification, reminder and HC minutes need the devices.
+- Sources: Android docs on foreground service types (mediaPlayback), Wear "bridged notifications" (ongoing ones are not bridged), Health Connect mindfulness (experimental API, opt-in).
+- PR: #31 | Follow-ups: device test, then Sanjay's OK to merge.
+
 ---
 
 ## 2026-12-16 — Pranayama & Mudra: 24 breathing practices, 30 mudras, guided breath line
