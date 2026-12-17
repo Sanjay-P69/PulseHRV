@@ -32,7 +32,8 @@ private val PLANS = listOf(
 @Composable
 fun BreathingExtraScreen(kind: BreathingExtra, onBack: () -> Unit, onStartPractice: (String) -> Unit) {
     BackHandler(onBack = onBack)
-    val store = remember { PracticeStore(LocalContext.current.applicationContext) }
+    val context = LocalContext.current
+    val store = remember { PracticeStore(context.applicationContext) }
     val data by store.data.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.m), verticalArrangement = Arrangement.spacedBy(Space.m)) {
         Row {
