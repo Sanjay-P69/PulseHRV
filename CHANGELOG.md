@@ -4,6 +4,8 @@ What changed in each version, written for the owner (plain language, what you'll
 Every PR that changes something visible adds a line under `[Unreleased]`.
 - Night Insight: Data Insight → Night now explains how you recovered overnight, with charts, Samsung sleep and a downloadable Night PDF.
 - Each reading also shows Energy, an HRV score (0–100) and a rest-vs-alert balance.
+- Breathing: your Stress relief (in 9, quick out 2, rest growing 0 to 8 s) and Relaxation (in 4, out 8, rest 8) practices, a new Lung Builder, an add-cycles button during a session, background sound on by default, a smaller folding Feed card, and a clearer day view in the calendar. A long-pressed reading card now moves to the top.
+- Breathing tab: the guide keeps going with the screen off, speaks each step, shows a notification with Pause/Stop on phone and watch, dims while you rest empty, and shows a large one-line tip. Background sound, heart rate from the watch, favourites, your own saved versions, a daily reminder, a suggestion after a low reading, and minutes saved to Health Connect.
 - Breathing practices: a Feed card suggests a breathing exercise and three hand positions (mudras) for right now; 24 practices with a guided moving breath line, adjustable pace and length, and a button to take a reading afterwards.
 When a version is installed/released, rename `[Unreleased]` to the version and date
 and start a new empty `[Unreleased]`. Format adapted from Devasy/RepForge

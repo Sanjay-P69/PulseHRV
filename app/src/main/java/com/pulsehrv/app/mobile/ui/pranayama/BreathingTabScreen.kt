@@ -67,9 +67,11 @@ fun BreathingTabScreen(
         }
         item { BreathingCalendar(s.practiceDays, s.streak, s.monthMinutes) { day = it } }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                listOf(BreathingExtra.BEST_PACE to "Find my best pace", BreathingExtra.PLANS to "Plans", BreathingExtra.HOLD_CHECK to "Breath-hold check")
-                    .forEach { (e, label) -> AssistChip(onClick = { onExtra(e) }, label = { Text(label, fontSize = TypeScale.caption) }, modifier = Modifier.height(40.dp)) }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                items(listOf(BreathingExtra.BEST_PACE to "Find my best pace", BreathingExtra.PLANS to "Plans",
+                    BreathingExtra.HOLD_CHECK to "Breath-hold check", BreathingExtra.REMINDERS to "Reminders")) { (e, label) ->
+                    AssistChip(onClick = { onExtra(e) }, label = { Text(label, fontSize = TypeScale.body) }, modifier = Modifier.heightIn(min = 48.dp))
+                }
             }
         }
         if (s.effects.isNotEmpty()) item { WhatWorksCard(s.effects) }
@@ -94,11 +96,11 @@ fun BreathingTabScreen(
         }
     }
 
-    day?.let { d -> DaySessionsDialog(d, s.sessionsOn(d), s.readings) { day = null } }
+    day?.let { d -> DaySessionsSheet(d, s.sessionsOn(d), s.readings) { day = null } }
     mudraOpen?.let { id -> MudraCatalog.byId(id)?.let { MudraStepsDialog(it) { mudraOpen = null } } }
 }
 
-enum class BreathingExtra { BEST_PACE, PLANS, HOLD_CHECK }
+enum class BreathingExtra { BEST_PACE, PLANS, HOLD_CHECK, REMINDERS }
 
 @Composable
 private fun Shelf(title: String, list: List<PranayamaPractice>, onOpen: (String) -> Unit) = Column {
@@ -157,24 +159,3 @@ private fun WhatWorksCard(effects: List<com.pulsehrv.app.mobile.pranayama.Practi
         }
     }
 
-@Composable
-private fun DaySessionsDialog(day: LocalDate, list: List<com.pulsehrv.app.mobile.pranayama.PracticeRecord>,
-                              readings: List<com.pulsehrv.app.mobile.MeasurementSession>, onDismiss: () -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss,
-    confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
-    title = { Text(day.toString()) },
-    text = {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
-            list.forEach { r ->
-                val pair = com.pulsehrv.app.mobile.pranayama.PracticeEffects.pairFor(r, readings)
-                val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(r.timestamp))
-                Column {
-                    Text("${r.name ?: PranayamaCatalog.byId(r.practiceId)?.name ?: r.practiceId} · $time", fontWeight = FontWeight.SemiBold)
-                    Text("${r.completedCycles} cycles · ${BreathTimeline.durationText(r.durationSec.toDouble())}" +
-                        (r.mudraUsed?.let { " · $it" } ?: "") + if (!r.completed) " · stopped early" else "")
-                    pair?.let { Text("HRV ${it.before.rmssdStandard.toInt()} → ${it.after.rmssdStandard.toInt()} ms", color = HealthColors.teal) }
-                }
-            }
-        }
-    }
-)

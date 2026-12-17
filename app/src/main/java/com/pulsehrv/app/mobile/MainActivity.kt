@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         TelemetryRepository.init(this)
+        takeBreathingExtra(intent)
         setContent {
             PulseHrvTheme {
                 Surface(
@@ -71,6 +72,20 @@ class MainActivity : ComponentActivity() {
                     PulseHrvMainScreen()
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        takeBreathingExtra(intent)
+    }
+
+    /** A breathing notification's Start: open that practice. */
+    private fun takeBreathingExtra(intent: android.content.Intent?) {
+        intent?.getStringExtra(BreathingNotices.EXTRA_PRACTICE)?.let {
+            BreathingNotices.openPractice.value = it
+            BreathingNotices.cancelSuggestion(this)
+            intent.removeExtra(BreathingNotices.EXTRA_PRACTICE)
         }
     }
 }

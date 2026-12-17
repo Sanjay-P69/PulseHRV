@@ -71,13 +71,13 @@ fun VLineGroovePacerCanvas(
     val isHold = active?.type == BreathPhaseType.HOLD_IN || active?.type == BreathPhaseType.HOLD_OUT
     val density = LocalDensity.current
     val amplitude by animateFloatAsState(
-        targetValue = if (paused || isHold || active == null) 0f else with(density) { 5.dp.toPx() },
+        targetValue = if (paused || isHold || active == null) 0f else with(density) { 2.5.dp.toPx() },
         animationSpec = tween(500), label = "groove amplitude"
     )
     val wave = rememberInfiniteTransition(label = "groove")
     val shift by wave.animateFloat(
         0f, (2 * PI).toFloat(),
-        infiniteRepeatable(tween(if (calming) 2600 else 1400, easing = LinearEasing), RepeatMode.Restart),
+        infiniteRepeatable(tween(if (calming) 7000 else 5000, easing = LinearEasing), RepeatMode.Restart),
         label = "groove phase"
     )
     val teal = HealthColors.teal
@@ -105,7 +105,7 @@ fun VLineGroovePacerCanvas(
 
         Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Breathing guide line" }) {
             val strokePx = 7.dp.toPx()
-            val corner = PathEffect.cornerPathEffect(14.dp.toPx())
+            val corner = PathEffect.cornerPathEffect(5.dp.toPx())
             val tMin = elapsedSec - anchorX / pps
             val tMax = elapsedSec + (w - anchorX) / pps
 
@@ -140,7 +140,7 @@ fun VLineGroovePacerCanvas(
                 val len = hypot(x1 - x0, y1 - y0)
                 if (len > 0.5f) {
                     val nx = -(y1 - y0) / len; val ny = (x1 - x0) / len
-                    val wl = 26.dp.toPx()
+                    val wl = 60.dp.toPx()
                     val step = 2.dp.toPx()
                     val taper = 6.dp.toPx()
                     val path = Path()
@@ -154,8 +154,7 @@ fun VLineGroovePacerCanvas(
                         if (d >= len) break
                         d = min(len, d + step)
                     }
-                    if (isHold) drawPath(path, activeColor.copy(alpha = 0.25f), style = Stroke(strokePx * 2.4f, cap = StrokeCap.Round))
-                    drawPath(path, activeColor, style = Stroke(strokePx * 0.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(path, activeColor, style = Stroke(strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
             }
 

@@ -38,10 +38,11 @@ fun BreathingExtraScreen(kind: BreathingExtra, onBack: () -> Unit, onStartPracti
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.m), verticalArrangement = Arrangement.spacedBy(Space.m)) {
         Row {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = HealthColors.titleColor) }
-            Text(when (kind) { BreathingExtra.BEST_PACE -> "Find my best pace"; BreathingExtra.PLANS -> "Plans"; BreathingExtra.HOLD_CHECK -> "Breath-hold check" },
+            Text(when (kind) { BreathingExtra.BEST_PACE -> "Find my best pace"; BreathingExtra.PLANS -> "Plans"; BreathingExtra.HOLD_CHECK -> "Breath-hold check"; BreathingExtra.REMINDERS -> "Reminders" },
                 color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
         }
         when (kind) {
+            BreathingExtra.REMINDERS -> RemindersPanel(store, data.reminderMinuteOfDay, data.lowReadingPrompts)
             BreathingExtra.BEST_PACE -> {
                 Body("Breathe at each pace for 2 minutes while taking a reading. The pace with the highest RMSSD is your best pace. " +
                     "Most people land between 5 and 6.5 breaths a minute.")
@@ -89,3 +90,42 @@ fun BreathingExtraScreen(kind: BreathingExtra, onBack: () -> Unit, onStartPracti
 
 @Composable
 private fun Body(text: String) = Text(text, color = HealthColors.subtitleColor, fontSize = TypeScale.body)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RemindersPanel(store: PracticeStore, minuteOfDay: Int?, prompts: Boolean) {
+    val context = LocalContext.current
+    var picking by remember { mutableStateOf(false) }
+    fun setReminder(m: Int?) {
+        store.update { it.copy(reminderMinuteOfDay = m) }
+        com.pulsehrv.app.mobile.BreathingNotices.scheduleReminder(context, m)
+    }
+    SettingRow("Daily reminder", minuteOfDay?.let { "Every day at %02d:%02d".format(it / 60, it % 60) } ?: "Off", minuteOfDay != null) { on ->
+        if (on) picking = true else setReminder(null)
+    }
+    if (minuteOfDay != null) TextButton(onClick = { picking = true }) { Text("Change time") }
+    SettingRow("Suggest a practice after a low reading",
+        "When HRV is below your normal or stress is high. At most once every 3 hours.", prompts) { on ->
+        store.update { it.copy(lowReadingPrompts = on) }
+    }
+    if (picking) {
+        val tp = rememberTimePickerState(initialHour = (minuteOfDay ?: 420) / 60, initialMinute = (minuteOfDay ?: 420) % 60)
+        AlertDialog(onDismissRequest = { picking = false },
+            confirmButton = { TextButton(onClick = { setReminder(tp.hour * 60 + tp.minute); picking = false }) { Text("Set") } },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
+            text = { TimePicker(tp) })
+    }
+}
+
+@Composable
+private fun SettingRow(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(Space.m), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
+                Body(sub)
+            }
+            Switch(checked = checked, onCheckedChange = onChange)
+        }
+    }
+}

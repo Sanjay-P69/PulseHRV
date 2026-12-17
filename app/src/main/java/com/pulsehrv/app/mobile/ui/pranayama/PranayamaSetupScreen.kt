@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -43,6 +45,8 @@ fun PranayamaSetupScreen(
     val c = s.config
     val p = s.practice
     var stagesOpen by remember { mutableStateOf(false) }
+    var consent by remember(p.id) { mutableStateOf(false) }
+    var versions by remember(p.id) { mutableStateOf(viewModel.ownVersions()) }
 
     Column(Modifier.fillMaxSize().background(HealthColors.background).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(Space.s), verticalAlignment = Alignment.CenterVertically) {
@@ -59,6 +63,10 @@ fun PranayamaSetupScreen(
                 }
                 Spacer(Modifier.width(Space.s))
             }
+            IconButton(onClick = viewModel::toggleFavourite) {
+                Icon(if (s.isFavourite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    if (s.isFavourite) "Remove from favourites" else "Add to favourites", tint = HealthColors.teal)
+            }
         }
         HorizontalDivider(color = HealthColors.divider)
 
@@ -71,6 +79,7 @@ fun PranayamaSetupScreen(
                     }
                 }
             }
+            item { PracticeGuideCard(p) }
             // Stage breakdown (scaled to the chosen base)
             item {
                 SetupCard {
@@ -142,6 +151,11 @@ fun PranayamaSetupScreen(
                     }
                 }
             }
+            item {
+                MyVersionsRow(versions, s.isRemembered, onApply = viewModel::applyOwnVersion,
+                    onDelete = { viewModel.deleteOwnVersion(it); versions = viewModel.ownVersions() },
+                    onSave = { viewModel.saveOwnVersion(it); versions = viewModel.ownVersions() }, onReset = viewModel::resetToDefault)
+            }
             // Mudras in priority order
             item { Text("Suggested mudras (priority order)", color = HealthColors.titleColor, fontSize = TypeScale.section, fontWeight = FontWeight.SemiBold) }
             item {
@@ -179,7 +193,8 @@ fun PranayamaSetupScreen(
             }
         }
 
-        Button(onClick = { viewModel.rememberCurrent(); onStart(c, s.mudras, s.selectedMudra) },
+        if (p.advanced) Box(Modifier.padding(horizontal = Space.l)) { AdvancedConsent(consent) { consent = it } }
+        Button(onClick = { viewModel.rememberCurrent(); onStart(c, s.mudras, s.selectedMudra) }, enabled = !p.advanced || consent,
             modifier = Modifier.fillMaxWidth().padding(Space.l).height(56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) {
             Text("Start practice", fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)

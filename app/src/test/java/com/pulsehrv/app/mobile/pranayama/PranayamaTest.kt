@@ -9,9 +9,9 @@ class PranayamaTest {
     private fun p(id: String) = PranayamaCatalog.byId(id)!!
 
     @Test fun catalogueSizes() {
-        assertEquals(24, PranayamaCatalog.all.size)
+        assertEquals(26, PranayamaCatalog.all.size)
         assertEquals(31, MudraCatalog.all.size)
-        assertEquals(24, PranayamaCatalog.all.map { it.id }.toSet().size)
+        assertEquals(26, PranayamaCatalog.all.map { it.id }.toSet().size)
         assertEquals(31, MudraCatalog.all.map { it.id }.toSet().size)
         MudraCatalog.all.forEach { assertEquals(2, it.steps.size) }
     }
@@ -104,6 +104,6 @@ class PranayamaTest {
         assertTrue(PranayamaCatalog.search("can't sleep").any { it.id == "four_seven_eight" })
         assertTrue(PranayamaCatalog.search("feeling cold").any { it.id == "surya_bhedana" })
         assertTrue(PranayamaCatalog.search("Bhramari").any { it.id == "bhramari" })
-        assertEquals(24, PranayamaCatalog.search("").size)
+        assertEquals(26, PranayamaCatalog.search("").size)
     }
 }

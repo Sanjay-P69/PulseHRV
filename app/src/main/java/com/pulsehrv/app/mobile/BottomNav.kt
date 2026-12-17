@@ -97,7 +97,7 @@ fun PulseHrvBottomNavigation(
                 selected = activeTab == PulseHrvNavTab.DATA,
                 onClick = { onTabSelected(PulseHrvNavTab.DATA) },
                 icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
-                label = { Text("Data Insights", maxLines = 1) },
+                label = { Text("Data", maxLines = 1) },
                 colors = itemColors
             )
             NavigationBarItem(
