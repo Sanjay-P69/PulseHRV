@@ -60,7 +60,7 @@ import java.util.Date
 import java.util.Locale
 
 enum class PulseHrvNavTab {
-    FEED, DATA, SETTINGS
+    FEED, BREATHING, DATA, SETTINGS
 }
 
 /** The three tabs, the heart button and the reading countdown. Draws [MainViewModel]'s state only. */
@@ -138,12 +138,12 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
             }
         }
     }
-    val showFab = activeTab != PulseHrvNavTab.SETTINGS && (isMeasuring || !fabScrolledAway)
+    val showFab = activeTab != PulseHrvNavTab.SETTINGS && activeTab != PulseHrvNavTab.BREATHING && (isMeasuring || !fabScrolledAway)
 
     // Breathing practice screens take the whole screen, like the camera reading
     when (val route = pranayama) {
-        PranayamaRoute.Browse -> {
-            PranayamaBrowseScreen(sessions, onBack = { pranayama = null }, onOpen = { pranayama = PranayamaRoute.Setup(it) })
+        is PranayamaRoute.Extra -> {
+            BreathingExtraScreen(route.kind, onBack = { pranayama = null }, onStartPractice = { pranayama = PranayamaRoute.Setup(it) })
             return
         }
         is PranayamaRoute.Setup -> {
@@ -240,11 +240,18 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                     },
                     onDeleteSession = { session -> sessionPendingDelete = session },
                     onStartPractice = { pranayama = PranayamaRoute.Setup(it) },
-                    onBrowsePractices = { pranayama = PranayamaRoute.Browse },
+                    onBrowsePractices = { activeTab = PulseHrvNavTab.BREATHING },
                     onConnectClicked = {
                         viewModel.reconnect()
                         showMessage("Connecting to Galaxy Watch 7 PulseHRV app...")
                     }
+                )
+            }
+            PulseHrvNavTab.BREATHING -> {
+                BreathingTabScreen(
+                    modifier = Modifier.padding(innerPadding),
+                    onOpen = { pranayama = PranayamaRoute.Setup(it) },
+                    onExtra = { pranayama = PranayamaRoute.Extra(it) }
                 )
             }
             PulseHrvNavTab.DATA -> {

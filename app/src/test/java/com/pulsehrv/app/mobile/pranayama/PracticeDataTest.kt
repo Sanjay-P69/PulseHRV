@@ -30,3 +30,24 @@ class PracticeDataTest {
         assertEquals(b, a.mergedWith(b, merge = false))
     }
 }
+
+class PracticeEffectsTest {
+    private val min = 60_000L
+    private fun reading(ts: Long, rmssd: Float) = com.pulsehrv.app.mobile.MeasurementSession(timestamp = ts, rmssdStandard = rmssd, stressBaevsky = 50)
+
+    @Test fun pairsBeforeAndAfterAndNeedsThree() {
+        val recs = (0 until 3).map { k -> PracticeRecord("calm_six", 30, 300, 5.0, null, k * 1000 * min, true) }
+        val readings = recs.flatMap { listOf(reading(it.timestamp - 10 * min, 30f), reading(it.endTs + 5 * min, 36f)) }
+        val e = PracticeEffects.effects(recs, readings).single()
+        assertEquals(3, e.pairs)
+        assertEquals(6f, e.avgRmssdChangeMs, 0.01f)
+        assertTrue(PracticeEffects.effects(recs.take(2), readings).isEmpty())
+    }
+
+    @Test fun streakCountsBackFromTodayOrYesterday() {
+        val t = java.time.LocalDate.of(2026, 12, 17)
+        assertEquals(3, PracticeEffects.streak(setOf(t, t.minusDays(1), t.minusDays(2), t.minusDays(4)), t))
+        assertEquals(2, PracticeEffects.streak(setOf(t.minusDays(1), t.minusDays(2)), t))
+        assertEquals(0, PracticeEffects.streak(emptySet(), t))
+    }
+}

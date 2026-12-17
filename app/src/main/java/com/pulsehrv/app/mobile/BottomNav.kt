@@ -87,6 +87,13 @@ fun PulseHrvBottomNavigation(
                 colors = itemColors
             )
             NavigationBarItem(
+                selected = activeTab == PulseHrvNavTab.BREATHING,
+                onClick = { onTabSelected(PulseHrvNavTab.BREATHING) },
+                icon = { Icon(Icons.Default.Air, contentDescription = null) },
+                label = { Text("Breathing", maxLines = 1) },
+                colors = itemColors
+            )
+            NavigationBarItem(
                 selected = activeTab == PulseHrvNavTab.DATA,
                 onClick = { onTabSelected(PulseHrvNavTab.DATA) },
                 icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
