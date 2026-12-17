@@ -26,7 +26,7 @@ import com.pulsehrv.app.mobile.pranayama.Mudra
  */
 @Composable
 fun MudraIcon(mudra: Mudra, color: Color, modifier: Modifier = Modifier, size: Dp = 56.dp) {
-    // A drawn picture (res/drawable/mudra_<id>.png) wins when one is bundled; else the sketch below.
+    // A drawn picture (res/drawable/mudra_<id>.webp in drawable-nodpi) wins when one is bundled; else the sketch below.
     val context = androidx.compose.ui.platform.LocalContext.current
     val resId = androidx.compose.runtime.remember(mudra.id) {
         context.resources.getIdentifier("mudra_${mudra.id}", "drawable", context.packageName)

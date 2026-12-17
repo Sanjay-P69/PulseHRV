@@ -10,9 +10,9 @@ class PranayamaTest {
 
     @Test fun catalogueSizes() {
         assertEquals(24, PranayamaCatalog.all.size)
-        assertEquals(30, MudraCatalog.all.size)
+        assertEquals(31, MudraCatalog.all.size)
         assertEquals(24, PranayamaCatalog.all.map { it.id }.toSet().size)
-        assertEquals(30, MudraCatalog.all.map { it.id }.toSet().size)
+        assertEquals(31, MudraCatalog.all.map { it.id }.toSet().size)
         MudraCatalog.all.forEach { assertEquals(2, it.steps.size) }
     }
 
