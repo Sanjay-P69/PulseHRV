@@ -169,62 +169,61 @@ fun PranayamaPacerScreen(
         Spacer(Modifier.weight(1f))
         val color = HealthColors.teal  // one colour; the word below says the phase
         val secondsLeft = if (elapsed < 0) ceil(-elapsed).toInt() else phase?.let { ceil(it.endSec - elapsed).toInt() } ?: 0
-        Text(secondsLeft.toString().padStart(2, '0'), color = color, fontSize = 96.sp, fontWeight = FontWeight.Bold,
+        Text(secondsLeft.toString().padStart(2, '0'), color = color, fontSize = 84.sp, fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"))
         Text(if (elapsed < 0) "Get ready" else if (paused) "Paused" else phase?.type?.label ?: "", color = color,
             fontSize = TypeScale.headline, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(Space.xl))
+        Spacer(Modifier.height(Space.m))
 
         VLineGroovePacerCanvas(phases, elapsed, paused, practice.calming, Modifier.alpha(dim))
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            OutlinedButton(onClick = { BreathingSession.addCycles() }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(if (practice.isMultiStage) "Add one more round" else "Add 2 more cycles", fontSize = TypeScale.body)
-            }
-        }
-        LiveHeartRate(onMeasureLive)
-        Row(Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
-            Text("Ratio ${phase?.let { BreathTimeline.ratioText(it.cycleSec) } ?: ""}", color = HealthColors.subtitleColor,
-                fontSize = TypeScale.body, modifier = Modifier.weight(1f))
-            Icon(Icons.Outlined.Timer, contentDescription = null, tint = HealthColors.subtitleColor, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(Space.xs))
-            val left = (total - elapsed.coerceAtLeast(0.0)).coerceAtLeast(0.0).toInt()
-            Text("Time remaining: %02d:%02d".format(left / 60, left % 60), color = HealthColors.subtitleColor, fontSize = TypeScale.body,
-                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
-        }
         AnimatedContent(tip, transitionSpec = { fadeIn(tween(900)) togetherWith fadeOut(tween(600)) }, label = "tip",
             modifier = Modifier.fillMaxWidth().alpha(dim).padding(horizontal = Space.xl, vertical = Space.m)) { t ->
             Text(t ?: "", color = HealthColors.titleColor, fontSize = TypeScale.title, textAlign = TextAlign.Center,
                 maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, lineHeight = TypeScale.title * 1.3f, modifier = Modifier.fillMaxWidth())
         }
+        Row(Modifier.fillMaxWidth().padding(horizontal = Space.xl), horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Timer, contentDescription = null, tint = HealthColors.subtitleColor, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(Space.xs))
+            val left = (total - elapsed.coerceAtLeast(0.0)).coerceAtLeast(0.0).toInt()
+            Text("%d:%02d left · ratio %s".format(left / 60, left % 60, phase?.let { BreathTimeline.ratioText(it.cycleSec) } ?: ""),
+                color = HealthColors.subtitleColor, fontSize = TypeScale.body,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+        }
+        LiveHeartRate(onMeasureLive)
         Spacer(Modifier.weight(1f))
 
-        // Active mudra card
+        // Hand position: picture, name and how to hold it, in the lower part of the screen
         mudras.getOrNull(mudraIndex)?.let { m ->
             Surface(onClick = { showMudraSteps = true }, shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
                 border = BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l)) {
-                Row(Modifier.padding(Space.l), verticalAlignment = Alignment.CenterVertically) {
-                    MudraIcon(m, HealthColors.bodyColor, size = 64.dp)
-                    Spacer(Modifier.width(Space.l))
+                Row(Modifier.padding(Space.m), verticalAlignment = Alignment.CenterVertically) {
+                    MudraIcon(m, HealthColors.bodyColor, size = 72.dp)
+                    Spacer(Modifier.width(Space.m))
                     Column(Modifier.weight(1f)) {
-                        Text("Active mudra (#${mudraIndex + 1}): ${m.name}", color = HealthColors.titleColor, fontSize = TypeScale.title,
-                            fontWeight = FontWeight.SemiBold)
-                        if (mudras.size > 1) {
-                            val next = (mudraIndex + 1) % mudras.size
-                            Spacer(Modifier.height(Space.s))
-                            OutlinedButton(onClick = { mudraIndex = next }, contentPadding = PaddingValues(horizontal = Space.m),
-                                border = BorderStroke(1.dp, HealthColors.cardBorder)) {
-                                Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = HealthColors.subtitleColor, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(Space.xs))
-                                Text("Next: ${mudras[next].name}", color = HealthColors.bodyColor, fontSize = TypeScale.body, maxLines = 1)
-                            }
+                        Text(m.name, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
+                        Text(m.steps.joinToString(" "), color = HealthColors.bodyColor, fontSize = TypeScale.body,
+                            maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(m.focus, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, maxLines = 1)
+                    }
+                }
+                if (mudras.size > 1) {
+                    val next = (mudraIndex + 1) % mudras.size
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
+                        IconButton(onClick = { mudraIndex = next }) {
+                            Icon(Icons.Outlined.SwapHoriz, contentDescription = "Switch to ${mudras[next].name}", tint = HealthColors.subtitleColor)
                         }
                     }
                 }
             }
         }
-        Spacer(Modifier.height(Space.l))
+        Spacer(Modifier.height(Space.m))
+        OutlinedButton(onClick = { BreathingSession.addCycles() },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l).heightIn(min = 48.dp)) {
+            Text(if (practice.isMultiStage) "+ Add one more round" else "+ Add 2 more cycles", fontSize = TypeScale.body)
+        }
 
         // Controls
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.m), verticalAlignment = Alignment.CenterVertically,
