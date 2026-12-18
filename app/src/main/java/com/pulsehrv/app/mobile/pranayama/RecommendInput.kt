@@ -11,7 +11,8 @@ object RecommendInput {
         val latest = sessions
             .filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f && it.timestamp in (now - FRESH_MS)..now }
             .maxByOrNull { it.timestamp }
-        val normal = PersonalNormal.ranges(sessions, now)?.rmssd
+        // The same range the reading itself is judged by (morning with morning, daytime with daytime)
+        val normal = PersonalNormal.ranges(sessions, now)?.let { r -> latest?.let { PersonalNormal.reference(PersonalNormal.kindOf(it), r).range } ?: r.rmssd }
         return PranayamaRecommender.Input(
             hour = hour,
             rmssd = latest?.rmssdStandard,

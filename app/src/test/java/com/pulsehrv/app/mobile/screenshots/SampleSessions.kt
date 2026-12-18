@@ -82,6 +82,28 @@ object SampleSessions {
 
     val baseline: ReadingInsights.Baseline = ReadingInsights.baseline(history, today + 12 * HOUR)
 
+    fun at(hour: Int): Long = today + hour * HOUR
+
+    /** The day of the approved Today design: a good morning, then one low reading at 1 PM. */
+    fun todayState(upToHour: Int): com.pulsehrv.app.mobile.ui.today.TodayUiState {
+        val mornings = listOf(41f, 44f, 39f, 47f, 45f, 49f)
+        val past = (1..30).flatMap { d ->
+            listOf(reading("pm$d", d, 7, if (d <= 6) mornings[6 - d] else 38f + d % 9, 58, 34, 66, trigger = "MORNING"),
+                reading("pa$d", d, 11, 34f + d % 7, 64, 40, 60), reading("pb$d", d, 16, 41f + d % 8, 62, 38, 62))
+        }
+        val day = listOf(
+            reading("t0", 0, 2, 50f, 56, 30, 70, interval = "NIGHT"), reading("t1", 0, 4, 54f, 54, 28, 72, interval = "NIGHT"),
+            reading("t2", 0, 7, 53f, 57, 36, 68, trigger = "MORNING"), reading("t3", 0, 9, 44f, 66, 42, 61),
+            reading("t4", 0, 13, 31f, 78, 58, 44)
+        ).filter { it.timestamp <= at(upToHour) }
+        val sleep = com.pulsehrv.app.mobile.HealthConnectRepository.Sleep(today - HOUR, today + 6 * HOUR + 40 * 60_000L, mapOf("Deep" to 70L, "REM" to 95L, "Light" to 260L, "Awake" to 35L))
+        val walk = com.pulsehrv.app.mobile.HealthConnectRepository.Workout(at(8), at(8) + 32 * 60_000L, "Walking", null)
+        val all = past + day
+        val b = ReadingInsights.baseline(all, at(upToHour))
+        return com.pulsehrv.app.mobile.ui.today.TodayUiState(b,
+            com.pulsehrv.app.mobile.insights.TodaySummary.of(all, b, listOf(sleep), listOf(walk), at(upToHour)), all)
+    }
+
     val skips: List<SkippedReadings.Skip> = listOf(
         // Production reason codes, so the picture shows the real wording from SkippedReadings.describe().
         SkippedReadings.Skip(today + 2 * HOUR, "CHARGING"),

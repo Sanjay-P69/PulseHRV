@@ -117,11 +117,10 @@ fun StackedReadings(
 }
 
 private fun walletGradient(state: ReadingInsights.State): List<Color> = when (state) {
-    ReadingInsights.State.CALM -> listOf(Color(0xFF17796F), Color(0xFF0E4F49))
+    ReadingInsights.State.RECOVERED -> listOf(Color(0xFF17796F), Color(0xFF0E4F49))
     ReadingInsights.State.BALANCED -> listOf(Color(0xFF1F6F86), Color(0xFF144657))
     ReadingInsights.State.BUSY -> listOf(Color(0xFF9A7139), Color(0xFF654823))
     ReadingInsights.State.STRAINED -> listOf(Color(0xFFA2524B), Color(0xFF6B332E))
-    ReadingInsights.State.LOW_RECOVERY -> listOf(Color(0xFF55606E), Color(0xFF353C45))
 }
 
 @Composable
@@ -175,7 +174,7 @@ private fun WalletCard(
             color = Color.White.copy(alpha = 0.8f), fontSize = TypeScale.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (expanded) {
             Spacer(Modifier.height(14.dp))
-            Text(storyLine(state), color = Color.White, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp,
+            Text(state.meaning, color = Color.White, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp,
                 minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -189,35 +188,7 @@ private fun WalletCard(
             }
         }
     }
-    if (showDetail) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showDetail = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.88f)) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${timeFmt.format(Date(s.timestamp))} · ${s.getTriggerLabel()}", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { onExportPdf(s) }) { Text("PDF", color = HealthColors.teal) }
-                        TextButton(onClick = { showDetail = false; onDelete(s) }) { Text("Delete", color = HealthColors.strained) }
-                        TextButton(onClick = { showDetail = false }) { Text("Close", color = HealthColors.teal) }
-                    }
-                    ReadingWriteUp(s, b)
-                    HorizontalDivider(color = HealthColors.divider)
-                    ReadingExtras(s)
-                }
-            }
-        }
-    }
-}
-
-private fun storyLine(state: ReadingInsights.State) = when (state) {
-    // The state word is already on the card's third line, so the story only explains it.
-    ReadingInsights.State.CALM -> "Your nervous system is in rest mode."
-    ReadingInsights.State.BALANCED -> "Calm and alert systems are in step."
-    ReadingInsights.State.BUSY -> "A little more alert than your usual."
-    ReadingInsights.State.STRAINED -> "Your body is in fight-or-flight mode."
-    ReadingInsights.State.LOW_RECOVERY -> "Your system is still catching up."
+    if (showDetail) ReadingDetailDialog(s, b, onExportPdf = { onExportPdf(s) }, onDelete = { showDetail = false; onDelete(s) }, onClose = { showDetail = false })
 }
 
 @Composable

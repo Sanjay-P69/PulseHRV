@@ -16,6 +16,18 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 ### Changes
+- New Today screen: one result for the day with one short sentence, your HRV on your normal range, the last 7 mornings, today's readings as a plain list, the day's charts, and your sleep and walk. It replaces the long Feed.
+- One answer everywhere: the app uses only four words (Recovered, Balanced, Busy, Strained), from one rule, on Today, in History, in the PDF and on the home-screen widget.
+- Morning readings are compared with your mornings, daytime readings with your daytime and night readings with your nights. Before there are enough of one kind, all your readings are used.
+- A breathing exercise is suggested on Today only after a reading below your normal. It goes away once you tap it or scroll past it.
+- Three tabs in a floating bar (Today, Breathe, History) with a Measure button beside it. Settings is now the gear at the top of Today.
+- Sleep shows the time you slept, not the time in bed.
+- Softer colours in light and dark.
+
+### Removed
+- The exercise block and the PDF of the whole day are no longer on Today. The day PDF is still in History.
+
+### Changes
 - App icon updated to your newest design (textured red heart with "HRV"), on the phone and the watch.
 
 ### Improvements

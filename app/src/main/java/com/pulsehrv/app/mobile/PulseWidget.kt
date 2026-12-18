@@ -59,7 +59,7 @@ class PulseWidget : GlanceAppWidget() {
         }
         return Snapshot(
             latest.energyWelltory,
-            ReadingInsights.scoreState(latest.energyWelltory).title,
+            ReadingInsights.state(latest, b).title,
             SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(latest.timestamp)),
             todayLine,
             today.takeLast(8).map { it.energyWelltory }

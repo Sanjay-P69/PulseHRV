@@ -19,14 +19,17 @@ import com.pulsehrv.app.mobile.ui.reading.AdvancedMeasures
 import com.pulsehrv.app.mobile.PulseHrvTheme
 import com.pulsehrv.app.mobile.ReadingInsights
 import com.pulsehrv.app.mobile.ReportSection
-import com.pulsehrv.app.mobile.ScoreHeroCard
 import com.pulsehrv.app.mobile.ui.settings.SettingsScreen
 import com.pulsehrv.app.mobile.SkippedReadingsCard
 import com.pulsehrv.app.mobile.ui.reading.StackedReadings
 import com.pulsehrv.app.mobile.ui.reading.StoryReadingCardContent
 import com.pulsehrv.app.mobile.ui.trends.TrendsSection
-import com.pulsehrv.app.mobile.ui.feed.WeekStrip
-import com.pulsehrv.app.mobile.ReadingTrends
+import com.pulsehrv.app.mobile.ui.main.FloatingNav
+import com.pulsehrv.app.mobile.ui.main.MainTab
+import com.pulsehrv.app.mobile.ui.main.watchBlocker
+import com.pulsehrv.app.mobile.ui.today.TodayContent
+import com.pulsehrv.app.mobile.ui.today.TodayUiState
+import com.pulsehrv.app.mobile.ui.today.WatchStatus
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,9 +68,6 @@ class PhoneScreensTest {
         compose.onRoot().captureRoboImage("build/screenshots/phone_$name.png")
     }
 
-    @Test fun homeScore() = shot("home_score") { ScoreHeroCard(SampleSessions.latest, noHistory) }
-    @Test fun homeScore_largeText() = shot("home_score_font130", 1.3f) { ScoreHeroCard(SampleSessions.latest, noHistory) }
-    @Test fun homeScore_noReadings() = shot("home_score_empty") { ScoreHeroCard(null, noHistory) }
 
     @Test fun readingCard() = shot("reading_card") { StoryReadingCardContent(SampleSessions.latest, noHistory, {}, {}) }
     @Test fun readingCard_withNormal() = shot("reading_card_normal") { StoryReadingCardContent(SampleSessions.latest, SampleSessions.baseline, {}, {}, SampleSessions.history) }
@@ -80,7 +80,6 @@ class PhoneScreensTest {
     @Test @Config(qualifiers = "+h2400dp") fun reports_largeText() = shot("reports_font130", 1.3f) { ReportSection(SampleSessions.history, SampleSessions.baseline, emptyList(), emptyList(), {}) }
     @Test @Config(qualifiers = "+h2400dp") fun reports_noReadings() = shot("reports_empty") { ReportSection(emptyList(), SampleSessions.baseline, emptyList(), emptyList(), {}) }
 
-    @Test fun weekStrip() = shot("week_strip") { WeekStrip(ReadingTrends.daily(SampleSessions.history, 7, SampleSessions.today + 12 * 3_600_000L), SampleSessions.baseline.normal?.rmssd) }
     @Test @Config(qualifiers = "+h2400dp") fun trends() = shot("trends") { TrendsSection(SampleSessions.history, SampleSessions.baseline, sleep = emptyList(), workouts = emptyList()) }
 
     @Test fun advancedMeasures() = shot("advanced_measures") { AdvancedMeasures(SampleSessions.latest, SampleSessions.baseline) }
@@ -111,10 +110,6 @@ class PhoneScreensTest {
         compose.onRoot().captureRoboImage("build/screenshots/phone_$name.png")
     }
 
-    @Test fun pranayamaFeedCard() = shot("pranayama_feed_card") {
-        com.pulsehrv.app.mobile.ui.pranayama.PranayamaFeedCard(SampleSessions.history, onStart = {}, onBrowse = {})
-    }
-
     /** The breath line mid-exhale on "Before Sleep" (clock stopped: the wave animates forever). */
     @Test fun pranayamaPacerLine() {
         compose.mainClock.autoAdvance = false
@@ -127,4 +122,30 @@ class PhoneScreensTest {
 
     @Test @Config(qualifiers = "+h2400dp") fun settings() = screen("settings") { SettingsScreen(sessionsCount = 42, onShowMessage = {}) }
     @Test @Config(qualifiers = "+h2400dp") fun settings_largeText() = screen("settings_font130", 1.3f) { SettingsScreen(sessionsCount = 42, onShowMessage = {}) }
+
+    // ---- Today (approved design, screens 1 and 2): the list with the floating bar over it
+    private val watchOk = WatchStatus(connected = true, charging = false, onWrist = true, measuringSecondsLeft = null)
+
+    private fun today(name: String, state: TodayUiState, now: Long, watch: WatchStatus = watchOk, fontScale: Float = 1f, measuring: String? = null, menu: Boolean = false) =
+        screen(name, fontScale) {
+            androidx.compose.material3.Surface(color = com.pulsehrv.app.mobile.HealthColors.background) {
+                Box {
+                    TodayContent(state, watch, now = now)
+                    FloatingNav(MainTab.TODAY, {}, measuring, watchBlocker(watch.connected, watch.charging, watch.onWrist), {}, {}, {}, startOpen = menu)
+                }
+            }
+        }
+
+    private val normalDay get() = SampleSessions.todayState(upToHour = 10)
+    private val lowDay get() = SampleSessions.todayState(upToHour = 14)
+    private val offline = watchOk.copy(connected = false)
+
+    @Test @Config(qualifiers = "w390dp-h1620dp-notnight") fun today_normal() = today("today", normalDay, SampleSessions.at(10))
+    @Test @Config(qualifiers = "w390dp-h1620dp-night") fun today_normal_dark() = today("today_dark", normalDay, SampleSessions.at(10))
+    @Test @Config(qualifiers = "w390dp-h1760dp-notnight") fun today_low() = today("today_low", lowDay, SampleSessions.at(14), offline)
+    @Test @Config(qualifiers = "w390dp-h1760dp-night") fun today_low_dark() = today("today_low_dark", lowDay, SampleSessions.at(14), offline)
+    @Test @Config(qualifiers = "w390dp-h2100dp-notnight") fun today_low_largeText() = today("today_low_font130", lowDay, SampleSessions.at(14), offline, fontScale = 1.3f)
+    @Test @Config(qualifiers = "w390dp-h844dp-notnight") fun today_empty() = today("today_empty", TodayUiState(noHistory, com.pulsehrv.app.mobile.insights.TodaySummary.of(emptyList(), noHistory, emptyList(), emptyList(), SampleSessions.at(10)), emptyList()), SampleSessions.at(10))
+    @Test @Config(qualifiers = "w390dp-h844dp-notnight") fun today_measureMenu() = today("today_measure_menu", normalDay, SampleSessions.at(10), offline, menu = true)
+    @Test @Config(qualifiers = "w390dp-h844dp-notnight") fun today_measuring() = today("today_measuring", normalDay, SampleSessions.at(10), watchOk.copy(measuringSecondsLeft = 80), measuring = "1:20")
 }

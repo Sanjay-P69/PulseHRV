@@ -206,7 +206,7 @@ object NightInsight {
 
     fun hm(min: Long): String = "${min / 60}h ${min % 60}m"
 
-    /** Verdict line and two plain sentences. */
+    /** Verdict line and two plain sentences about the night only; advice for the day comes from the day's main reading. */
     fun words(avg: Float?, pct: Int?, trend: Trend, sleep: SleepInfo?, goodCount: Int): Pair<String, String> {
         val slept = sleep?.let { "You slept ${hm(it.asleepMinutes)}. " } ?: ""
         if (avg == null) {
@@ -228,45 +228,6 @@ object NightInsight {
             else -> "Poor recovery last night"
         }
         val vs = pct?.let { " Night HRV ${if (it >= 0) "+$it" else "$it"}% vs your normal night." } ?: " Your normal night is set after 3 nights of readings."
-        val advice = when {
-            pct == null -> ""
-            pct >= -5 -> " A good day for normal effort."
-            pct >= -20 -> " Keep today moderate."
-            else -> " Plan a lighter day and an early night."
-        }
-        return title to (slept + trendText + vs + advice).trim()
-    }
-
-    /** Morning readiness: two plain chips and one sentence, from last night. */
-    data class Readiness(val activity: String, val load: String, val tone: Tone, val sentence: String)
-
-    fun readiness(n: Summary): Readiness {
-        val shortSleep = n.sleep != null && n.sleep.asleepMinutes < 6 * 60
-        val hrHigh = (n.heart?.diffBpm ?: 0) >= 4
-        val tone = when {
-            n.tone == Tone.LOW || (shortSleep && hrHigh) -> Tone.LOW
-            n.tone == Tone.MID || shortSleep || hrHigh -> Tone.MID
-            n.tone == Tone.GOOD -> Tone.GOOD
-            else -> Tone.NONE
-        }
-        val (activity, load) = when (tone) {
-            Tone.GOOD -> "Go hard if you like" to "Normal"
-            Tone.MID -> "Moderate" to "Normal"
-            Tone.LOW -> "Go easy" to "Light"
-            Tone.NONE -> "Moderate" to "Normal"
-        }
-        val sleepPart = n.sleep?.let { "${hm(it.asleepMinutes)} sleep" } ?: "No sleep data"
-        val hrPart = n.heart?.diffBpm?.let { d ->
-            when { d >= 4 -> "overnight heart rate $d bpm above normal"; d <= -3 -> "overnight heart rate below normal"; else -> "overnight heart rate normal" }
-        }
-        val hrvPart = n.pctVsNormal?.let { "night HRV ${if (it >= 0) "+$it" else "$it"}%" }
-        val facts = listOfNotNull(sleepPart, hrvPart, hrPart).joinToString(", ")
-        val advice = when (tone) {
-            Tone.GOOD -> "a good day for normal or hard effort."
-            Tone.MID -> "keep today's workout moderate."
-            Tone.LOW -> "take it easy today and aim for an early night."
-            Tone.NONE -> "take a morning reading for a clearer picture."
-        }
-        return Readiness(activity, load, tone, "$facts: $advice".replaceFirstChar { it.uppercase() })
+        return title to (slept + trendText + vs).trim()
     }
 }

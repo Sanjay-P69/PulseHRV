@@ -306,7 +306,7 @@ private fun AboutCard() {
     Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("PulseHRV", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body)
-            Text("Heart rate variability from your Galaxy Watch, compared with your own 7‑day normal.", color = HealthColors.bodyColor, fontSize = TypeScale.body)
+            Text("Heart rate variability from your Galaxy Watch, compared with your own normal of the last 30 days.", color = HealthColors.bodyColor, fontSize = TypeScale.body)
             Text("Wellness guidance, not a medical device. See a doctor about symptoms.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
             val context = androidx.compose.ui.platform.LocalContext.current
             val version = androidx.compose.runtime.remember {

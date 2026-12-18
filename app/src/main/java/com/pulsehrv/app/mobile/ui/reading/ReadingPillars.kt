@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pulsehrv.app.mobile.HealthColors
+import com.pulsehrv.app.mobile.PersonalNormal
 import com.pulsehrv.app.mobile.MeasurementSession
 import com.pulsehrv.app.mobile.ReadingInsights
 import com.pulsehrv.app.mobile.TypeScale
@@ -35,21 +36,18 @@ fun ReadingPillars(s: MeasurementSession, b: ReadingInsights.Baseline, history: 
             .sortedBy { it.timestamp }.takeLast(7)
             .let { if (it.none { r -> r.id == s.id }) (it + s).takeLast(7) else it }
     }
-    val pct = ReadingInsights.pct(s.rmssdStandard, b.rmssd)
+    val place = b.referenceFor(s).range.place(s.rmssdStandard)
     val rest = ReadingScores.restSharePct(s.rmssdStandard, s.heartRateAvg.toFloat(), s.baevskySi, b.rmssd, b.hr, b.si)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Pillar(
             "Recovery", "${s.rmssdStandard.roundToInt()} ms",
-            // Same reference as the "your normal" band below when it exists, so the two never disagree.
-            b.normal?.rmssd?.let { r ->
-                when (r.place(s.rmssdStandard)) {
-                    com.pulsehrv.app.mobile.PersonalNormal.Place.BELOW -> "Below normal"
-                    com.pulsehrv.app.mobile.PersonalNormal.Place.WITHIN -> "Normal"
-                    com.pulsehrv.app.mobile.PersonalNormal.Place.ABOVE -> "Above normal"
-                }
-            } ?: (if (pct >= 0) "↑ $pct%" else "↓ ${-pct}%"),
-            if (b.normal?.rmssd?.place(s.rmssdStandard) == com.pulsehrv.app.mobile.PersonalNormal.Place.BELOW || (b.normal == null && pct < -10))
-                HealthColors.moderate else HealthColors.optimal,
+            // Same reference as the "your normal" band below, so the two never disagree.
+            when (place) {
+                PersonalNormal.Place.BELOW -> "Below normal"
+                PersonalNormal.Place.WITHIN -> "Normal"
+                PersonalNormal.Place.ABOVE -> "Above normal"
+            },
+            if (place == PersonalNormal.Place.BELOW) HealthColors.moderate else HealthColors.optimal,
             recent.map { it.rmssdStandard }, b.rmssd, Modifier.weight(1f)
         )
         Pillar(

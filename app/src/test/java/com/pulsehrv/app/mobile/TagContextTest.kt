@@ -7,12 +7,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TagContextTest {
-    @Test fun noTagsNoSentence() = assertNull(TagContext.sentence(emptyList(), State.CALM))
+    @Test fun noTagsNoSentence() = assertNull(TagContext.sentence(emptyList(), State.RECOVERED))
 
-    @Test fun unknownTagNoSentence() = assertNull(TagContext.sentence(listOf("holiday"), State.CALM))
+    @Test fun unknownTagNoSentence() = assertNull(TagContext.sentence(listOf("holiday"), State.RECOVERED))
 
     @Test fun pranayamWithGoodStatePraisesCalmSide() {
-        val s = TagContext.sentence(listOf("pranayam"), State.CALM)!!
+        val s = TagContext.sentence(listOf("pranayam"), State.RECOVERED)!!
         assertTrue(s, s.startsWith("After pranayam"))
         assertTrue(s, s.contains("rest-and-digest"))
     }
@@ -29,14 +29,14 @@ class TagContextTest {
     }
 
     @Test fun sleepAndNapAreRecovery() {
-        assertTrue(TagContext.sentence(listOf("sleep"), State.CALM)!!.startsWith("After sleep"))
-        assertTrue(TagContext.sentence(listOf("nap"), State.LOW_RECOVERY)!!.startsWith("After your nap"))
+        assertTrue(TagContext.sentence(listOf("sleep"), State.RECOVERED)!!.startsWith("After sleep"))
+        assertTrue(TagContext.sentence(listOf("nap"), State.STRAINED)!!.startsWith("After your nap"))
     }
 
     @Test fun firstKnownTagWinsAndCaseIgnored() {
-        assertEquals(TagContext.sentence(listOf("pranayam"), State.CALM), TagContext.sentence(listOf("holiday", "Pranayam", "lunch"), State.CALM))
+        assertEquals(TagContext.sentence(listOf("pranayam"), State.RECOVERED), TagContext.sentence(listOf("holiday", "Pranayam", "lunch"), State.RECOVERED))
     }
 
     @Test fun meditationTreatedLikeBreathing() =
-        assertTrue(TagContext.sentence(listOf("meditation"), State.CALM)!!.startsWith("After meditation"))
+        assertTrue(TagContext.sentence(listOf("meditation"), State.RECOVERED)!!.startsWith("After meditation"))
 }

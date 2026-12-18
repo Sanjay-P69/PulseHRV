@@ -35,7 +35,7 @@ The main user is the owner: a person who wears a Galaxy Watch, wants regular HRV
 | F12 | Watch → phone transfer of readings and live data | `PulseSensorService.kt:926-941`, `app/.../MobileWearableListenerService.kt` | FIXED on PR #8 (C1 `4e0f435`, C2 `96771dd`) |
 | F13 | "Disconnect from phone" battery saver on the watch | `PulseSensorService.kt:199-213` | PARTIAL (readings now kept until the phone has them, C1 FIXED on PR #8 `4e0f435`; still reset on app open, U3) |
 | F14 | Phone live screen and countdown during a reading | `AppChrome.kt:120+`, `MainScreen.kt`, `MobileSessionNotificationService.kt` | PARTIAL (notification hidden on Android 13+, C12) |
-| F15 | Feed: today's readings as cards, stacked; plain-language write-up | `FeedView.kt`, `StackedReadings.kt`, `RedesignCards.kt`, `ReadingInsights.kt` | OK |
+| F15 | Today: one result, last 7 mornings, readings list, day charts | `ui/today/`, `insights/TodaySummary.kt`, `ReadingInsights.kt` | OK |
 | F16 | Tachogram + "Recalculate with current filter" for a stored reading | `BeatDetail.kt`, `ReadingRecalc.kt`, `PulseDatabase.kt` (`session_ibis`) | OK |
 | F17 | Tags (coffee, alcohol, stress, …) and "what raises / lowers your HRV" | `Tags.kt`, `TelemetryRepository.kt:47-62` | OK |
 | F18 | Activity prompt for manual readings (rest, after walk, night rest, …) | `MainScreen.kt:400-430` | OK |
@@ -175,14 +175,17 @@ As the owner, I want one short reading each morning when I put the watch on (or 
 
 **D1. Latest score at a glance** (OK)
 As the owner, I want to see my latest Energy score and how it compares with my normal, so that I know how I'm doing today.
-- The home header shows one big number with a state word and a comparison with my baseline.
-- With fewer than 7 days of data, it says the baseline is still being built.
+- Today shows one word (Recovered, Balanced, Busy or Strained), one short sentence and my HRV on my normal range.
+- The result is this morning's reading, or today's latest clear reading when there is no morning one.
+- A morning reading is compared with my mornings; the text names the range used and the days behind it while it is under 30.
+- With too few readings, it says the typical adult range is used.
+- The last 7 mornings are shown under it.
+- When my latest clear reading today is below normal, one breathing exercise is suggested.
 
 **D2. Today's readings in plain language** (OK)
 As the owner, I want each reading explained in a sentence, with the numbers underneath, so that I understand it without knowing HRV jargon.
-- Each card starts with a plain sentence, then RMSSD, heart rate, stress and breathing.
-- "Read more" opens the full write-up.
-- Low-quality readings are marked and greyed out.
+- Today lists the readings newest first: time, word, signal, HRV on my range. A tap opens the full reading.
+- A low-quality reading says "Not clear" and gets no word and no number.
 - *Gap:* the card doesn't say why it is low quality (U8).
 
 **D3. Live heart rate during a reading** (PARTIAL)

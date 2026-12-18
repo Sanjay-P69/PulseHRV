@@ -327,7 +327,7 @@ private fun MetricChart(readings: List<MeasurementSession>, metric: Metric, b: R
     val pts = readings.filter { metric.value(it) > 0f }.sortedBy { it.timestamp }
     val fmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val base = metric.base(b)
-    val (bandLo, bandHi) = ReadingInsights.normalBand(metric.label, base)
+    val (bandLo, bandHi) = ReadingInsights.normalBand(metric.label, base, b)
     Card {
         Text(
             "${metric.label}" + if (base > 0f) "  ·  normal ${(bandLo).roundToInt()}–${(bandHi).roundToInt()} ${metric.unit}" else "",

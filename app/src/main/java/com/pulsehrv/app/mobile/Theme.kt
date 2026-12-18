@@ -69,33 +69,40 @@ object HealthColors {
     // Colour-blind safe: bluish green / amber / vermillion follow the Okabe-Ito hues, which stay
     // apart for red-green colour blindness, and every status also carries a word and a symbol
     // (● ◆ ▲), never colour alone. PaletteContrastTest checks 4.5:1 text contrast on cards.
-    val optimal get() = pick(0xFF34D399, 0xFF0B7A5C)
-    val moderate get() = pick(0xFFFBBF24, 0xFF9A5B00)
-    val strained get() = pick(0xFFFF8A5B, 0xFFB43C0C)
-    val neutral get() = pick(0xFF38BDF8, 0xFF0369A1)
-    val teal get() = pick(0xFF2DD4BF, 0xFF0F766E)
-    val accent get() = pick(0xFFA78BFA, 0xFF6D28D9)
+    val optimal get() = pick(0xFF82D5C8, 0xFF006A60)
+    val moderate get() = pick(0xFFF2C14E, 0xFF7A5900)
+    val strained get() = pick(0xFFFFB4AB, 0xFFBA1A1A)
+    val neutral get() = pick(0xFF9CCBE8, 0xFF2F6079)
+    val teal get() = pick(0xFF82D5C8, 0xFF006A60)
+    val accent get() = pick(0xFFC9BEEA, 0xFF5B4E8A)
 
     // Text
-    val titleColor get() = pick(0xFFF1F5F9, 0xFF0F172A)
-    val subtitleColor get() = pick(0xFFA3B1C2, 0xFF475569)
-    val bodyColor get() = pick(0xFFCBD5E1, 0xFF1E293B)
-    val captionColor get() = pick(0xFF94A3B8, 0xFF5B6778)   // >= 4.5:1 on cards in both themes
+    val titleColor get() = pick(0xFFDEE4E1, 0xFF171D1B)
+    val subtitleColor get() = pick(0xFFBEC9C5, 0xFF3F4946)
+    val bodyColor get() = pick(0xFFDEE4E1, 0xFF171D1B)
+    val captionColor get() = pick(0xFFBEC9C5, 0xFF3F4946)   // >= 4.5:1 on cards in both themes
 
     // Surfaces
-    val background get() = pick(0xFF0D1117, 0xFFF4F6F8)
+    val background get() = pick(0xFF0E1513, 0xFFF4FBF8)
     val surface get() = background
-    val cardBackground get() = pick(0xFF161B22, 0xFFFFFFFF)
-    val innerSurface get() = pick(0xFF1C222B, 0xFFEEF1F4)
-    val cardBorder get() = pick(0xFF2D3643, 0xFFDCE1E7)
-    val divider get() = pick(0xFF26303D, 0xFFE3E7EC)
+    val cardBackground get() = pick(0xFF1B2321, 0xFFE9EFEC)
+    val innerSurface get() = pick(0xFF29322F, 0xFFDDE4E1)
+    val cardBorder get() = pick(0xFF1B2321, 0xFFE9EFEC)
+    val divider get() = pick(0xFF4A5552, 0xFFBEC9C5)
+    /** List rows, one step lighter than cards; the empty part of a strip; the shaded normal range. */
+    val row get() = pick(0xFF18211E, 0xFFEFF5F2)
+    val track get() = pick(0xFF38423F, 0xFFDDE4E1)
+    val normalBand get() = pick(0xFF3A7D74, 0xFF80B5AD)
+    /** The Measure button and its two choices. */
+    val measure get() = pick(0xFF005048, 0xFF9EF2E4)
+    val onMeasure get() = pick(0xFF9EF2E4, 0xFF00201C)
     val onSurface get() = titleColor
     val onSurfaceVariant get() = subtitleColor
     val onSurfaceMuted get() = captionColor
-    val onAccent get() = pick(0xFF0D1117, 0xFFFFFFFF)
-    val onPrimaryDark = Color(0xFF042F4B)            // text on the blue primary button
-    val selected = Color(0xFF1F6F5B)                 // a chosen chip (white text on it)
-    val danger get() = pick(0xFFDC2626, 0xFFB91C1C)   // stop / delete
+    val onAccent get() = pick(0xFF003731, 0xFFFFFFFF)
+    val onPrimaryDark get() = onAccent               // text on the primary button
+    val selected = Color(0xFF006A60)                 // a chosen chip (white text on it)
+    val danger get() = pick(0xFFFFB4AB, 0xFFBA1A1A)   // stop / delete
 }
 
 /** Spacing scale (4 dp base) and corner radii, so screens share one rhythm. */
@@ -183,43 +190,28 @@ private val PulseHrvTypography = Typography(
 fun PulseHrvTheme(content: @Composable () -> Unit) {
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     SideEffect { HealthColors.isDark = systemDark }
-    val darkColors = if (!systemDark) lightColorScheme(
-        primary = HealthColors.neutral,
-        secondary = HealthColors.teal,
-        tertiary = HealthColors.moderate,
-        error = HealthColors.strained,
-        background = HealthColors.background,
-        onBackground = HealthColors.onSurface,
-        surface = HealthColors.surface,
-        onSurface = HealthColors.onSurface,
-        surfaceVariant = HealthColors.cardBackground,
-        onSurfaceVariant = HealthColors.onSurfaceVariant,
-        outlineVariant = HealthColors.cardBorder
-    ) else darkColorScheme(
-        primary = HealthColors.neutral,
-        onPrimary = Color(0xFF042F4B),
-        primaryContainer = Color(0xFF1E3A5F),
-        onPrimaryContainer = Color(0xFFE0F2FE),
-        secondary = HealthColors.teal,
-        onSecondary = Color(0xFF052E28),
-        secondaryContainer = Color(0xFF134E4A),
-        onSecondaryContainer = Color(0xFFCCFBF1),
-        tertiary = HealthColors.moderate,
-        onTertiary = Color(0xFF422006),
-        error = HealthColors.strained,
-        onError = Color(0xFF450A0A),
-        background = HealthColors.background,
-        onBackground = HealthColors.onSurface,
-        surface = HealthColors.surface,
-        onSurface = HealthColors.onSurface,
-        surfaceVariant = HealthColors.cardBackground,
-        onSurfaceVariant = HealthColors.onSurfaceVariant,
-        outline = Color(0xFF3E4554),
-        outlineVariant = HealthColors.cardBorder
+    val base = if (systemDark) darkColorScheme() else lightColorScheme()
+    val colors = base.copy(
+        primary = HealthColors.teal, onPrimary = HealthColors.onAccent,
+        primaryContainer = HealthColors.measure, onPrimaryContainer = HealthColors.onMeasure,
+        secondary = HealthColors.teal, onSecondary = HealthColors.onAccent,
+        secondaryContainer = HealthColors.innerSurface, onSecondaryContainer = HealthColors.titleColor,
+        tertiary = HealthColors.moderate, onTertiary = HealthColors.onAccent,
+        error = HealthColors.strained, onError = HealthColors.onAccent,
+        background = HealthColors.background, onBackground = HealthColors.onSurface,
+        surface = HealthColors.background, onSurface = HealthColors.onSurface,
+        surfaceVariant = HealthColors.cardBackground, onSurfaceVariant = HealthColors.onSurfaceVariant,
+        surfaceContainerLow = HealthColors.row, surfaceContainer = HealthColors.cardBackground,
+        surfaceContainerHigh = HealthColors.cardBackground, surfaceContainerHighest = HealthColors.innerSurface,
+        outline = HealthColors.captionColor, outlineVariant = HealthColors.divider
     )
     MaterialTheme(
-        colorScheme = darkColors,
-        typography = PulseHrvTypography,
+        colorScheme = colors,
+        typography = PulseHrvTypography.run {
+            // Plain letter spacing everywhere, as in the approved design; Material's default is wider.
+            copy(bodyLarge = bodyLarge.copy(letterSpacing = 0.sp), bodyMedium = bodyMedium.copy(letterSpacing = 0.sp),
+                labelLarge = labelLarge.copy(letterSpacing = 0.sp), titleMedium = titleMedium.copy(letterSpacing = 0.sp))
+        },
         content = content
     )
 }

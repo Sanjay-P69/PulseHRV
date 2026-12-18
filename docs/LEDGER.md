@@ -15,6 +15,19 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2026-12-18 — New Today screen and one rule for every verdict (redesign steps 1 and 3)
+- Type: feat + ui
+- What changed: `PersonalNormal` (morning / daytime / night ranges, last 30 days), `ReadingInsights.state` (the only rule,
+  4 words), `insights/TodaySummary` + `NightSummary` (pure), `ui/today/`, `ui/main/FloatingNav`, `NextStepStore`, palette tokens.
+  Removed `ui/feed/`, `BottomNav`, `PranayamaFeedCard`, the 0–100 morning readiness word. Built on top of PR #31's branch.
+- Why: Devasy's design review; Sanjay accepted the changes and approved the screens on 2026-12-18.
+- Decisions: Strained = RMSSD at or under 75 % of the range's bottom, or below range with stress 65+; Busy = below range or stress 65+;
+  Recovered = above range; else Balanced. The next step shows only for today's latest clean reading when below range.
+- Verified: unit tests, light / dark / large-text screenshots, debug APK build. Not run on a phone or watch yet. `:wear` not changed and not built.
+- Follow-ups: phone check, then Reading page, Breathe, History, Settings, music, Sudarshan Kriya.
+
+---
+
 ## 2026-12-17 — Breathing guide runs with screen off, speaks, shows on the watch
 - Type: feat
 - What changed: BreathingService (mediaPlayback foreground service, TTS, tones, wake lock, phone + bridged watch notification), AmbientSound, BreathingNotices (low-reading suggestion, daily reminder, Health Connect MindfulnessSessionRecord), pacer tips/dimming, setup guide/favourite/my versions/advanced consent.

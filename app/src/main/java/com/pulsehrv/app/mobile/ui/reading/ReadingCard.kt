@@ -42,7 +42,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pulsehrv.app.mobile.data.AppReadingsRepository
 
-private fun toneColor(t: ReadingInsights.Tone) = when (t) {
+internal fun toneColor(t: ReadingInsights.Tone) = when (t) {
     ReadingInsights.Tone.GOOD -> HealthColors.optimal
     ReadingInsights.Tone.MID -> HealthColors.moderate
     ReadingInsights.Tone.LOW -> HealthColors.strained
@@ -119,14 +119,7 @@ fun StoryReadingCardContent(
     val color = toneColor(state.tone)
     var expanded by remember(session.id) { mutableStateOf(false) }
     val time = remember(session.timestamp) { SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(session.timestamp)) }
-    val headline = when (state) {
-        // The chip beside the time already names the state; the headline only explains it.
-        ReadingInsights.State.CALM -> "Your nervous system is in rest mode."
-        ReadingInsights.State.BALANCED -> "Calm and alert systems are in step."
-        ReadingInsights.State.BUSY -> "A little more alert than your usual."
-        ReadingInsights.State.STRAINED -> "Your body is in fight-or-flight mode."
-        ReadingInsights.State.LOW_RECOVERY -> "Your system is still catching up."
-    }
+    val headline = state.meaning
 
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -148,7 +141,8 @@ fun StoryReadingCardContent(
         }
         ReadingPillars(session, b, history)
         Text("Heart rate ${session.heartRateAvg} bpm · Energy ${session.energyWelltory}/100", color = HealthColors.bodyColor, fontSize = TypeScale.body)
-        b.normal?.let { NormalBand("RMSSD", session.rmssdStandard, it.rmssd, "ms") }
+        if (b.isPersonal) NormalBand("RMSSD", session.rmssdStandard, b.referenceFor(session).range, "ms")
+        Text(ReadingInsights.placeText(session, b), color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
         TrustLine(session)
         if (session.tagList.isNotEmpty()) {
             Text("Tags: " + session.tagList.joinToString(" · "), color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
@@ -215,7 +209,7 @@ fun ReadingWriteUp(session: MeasurementSession, b: ReadingInsights.Baseline) {
         }
         AdvancedMeasures(session, b)
         Text(
-            if (b.isPersonal) "Compared with your own 7‑day normal." else "Compared with typical adult values until 7 days of readings exist.",
+            "Compared with ${b.referenceFor(session).name}.",
             color = HealthColors.captionColor, fontSize = TypeScale.caption
         )
         Text("Wellness guidance, not a medical device. See a doctor about symptoms.", color = HealthColors.captionColor, fontSize = TypeScale.caption)

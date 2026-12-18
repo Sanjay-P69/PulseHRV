@@ -18,6 +18,7 @@ import com.pulsehrv.app.mobile.data.PdfReportExporter
 import com.pulsehrv.app.mobile.data.ReadingsRepository
 import com.pulsehrv.app.mobile.data.ReportExporter
 import com.pulsehrv.app.mobile.insights.NightInsight
+import com.pulsehrv.app.mobile.insights.nightSummary
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -74,25 +75,12 @@ fun insightDay(state: InsightUiState, day: Long, night: Boolean): InsightDay {
         heartRateAvg = avg { it.heartRateAvg.toDouble() },
         stressAvg = avg { it.stressBaevsky.toDouble() },
         dayAll = dayAll,
-        briefing = ReadingInsights.dailyBriefing(dayAll, state.sessions, state.baseline, now = day + 12 * HOUR_MS),
+        briefing = ReadingInsights.dailyBriefing(dayAll, nightSummary(state, day), state.baseline, now = day + 12 * HOUR_MS),
         skips = SkippedReadings.inRange(state.skips, start, end)
     )
 }
 
-/** Samsung sleep for the night ending on [day]: the longest session ending 18:00 the day before to 14:00 on [day]. */
-fun sleepFor(sleep: List<HealthConnectRepository.Sleep>, day: Long): NightInsight.SleepInfo? =
-    sleep.filter { it.end in (day - 6 * HOUR_MS)..(day + 14 * HOUR_MS) }.maxByOrNull { it.durationMin }
-        ?.let { NightInsight.SleepInfo(it.start, it.end, it.stages, it.awakenings) }
-
-/** Night Insight for the night that ends on the morning of [day] (a midnight). */
-fun nightSummary(state: InsightUiState, day: Long): NightInsight.Summary = NightInsight.summarize(
-    day,
-    state.sessions.filter { !it.isExercise }.map {
-        NightInsight.Point(it.timestamp, it.rmssdStandard, it.heartRateAvg, it.baevskySi, it.stressBaevsky, it.isLowQuality)
-    },
-    { d -> sleepFor(state.sleep, d) },
-    state.baseline.hr, state.baseline.si
-)
+fun nightSummary(state: InsightUiState, day: Long): NightInsight.Summary = nightSummary(state.sessions, state.baseline, state.sleep, day)
 
 /** Dates (midnights, newest first) that have any reading, plus [today]. A reading after 22:00 belongs to the next day's night. */
 fun insightDates(sessions: List<MeasurementSession>, today: Long): List<Long> =

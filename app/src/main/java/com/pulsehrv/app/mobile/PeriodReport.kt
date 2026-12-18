@@ -74,7 +74,7 @@ object PeriodReport {
         }
         val base = metric.base(b)
         if (base <= 0f) return Verdict.NORMAL
-        val (lo, hi) = ReadingInsights.normalBand(metric.label, base)
+        val (lo, hi) = ReadingInsights.normalBand(metric.label, base, b)
         val goodSide = if (metric.higherIsBetter) value > hi else value < lo
         val badSide = if (metric.higherIsBetter) value < lo else value > hi
         val farBad = if (metric.higherIsBetter) value < lo - (hi - lo) / 2 else value > hi + (hi - lo) / 2

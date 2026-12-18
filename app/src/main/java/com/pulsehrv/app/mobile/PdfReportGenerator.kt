@@ -112,7 +112,8 @@ object PdfReportGenerator {
         p.typeface = BOLD; p.textSize = 20f; p.color = toneColor(state.tone)
         c.drawText(state.title, tx, y + 26f, p)
         p.typeface = REG; p.textSize = 11f; p.color = BODY
-        val d = ReadingInsights.pct(s.rmssdStandard, b.rmssd)
+        val ref = b.referenceFor(s)
+        val d = ReadingInsights.pct(s.rmssdStandard, ref.range.mid)
         c.drawText("RMSSD ${s.rmssdStandard.roundToInt()} ms (${signed(d)} vs ${refWord(b)}) · Heart rate ${s.heartRateAvg} bpm · Stress ${s.stressBaevsky}%", tx, y + 46f, p)
         p.textSize = 9.5f; p.color = MUTED
         c.drawText("Energy score ${s.energyWelltory}/100: 70+ ready · 40–70 moderate · under 40 take it easy", tx, y + 64f, p)
@@ -127,7 +128,7 @@ object PdfReportGenerator {
         y = sectionTitle(c, p, "Your numbers against your normal range", y)
         val rows = listOf(
             Metric("Heart rate", s.heartRateAvg.toFloat(), b.hr, "bpm", "%.0f", lowerIsBetter = true),
-            Metric("Recovery · RMSSD", s.rmssdStandard, b.rmssd, "ms", "%.0f"),
+            Metric("Recovery · RMSSD", s.rmssdStandard, ref.range.mid, "ms", "%.0f", band = ref.range.low to ref.range.high),
             Metric("Variability · SDNN", s.sdnnStandard, b.sdnn, "ms", "%.0f"),
             Metric("Rhythm · pNN50", s.pnn50Standard, b.pnn50, "%", "%.0f", zeroValid = true),
             Metric("Stress load", s.stressBaevsky.toFloat(), b.stress, "%", "%.0f", lowerIsBetter = true, bandKey = "Stress"),
@@ -138,7 +139,7 @@ object PdfReportGenerator {
             Metric("Poincaré · SD1", sd1(s.rmssdStandard), sd1(b.rmssd), "ms", "%.0f"),
             Metric("Poincaré · SD2", sd2(s.sdnnStandard, s.rmssdStandard), sd2(b.sdnn, b.rmssd), "ms", "%.0f")
         )
-        y = metricTable(c, p, rows, y) + 14f
+        y = metricTable(c, p, rows, b, y) + 14f
 
         // Real beat-to-beat intervals (only for readings stored with their beats).
         if (ibis != null) {
@@ -356,8 +357,9 @@ object PdfReportGenerator {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val good = day.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }
         val low = day.count { it.isLowQuality }
-        val brief = ReadingInsights.dailyBriefing(day, all, b, now = dayStart + 12 * 3600_000L)
-        val sleep = HealthConnectRepository.lastNight(dayStart)
+        val night = com.pulsehrv.app.mobile.insights.nightSummary(all, b, HealthConnectRepository.sleep.value, dayStart)
+        val brief = ReadingInsights.dailyBriefing(day, night, b, now = dayStart + 12 * 3600_000L)
+        val sleep = night.sleep
         val workouts = HealthConnectRepository.workouts.value.filter { it.start in dayStart until dayStart + 24 * 3600_000L }
 
         var y = header(c, p, "Daily HRV report", dayFmt.format(Date(dayStart)),
@@ -376,7 +378,7 @@ object PdfReportGenerator {
             Tile("RMSSD", avgRm?.let { "${it.roundToInt()} ms" } ?: "–", avgRm?.let { "${signed(ReadingInsights.pct(it, b.rmssd))} vs normal" } ?: ""),
             Tile("Heart rate", avgHr?.let { "$it bpm" } ?: "–", "normal ${b.hr.roundToInt()}"),
             Tile("Stress", avgSt?.let { "$it%" } ?: "–", "normal ${b.stress.roundToInt()}%"),
-            Tile("Sleep", sleep?.let { "${it.durationMin / 60} h ${it.durationMin % 60} m" } ?: "–", if (sleep != null) "Health Connect" else "no data")
+            Tile("Asleep", sleep?.let { "${it.asleepMinutes / 60} h ${it.asleepMinutes % 60} m" } ?: "–", sleep?.let { "in bed ${it.minutes / 60} h ${it.minutes % 60} m" } ?: "no data")
         )
         y = tileRow(c, p, tiles, y) + 16f
 
@@ -387,7 +389,7 @@ object PdfReportGenerator {
             y = sectionTitle(c, p, "Sleep and exercise · Health Connect", y)
             sleep?.let { sl ->
                 val stages = listOf("Light", "REM", "Deep", "Awake").mapNotNull { k -> sl.stages[k]?.let { "$k ${fmtMin(it)}" } }.joinToString(" · ")
-                y = paragraph(c, p, "Sleep ${fmtMin(sl.durationMin)}, ${timeFmt.format(Date(sl.start))} – ${timeFmt.format(Date(sl.end))}" +
+                y = paragraph(c, p, "Asleep ${fmtMin(sl.asleepMinutes)}, in bed ${fmtMin(sl.minutes)}, ${timeFmt.format(Date(sl.start))} – ${timeFmt.format(Date(sl.end))}" +
                     if (stages.isNotEmpty()) ". $stages." else ".", M, y, CW, 10f, BODY) + 2f
                 y = sleepBar(c, p, sl.stages, y) + 6f
             }
@@ -405,7 +407,7 @@ object PdfReportGenerator {
         val chartH = (FOOTER_Y - 16f - y).coerceAtMost(200f)
         if (chartH >= 110f) {
             lineChart(c, p, RectF(M, y, M + CW, y + chartH), "Recovery (RMSSD) through the day, ms",
-                day.filter { !it.isExercise }, { it.rmssdStandard }, ReadingInsights.normalBand("RMSSD", b.rmssd), ACCENT)
+                day.filter { !it.isExercise }, { it.rmssdStandard }, ReadingInsights.normalBand("RMSSD", b.rmssd, b), ACCENT)
         }
         footer(c, p, 1, total)
     }
@@ -417,14 +419,14 @@ object PdfReportGenerator {
         val h = 128f
         val half = (CW - 14f) / 2f
         lineChart(c, p, RectF(M, y, M + half, y + h), "Heart rate, bpm", rest, { it.heartRateAvg.toFloat() },
-            ReadingInsights.normalBand("HR", b.hr), LOW)
+            ReadingInsights.normalBand("HR", b.hr, b), LOW)
         lineChart(c, p, RectF(M + half + 14f, y, M + CW, y + h), "Stress load, %", rest, { it.stressBaevsky.toFloat() },
-            ReadingInsights.normalBand("Stress", b.stress), MID)
+            ReadingInsights.normalBand("Stress", b.stress, b), MID)
         y += h + 12f
         lineChart(c, p, RectF(M, y, M + half, y + h), "Variability (SDNN), ms", rest, { it.sdnnStandard },
-            ReadingInsights.normalBand("SDNN", b.sdnn), BLUE)
+            ReadingInsights.normalBand("SDNN", b.sdnn, b), BLUE)
         lineChart(c, p, RectF(M + half + 14f, y, M + CW, y + h), "Breathing, /min", rest, { it.breathingRateAvg },
-            ReadingInsights.normalBand("Breathing", b.breathing), ACCENT)
+            ReadingInsights.normalBand("Breathing", b.breathing, b), ACCENT)
         y += h + 20f
 
         y = sectionTitle(c, p, "All readings", y)
@@ -438,7 +440,9 @@ object PdfReportGenerator {
         val name: String, val value: Float, val base: Float, val unit: String, val fmt: String,
         val lowerIsBetter: Boolean = false, val bandKey: String = "",
         /** A measured 0 is real (pNN50: no beat pair differed by >50 ms), not missing data. */
-        val zeroValid: Boolean = false
+        val zeroValid: Boolean = false,
+        /** The normal range when it isn't the measure's daytime one (a morning reading's RMSSD). */
+        val band: Pair<Float, Float>? = null
     ) {
         val hasValue get() = value > 0f || (zeroValid && value == 0f)
     }
@@ -451,8 +455,8 @@ object PdfReportGenerator {
     internal fun signed(p: Int) = if (p >= 0) "+$p%" else "$p%"
     private fun refWord(b: ReadingInsights.Baseline) = if (b.isPersonal) "your normal" else "typical adult"
     private fun baselineNote(b: ReadingInsights.Baseline) =
-        if (b.isPersonal) "Normal ranges come from your own last 7 days of good-quality readings."
-        else "Normal ranges use typical adult values until 7 days of readings exist."
+        if (b.isPersonal) "Normal ranges are the middle half of your own good-quality readings of the last 30 days."
+        else "Normal ranges use typical adult values until you have 7 good readings."
     internal fun fmtMin(min: Long) = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
 
     private fun startOfDay(ts: Long) = Calendar.getInstance().apply {
@@ -586,7 +590,7 @@ object PdfReportGenerator {
         p.style = Paint.Style.FILL
         return y0 + h
     }
-    private fun metricTable(c: Canvas, p: Paint, rows: List<Metric>, y0: Float): Float {
+    private fun metricTable(c: Canvas, p: Paint, rows: List<Metric>, b: ReadingInsights.Baseline, y0: Float): Float {
         val cols = floatArrayOf(M + 8f, M + 200f, M + 300f, M + 420f)
         var y = y0
         p.style = Paint.Style.FILL; p.color = PANEL
@@ -596,8 +600,9 @@ object PdfReportGenerator {
         y += 18f
         rows.forEach { r ->
             val (lo, hi) = when {
+                r.band != null -> r.band
                 r.base <= 0f -> 0f to 0f
-                else -> ReadingInsights.normalBand(r.bandKey.ifEmpty { r.name }, r.base)
+                else -> ReadingInsights.normalBand(r.bandKey.ifEmpty { r.name }, r.base, b)
             }
             val v = r.fmt.format(r.value)
             val status: Pair<String, Int> = when {
