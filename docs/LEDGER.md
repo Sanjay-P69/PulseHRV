@@ -19,10 +19,11 @@ Template:
 - Type: fix
 - What changed: `HistoryCharts` (dates on two lines, numbers under dips), `HistoryPeriod.headline` ("Both weeks"), `NightInsight` wording,
   `ReadingDetailDialog` (an unclear reading gets no recovery / stress / balance words or Energy).
+  `MeasureState.askedHere`: the measuring screen opens only for a reading asked for on the phone (an hourly one covered Today at 5:01 PM).
 - Why: seen in the owner's phone pictures of 1.1.0, at his larger text size.
 - Verified: phone unit tests and screenshots for 1.1.1. On device, 1.1.0: updated in place with the owner's debug key on phone and watch (SM-L310);
   owner confirms old readings, Google Drive sign-in, music, voice, a watch-started 3-minute reading and its result on the phone; no phone crash logged.
-- Open: silent night (overnight), watch screens not seen, 1.1.1 not on the devices yet.
+- Open: silent night (overnight), 1.1.1 not on the devices yet.
 
 ---
 

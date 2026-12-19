@@ -78,6 +78,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     val isWatchCharging = packet.isWatchCharging
     val isMeasuring = measure.isMeasuring(packet)
     val remainingSeconds = measure.remainingSeconds(packet)
+    // An hourly reading, or one started on the watch, must not cover what is being read on the phone.
+    val mine = measure.localMeasuring && measure.askedHere
 
     fun showMessage(text: String) {
         coroutineScope.launch {
@@ -113,8 +115,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
 
     // The measuring screen follows the phone's own countdown, so a stale watch packet can't keep it on screen. When the
     // countdown ends by itself, it waits for the new reading and shows it; after Stop there is nothing to wait for.
-    LaunchedEffect(measure.localMeasuring) {
-        if (measure.localMeasuring) { measuringHidden = false; result = null; known = sessions.map { it.id }.toSet() }
+    LaunchedEffect(mine) {
+        if (mine) { measuringHidden = false; result = null; known = sessions.map { it.id }.toSet() }
         else if (known != null && !measuringHidden) {
             waiting = true
             kotlinx.coroutines.delay(20_000)
@@ -126,8 +128,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     }
     fun stopReading() { waiting = false; known = null; viewModel.cancelReading(); showMessage("Reading stopped. Nothing was saved.") }
 
-    LaunchedEffect(measure.localMeasuring) {
-        if (measure.localMeasuring) {
+    LaunchedEffect(mine) {
+        if (mine) {
             activeTab = MainTab.TODAY; showSettings = false
             todayListState.animateScrollToItem(0)
         }
@@ -135,8 +137,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
 
     // Keep the display on for the whole reading (same as FLAG_KEEP_SCREEN_ON, released afterwards).
     val view = androidx.compose.ui.platform.LocalView.current
-    androidx.compose.runtime.DisposableEffect(isMeasuring) {
-        view.keepScreenOn = isMeasuring
+    androidx.compose.runtime.DisposableEffect(mine) {
+        view.keepScreenOn = mine
         onDispose { view.keepScreenOn = false }
     }
 
@@ -280,12 +282,12 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
 
         val shown = when {
             measuringHidden -> null
-            measure.localMeasuring -> Measuring.Running(remainingSeconds, maxOf(180, remainingSeconds), packet.heartRate, packet.signalWeak)
+            mine -> Measuring.Running(remainingSeconds, maxOf(180, remainingSeconds), packet.heartRate, packet.signalWeak)
             waiting -> Measuring.Working
             else -> result?.let { Measuring.Done(it, remember(it, sessions) { com.pulsehrv.app.mobile.ReadingInsights.baseline(sessions) }) }
         }
         if (shown != null) MeasuringDialog(shown, onStop = ::stopReading,
-            onHide = { waiting = false; result = null; if (measure.localMeasuring) { measuringHidden = true; known = null } },
+            onHide = { waiting = false; result = null; if (mine) { measuringHidden = true; known = null } },
             onSee = { result = null; activeTab = MainTab.TODAY; showSettings = false; readingToOpen = it.id })
 
         // Activity Prompt Dialog when starting manual reading

@@ -16,6 +16,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 ### Fixes
+- The automatic hourly reading no longer covers the phone screen. The full measuring screen opens only when you tap Measure; otherwise the time left shows on Today and in the bar.
 - Month: the dates under the chart no longer run into each other.
 - History charts: a number at a low point sits under its dot, so the line does not cross it.
 - A reading that was not clear no longer shows words for recovery, stress, balance or Energy. The raw numbers are still under Advanced.
