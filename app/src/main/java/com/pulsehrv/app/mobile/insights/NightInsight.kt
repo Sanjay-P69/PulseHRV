@@ -227,7 +227,7 @@ object NightInsight {
             pct >= -20 -> "Recovery a little low"
             else -> "Poor recovery last night"
         }
-        val vs = pct?.let { " Night HRV ${if (it >= 0) "+$it" else "$it"}% vs your normal night." } ?: " Your normal night is set after 3 nights of readings."
+        val vs = pct?.let { when { it > 0 -> " Your night HRV was $it% above your normal night."; it < 0 -> " Your night HRV was ${-it}% below your normal night."; else -> " Your night HRV was the same as your normal night." } } ?: " Your normal night is set after 3 nights of readings."
         return title to (slept + trendText + vs).trim()
     }
 }

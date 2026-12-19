@@ -37,11 +37,16 @@ internal fun DotChart(dots: List<Dot>, band: PersonalNormal.Range?, name: String
     val text = rememberTextMeasurer()
     val have = dots.filter { it.value != null }
     val words = name + ": " + have.joinToString { "${it.label} ${it.value!!.roundToInt()}" } + (band?.let { ". Normal ${it.low.roundToInt()} to ${it.high.roundToInt()}" } ?: "")
-    Canvas(modifier.fillMaxWidth().height(if (big) 190.dp else 132.dp).semantics { contentDescription = words }) {
+    Canvas(modifier.fillMaxWidth().height(if (big) 212.dp else 132.dp).semantics { contentDescription = words }) {
         if (have.isEmpty()) return@Canvas
         val v = have.map { it.value!! }
         val lo = minOf(v.min(), band?.low ?: v.min()); val hi = maxOf(v.max(), band?.high ?: v.max())
-        val top = (if (big) 30.dp else 14.dp).toPx(); val bottom = size.height - 34.dp.toPx(); val pad = 16.dp.toPx()
+        val gap = 4.dp.toPx(); val pad = 16.dp.toPx()
+        fun wide(s: String) = text.measure(s, TextStyle(fontSize = TypeScale.caption), softWrap = false).size.width + gap
+        // Week dates ("6–12 Dec") go on two lines when there is no room for them side by side.
+        val twoLines = dots.size in 2..4 && dots.any { ' ' in it.label } && dots.sumOf { wide(it.label).toDouble() } > size.width * 0.8f
+        val axis = size.height - (if (twoLines) 54.dp else 34.dp).toPx()
+        val top = (if (big) 30.dp else 14.dp).toPx(); val bottom = axis - (if (big) 18.dp else 0.dp).toPx()
         fun x(d: Dot) = pad + d.at * (size.width - 2 * pad)
         fun y(k: Float) = bottom - (k - lo) / (hi - lo).coerceAtLeast(1f) * (bottom - top)
         band?.let { b ->
@@ -59,10 +64,21 @@ internal fun DotChart(dots: List<Dot>, band: PersonalNormal.Range?, name: String
             drawText(t, topLeft = Offset(left, yTop)); return left + t.size.width + 4.dp.toPx()
         }
         // The first and last words always show; the ones between give way when there is no room.
-        val lastLeft = x(dots.last()) - 34.dp.toPx()
+        val last = dots.last(); val lastLeft = minOf(x(last) - wide(last.label) / 2, size.width - wide(last.label))
         var free = 0f
-        dots.forEachIndexed { i, d -> if (i == dots.lastIndex || i == 0 || x(d) + 26.dp.toPx() < lastLeft || dots.size <= 7) free = write(d.label, x(d), bottom + 12.dp.toPx(), false, if (i == dots.lastIndex) 0f else free) }
-        if (big) { var f2 = 0f; have.forEachIndexed { i, d -> f2 = write("${d.value!!.roundToInt()}", x(d), y(d.value) - 28.dp.toPx(), i == have.lastIndex, f2) } }
+        dots.forEachIndexed { i, d ->
+            val words2 = if (twoLines) (if (d.label.count { it == ' ' } > 1) d.label.replace("–", "–\n") else d.label.replace(' ', '\n')) else d.label
+            if (twoLines || i == dots.lastIndex || i == 0 || x(d) + wide(d.label) / 2 < lastLeft) free = write(words2, x(d), axis + 12.dp.toPx(), false, if (i == dots.lastIndex) 0f else free)
+        }
+        if (big) { 
+            // A number sits above its dot, or under it at the bottom of a dip, so the line never crosses it.
+            var above = 0f; var below = 0f
+            have.forEachIndexed { i, d ->
+                val k = d.value!!; val near = listOfNotNull(have.getOrNull(i - 1)?.value, have.getOrNull(i + 1)?.value)
+                val dip = near.isNotEmpty() && near.all { it > k }; val strong = i == have.lastIndex
+                if (dip) below = write("${k.roundToInt()}", x(d), y(k) + 7.dp.toPx(), strong, below) else above = write("${k.roundToInt()}", x(d), y(k) - 28.dp.toPx(), strong, above)
+            }
+        }
     }
 }
 

@@ -76,6 +76,8 @@ object HistoryPeriod {
 
     private val number = listOf("no", "one", "two", "three", "four")
 
+    private fun all(n: Int) = if (n == 2) "Both" else "All $n"
+
     /** One plain sentence over the HRV chart. */
     fun headline(s: PeriodStats, month: Boolean): String {
         val v = s.points.mapNotNull { it.value }
@@ -89,8 +91,8 @@ object HistoryPeriod {
         val ok = s.band?.let { r -> v.count { it >= r.low } } ?: return "${v.size} $what with a reading"
         return when {
             v.size == 1 -> if (ok == 1) "One ${what.dropLast(1)}, in or above your normal" else "One ${what.dropLast(1)}, below your normal"
-            ok == v.size -> "All ${v.size} $what in or above your normal"
-            ok == 0 -> "All ${v.size} $what below your normal"
+            ok == v.size -> "${all(v.size)} $what in or above your normal"
+            ok == 0 -> "${all(v.size)} $what below your normal"
             else -> "$ok of ${v.size} $what in or above your normal"
         }
     }

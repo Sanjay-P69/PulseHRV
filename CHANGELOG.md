@@ -15,6 +15,11 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Fixes
+- Month: the dates under the chart no longer run into each other.
+- History charts: a number at a low point sits under its dot, so the line does not cross it.
+- A reading that was not clear no longer shows words for recovery, stress, balance or Energy. The raw numbers are still under Advanced.
+
 ### Features added
 - Sudarshan Kriya in Breathe: slow 15, medium 14, fast 14 breaths, two rounds, then 10 slow. You can change the breaths and rounds, and add a 5-minute rest with music.
 - A page for each of the 27 breathing exercises: benefits, how to do it, what research shows with links, and who should be careful.

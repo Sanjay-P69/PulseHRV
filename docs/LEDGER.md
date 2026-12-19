@@ -15,6 +15,17 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2026-12-19 — 1.1.0 installed on the Pixel 8 and the watch; small display fixes (1.1.1)
+- Type: fix
+- What changed: `HistoryCharts` (dates on two lines, numbers under dips), `HistoryPeriod.headline` ("Both weeks"), `NightInsight` wording,
+  `ReadingDetailDialog` (an unclear reading gets no recovery / stress / balance words or Energy).
+- Why: seen in the owner's phone pictures of 1.1.0, at his larger text size.
+- Verified: phone unit tests and screenshots for 1.1.1. On device, 1.1.0: updated in place with the owner's debug key on phone and watch (SM-L310);
+  owner confirms old readings, Google Drive sign-in, music, voice, a watch-started 3-minute reading and its result on the phone; no phone crash logged.
+- Open: silent night (overnight), watch screens not seen, 1.1.1 not on the devices yet.
+
+---
+
 ## 2026-12-19 — Full approved redesign: Reading, Measuring, History, Breathe, Settings, silent night (steps 2 to 7)
 - Type: feat + ui
 - What changed: phone `ui/reading/` (one page, ⋮ menu, Advanced), `ui/main/MeasuringScreen`, `ui/insight/` (Day, Week, Month, Night;

@@ -94,6 +94,8 @@ internal fun ReadingPage(
                     Text("Shaded: ${ref.name}, ${ref.range.low.roundToInt()}–${ref.range.high.roundToInt()}\u00A0ms", color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
+            // Too few clean beats for a verdict: no word for recovery, stress or balance either. The raw numbers stay under Advanced.
+            if (!s.isLowQuality) {
             val place = ref.range.place(s.rmssdStandard)
             PartRow("Recovery", "How rested your nervous system is", when (place) { PersonalNormal.Place.ABOVE -> "Above normal"; PersonalNormal.Place.BELOW -> "Below normal"; else -> "Normal" },
                 if (place == PersonalNormal.Place.BELOW) HealthColors.moderate else HealthColors.optimal, 0, open == Part.RECOVERY, { toggle(Part.RECOVERY) }) { Notes(s, b, "Recovery", "Variability", "Rhythm") }
@@ -104,8 +106,9 @@ internal fun ReadingPage(
                 rest?.let { Text("$it% rest, ${100 - it}% alert. ${ReadingScores.balanceSentence(it)}", color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp) }
                 Notes(s, b, "Balance", "Breathing")
             }
+            }
             val q = ReadingInsights.quality(s)
-            Text("Heart rate ${s.heartRateAvg}\u00A0bpm, Energy ${s.energyWelltory}. " + if (s.validIbiCount > 0) "${s.validIbiCount} clean beats, ${signal(q.label)}." else "Signal not known for this older reading.",
+            Text("Heart rate ${s.heartRateAvg}\u00A0bpm${if (s.isLowQuality) "" else ", Energy ${s.energyWelltory}"}. " + if (s.validIbiCount > 0) "${s.validIbiCount} clean beats, ${signal(q.label)}." else "Signal not known for this older reading.",
                 color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp))
             TagRow(ui.tags) { tagging = true }
             ListRow("Advanced: HRV Lab", null, 0, 1, onClick = { toggle(Part.ADVANCED) }, arrow = if (open == Part.ADVANCED) AppIcons.up else AppIcons.next,

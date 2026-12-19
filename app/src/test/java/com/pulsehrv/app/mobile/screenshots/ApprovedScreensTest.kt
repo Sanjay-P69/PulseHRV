@@ -70,6 +70,7 @@ abstract class ApprovedScreens(private val suffix: String) {
     @Test @Config(qualifiers = "+h1300dp") fun s05_month() = history("05_month", HistoryView.MONTH)
     @Test @Config(qualifiers = "+h1700dp") fun s05_day() = history("05_day", HistoryView.DAY)
     @Test @Config(qualifiers = "+h1300dp") fun s05_night() = history("05_night", HistoryView.NIGHT)
+    @Test @Config(qualifiers = "+h1300dp") fun s05_month_large() = history("05_month_font130", HistoryView.MONTH, 1.3f)
     @Test @Config(qualifiers = "+h1800dp") fun s05_week_large() = history("05_week_font130", HistoryView.WEEK, 1.3f)
     @Test @Config(qualifiers = "+h1000dp") fun s05_empty() = tab("05_empty", MainTab.HISTORY) {
         val b = com.pulsehrv.app.mobile.ReadingInsights.baseline(emptyList()); HistoryContent(InsightUiState(emptyList(), b, emptyList()), HistoryView.WEEK, SampleSessions.today, true, now)

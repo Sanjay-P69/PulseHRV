@@ -53,7 +53,7 @@ class HistoryPeriodTest {
         fun h(month: Boolean, vararg v: Float?) = HistoryPeriod.headline(PeriodStats(HistoryMetric.HRV, v.map { PeriodPoint(0, 1, it) }, 1f, null, range, true), month)
         assertEquals("All 3 mornings in or above your normal", h(false, 40f, 50f, 38f))
         assertEquals("2 of 3 mornings in or above your normal", h(false, 40f, 50f, 30f))
-        assertEquals("All 2 mornings below your normal", h(false, 30f, null, 31f))
+        assertEquals("Both mornings below your normal", h(false, 30f, null, 31f))
         assertEquals("Rising for three weeks in a row", h(true, 40f, 42f, 44f, 48f))
         assertEquals("Falling for two weeks in a row", h(true, 40f, 44f, 42f, 39f))
         assertEquals("3 of 4 weeks in or above your normal", h(true, 44f, 40f, 30f, 41f))
