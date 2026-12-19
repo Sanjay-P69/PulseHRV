@@ -52,6 +52,8 @@ object HealthColors {
     val row get() = pick(0xFF18211E, 0xFFEFF5F2)
     val track get() = pick(0xFF38423F, 0xFFDDE4E1)
     val normalBand get() = pick(0xFF3A7D74, 0xFF80B5AD)
+    val mudraCard get() = pick(0xFF000000, 0xFFFFFFFF)   // the mudra pictures are drawn on black or on white
+    val mudraRing get() = pick(0xFF9EF2E4, 0xFF006A60)
     /** The Measure button and its two choices. */
     val measure get() = pick(0xFF005048, 0xFF9EF2E4)
     val onMeasure get() = pick(0xFF9EF2E4, 0xFF00201C)

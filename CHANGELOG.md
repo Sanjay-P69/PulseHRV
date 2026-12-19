@@ -23,6 +23,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - "Show heart rate" in a practice shows only the number from the watch. No reading starts and nothing is saved.
 
 ### Changes
+- The 31 mudra pictures are on white in the light theme and on black in the dark theme.
 - Today shows your latest 5 readings; "Show more" opens the rest.
 - A breathing group, such as Calm, shows only its own exercises.
 - Back returns to the place you left, in every tab, list and in Settings.

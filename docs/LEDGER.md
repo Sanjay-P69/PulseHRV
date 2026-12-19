@@ -15,6 +15,15 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2026-12-19 — Mudra pictures on white for the light theme (1.2.1)
+- Type: ui
+- What changed: owner's 31 white pictures in `res/drawable-nodpi`, the black ones moved to `res/drawable-night-nodpi`; `HealthColors.mudraCard` / `mudraRing`.
+- Verified: each white picture matches its black one in place (so the fingertip rings fit); screenshots in both themes.
+  1.2.0 on device: installed on phone and watch, sleep block, five readings, mudra swipe seen. Open: Fitify import, live heart rate.
+- PR: none yet (branch claude/today-redesign).
+
+---
+
 ## 2026-12-19 — 1.2.0: swipe, Back keeps the place, last night on Today, Fitify back and fixed, heart-rate-only
 - Type: feat + fix
 - What changed: tabs in a `HorizontalPager` and saved places (`MainScreen`, `PranayamaPages`, Settings); Today: 5 readings then "Show more",

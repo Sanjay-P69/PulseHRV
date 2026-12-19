@@ -165,4 +165,9 @@ class PranayamaTest {
         assertTrue(PranayamaCatalog.search("Bhramari").any { it.id == "bhramari" })
         assertEquals(27, PranayamaCatalog.search("").size)
     }
+
+    @Test fun everyMudraHasALightAndADarkPicture() {
+        val res = java.io.File("src/main/res")
+        MudraCatalog.all.forEach { m -> listOf("drawable-nodpi", "drawable-night-nodpi").forEach { assertTrue("$it ${m.id}", java.io.File(res, "$it/mudra_${m.id}.webp").isFile) } }
+    }
 }
