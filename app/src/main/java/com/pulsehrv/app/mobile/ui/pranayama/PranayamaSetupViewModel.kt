@@ -32,7 +32,6 @@ data class PranayamaSetupUiState(
     val completions: Int,
     val mudras: List<Mudra>,
     val selectedMudra: Int = 0,
-    val expandedMudra: Int? = null,
     /** Shown instead of starting when the practice isn't advised right now (night / high stress). */
     val caution: String? = null,
     /** True when the settings shown are the user's last ones, not the defaults. */
@@ -55,8 +54,13 @@ class PranayamaSetupViewModel(
     private val _state = MutableStateFlow<PranayamaSetupUiState?>(null)
     val state: StateFlow<PranayamaSetupUiState?> = _state.asStateFlow()
 
-    fun load(practiceId: String) {
-        if (_state.value?.practice?.id == practiceId) return
+    /** Opens a practice; [mudraId] is a mudra picked on the Mudras pages. */
+    fun load(practiceId: String, mudraId: String? = null) {
+        if (_state.value?.practice?.id != practiceId) open(practiceId)
+        mudraId?.let(::chooseMudra)
+    }
+
+    private fun open(practiceId: String) {
         val practice = PranayamaCatalog.byId(practiceId) ?: return
         val now = clock()
         val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
@@ -72,7 +76,7 @@ class PranayamaSetupViewModel(
         }
         val difficulty = saved?.difficulty?.let { d -> Difficulty.entries.firstOrNull { it.name == d } } ?: Difficulty.L2
         val config = SessionConfig(practice, baseInhaleSec = base, cycles = saved?.cycles ?: practice.defaultCycles,
-            difficulty = difficulty, warmUp = auto)
+            difficulty = difficulty, warmUp = auto, stageCycles = saved?.stageCycles, restSec = saved?.restSec ?: 0)
         val caution = when {
             !PranayamaRecommender.allowed(practice, input) && input.highStress ->
                 "Your stress is high. Long holds and fast breathing are better left for a calmer moment."
@@ -121,13 +125,33 @@ class PranayamaSetupViewModel(
 
     fun setDifficulty(d: Difficulty) { _state.value?.let { update(it.config.copy(difficulty = d)) } }
 
+    /** Sudarshan Kriya: breaths of stage [i] (the slow finish is the last one). */
+    fun stepStage(i: Int, delta: Int) {
+        val c = _state.value?.config ?: return
+        val now = c.stages.map { it.cycles } + listOfNotNull(c.finish?.cycles)
+        update(c.copy(stageCycles = now.mapIndexed { k, n -> if (k == i) (n + delta).coerceIn(1, 60) else n }))
+    }
+
+    fun setRounds(n: Int) { _state.value?.let { update(it.config.copy(cycles = n * it.practice.cyclesPerPass)) } }
+    fun setRest(on: Boolean) { _state.value?.let { update(it.config.copy(restSec = if (on) REST_SEC else 0)) } }
+
+    /** Puts a mudra first and selects it. */
+    fun chooseMudra(id: String) {
+        val s = _state.value ?: return
+        val m = com.pulsehrv.app.mobile.pranayama.MudraCatalog.byId(id) ?: return
+        val i = s.mudras.indexOf(m)
+        _state.value = if (i >= 0) s.copy(selectedMudra = i) else s.copy(mudras = listOf(m) + s.mudras.take(2), selectedMudra = 0)
+    }
+
     /** Called on Start: the next visit reopens with these settings. */
     fun rememberCurrent() {
         val s = _state.value ?: return
-        store.remember(s.practice.id, SavedSettings(s.config.baseInhaleSec, s.config.cycles, s.config.difficulty.name,
-            s.autoIncrease, s.mudras.getOrNull(s.selectedMudra)?.id))
+        store.remember(s.practice.id, current(s))
         _state.value = s.copy(isRemembered = true)
     }
+
+    private fun current(s: PranayamaSetupUiState) = SavedSettings(s.config.baseInhaleSec, s.config.cycles, s.config.difficulty.name,
+        s.autoIncrease, s.mudras.getOrNull(s.selectedMudra)?.id, s.config.stageCycles, s.config.restSec)
 
     fun resetToDefault() {
         val s = _state.value ?: return
@@ -144,7 +168,7 @@ class PranayamaSetupViewModel(
     /** "Save my version": keeps these settings under a name and adds the practice to Favourites. */
     fun saveOwnVersion(name: String) {
         val s = _state.value ?: return
-        val set = SavedSettings(s.config.baseInhaleSec, s.config.cycles, s.config.difficulty.name, s.autoIncrease, s.mudras.getOrNull(s.selectedMudra)?.id)
+        val set = current(s)
         val v = com.pulsehrv.app.mobile.pranayama.OwnVersion("own_${System.currentTimeMillis()}", name.trim().ifEmpty { "My ${s.practice.name}" }, s.practice.id, set)
         store.update { d -> d.copy(ownVersions = d.ownVersions + v, favourites = d.favourites + s.practice.id) }
         _state.value = s.copy(isFavourite = true)
@@ -153,7 +177,7 @@ class PranayamaSetupViewModel(
     fun applyOwnVersion(v: com.pulsehrv.app.mobile.pranayama.OwnVersion) {
         val s = _state.value ?: return
         val d = Difficulty.entries.firstOrNull { it.name == v.settings.difficulty } ?: Difficulty.L2
-        update(s.config.copy(baseInhaleSec = v.settings.baseInhaleSec, cycles = v.settings.cycles, difficulty = d))
+        update(s.config.copy(baseInhaleSec = v.settings.baseInhaleSec, cycles = v.settings.cycles, difficulty = d, stageCycles = v.settings.stageCycles, restSec = v.settings.restSec))
         val sel = v.settings.mudraId?.let { id -> s.mudras.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
         _state.value = _state.value?.copy(autoIncrease = v.settings.autoIncrease, selectedMudra = sel ?: s.selectedMudra)
     }
@@ -177,10 +201,11 @@ class PranayamaSetupViewModel(
 
     fun selectMudra(i: Int) {
         val s = _state.value ?: return
-        _state.value = s.copy(selectedMudra = i, expandedMudra = if (s.expandedMudra == i) null else i)
+        _state.value = s.copy(selectedMudra = i)
     }
 
     companion object {
+        const val REST_SEC = 300
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY]!! as Application

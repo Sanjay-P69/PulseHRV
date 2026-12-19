@@ -1,161 +1,100 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pulsehrv.app.mobile.HealthColors
-import com.pulsehrv.app.mobile.Space
 import com.pulsehrv.app.mobile.TypeScale
-import com.pulsehrv.app.mobile.pranayama.BreathTimeline
+import com.pulsehrv.app.mobile.pranayama.ExerciseInfos
 import com.pulsehrv.app.mobile.pranayama.MudraCatalog
 import com.pulsehrv.app.mobile.pranayama.PracticeSection
-import com.pulsehrv.app.mobile.pranayama.PranayamaCatalog
-import com.pulsehrv.app.mobile.pranayama.PranayamaPractice
-import com.pulsehrv.app.mobile.pranayama.SessionConfig
-import java.time.LocalDate
+import com.pulsehrv.app.mobile.ui.common.*
 
-private val SITUATIONS = listOf("Stressed", "Can't sleep", "After exercise", "Feeling cold", "Feeling hot", "Feeling low", "Need focus", "Morning", "Craving", "Headache")
+enum class BreathingExtra { BEST_PACE, PLANS, HOLD_CHECK, REMINDERS }
 
-/** The Breathing tab: search by situation, calendar, favourites, six sections of practice cards, hand positions. */
+private fun icon(s: PracticeSection) = when (s) {
+    PracticeSection.CALM -> AppIcons.calm; PracticeSection.SLEEP -> AppIcons.moon; PracticeSection.BALANCE -> AppIcons.scales
+    PracticeSection.TEMPERATURE -> AppIcons.thermometer; PracticeSection.FOCUS -> AppIcons.target; PracticeSection.ENERGY -> AppIcons.energy
+}
+
+/** Two practices named under each group, as on the approved screen. */
+private val EXAMPLES = mapOf(
+    PracticeSection.CALM to "Calm Six, Long Out-breath", PracticeSection.SLEEP to "Sleep Unwind, Humming Bee", PracticeSection.BALANCE to "Side-to-Side, Ocean Breath",
+    PracticeSection.TEMPERATURE to "Cooling Left, Cool Tongue", PracticeSection.FOCUS to "Four Corners, Focus Holds", PracticeSection.ENERGY to "Sudarshan Kriya, Lung Builder"
+)
+
+/** The Breathe tab: search by feeling, one suggestion with its reason, the six groups, My practice and the mudras. */
 @Composable
-fun BreathingTabScreen(
-    modifier: Modifier = Modifier,
-    onOpen: (String) -> Unit,
-    onExtra: (BreathingExtra) -> Unit,
-    viewModel: BreathingViewModel = viewModel(factory = BreathingViewModel.Factory)
-) {
+fun BreathingTabScreen(modifier: Modifier = Modifier, onOpen: (PranayamaRoute) -> Unit, viewModel: BreathingViewModel = viewModel(factory = BreathingViewModel.Factory)) {
     val s by viewModel.state.collectAsState()
-    var day by remember { mutableStateOf<LocalDate?>(null) }
-    var mudraOpen by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { viewModel.refreshSuggestion() }
+    BreathingTabContent(s, viewModel::search, onOpen, modifier)
+}
 
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(Space.l), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-        item { Text("Breathing", color = HealthColors.titleColor, fontSize = TypeScale.headline, fontWeight = FontWeight.SemiBold) }
+@Composable
+internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit, onOpen: (PranayamaRoute) -> Unit, modifier: Modifier = Modifier) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 112.dp)) {
+        item { BigTitle("Breathe", Modifier.padding(horizontal = 4.dp)) }
         item {
-            OutlinedTextField(
-                value = s.query, onValueChange = viewModel::search, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("How do you feel? e.g. can't sleep") },
-                leadingIcon = { Icon(Icons.Filled.Search, null) },
-                trailingIcon = { if (s.query.isNotEmpty()) IconButton(onClick = { viewModel.search("") }) { Icon(Icons.Filled.Close, "Clear search") } },
-                shape = RoundedCornerShape(28.dp)
+            TextField(
+                value = s.query, onValueChange = onSearch, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp).heightIn(min = 56.dp),
+                placeholder = { Text("How do you feel? e.g. can't sleep", fontSize = TypeScale.body) },
+                leadingIcon = { Icon(AppIcons.search, null, Modifier.padding(start = 8.dp)) },
+                trailingIcon = { if (s.query.isNotEmpty()) IconButton(onClick = { onSearch("") }) { Icon(AppIcons.close, "Clear search") } },
+                shape = CircleShape, colors = TextFieldDefaults.colors(focusedContainerColor = HealthColors.innerSurface, unfocusedContainerColor = HealthColors.innerSurface,
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent)
             )
         }
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                items(SITUATIONS) { t ->
-                    FilterChip(selected = s.query.equals(t, true), onClick = { viewModel.search(if (s.query.equals(t, true)) "" else t) },
-                        label = { Text(t, fontSize = TypeScale.body) }, modifier = Modifier.height(40.dp))
-                }
-            }
-        }
         if (s.query.isNotBlank()) {
-            item { Text("${s.results.size} found", color = HealthColors.subtitleColor, fontSize = TypeScale.body) }
-            items(s.results, key = { "r_" + it.id }) { p -> PracticeRow(p, s.effects.firstOrNull { it.practiceId == p.id }) { onOpen(p.id) } }
+            item { Text(if (s.results.isEmpty()) "Nothing found. Try a word like stress, sleep, cold or focus." else "${s.results.size} found", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)) }
+            items(s.results.size, key = { s.results[it].id }) { i ->
+                val p = s.results[i]
+                ListRow(p.name, ExerciseInfos.of(p.id)?.goodFor, i, s.results.size, onClick = { onOpen(PranayamaRoute.Setup(p.id)) }, value = practiceTime(p), valueColor = HealthColors.subtitleColor)
+            }
             return@LazyColumn
         }
-        item { BreathingCalendar(s.practiceDays, s.streak, s.monthMinutes) { day = it } }
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                items(listOf(BreathingExtra.BEST_PACE to "Find my best pace", BreathingExtra.PLANS to "Plans",
-                    BreathingExtra.HOLD_CHECK to "Breath-hold check", BreathingExtra.REMINDERS to "Reminders")) { (e, label) ->
-                    AssistChip(onClick = { onExtra(e) }, label = { Text(label, fontSize = TypeScale.body) }, modifier = Modifier.heightIn(min = 48.dp))
-                }
-            }
-        }
-        if (s.effects.isNotEmpty()) item { WhatWorksCard(s.effects) }
-        if (s.favourites.isNotEmpty()) item { Shelf("Favourites", s.favourites, onOpen) }
-        PracticeSection.entries.forEach { sec ->
-            item(key = sec.name) { Shelf(sec.label, PranayamaCatalog.inSection(sec), onOpen) }
-        }
-        item { Text("Hand positions", color = HealthColors.titleColor, fontSize = TypeScale.section, fontWeight = FontWeight.SemiBold) }
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                items(MudraCatalog.all, key = { it.id }) { m ->
-                    Surface(onClick = { mudraOpen = m.id }, shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
-                        border = BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.width(140.dp)) {
-                        Column(Modifier.padding(Space.s), horizontalAlignment = Alignment.CenterHorizontally) {
-                            MudraIcon(m, HealthColors.bodyColor, size = 112.dp)
-                            Text(m.name, color = HealthColors.titleColor, fontSize = TypeScale.body, maxLines = 1)
-                            Text(m.category.label, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, maxLines = 1)
+        s.suggestion?.let { g ->
+            item {
+                Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("For you now · ${g.reason}", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp)
+                            Text(g.practice.name, color = HealthColors.titleColor, fontSize = TypeScale.section, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
+                            Text("${practiceTime(g.practice)} · ${g.practice.subtitle.replaceFirstChar { it.lowercase() }}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp)
                         }
+                        Button(onClick = { onOpen(PranayamaRoute.Setup(g.practice.id)) }, modifier = Modifier.padding(start = 12.dp).heightIn(min = 48.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) { Text("Start", fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
                     }
                 }
             }
         }
-    }
-
-    day?.let { d -> DaySessionsSheet(d, s.sessionsOn(d), s.readings) { day = null } }
-    mudraOpen?.let { id -> MudraCatalog.byId(id)?.let { MudraStepsDialog(it) { mudraOpen = null } } }
-}
-
-enum class BreathingExtra { BEST_PACE, PLANS, HOLD_CHECK, REMINDERS }
-
-@Composable
-private fun Shelf(title: String, list: List<PranayamaPractice>, onOpen: (String) -> Unit) = Column {
-    Text(title, color = HealthColors.titleColor, fontSize = TypeScale.section, fontWeight = FontWeight.SemiBold)
-    Spacer(Modifier.height(Space.s))
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-        items(list, key = { title + it.id }) { p -> PracticeCard(p) { onOpen(p.id) } }
-    }
-}
-
-@Composable
-private fun PracticeCard(p: PranayamaPractice, onClick: () -> Unit) {
-    val cfg = SessionConfig(p)
-    val first = remember(p.id) { BreathTimeline.build(cfg.copy(cycles = 1)).firstOrNull()?.cycleSec ?: emptyList() }
-    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
-        border = BorderStroke(1.dp, if (p.advanced) HealthColors.moderate.copy(alpha = 0.6f) else HealthColors.cardBorder),
-        modifier = Modifier.width(176.dp).height(150.dp)) {
-        Column(Modifier.padding(Space.m)) {
-            BreathShape(first, Modifier.fillMaxWidth().height(32.dp))
-            Spacer(Modifier.height(Space.s))
-            Text(p.name, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(p.guide?.traditionalName ?: p.subtitle, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, maxLines = 1)
-            Text("${BreathTimeline.durationText(BreathTimeline.totalSec(cfg))}" + if (p.advanced) " · Advanced" else "",
-                color = if (p.advanced) HealthColors.moderate else HealthColors.captionColor, fontSize = TypeScale.caption)
+        item { SectionHead("Practices", action = "All exercises", onAction = { onOpen(PranayamaRoute.Exercises()) }) }
+        items(PracticeSection.entries.size) { i ->
+            val sec = PracticeSection.entries[i]
+            ListRow(sec.label, EXAMPLES[sec], i, PracticeSection.entries.size, icon = icon(sec), onClick = { onOpen(PranayamaRoute.Exercises(sec)) })
         }
-    }
-}
-
-@Composable
-private fun PracticeRow(p: PranayamaPractice, effect: com.pulsehrv.app.mobile.pranayama.PracticeEffects.Effect?, onClick: () -> Unit) =
-    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
-        border = BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Space.m)) {
-            Text(p.name, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
-            Text("${p.guide?.traditionalName ?: ""} · ${BreathTimeline.durationText(BreathTimeline.totalSec(SessionConfig(p)))}",
-                color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
-            Text(p.guide?.benefits ?: p.subtitle, color = HealthColors.bodyColor, fontSize = TypeScale.body, maxLines = 2)
-            effect?.let { Text("For you: HRV %+.0f ms on average after %d sessions".format(it.avgRmssdChangeMs, it.pairs), color = HealthColors.teal, fontSize = TypeScale.caption) }
-        }
-    }
-
-/** "What works for you": average HRV change after each practice, from the user's own before/after readings. */
-@Composable
-private fun WhatWorksCard(effects: List<com.pulsehrv.app.mobile.pranayama.PracticeEffects.Effect>) =
-    Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-            Text("What works for you", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
-            Text("Your HRV in the reading after a practice, compared with the reading before it.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
-            effects.take(4).forEach { e ->
-                Row {
-                    Text(PranayamaCatalog.byId(e.practiceId)?.name ?: e.practiceId, color = HealthColors.bodyColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
-                    Text("%+.0f ms · %d times".format(e.avgRmssdChangeMs, e.pairs),
-                        color = if (e.avgRmssdChangeMs >= 0) HealthColors.optimal else HealthColors.strained, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
+        item { ListRow("My practice", "Calendar, streak, plans, best pace", 0, 1, Modifier.padding(top = 12.dp), icon = AppIcons.calendar, color = HealthColors.cardBackground, onClick = { onOpen(PranayamaRoute.MyPractice) }) }
+        item {
+            SectionHead("Mudras", action = "All 31", onAction = { onOpen(PranayamaRoute.Mudras()) })
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf("gyan", "vayu", "shunya", "anjali").mapNotNull { MudraCatalog.byId(it) }.forEach { m ->
+                    MudraPicture(m, Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(20.dp)).clickable { onOpen(PranayamaRoute.MudraPage(m.id)) }.semantics { contentDescription = m.name }, corner = 20.dp)
                 }
             }
         }
     }
-
+}

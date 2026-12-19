@@ -9,9 +9,9 @@ class PranayamaTest {
     private fun p(id: String) = PranayamaCatalog.byId(id)!!
 
     @Test fun catalogueSizes() {
-        assertEquals(26, PranayamaCatalog.all.size)
+        assertEquals(27, PranayamaCatalog.all.size)
         assertEquals(31, MudraCatalog.all.size)
-        assertEquals(26, PranayamaCatalog.all.map { it.id }.toSet().size)
+        assertEquals(27, PranayamaCatalog.all.map { it.id }.toSet().size)
         assertEquals(31, MudraCatalog.all.map { it.id }.toSet().size)
         MudraCatalog.all.forEach { assertEquals(2, it.steps.size) }
     }
@@ -100,10 +100,69 @@ class PranayamaTest {
         assertEquals(2, PranayamaCatalog.all.count { it.advanced })
     }
 
+    /** Sanjay's rhythm, in seconds, confirmed 18 Dec 2026: 2 rounds of 15 slow, 14 medium, 14 fast, then 10 slow. */
+    @Test fun sudarshanKriya() {
+        val c = SessionConfig(p("sudarshan_kriya"))
+        val ph = BreathTimeline.build(c)
+        assertEquals(624.0, BreathTimeline.totalSec(c), 1e-6)            // 10 min 24 s
+        assertEquals("10 min 24 s", BreathTimeline.durationText(624.0))
+        assertEquals(96, BreathTimeline.cycles(ph))
+        assertTrue(ph.none { it.type == BreathPhaseType.HOLD_IN || it.type == BreathPhaseType.HOLD_OUT })
+        assertEquals(listOf("Slow" to 15, "Medium" to 14, "Fast" to 14, "Slow" to 15, "Medium" to 14, "Fast" to 14, "Slow finish" to 10),
+            ph.filter { it.type == BreathPhaseType.INHALE && it.breath == 1 }.map { it.stageName to it.stageBreaths })
+        assertEquals(listOf(5.0, 3.0, 1.0), listOf("Slow", "Medium", "Fast").map { n -> ph.first { it.stageName == n }.durationSec })
+        assertEquals(2, ph.last { it.stageName == "Fast" }.round)
+        // Own counts, three rounds, and the rest with music only
+        val own = c.copy(stageCycles = listOf(10, 10, 10, 5), cycles = 3 * 43, restSec = 300)
+        assertEquals(3 * (100 + 60 + 20) + 50 + 300.0, BreathTimeline.totalSec(own), 1e-6)
+        assertEquals(BreathPhaseType.REST, BreathTimeline.build(own).last().type)
+        assertEquals(95, BreathTimeline.cycles(BreathTimeline.build(own)))
+    }
+
+    @Test fun suddenlySuggestedPracticesAreGentle() {
+        for (h in 0..23) for (stress in listOf(20, 80)) {
+            val r = PranayamaRecommender.recommend(PranayamaRecommender.Input(hour = h, stressPct = stress)).practice
+            assertFalse("$h", r.advanced || r.id == PranayamaCatalog.SUDARSHAN_KRIYA)
+        }
+    }
+
+    @Test fun addCycle_keepsWhatIsDone_andAddsOneBreath() {
+        PranayamaCatalog.all.forEach { pr ->
+            val a = BreathTimeline.build(SessionConfig(pr)); val t = a.last().endSec * 0.3
+            val b = BreathTimeline.addCycle(a, t)
+            val i = BreathTimeline.indexAt(a, t)
+            assertEquals(pr.id, a.take(i + 1).map { it.startSec to it.type }, b.take(i + 1).map { it.startSec to it.type })
+            assertEquals(pr.id, BreathTimeline.cycles(a) + 1, BreathTimeline.cycles(b))
+            b.zipWithNext { x, y -> assertEquals(pr.id, x.endSec, y.startSec, 1e-6) }
+            assertTrue(pr.id, b.last().endSec > a.last().endSec)
+        }
+        // Kriya: the breath goes to the part being done, not to the end
+        val k = BreathTimeline.build(SessionConfig(p("sudarshan_kriya")))
+        val more = BreathTimeline.addCycle(k, 160.0) // in Medium, round 1
+        assertEquals(15, more.first { it.stageName == "Medium" }.stageBreaths)
+        assertEquals(14, more.last { it.stageName == "Medium" }.stageBreaths)
+        // Alternate nostrils go on alternating
+        val n = BreathTimeline.addCycle(BreathTimeline.build(SessionConfig(p("anulom_vilom"), cycles = 3)), 1.0)
+        assertEquals(CueRoute.RIGHT_NOSTRIL, n.first { it.cycle == 4 }.cue.route)
+    }
+
+    @Test fun everyExerciseAndMudraHasItsPage() {
+        PranayamaCatalog.all.forEach { pr ->
+            val e = ExerciseInfos.of(pr.id)!!
+            assertTrue(pr.id, e.benefits.isNotEmpty() && e.howTo.size >= 2 && e.restrictions.isNotEmpty())
+            assertEquals(pr.id, e.evidence == Evidence.NONE, e.evidence == Evidence.NONE && e.references.none { it.title.contains("trial") })
+            e.references.forEach { assertTrue(it.url, it.url.startsWith("https://")) }
+        }
+        assertEquals(31, MudraInfos.groups.sumOf { MudraInfos.inGroup(it).size })
+        // No page promises a cure
+        val words = PranayamaCatalog.all.flatMap { ExerciseInfos.of(it.id)!!.let { e -> e.benefits + e.howTo } } + MudraCatalog.all.flatMap { MudraInfos.of(it.id)!!.benefits }
+        assertTrue(words.none { w -> listOf("cure", "heals", "treats").any { it in w.lowercase() } })
+    }
+
     @Test fun searchBySituation() {
         assertTrue(PranayamaCatalog.search("can't sleep").any { it.id == "four_seven_eight" })
         assertTrue(PranayamaCatalog.search("feeling cold").any { it.id == "surya_bhedana" })
         assertTrue(PranayamaCatalog.search("Bhramari").any { it.id == "bhramari" })
-        assertEquals(26, PranayamaCatalog.search("").size)
+        assertEquals(27, PranayamaCatalog.search("").size)
     }
 }

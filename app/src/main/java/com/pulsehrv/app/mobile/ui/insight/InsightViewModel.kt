@@ -117,6 +117,7 @@ class InsightViewModel(
     fun shareDayPdf(screen: Context, day: InsightDay, packet: TelemetryPacket) = reports.shareDay(screen, day.dayAll, packet)
     fun shareNightPdf(screen: Context, night: NightInsight.Summary) = reports.shareNight(screen, night, state.value.sessions.filter { it.timestamp in night.windowStart until night.windowEnd })
     fun shareReadingPdf(screen: Context, session: MeasurementSession) = reports.shareReading(screen, session)
+    fun viewReadingPdf(screen: Context, session: MeasurementSession) = reports.viewReading(screen, session)
     fun sharePeriodPdf(screen: Context, days: Int) = reports.sharePeriod(screen, state.value.sessions, days)
 
     companion object {

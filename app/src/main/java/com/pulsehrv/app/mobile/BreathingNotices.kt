@@ -52,6 +52,9 @@ object BreathingNotices {
         val store = PracticeStore(context)
         val d = store.data.value
         val now = System.currentTimeMillis()
+        // Silent night covers the phone too: no suggestion (and no buzz on the watch) from 10 PM to 6 AM.
+        val hour = LocalDateTime.now().hour
+        if ((hour >= 22 || hour < 6) && com.pulsehrv.app.mobile.data.SettingsRepository.get(context).watchSettings.value.silentNight) return
         val sessions = MeasurementHistoryRepository.sessions.value
         val input = RecommendInput.from(sessions, now, LocalDateTime.now().hour)
         if (!LowReadingRule.shouldSuggest(input, session.timestamp, d.lowReadingPrompts, d.lastPromptTs, now)) return

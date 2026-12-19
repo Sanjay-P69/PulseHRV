@@ -1,7 +1,5 @@
 package com.pulsehrv.app.mobile.ui.settings
 
-import com.pulsehrv.app.mobile.TypeScale
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,22 +11,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.pulsehrv.app.mobile.HealthColors
+import com.pulsehrv.app.mobile.TypeScale
+
 
 // Settings → Sync and backup section. These cards only draw; the screen passes in what to show and what to do on tap.
 
@@ -286,104 +281,18 @@ internal fun DriveSyncCard(
     }
 }
 
-// DATA RESTORE & LOCAL FALLBACK CARD
+/** Opens the list of backups kept on Google Drive. */
 @Composable
-internal fun RestoreCard(
-    onRestoreFromDrive: () -> Unit,
-    onExportLocal: () -> Unit,
-    onImportLocal: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = HealthColors.cardBackground,
-        border = BorderStroke(1.dp, HealthColors.cardBorder),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Data Restore & Local Fallback",
-                style = MaterialTheme.typography.titleMedium,
-                color = HealthColors.titleColor
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Restore snapshots from Google Drive or manage offline JSON backups in Documents/PulseHRV.",
-                style = MaterialTheme.typography.bodySmall,
-                color = HealthColors.subtitleColor
-            )
+internal fun RestoreFromDriveButton(onRestoreFromDrive: () -> Unit) = OutlinedButton(onClick = onRestoreFromDrive, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+    Text("Restore from Google Drive", fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+}
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            OutlinedButton(
-                onClick = onRestoreFromDrive,
-                border = BorderStroke(1.dp, HealthColors.neutral.copy(alpha = 0.55f)),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CloudDownload,
-                    contentDescription = null,
-                    tint = HealthColors.neutral,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Restore from Google Drive",
-                    color = HealthColors.neutral,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onExportLocal,
-                    border = BorderStroke(1.dp, HealthColors.cardBorder),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SaveAlt,
-                        contentDescription = null,
-                        tint = HealthColors.teal,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = "Export Local JSON",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = HealthColors.titleColor,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onImportLocal,
-                    border = BorderStroke(1.dp, HealthColors.cardBorder),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.FolderOpen,
-                        contentDescription = null,
-                        tint = HealthColors.neutral,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = "Import Local JSON",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = HealthColors.titleColor,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+/** A backup file on the phone: save one now, or bring readings back from one. */
+@Composable
+internal fun LocalCopyCard(onExportLocal: () -> Unit, onImportLocal: () -> Unit) = Surface(shape = RoundedCornerShape(24.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("The file holds all your readings and breathing practice. It is saved in Documents, PulseHRV.", color = HealthColors.titleColor, fontSize = TypeScale.body)
+        Button(onClick = onExportLocal, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) { Text("Save a backup file now", fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
+        OutlinedButton(onClick = onImportLocal, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Restore from a backup file", fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
     }
 }

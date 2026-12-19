@@ -1,61 +1,20 @@
 package com.pulsehrv.app.mobile
 
-import android.os.Bundle
-import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.zIndex
-import java.text.SimpleDateFormat
 import java.util.*
-import kotlin.math.sin
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * Semantic colour tokens. Every screen reads colours from here (or MaterialTheme), never raw hex.
@@ -86,7 +45,7 @@ object HealthColors {
     val background get() = pick(0xFF0E1513, 0xFFF4FBF8)
     val surface get() = background
     val cardBackground get() = pick(0xFF1B2321, 0xFFE9EFEC)
-    val innerSurface get() = pick(0xFF29322F, 0xFFDDE4E1)
+    val innerSurface get() = pick(0xFF29322F, 0xFFE3EAE7)
     val cardBorder get() = pick(0xFF1B2321, 0xFFE9EFEC)
     val divider get() = pick(0xFF4A5552, 0xFFBEC9C5)
     /** List rows, one step lighter than cards; the empty part of a strip; the shaded normal range. */
@@ -96,6 +55,9 @@ object HealthColors {
     /** The Measure button and its two choices. */
     val measure get() = pick(0xFF005048, 0xFF9EF2E4)
     val onMeasure get() = pick(0xFF9EF2E4, 0xFF00201C)
+    /** Quiet buttons and the small picture tiles in lists. */
+    val tile get() = pick(0xFF324B47, 0xFFCCE8E2)
+    val onTile get() = pick(0xFFCCE8E2, 0xFF051F1C)
     val onSurface get() = titleColor
     val onSurfaceVariant get() = subtitleColor
     val onSurfaceMuted get() = captionColor
@@ -107,16 +69,18 @@ object HealthColors {
 
 /** Spacing scale (4 dp base) and corner radii, so screens share one rhythm. */
 /**
- * The app's five text sizes. Every screen picks one of these, never a raw number, so text looks
- * the same everywhere. Smallest is 13 sp (older eyes: nothing smaller).
+ * The app's text sizes. Every screen picks one of these, never a raw number, so text looks
+ * the same everywhere. Smallest is 14 sp (older eyes: nothing smaller).
  */
 object TypeScale {
-    val caption = 13.sp    // labels, units, footnotes
-    val body = 15.sp       // sentences and list rows
+    val caption = 14.sp    // labels, units, footnotes
+    val body = 16.sp       // sentences and list rows
     val title = 18.sp      // card titles
     val section = 20.sp    // section headings (one step above cards)
     val headline = 24.sp   // screen titles, key numbers in cards
+    val page = 30.sp       // tab and page titles
     val display = 32.sp    // the one main number on a screen
+    val count = 56.sp      // the live countdown
     val hero = 44.sp       // the Energy figure in the ring
 }
 

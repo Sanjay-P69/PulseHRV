@@ -30,12 +30,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pulsehrv.app.mobile.HealthColors
 import com.pulsehrv.app.mobile.MeasurementSession
-import com.pulsehrv.app.mobile.MeasuringOverlay
 import com.pulsehrv.app.mobile.ui.camera.CameraReadingScreen
 import com.pulsehrv.app.mobile.ui.pranayama.*
 import com.pulsehrv.app.mobile.data.isWatchCharging
 import com.pulsehrv.app.mobile.ui.today.TodayScreen
-import com.pulsehrv.app.mobile.ui.insight.InsightScreen
+import com.pulsehrv.app.mobile.ui.insight.HistoryScreen
 import com.pulsehrv.app.mobile.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -55,20 +54,20 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     var showSettings by remember { mutableStateOf(false) }
     var showActivityPromptDialog by remember { mutableStateOf(false) }
     var showCameraReading by remember { mutableStateOf(false) }
-    var pranayama by remember { mutableStateOf<PranayamaRoute?>(null) }
+    var breathing by remember { mutableStateOf(emptyList<PranayamaRoute>()) }
     // A breathing notification's Start opens that practice; an unfinished session reopens its live guide.
     val openPractice by com.pulsehrv.app.mobile.BreathingNotices.openPractice.collectAsState()
     LaunchedEffect(openPractice) {
         openPractice?.let { id ->
             activeTab = MainTab.BREATHE; showSettings = false
-            if (pranayama !is PranayamaRoute.Pacer) pranayama = PranayamaRoute.Setup(id)
+            if (breathing.lastOrNull() !is PranayamaRoute.Pacer) breathing = listOf(PranayamaRoute.Setup(id))
             com.pulsehrv.app.mobile.BreathingNotices.openPractice.value = null
         }
     }
     LaunchedEffect(Unit) {
         com.pulsehrv.app.mobile.BreathingSession.run.value?.takeIf { !it.finished }?.let {
             activeTab = MainTab.BREATHE; showSettings = false
-            pranayama = PranayamaRoute.Pacer(it.config, emptyList(), 0)
+            breathing = listOf(PranayamaRoute.Pacer(it.config, emptyList(), 0))
         }
     }
     var sessionPendingDelete by remember { mutableStateOf<MeasurementSession?>(null) }
@@ -87,26 +86,45 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         }
     }
 
+    var measuringHidden by remember { mutableStateOf(false) }
+    // Readings that existed when this one began; the new one is the result.
+    var known by remember { mutableStateOf<Set<String>?>(null) }
+    var waiting by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<MeasurementSession?>(null) }
+    var readingToOpen by remember { mutableStateOf<String?>(null) }
+
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             showMessage(
                 when (event) {
                     MainEvent.StartingReading -> "Starting reading on the watch…"
                     MainEvent.StartNotConfirmed -> "The watch didn't start a reading. Check it is connected and on your wrist."
-                    is MainEvent.StartRejected ->
-                        if (event.charging) "Watch charging — unplug it and wear it to measure."
-                        else "Watch not on wrist — wear it snugly to measure."
-                    MainEvent.WatchCharging -> "Watch is charging — put watch on wrist to measure."
-                    MainEvent.WatchOffBody -> "Watch off-body • Wear your Galaxy Watch 7 snugly to resume tracking."
+                    is MainEvent.StartRejected -> {
+                        waiting = false; known = null
+                        if (event.charging) "The watch is charging. Put it on your wrist to measure."
+                        else "The watch is not on your wrist. Wear it snugly to measure."
+                    }
+                    MainEvent.WatchCharging -> "The watch is charging."
+                    MainEvent.WatchOffBody -> "The watch is off your wrist. Wear it snugly to go on measuring."
                 }
             )
         }
     }
 
-    // Overlay follows the local countdown only, so a stale watch packet can't keep it on screen;
-    // Back hides it (the reading continues and the header chip still shows the countdown).
-    var overlayHidden by remember { mutableStateOf(false) }
-    LaunchedEffect(measure.localMeasuring) { if (measure.localMeasuring) overlayHidden = false }
+    // The measuring screen follows the phone's own countdown, so a stale watch packet can't keep it on screen. When the
+    // countdown ends by itself, it waits for the new reading and shows it; after Stop there is nothing to wait for.
+    LaunchedEffect(measure.localMeasuring) {
+        if (measure.localMeasuring) { measuringHidden = false; result = null; known = sessions.map { it.id }.toSet() }
+        else if (known != null && !measuringHidden) {
+            waiting = true
+            kotlinx.coroutines.delay(20_000)
+            if (waiting) { waiting = false; known = null; showMessage("No reading has come from the watch yet. It will appear on Today when it does.") }
+        } else known = null
+    }
+    LaunchedEffect(sessions, waiting) {
+        if (waiting) sessions.firstOrNull { s -> known?.contains(s.id) == false }?.let { waiting = false; known = null; result = it }
+    }
+    fun stopReading() { waiting = false; known = null; viewModel.cancelReading(); showMessage("Reading stopped. Nothing was saved.") }
 
     LaunchedEffect(measure.localMeasuring) {
         if (measure.localMeasuring) {
@@ -122,29 +140,12 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         onDispose { view.keepScreenOn = false }
     }
 
-    // Breathing practice screens take the whole screen, like the camera reading
-    when (val route = pranayama) {
-        is PranayamaRoute.Extra -> {
-            BreathingExtraScreen(route.kind, onBack = { pranayama = null }, onStartPractice = { pranayama = PranayamaRoute.Setup(it) })
-            return
-        }
-        is PranayamaRoute.Setup -> {
-            PranayamaSetupScreen(route.practiceId, onBack = { pranayama = null },
-                onStart = { c, m, i -> pranayama = PranayamaRoute.Pacer(c, m, i) })
-            return
-        }
-        is PranayamaRoute.Pacer -> {
-            PranayamaPacerScreen(route.config, route.mudras, route.startMudra,
-                onClose = { pranayama = null },
-                onCheckHrv = {
-                    // Same 3-minute rest reading as the heart button, tagged so Data Insights can compare.
-                    pranayama = null
-                    viewModel.startReading("REST", setOf("pranayam"))
-                },
-                onMeasureLive = { viewModel.startReading("REST", setOf("pranayam")) })
-            return
-        }
-        null -> Unit
+    // Breathing pages take the whole screen, like the camera reading. After a practice, "Check my HRV now" takes the
+    // same 3-minute rest reading as the Measure button, tagged so the two can be compared.
+    if (breathing.isNotEmpty()) {
+        val measure = { viewModel.startReading("REST", setOf("pranayam")) }
+        PranayamaPages(breathing, { breathing = it }, onCheckHrv = measure, onMeasureLive = measure)
+        return
     }
 
     // Camera reading takes the whole screen (no tabs or buttons over it)
@@ -174,8 +175,10 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         val content = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
         if (showSettings) {
             androidx.activity.compose.BackHandler { showSettings = false }
-            SettingsScreen(modifier = content, sessionsCount = sessions.size, onShowMessage = { msg -> showMessage(msg) })
-            BackToToday(onClick = { showSettings = false })
+            var inPage by remember { mutableStateOf(false) }
+            SettingsScreen(modifier = content, sessionsCount = sessions.size, isConnected = isConnected,
+                onReconnect = { viewModel.reconnect(); showMessage("Connecting to the watch…") }, onShowMessage = { msg -> showMessage(msg) }, onPageOpen = { inPage = it })
+            if (!inPage) BackToToday(onClick = { showSettings = false })
         } else {
             // Back from Breathe or History returns to Today before it leaves the app
             if (activeTab != MainTab.TODAY) androidx.activity.compose.BackHandler { activeTab = MainTab.TODAY }
@@ -187,19 +190,19 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                     isConnected = isConnected,
                     isMeasuring = isMeasuring,
                     remainingSeconds = remainingSeconds,
-                    onStopMeasuring = { viewModel.cancelReading(); showMessage("Reading stopped.") },
+                    onStopMeasuring = ::stopReading,
                     onDeleteSession = { session -> sessionPendingDelete = session },
                     onReconnect = { viewModel.reconnect(); showMessage("Connecting to the watch…") },
                     onOpenSettings = { showSettings = true; activeTab = MainTab.TODAY },
                     onOpenHistory = { activeTab = MainTab.HISTORY },
-                    onStartPractice = { pranayama = PranayamaRoute.Setup(it) }
+                    onStartPractice = { breathing = listOf(PranayamaRoute.Setup(it)) },
+                    openReading = readingToOpen, onReadingOpened = { readingToOpen = null }
                 )
                 MainTab.BREATHE -> BreathingTabScreen(
                     modifier = content,
-                    onOpen = { pranayama = PranayamaRoute.Setup(it) },
-                    onExtra = { pranayama = PranayamaRoute.Extra(it) }
+                    onOpen = { breathing = listOf(it) }
                 )
-                MainTab.HISTORY -> InsightScreen(modifier = content, packet = packet, onDeleteSession = { session -> sessionPendingDelete = session })
+                MainTab.HISTORY -> HistoryScreen(modifier = content, packet = packet, onDeleteSession = { session -> sessionPendingDelete = session })
             }
             FloatingNav(
                 tab = activeTab, onTab = { activeTab = it },
@@ -207,10 +210,10 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                 measuring = if (!isMeasuring || remainingSeconds <= 0) null else if (packet.beatTarget > 0) "${packet.ibiCount}/${packet.beatTarget}"
                     else "${remainingSeconds / 60}:${"%02d".format(remainingSeconds % 60)}",
                 watchBlocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody),
-                onStop = { viewModel.cancelReading(); showMessage("Reading stopped.") },
+                onStop = ::stopReading,
                 onMeasureWatch = {
                     when (viewModel.onMeasureButtonTapped()) {
-                        MeasureTap.CANCELLED -> showMessage("Reading stopped.")
+                        MeasureTap.CANCELLED -> { waiting = false; known = null; showMessage("Reading stopped. Nothing was saved.") }
                         MeasureTap.IGNORED -> showMessage("Already asking the watch to start…")
                         MeasureTap.WATCH_CHARGING -> showMessage("The watch is charging. Put it on your wrist to measure.")
                         MeasureTap.ASK_ACTIVITY -> showActivityPromptDialog = true
@@ -275,17 +278,15 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
             )
         }
 
-        // Full-screen progress while a 3-minute reading runs
-        if (measure.localMeasuring && !overlayHidden) {
-            MeasuringOverlay(
-                remainingSeconds = remainingSeconds,
-                heartRate = packet.heartRate,
-                rmssd = packet.rmssdStandard,
-                signalWeak = packet.signalWeak,
-                onHide = { overlayHidden = true },
-                onCancel = { viewModel.cancelReading() }
-            )
+        val shown = when {
+            measuringHidden -> null
+            measure.localMeasuring -> Measuring.Running(remainingSeconds, maxOf(180, remainingSeconds), packet.heartRate, packet.signalWeak)
+            waiting -> Measuring.Working
+            else -> result?.let { Measuring.Done(it, remember(it, sessions) { com.pulsehrv.app.mobile.ReadingInsights.baseline(sessions) }) }
         }
+        if (shown != null) MeasuringDialog(shown, onStop = ::stopReading,
+            onHide = { waiting = false; result = null; if (measure.localMeasuring) { measuringHidden = true; known = null } },
+            onSee = { result = null; activeTab = MainTab.TODAY; showSettings = false; readingToOpen = it.id })
 
         // Activity Prompt Dialog when starting manual reading
         if (showActivityPromptDialog) {

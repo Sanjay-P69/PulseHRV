@@ -49,7 +49,7 @@ object MudraCatalog {
         Mudra("apana", "Apana Mudra", "Grounding, letting go of cravings", DIGESTION_DETOX,
             listOf("Touch the tips of your middle and ring fingers to the thumb tip.", "Keep index and little fingers straight."),
             OneHand(touchThumb = setOf(MIDDLE, RING)), w(IMPULSE to 1.0, BALANCE to 0.5)),
-        Mudra("apana_vayu", "Mrit Sanjeevani (Apana Vayu) Mudra", "Heart recovery, stress spikes", HEART_RECOVERY,
+        Mudra("apana_vayu", "Apana Vayu Mudra", "Heart recovery, stress spikes", HEART_RECOVERY,
             listOf("Fold your index finger to the base of the thumb.", "Touch the middle and ring fingertips to the thumb tip; little finger straight."),
             OneHand(touchThumb = setOf(MIDDLE, RING), foldedUnderThumb = setOf(INDEX)), w(STRESS to 1.0, EXERCISE to 0.8, ANXIETY to 0.7)),
         Mudra("linga", "Linga Mudra", "Warmth and morning vitality", ENERGY,

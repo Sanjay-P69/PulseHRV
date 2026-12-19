@@ -71,6 +71,7 @@ class TodayViewModel(
     fun onShown() { viewModelScope.launch { readings.refreshHealthConnect() } }
 
     fun shareReadingPdf(screen: Context, session: MeasurementSession) = reports.shareReading(screen, session)
+    fun viewReadingPdf(screen: Context, session: MeasurementSession) = reports.viewReading(screen, session)
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {

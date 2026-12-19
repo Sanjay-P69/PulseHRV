@@ -1,5 +1,9 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
+import com.pulsehrv.app.mobile.pranayama.RecommendInput
+import com.pulsehrv.app.mobile.pranayama.PranayamaRecommender
+import com.pulsehrv.app.mobile.ReadingTrends
+import com.pulsehrv.app.mobile.ReadingInsights
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -33,8 +37,12 @@ data class BreathingUiState(
     val practiceDays: Set<LocalDate> = emptySet(),
     val streak: Int = 0,
     val monthMinutes: Int = 0,
-    val effects: List<PracticeEffects.Effect> = emptyList()
+    val effects: List<PracticeEffects.Effect> = emptyList(),
+    val suggestion: Suggestion? = null
 ) {
+    /** One practice for now, with the reason in a few words ("your 1:15 PM reading was busy"). */
+    data class Suggestion(val practice: PranayamaPractice, val reason: String)
+
     val favourites: List<PranayamaPractice> get() = data.favourites.mapNotNull { PranayamaCatalog.byId(it) }
     fun sessionsOn(day: LocalDate): List<PracticeRecord> = data.history.filter { it.localDate() == day }
 }
@@ -44,8 +52,12 @@ fun PracticeRecord.localDate(): LocalDate = Instant.ofEpochMilli(timestamp).atZo
 /** The Breathing tab: search, calendar, sections. Reads the practice log and the readings (for before/after). */
 class BreathingViewModel(readings: ReadingsRepository, store: PracticeStore) : ViewModel() {
     private val query = MutableStateFlow("")
+    private val now = MutableStateFlow(System.currentTimeMillis())
 
-    val state: StateFlow<BreathingUiState> = combine(query, store.data, readings.sessions) { q, data, sessions ->
+    /** The suggestion follows the time of day; called whenever the tab opens. */
+    fun refreshSuggestion() { now.value = System.currentTimeMillis() }
+
+    val state: StateFlow<BreathingUiState> = combine(query, store.data, readings.sessions, now) { q, data, sessions, t ->
         val days = data.history.map { it.localDate() }.toSet()
         val today = LocalDate.now()
         BreathingUiState(
@@ -56,7 +68,8 @@ class BreathingViewModel(readings: ReadingsRepository, store: PracticeStore) : V
             practiceDays = days,
             streak = PracticeEffects.streak(days, today),
             monthMinutes = data.history.filter { it.localDate().month == today.month && it.localDate().year == today.year }.sumOf { it.durationSec } / 60,
-            effects = PracticeEffects.effects(data.history, sessions)
+            effects = PracticeEffects.effects(data.history, sessions),
+            suggestion = suggest(sessions, t)
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BreathingUiState())
 
@@ -70,4 +83,17 @@ class BreathingViewModel(readings: ReadingsRepository, store: PracticeStore) : V
             }
         }
     }
+}
+
+/** The practice for now and why: today's latest clear reading when it calls for calm, else the time of day. */
+internal fun suggest(sessions: List<MeasurementSession>, now: Long): BreathingUiState.Suggestion {
+    val hour = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).hour
+    val input = RecommendInput.from(sessions, now, hour)
+    val rec = PranayamaRecommender.recommend(input)
+    val last = sessions.filter { !it.isLowQuality && !it.isExercise && it.timestamp in ReadingTrends.dayStart(now)..now }.maxByOrNull { it.timestamp }
+    val state = last?.let { ReadingInsights.state(it, ReadingInsights.baseline(sessions, now)) }
+    val reason = if (state == ReadingInsights.State.BUSY || state == ReadingInsights.State.STRAINED)
+        "your ${java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(last!!.timestamp))} reading was ${state.title.lowercase()}"
+    else "fits the ${PranayamaRecommender.dayPart(hour).label.lowercase()}"
+    return BreathingUiState.Suggestion(rec.practice, reason)
 }

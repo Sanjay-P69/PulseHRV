@@ -61,7 +61,7 @@ private fun SessionCard(r: PracticeRecord, pair: PracticeEffects.Pair?) {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.l)) {
                 Fact("Cycles", r.completedCycles.toString())
                 Fact("Time", BreathTimeline.durationText(r.durationSec.toDouble()))
-                r.mudraUsed?.let { Fact("Hand position", it.removeSuffix(" Mudra")) }
+                r.mudraUsed?.let { Fact("Mudra", it.removeSuffix(" Mudra")) }
             }
             if (pair != null) {
                 HorizontalDivider(color = HealthColors.divider)

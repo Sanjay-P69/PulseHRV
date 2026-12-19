@@ -1,0 +1,134 @@
+package com.pulsehrv.app.mobile.screenshots
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.pulsehrv.app.mobile.BreathingRun
+import com.pulsehrv.app.mobile.HealthColors
+import com.pulsehrv.app.mobile.PulseHrvTheme
+import com.pulsehrv.app.mobile.data.WatchSettings
+import com.pulsehrv.app.mobile.insights.HistoryMetric
+import com.pulsehrv.app.mobile.pranayama.*
+import com.pulsehrv.app.mobile.ui.insight.HistoryContent
+import com.pulsehrv.app.mobile.ui.insight.HistoryView
+import com.pulsehrv.app.mobile.ui.insight.InsightUiState
+import com.pulsehrv.app.mobile.ui.main.*
+import com.pulsehrv.app.mobile.ui.pranayama.*
+import com.pulsehrv.app.mobile.ui.reading.BeatsState
+import com.pulsehrv.app.mobile.ui.reading.ReadingDetailUiState
+import com.pulsehrv.app.mobile.ui.reading.ReadingPage
+import com.pulsehrv.app.mobile.ui.settings.SettingsList
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Every screen of the approved redesign (boards 3 to 18), drawn with sample data. The two classes below draw them in light and dark. */
+abstract class ApprovedScreens(private val suffix: String) {
+    @get:Rule val compose = createComposeRule()
+
+    private fun draw(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
+        compose.mainClock.autoAdvance = false // the live screens move for ever
+        compose.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) { PulseHrvTheme { Surface(color = HealthColors.background) { Box { content() } } } }
+        }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onRoot().captureRoboImage("build/screenshots/new_$name$suffix.png")
+    }
+    private fun tab(name: String, tab: MainTab, fontScale: Float = 1f, content: @Composable () -> Unit) = draw(name, fontScale) { content(); FloatingNav(tab, {}, null, null, {}, {}, {}) }
+
+    private val day = SampleSessions.todayState(upToHour = 14)
+    private val now = SampleSessions.at(14)
+    private val morning = day.allSessions.first { it.id == "t2" }
+    private val ui = ReadingDetailUiState(setOf("morning", "after walk"), BeatsState.NotStored)
+
+    // 3 Reading, 4 Measuring
+    @Test @Config(qualifiers = "+h844dp") fun s03_reading() = draw("03_reading") { ReadingPage(morning, day.baseline, ui, "Today") }
+    @Test @Config(qualifiers = "+h3200dp") fun s03_reading_open() = draw("03_reading_open") { ReadingPage(morning, day.baseline, ui, "Today", startAdvanced = true) }
+    @Test @Config(qualifiers = "+h900dp") fun s03_reading_poor() = draw("03_reading_poor") { ReadingPage(SampleSessions.lowQuality, day.baseline, ui.copy(tags = emptySet()), "History") }
+    @Test @Config(qualifiers = "+h844dp") fun s04_measuring() = draw("04_measuring") { MeasuringContent(Measuring.Running(40, 180, 64, false)) }
+    @Test @Config(qualifiers = "+h844dp") fun s04_measuring_weak() = draw("04_measuring_weak") { MeasuringContent(Measuring.Running(150, 180, 0, true)) }
+    @Test @Config(qualifiers = "+h844dp") fun s04_measured() = draw("04_measured") { MeasuringContent(Measuring.Done(morning, day.baseline)) }
+
+    // 5 History
+    private fun history(name: String, view: HistoryView, scale: Float = 1f, open: HistoryMetric? = null) = tab(name, MainTab.HISTORY, scale) {
+        val s = InsightUiState(day.allSessions, day.baseline, SampleSessions.skips, sleep = listOf(com.pulsehrv.app.mobile.HealthConnectRepository.Sleep(SampleSessions.today - 3_600_000L,
+            SampleSessions.today + 6 * 3_600_000L + 40 * 60_000L, mapOf("Deep" to 70L, "REM" to 95L, "Light" to 260L, "Awake" to 35L))))
+        HistoryContent(s, view, SampleSessions.today, true, now, startOpen = open)
+    }
+    @Test @Config(qualifiers = "+h1640dp") fun s05_week() = history("05_week", HistoryView.WEEK, open = HistoryMetric.SDNN)
+    @Test @Config(qualifiers = "+h1300dp") fun s05_month() = history("05_month", HistoryView.MONTH)
+    @Test @Config(qualifiers = "+h1700dp") fun s05_day() = history("05_day", HistoryView.DAY)
+    @Test @Config(qualifiers = "+h1300dp") fun s05_night() = history("05_night", HistoryView.NIGHT)
+    @Test @Config(qualifiers = "+h1800dp") fun s05_week_large() = history("05_week_font130", HistoryView.WEEK, 1.3f)
+    @Test @Config(qualifiers = "+h1000dp") fun s05_empty() = tab("05_empty", MainTab.HISTORY) {
+        val b = com.pulsehrv.app.mobile.ReadingInsights.baseline(emptyList()); HistoryContent(InsightUiState(emptyList(), b, emptyList()), HistoryView.WEEK, SampleSessions.today, true, now)
+    }
+
+    // 6 Settings
+    @Test @Config(qualifiers = "+h1900dp") fun s06_settings() = draw("06_settings") { SettingsList(WatchSettings(morningEnabled = true), true, true, "Last backup: today, 7:02 AM"); BackToToday({}) }
+    @Test @Config(qualifiers = "+h2300dp") fun s06_settings_large() = draw("06_settings_font130", 1.3f) { SettingsList(WatchSettings(), false, false, "Not signed in") }
+
+    // 7 Breathe, 8 and 12 Setup
+    private fun practice(id: String) = PranayamaCatalog.byId(id)!!
+    private fun setup(id: String, change: (SessionConfig) -> SessionConfig = { it }): PranayamaSetupUiState {
+        val c = change(SessionConfig(practice(id)))
+        return PranayamaSetupUiState(c, BreathTimeline.totalSec(c), false, 0, listOf("gyan", "vayu", "shunya").map { MudraCatalog.byId(it)!! })
+    }
+    private val breathe = BreathingUiState(suggestion = BreathingUiState.Suggestion(practice("long_out"), "your 1:00 PM reading was strained"))
+    @Test @Config(qualifiers = "+h1180dp") fun s07_breathe() = tab("07_breathe", MainTab.BREATHE) { BreathingTabContent(breathe, {}, {}) }
+    @Test @Config(qualifiers = "+h844dp") fun s07_search() = tab("07_search", MainTab.BREATHE) { BreathingTabContent(breathe.copy(query = "sleep", results = PranayamaCatalog.search("sleep")), {}, {}) }
+    @Test @Config(qualifiers = "+h1500dp") fun s07_my_practice() = draw("07_my_practice") { MyPracticeContent(breathe, Modifier, {}, {}, {}) }
+    @Test @Config(qualifiers = "+h844dp") fun s08_setup() = draw("08_setup") { SetupContent(setup("long_out"), SetupActions()) }
+    @Test @Config(qualifiers = "+h900dp") fun s08_setup_advanced() = draw("08_setup_advanced") { SetupContent(setup("bhastrika"), SetupActions()) }
+    @Test @Config(qualifiers = "+h1200dp") fun s12_setup_kriya() = draw("12_setup_kriya") { SetupContent(setup("sudarshan_kriya"), SetupActions()) }
+
+    @Test @Config(qualifiers = "+h1300dp") fun s08_setup_full() = draw("08_setup_full") { PranayamaSetupScreen("long_out", null, {}, {}, {}, { _, _, _ -> }) }
+    @Test @Config(qualifiers = "+h844dp") fun s07_pace() = draw("07_tool_pace") { BreathingExtraScreen(BreathingExtra.BEST_PACE, {}, {}) }
+    @Test @Config(qualifiers = "+h700dp") fun s07_plans() = draw("07_tool_plans") { BreathingExtraScreen(BreathingExtra.PLANS, {}, {}) }
+    @Test @Config(qualifiers = "+h700dp") fun s07_hold() = draw("07_tool_hold") { BreathingExtraScreen(BreathingExtra.HOLD_CHECK, {}, {}) }
+    @Test @Config(qualifiers = "+h700dp") fun s07_reminders() = draw("07_tool_reminders") { BreathingExtraScreen(BreathingExtra.REMINDERS, {}, {}) }
+
+    // 9, 10, 13 Live; 11 Summary
+    private fun live(name: String, id: String, at: Double, scale: Float = 1f, change: (BreathingRun) -> BreathingRun = { it }) = draw(name, scale) {
+        val c = SessionConfig(practice(id)); val r = change(BreathingRun(c, BreathTimeline.build(c), at, music = true))
+        LivePractice(r, at, MudraCatalog.byId("gyan"), 62, LiveActions())
+    }
+    @Test @Config(qualifiers = "+h844dp") fun s09_live() = live("09_live", "long_out", 25.4)
+    @Test @Config(qualifiers = "+h844dp") fun s10_live_holds() = live("10_live_holds", "sigh", 11.0) { it.copy(added = 2, muted = true) }
+    @Test @Config(qualifiers = "+h844dp") fun s10_live_box() = live("10_live_box", "box", 6.0)
+    @Test @Config(qualifiers = "+h640dp") fun s09_live_small() = live("09_live_small", "long_out", 30.0)
+    @Test @Config(qualifiers = "+h844dp") fun s09_live_large() = live("09_live_font130", "long_out", 30.0, 1.3f)
+    @Test @Config(qualifiers = "+h844dp") fun s13_kriya_slow() = live("13_kriya_slow", "sudarshan_kriya", 141.5)
+    @Test @Config(qualifiers = "+h844dp") fun s13_kriya_fast() = live("13_kriya_fast", "sudarshan_kriya", 240.3)
+    @Test @Config(qualifiers = "+h700dp") fun s09_paused() = draw("09_paused") {
+        val c = SessionConfig(practice("long_out")); PauseChoices(BreathingRun(c, BreathTimeline.build(c), 86.0, paused = true, music = true), "Ocean waves", {}, {}, {}, {}, {}, {}, {})
+    }
+    @Test @Config(qualifiers = "+h844dp") fun s11_summary() = draw("11_summary") {
+        val rec = PracticeRecord("long_out", 25, 300, 4.0, "Gyan Mudra", now + 20 * 60_000L, true, "Long Out-breath", 68, 61)
+        PracticeSummary(rec, MudraCatalog.byId("gyan"), day.allSessions.map { if (it.id == "t4") it.copy(timestamp = now) else it }, {}, {})
+    }
+
+    // 14 to 18 Exercises and mudras
+    @Test @Config(qualifiers = "+h2600dp") fun s14_exercises() = draw("14_exercises") { ExercisesScreen(Modifier, null, {}, {}) }
+    @Test @Config(qualifiers = "+h1500dp") fun s15_exercise() = draw("15_exercise") { ExerciseInfoScreen(Modifier, "long_out", {}, {}) }
+    @Test @Config(qualifiers = "+h2300dp") fun s16_kriya() = draw("16_kriya") { ExerciseInfoScreen(Modifier, "sudarshan_kriya", {}, {}) }
+    @Test @Config(qualifiers = "+h2700dp") fun s17_mudras() = draw("17_mudras") { MudrasScreen(Modifier, {}, {}) }
+    @Test @Config(qualifiers = "+h1300dp") fun s18_mudra() = draw("18_mudra") { MudraInfoScreen(Modifier, "gyan", {}, {}) }
+}
+
+@RunWith(AndroidJUnit4::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w390dp-h844dp-notnight-xhdpi", sdk = [35])
+class ApprovedScreensLightTest : ApprovedScreens("")
+
+@RunWith(AndroidJUnit4::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w390dp-h844dp-night-xhdpi", sdk = [35])
+class ApprovedScreensDarkTest : ApprovedScreens("_dark")

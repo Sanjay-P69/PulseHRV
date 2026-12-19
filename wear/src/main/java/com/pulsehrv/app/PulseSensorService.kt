@@ -18,15 +18,14 @@ import android.os.*
 import android.util.Log
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
-import kotlinx.coroutines.*
 import java.io.PrintWriter
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import kotlinx.coroutines.*
 
 class PulseSensorService : Service(), SensorEventListener {
 
@@ -78,7 +77,7 @@ class PulseSensorService : Service(), SensorEventListener {
         @Volatile var exerciseCoolDown = false
         /** Live hint for the watch screen: too many rejected beats in the current reading. */
         @Volatile var signalWeak = false
-        /** Length of the running reading: 180 s, or 120 s for the morning reading. */
+        /** Length of the running reading: 180 s, or longer for a 300-beat reading. */
         @Volatile var measurementTotalSec = 180
         /** Kind of the running reading for the watch screen: MANUAL_180S, HOURLY_SCHEDULED or MORNING. */
         @Volatile var activeTrigger = "MANUAL_180S"
@@ -193,7 +192,7 @@ class PulseSensorService : Service(), SensorEventListener {
                 runPointInTimeCheckAndMeasure(bringToFront = true, trigger = "MANUAL_180S")
             }
             ACTION_START_HOURLY_180S, ACTION_START_HOURLY_PRECHECK -> {
-                // The first auto reading inside the morning window becomes the 2-minute morning reading.
+                // The first auto reading inside the morning window becomes the morning reading.
                 runPointInTimeCheckAndMeasure(bringToFront = false,
                     trigger = if (MorningReading.isDue(this)) MorningReading.TRIGGER else "HOURLY_SCHEDULED")
             }
@@ -758,8 +757,8 @@ class PulseSensorService : Service(), SensorEventListener {
             broadcastToTcpClients("SESSION_RECORD:$sessionJson")
         }
 
-        // 3. Haptic vibration alert (2 pulses)
-        try {
+        // 3. Haptic vibration alert (2 pulses), not for automatic readings in a silent night
+        if (!SilentNight.quietNow(this, currentTriggerType)) try {
             vibrator?.let {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     val timings = longArrayOf(0, 250, 150, 250)

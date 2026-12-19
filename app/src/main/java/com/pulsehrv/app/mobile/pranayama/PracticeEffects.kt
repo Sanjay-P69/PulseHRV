@@ -19,9 +19,13 @@ object PracticeEffects {
 
     private fun clean(s: MeasurementSession) = !s.isLowQuality && !s.isExercise && s.rmssdStandard > 0f
 
+    /** The clear reading nearest before the practice, at most an hour earlier. */
+    fun readingBefore(r: PracticeRecord, readings: List<MeasurementSession>): MeasurementSession? =
+        readings.filter { clean(it) && it.timestamp in (r.timestamp - BEFORE_WINDOW_MS)..r.timestamp }.maxByOrNull { it.timestamp }
+
     fun pairFor(r: PracticeRecord, readings: List<MeasurementSession>): Pair? {
         val ok = readings.filter(::clean)
-        val before = ok.filter { it.timestamp in (r.timestamp - BEFORE_WINDOW_MS)..r.timestamp }.maxByOrNull { it.timestamp } ?: return null
+        val before = readingBefore(r, ok) ?: return null
         val after = ok.filter { it.timestamp in r.endTs..(r.endTs + AFTER_WINDOW_MS) }.minByOrNull { it.timestamp } ?: return null
         return Pair(r, before, after)
     }

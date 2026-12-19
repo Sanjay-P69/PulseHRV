@@ -1,24 +1,15 @@
 package com.pulsehrv.app.mobile.ui.insight
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -31,47 +22,11 @@ import com.pulsehrv.app.mobile.insights.ReadingScores
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.roundToInt
 
-/**
- * Night Insight: verdict first, three key numbers, then one chart per card, each with one plain
- * sentence saying what it means. Built from night auto readings + Samsung sleep (no extra battery).
- */
+/** The rest of a night, one card for each subject with one plain sentence. The night's word, HRV chart and key numbers are above it in History. */
 @Composable
-fun NightInsightSection(n: NightInsight.Summary, onExportPdf: (() -> Unit)?) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        NightCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Night insight", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
-                if (onExportPdf != null) IconButton(onClick = onExportPdf, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Rounded.Download, contentDescription = "Download night PDF", tint = HealthColors.subtitleColor, modifier = Modifier.size(20.dp))
-                }
-            }
-            Text(n.title, color = toneColor(n.tone), fontSize = TypeScale.headline, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
-            Text(n.text, color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigStat(n.sleep?.let { NightInsight.hm(it.asleepMinutes) } ?: "–", "Asleep (Samsung)", Modifier.weight(1f))
-            BigStat(
-                n.avgRmssd?.let { "${it.roundToInt()} ms" } ?: "–",
-                n.pctVsNormal?.let { "Night HRV, ${if (it >= 0) "+$it" else "$it"}%" } ?: "Night HRV",
-                Modifier.weight(1f)
-            )
-            BigStat(n.lowestHr?.let { "$it" } ?: "–", "Lowest HR, bpm", Modifier.weight(1f))
-        }
-        if (n.goodCount > 0) NightCard {
-            Text("HRV through the night", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
-            NightChart(n)
-            Text(
-                when (n.trend) {
-                    NightInsight.Trend.RISING -> "The line rises: your body moved into repair mode as the night went on."
-                    NightInsight.Trend.FALLING -> "The line falls: recovery faded later in the night."
-                    NightInsight.Trend.FLAT -> "A steady line: recovery was even through the night."
-                    NightInsight.Trend.UNKNOWN -> "Each dot is one automatic reading. More night readings make the trend clearer."
-                } + if (n.normalNightRmssd != null) " Shaded line: your normal night." else "",
-                color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp
-            )
-        }
+fun NightDetails(n: NightInsight.Summary) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         n.heart?.let { h -> NightCard {
             Text("Heart rate overnight", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
             Text(heartSentence(h), color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 20.sp)
@@ -166,57 +121,8 @@ private fun toneColor(t: NightInsight.Tone): Color = when (t) {
 @Composable
 private fun NightCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
-        border = BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.fillMaxWidth()
+        shape = RoundedCornerShape(24.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()
     ) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content) }
-}
-
-@Composable
-private fun BigStat(value: String, label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(HealthColors.cardBackground).padding(10.dp)) {
-        Text(value, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(label, color = HealthColors.captionColor, fontSize = TypeScale.caption, lineHeight = 16.sp)
-    }
-}
-
-@Composable
-private fun NightChart(n: NightInsight.Summary) {
-    val good = n.points.filter { !it.lowQuality && it.rmssd > 0f }
-    val line = HealthColors.teal
-    val band = HealthColors.optimal.copy(alpha = 0.14f)
-    val axis = HealthColors.captionColor
-    val values = good.map { it.rmssd } + listOfNotNull(n.normalNightRmssd)
-    val lo = (values.minOrNull() ?: 0f) * 0.85f
-    val hi = (values.maxOrNull() ?: 1f) * 1.15f
-    com.pulsehrv.app.mobile.ui.charts.TapToReadChart(
-        key = good.size,
-        points = { sz ->
-            val t0 = n.windowStart.toFloat(); val t1 = n.windowEnd.toFloat()
-            good.map { Offset(((it.time - t0) / (t1 - t0)).coerceIn(0f, 1f) * sz.width,
-                sz.height - (it.rmssd - lo) / (hi - lo).coerceAtLeast(0.001f) * sz.height) }
-        },
-        lines = { i -> listOf(hourFmt.format(Date(good[i].time)), "RMSSD ${good[i].rmssd.roundToInt()} ms") }
-    ) {
-    Canvas(Modifier.fillMaxWidth().height(150.dp).semantics { contentDescription = "Night HRV chart, ${good.size} readings" }) {
-        val t0 = n.windowStart.toFloat(); val t1 = n.windowEnd.toFloat()
-        fun x(t: Long) = ((t - t0) / (t1 - t0)).coerceIn(0f, 1f) * size.width
-        fun y(v: Float) = size.height - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * size.height
-        n.normalNightRmssd?.let { nv ->
-            val top = y(nv * 1.1f); val bottom = y(nv * 0.9f)
-            drawRect(band, Offset(0f, top), Size(size.width, bottom - top))
-        }
-        drawLine(axis.copy(alpha = 0.4f), Offset(0f, size.height), Offset(size.width, size.height), 1f)
-        for (i in 1 until good.size) {
-            drawLine(line, Offset(x(good[i - 1].time), y(good[i - 1].rmssd)), Offset(x(good[i].time), y(good[i].rmssd)), 6f)
-        }
-        good.forEach { drawCircle(line, 8f, Offset(x(it.time), y(it.rmssd))) }
-        if (good.size == 1) drawCircle(line, 10f, Offset(x(good[0].time), y(good[0].rmssd)), style = Stroke(3f))
-    }
-    }
-    Row(Modifier.fillMaxWidth()) {
-        Text(hourFmt.format(Date(n.windowStart)), color = HealthColors.captionColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
-        Text(hourFmt.format(Date(n.windowEnd)), color = HealthColors.captionColor, fontSize = TypeScale.caption)
-    }
 }
 
 @Composable

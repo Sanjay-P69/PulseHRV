@@ -17,8 +17,14 @@ data class SessionConfig(
     val cycles: Int = practice.defaultCycles,
     val difficulty: Difficulty = Difficulty.L2,
     /** First 20 % of cycles ramp from 0.75× to 1.0× of the base. */
-    val warmUp: Boolean = false
+    val warmUp: Boolean = false,
+    /** Breaths of each stage when the user changed them (the finish last); null = the practice's own. */
+    val stageCycles: List<Int>? = null,
+    /** Quiet rest after the last breath, with music only. */
+    val restSec: Int = 0
 ) {
+    val stages: List<BreathStage> get() = practice.stages.mapIndexed { i, s -> s.copy(cycles = stageCycles?.getOrNull(i) ?: s.cycles) }
+    val finish: BreathStage? get() = practice.finish?.let { f -> f.copy(cycles = stageCycles?.getOrNull(practice.stages.size) ?: f.cycles) }
     val effectiveBaseSec: Double get() = baseInhaleSec * difficulty.factor
     val passes: Int get() = if (practice.isMultiStage) max(1, cycles / practice.cyclesPerPass) else 1
 }
@@ -32,7 +38,11 @@ data class BreathPhase(
     val cycle: Int,
     val stageName: String,
     /** The four phase lengths of this cycle (seconds), for the "Ratio 6 : 10.5 : 12 : 0" line. */
-    val cycleSec: List<Double>
+    val cycleSec: List<Double>,
+    /** Which round (multi-stage, from 1), and which breath of how many in this stage. */
+    val round: Int = 1,
+    val breath: Int = cycle,
+    val stageBreaths: Int = 0
 ) {
     val endSec: Double get() = startSec + durationSec
 }
@@ -53,9 +63,10 @@ object BreathTimeline {
         var t = 0.0
         var i = 0
         val stagesInOrder: List<BreathStage> =
-            if (p.isMultiStage) List(c.passes) { p.stages }.flatten() else listOf(p.stages[0].copy(cycles = n))
-        for (stage in stagesInOrder) {
-            repeat(stage.cycles) {
+            if (p.isMultiStage) List(c.passes) { c.stages }.flatten() + listOfNotNull(c.finish) else listOf(p.stages[0].copy(cycles = n))
+        stagesInOrder.forEachIndexed { k, stage ->
+            val round = k / p.stages.size + 1
+            repeat(stage.cycles) { b ->
                 val ramp = if (i < rampCycles) 0.75 + 0.25 * i / rampCycles else 1.0
                 val unit = c.effectiveBaseSec * ramp
                 val ratio = stage.ratio.toMutableList()
@@ -64,16 +75,45 @@ object BreathTimeline {
                 }
                 val secs = ratio.map { it * unit }
                 val cues = cuesFor(p, stage, i)
-                BreathPhaseType.entries.forEachIndexed { k, type ->
-                    if (secs[k] > 0.0) {
-                        out += BreathPhase(type, cues[k], t, secs[k], i + 1, stage.name, secs)
-                        t += secs[k]
+                BREATH.forEachIndexed { j, type ->
+                    if (secs[j] > 0.0) {
+                        out += BreathPhase(type, cues[j], t, secs[j], i + 1, stage.name, secs, round, b + 1, stage.cycles)
+                        t += secs[j]
                     }
                 }
                 i++
             }
         }
+        if (c.restSec > 0) out += BreathPhase(BreathPhaseType.REST, BreathCue(CueRoute.EMPTY), t, c.restSec.toDouble(), i, "Rest", listOf(0.0, 0.0, 0.0, 0.0))
         return out
+    }
+
+    private val BREATH = listOf(BreathPhaseType.INHALE, BreathPhaseType.HOLD_IN, BreathPhaseType.EXHALE, BreathPhaseType.HOLD_OUT)
+
+    /** Breaths in the session (the rest at the end isn't one). */
+    fun cycles(phases: List<BreathPhase>): Int = phases.lastOrNull()?.cycle ?: 0
+
+    /**
+     * "Add cycle" during a session: one more breath of the kind being done now, at the end of its stage.
+     * Everything already done keeps its place, so the clock never jumps.
+     */
+    fun addCycle(phases: List<BreathPhase>, t: Double): List<BreathPhase> {
+        val now = phases.getOrNull(indexAt(phases, t.coerceAtLeast(0.0))) ?: return phases
+        val breaths = phases.filter { it.type != BreathPhaseType.REST }
+        val at = if (now.type == BreathPhaseType.REST) breaths.lastOrNull() ?: return phases else now
+        fun sameStage(p: BreathPhase) = p.type != BreathPhaseType.REST && p.stageName == at.stageName && p.round == at.round
+        val stage = phases.filter(::sameStage)
+        val lastCycle = stage.last().cycle
+        val shape = stage.filter { it.cycle == lastCycle }
+        // Alternate nostrils: the new breath uses the side of the breath before the last one.
+        val cues = stage.filter { it.cycle == lastCycle - 1 }.takeIf { it.size == shape.size } ?: shape
+        val len = shape.sumOf { it.durationSec }
+        val end = shape.last().endSec
+        val n = shape.last().stageBreaths + 1
+        val added = shape.mapIndexed { i, p -> p.copy(startSec = p.startSec + len, cycle = lastCycle + 1, cue = cues[i].cue, breath = p.breath + 1) }
+        val before = phases.filter { it.startSec < end - 1e-9 }
+        val after = phases.drop(before.size).map { it.copy(startSec = it.startSec + len, cycle = it.cycle + 1) }
+        return (before + added + after).map { if (sameStage(it)) it.copy(stageBreaths = n) else it }
     }
 
     private fun cuesFor(p: PranayamaPractice, stage: BreathStage, cycleIndex: Int): List<BreathCue> =
@@ -88,8 +128,9 @@ object BreathTimeline {
     fun cyclesForDuration(c: SessionConfig, targetSec: Double): Int {
         val p = c.practice
         return if (p.isMultiStage) {
-            val pass = totalSec(c.copy(cycles = p.cyclesPerPass))
-            max(1, (targetSec / pass).roundToInt()) * p.cyclesPerPass
+            val one = totalSec(c.copy(cycles = p.cyclesPerPass))
+            val pass = totalSec(c.copy(cycles = p.cyclesPerPass * 2)) - one
+            max(1, ((targetSec - (one - pass)) / pass).roundToInt()) * p.cyclesPerPass
         } else {
             val perCycle = totalSec(c) / c.cycles.coerceAtLeast(1)
             max(1, (targetSec / perCycle).roundToInt())
@@ -114,9 +155,12 @@ object BreathTimeline {
             BreathPhaseType.INHALE -> f
             BreathPhaseType.HOLD_IN -> 1.0
             BreathPhaseType.EXHALE -> 1.0 - f
-            BreathPhaseType.HOLD_OUT -> 0.0
+            BreathPhaseType.HOLD_OUT, BreathPhaseType.REST -> 0.0
         }
     }
+
+    /** Short breaths are small: how high the line climbs for this breath, 0.45 (one second) to 1 (four seconds or more). */
+    fun peakOf(phase: BreathPhase): Double = (0.27 + 0.18 * phase.cycleSec[0]).coerceIn(0.45, 1.0)
 
     /** "6 : 10.5 : 12 : 0" */
     fun ratioText(secs: List<Double>): String = secs.joinToString(" : ") { fmt(it) }
@@ -128,7 +172,7 @@ object BreathTimeline {
 
     fun durationText(sec: Double): String {
         val s = sec.roundToInt()
-        return if (s >= 60) "${s / 60}m ${s % 60}s" else "${s}s"
+        return if (s < 60) "$s s" else if (s % 60 == 0) "${s / 60} min" else "${s / 60} min ${s % 60} s"
     }
 
     /** Across-session progression: +0.5 s inhale base after every 3 uninterrupted completions, capped at 10 s. */

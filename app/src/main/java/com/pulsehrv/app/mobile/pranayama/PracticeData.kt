@@ -12,7 +12,10 @@ data class PracticeRecord(
     val timestamp: Long,
     val completed: Boolean,
     /** Name shown in the log (a saved own version keeps its own name). */
-    val name: String? = null
+    val name: String? = null,
+    /** Heart rate from the watch just before and at the end; null when the watch sent none. */
+    val hrBefore: Int? = null,
+    val hrAfter: Int? = null
 ) {
     val endTs: Long get() = timestamp + durationSec * 1000L
 }
@@ -23,7 +26,10 @@ data class SavedSettings(
     val cycles: Int,
     val difficulty: String = Difficulty.L2.name,
     val autoIncrease: Boolean = false,
-    val mudraId: String? = null
+    val mudraId: String? = null,
+    /** Sudarshan Kriya: breaths of each stage (the finish last) and the rest at the end. */
+    val stageCycles: List<Int>? = null,
+    val restSec: Int = 0
 )
 
 /** "Save my version": a practice with the user's own settings and name. */

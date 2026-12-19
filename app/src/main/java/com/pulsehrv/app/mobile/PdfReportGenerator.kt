@@ -81,7 +81,8 @@ object PdfReportGenerator {
     fun generateAndShareReport(
         context: Context,
         session: MeasurementSession,
-        @Suppress("UNUSED_PARAMETER") todaySessions: List<MeasurementSession> = emptyList()
+        /** Open the PDF at once, without saving a copy in Downloads. */
+        viewOnly: Boolean = false
     ): File? = try {
         val doc = PdfDocument()
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
@@ -89,7 +90,8 @@ object PdfReportGenerator {
         drawReadingPage(page.canvas, session, ReadingInsights.baseline(allSessions(), session.timestamp), ibis, ReadingRecalc.currentSetting(context).first)
         doc.finishPage(page)
         val name = "PulseHRV_Reading_${fileTimeFmt.format(Date(session.timestamp))}.pdf"
-        saveAndPresentPdf(context, doc, name, "Reading report ready", "Saved to Downloads/PulseHRV/$name")
+        if (viewOnly) File(File(context.filesDir, "reports").apply { mkdirs() }, name).also { f -> FileOutputStream(f).use { doc.writeTo(it) }; doc.close(); viewPdfFile(context, f) }
+        else saveAndPresentPdf(context, doc, name, "Reading report ready", "Saved to Downloads/PulseHRV/$name")
     } catch (e: Exception) {
         e.printStackTrace()
         Toast.makeText(context, "Could not create the PDF: ${e.message}", Toast.LENGTH_LONG).show()

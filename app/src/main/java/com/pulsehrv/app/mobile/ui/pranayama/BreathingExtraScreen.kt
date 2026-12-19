@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -18,6 +16,7 @@ import com.pulsehrv.app.mobile.Space
 import com.pulsehrv.app.mobile.TypeScale
 import com.pulsehrv.app.mobile.pranayama.ActivePlan
 import com.pulsehrv.app.mobile.pranayama.PracticeStore
+import com.pulsehrv.app.mobile.ui.common.*
 import kotlinx.coroutines.delay
 
 /** One plan day: which practice to do. Plans repeat a simple calm-to-balance progression. */
@@ -35,12 +34,10 @@ fun BreathingExtraScreen(kind: BreathingExtra, onBack: () -> Unit, onStartPracti
     val context = LocalContext.current
     val store = remember { PracticeStore(context.applicationContext) }
     val data by store.data.collectAsState()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.m), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-        Row {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = HealthColors.titleColor) }
-            Text(when (kind) { BreathingExtra.BEST_PACE -> "Find my best pace"; BreathingExtra.PLANS -> "Plans"; BreathingExtra.HOLD_CHECK -> "Breath-hold check"; BreathingExtra.REMINDERS -> "Reminders" },
-                color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-        }
+    Column(Modifier.fillMaxSize()) {
+    BackBar("My practice", onBack)
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Space.m).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BigTitle(when (kind) { BreathingExtra.BEST_PACE -> "Best pace"; BreathingExtra.PLANS -> "Plans"; BreathingExtra.HOLD_CHECK -> "Breath-hold check"; BreathingExtra.REMINDERS -> "Reminders" })
         when (kind) {
             BreathingExtra.REMINDERS -> RemindersPanel(store, data.reminderMinuteOfDay, data.lowReadingPrompts)
             BreathingExtra.BEST_PACE -> {
@@ -56,15 +53,15 @@ fun BreathingExtraScreen(kind: BreathingExtra, onBack: () -> Unit, onStartPracti
             BreathingExtra.PLANS -> PLANS.forEach { plan ->
                 val active = data.activePlan?.planId == plan.id
                 val day = data.activePlan?.let { ((System.currentTimeMillis() - it.startedAt) / 86_400_000L).toInt() }
-                Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(24.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(Space.m), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                         Text(plan.title, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
                         if (active && day != null && day < plan.days.size) {
                             Body("Day ${day + 1} of ${plan.days.size}")
-                            Button(onClick = { onStartPractice(plan.days[day]) }) { Text("Do today's practice") }
+                            Button(onClick = { onStartPractice(plan.days[day]) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Do today's practice") }
                             TextButton(onClick = { store.update { it.copy(activePlan = null) } }) { Text("Stop plan") }
                         } else {
-                            Button(onClick = { store.update { it.copy(activePlan = ActivePlan(plan.id, System.currentTimeMillis())) } }) { Text("Start plan") }
+                            Button(onClick = { store.update { it.copy(activePlan = ActivePlan(plan.id, System.currentTimeMillis())) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Start plan") }
                         }
                     }
                 }
@@ -86,6 +83,7 @@ fun BreathingExtraScreen(kind: BreathingExtra, onBack: () -> Unit, onStartPracti
             }
         }
     }
+    }
 }
 
 @Composable
@@ -100,12 +98,12 @@ private fun RemindersPanel(store: PracticeStore, minuteOfDay: Int?, prompts: Boo
         store.update { it.copy(reminderMinuteOfDay = m) }
         com.pulsehrv.app.mobile.BreathingNotices.scheduleReminder(context, m)
     }
-    SettingRow("Daily reminder", minuteOfDay?.let { "Every day at %02d:%02d".format(it / 60, it % 60) } ?: "Off", minuteOfDay != null) { on ->
+    SwitchRow("Daily reminder", minuteOfDay?.let { "Every day at %02d:%02d".format(it / 60, it % 60) } ?: "Off", minuteOfDay != null, 0, 2) { on ->
         if (on) picking = true else setReminder(null)
     }
     if (minuteOfDay != null) TextButton(onClick = { picking = true }) { Text("Change time") }
-    SettingRow("Suggest a practice after a low reading",
-        "When HRV is below your normal or stress is high. At most once every 3 hours.", prompts) { on ->
+    SwitchRow("Suggest a practice after a low reading",
+        "When HRV is below your normal or stress is high. At most once every 3 hours.", prompts, 1, 2) { on ->
         store.update { it.copy(lowReadingPrompts = on) }
     }
     if (picking) {
@@ -114,18 +112,5 @@ private fun RemindersPanel(store: PracticeStore, minuteOfDay: Int?, prompts: Boo
             confirmButton = { TextButton(onClick = { setReminder(tp.hour * 60 + tp.minute); picking = false }) { Text("Set") } },
             dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
             text = { TimePicker(tp) })
-    }
-}
-
-@Composable
-private fun SettingRow(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(Space.m), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
-                Body(sub)
-            }
-            Switch(checked = checked, onCheckedChange = onChange)
-        }
     }
 }

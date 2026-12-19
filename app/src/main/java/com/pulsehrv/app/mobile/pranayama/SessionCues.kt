@@ -2,29 +2,38 @@ package com.pulsehrv.app.mobile.pranayama
 
 /** What the live guide says and shows: spoken words per phase and the one-sentence tips. Pure, no Android. */
 object SessionCues {
-    /** Phases shorter than this get a tone only; words would still be playing when the next phase starts. */
-    const val MIN_VOICE_SEC = 2.5
+    /** Below this there is no time for a word, so a soft tone marks the phase. */
+    const val MIN_VOICE_SEC = 0.9
+    /** Between the two, the short words "In" and "Out" fit (the fast part of Sudarshan Kriya). */
+    const val FULL_WORD_SEC = 2.0
 
+    /** One clear word as each phase begins: Inhale, Hold in, Exhale, Hold out; plus the side for nostril breathing. */
     fun voiceFor(phase: BreathPhase): String? {
+        if (phase.type == BreathPhaseType.REST) return "Rest. Lie down and breathe normally."
         if (phase.durationSec < MIN_VOICE_SEC) return null
+        if (phase.durationSec < FULL_WORD_SEC) return when (phase.type) {
+            BreathPhaseType.INHALE -> "In"; BreathPhaseType.EXHALE -> "Out"; else -> "Hold"
+        }
         val side = when (phase.cue.route) {
-            CueRoute.LEFT_NOSTRIL -> " through the left nostril"
-            CueRoute.RIGHT_NOSTRIL -> " through the right nostril"
-            CueRoute.MOUTH -> " through the mouth"
+            CueRoute.LEFT_NOSTRIL -> ", left"
+            CueRoute.RIGHT_NOSTRIL -> ", right"
             else -> ""
         }
-        return when (phase.type) {
-            BreathPhaseType.INHALE -> "Breathe in$side"
-            BreathPhaseType.HOLD_IN -> "Hold"
-            BreathPhaseType.EXHALE -> if (phase.cue.sound != null) "Breathe out, ${phase.cue.sound}" else "Breathe out$side"
-            BreathPhaseType.HOLD_OUT -> "Rest"
-        }
+        return phase.type.label + side
     }
 
-    /** The guide's how-to steps, then the benefits, split into single sentences. */
+    private val ROUTE_WORDS = Regex("\\b(nose|nostrils?|mouth|lips|teeth|tongue)\\b", RegexOption.IGNORE_CASE)
+    private val MOVE_WORDS = Regex("^(breathe|hold|sigh|close|let the air|right hand|same hand|pull)", RegexOption.IGNORE_CASE)
+
+    /**
+     * Short reminders under the breath line. The wave already says when to breathe, so the steps that only repeat it are left out,
+     * and so is every "through the nose / mouth" (owner's request); those are on the exercise's own page.
+     */
     fun tips(practice: PranayamaPractice): List<String> {
-        val g = practice.guide ?: return splitSentences(practice.subtitle + ".")
-        return (g.howTo + splitSentences(g.benefits)).map { it.trim() }.filter { it.isNotEmpty() }
+        val own = practice.guide?.howTo.orEmpty().flatMap(::splitSentences).filterNot { ROUTE_WORDS.containsMatchIn(it) || MOVE_WORDS.containsMatchIn(it) }
+        val calm = if (practice.advanced || practice.section == PracticeSection.ENERGY) listOf("Keep the face and shoulders loose.", "Stop and breathe normally if you feel dizzy.")
+            else listOf("Let the belly soften as the breath leaves.", "Keep the shoulders loose.", "Follow the line; do not strain.")
+        return (own + calm).distinct()
     }
 
     /** A new tip every two cycles, looping round. */

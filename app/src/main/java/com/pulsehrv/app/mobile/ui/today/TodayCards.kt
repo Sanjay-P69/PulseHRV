@@ -38,7 +38,7 @@ import com.pulsehrv.app.mobile.pranayama.BreathTimeline
 import com.pulsehrv.app.mobile.pranayama.PranayamaRecommender
 import com.pulsehrv.app.mobile.pranayama.RecommendInput
 import com.pulsehrv.app.mobile.pranayama.SessionConfig
-import com.pulsehrv.app.mobile.ui.pranayama.MudraIcon
+import com.pulsehrv.app.mobile.ui.pranayama.MudraPicture
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -198,7 +198,7 @@ internal fun NextStepCard(sessions: List<MeasurementSession>, now: Long, onStart
     val minutes = remember(rec.practice.id) { (BreathTimeline.totalSec(SessionConfig(rec.practice)) / 60).roundToInt().coerceAtLeast(1) }
     Surface(Modifier.padding(start = Space.l, end = Space.l, top = Space.m).fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = HealthColors.cardBackground) {
         Row(Modifier.padding(Space.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            rec.mudras.firstOrNull()?.let { Box(Modifier.clip(RoundedCornerShape(16.dp))) { MudraIcon(it, HealthColors.bodyColor, size = 56.dp) } }
+            rec.mudras.firstOrNull()?.let { Box(Modifier.clip(RoundedCornerShape(16.dp))) { MudraPicture(it, Modifier.size(56.dp), corner = 16.dp) } }
             Column(Modifier.weight(1f)) {
                 Text("Last reading below normal", color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 18.sp)
                 Text("${rec.practice.name}, $minutes\u00A0min", color = HealthColors.titleColor, fontSize = TypeScale.title, lineHeight = 23.sp, fontWeight = FontWeight.Medium)

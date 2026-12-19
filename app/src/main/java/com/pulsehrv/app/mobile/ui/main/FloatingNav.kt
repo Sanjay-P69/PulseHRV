@@ -21,11 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -35,20 +31,14 @@ import androidx.compose.ui.unit.dp
 import com.pulsehrv.app.mobile.HealthColors
 import com.pulsehrv.app.mobile.Space
 import com.pulsehrv.app.mobile.TypeScale
-
-private fun lineIcon(name: String, path: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
-    addPathNodes(path), stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round
-).build()
+import com.pulsehrv.app.mobile.ui.common.AppIcons
 
 /** The three places in the app. Settings opens from the gear on Today. */
 enum class MainTab(val label: String, val icon: ImageVector) {
-    TODAY("Today", lineIcon("today", "M4 11l8-7 8 7v9h-5v-6H9v6H4z")),
-    BREATHE("Breathe", lineIcon("breathe", "M3 9c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 15c3 0 3-2 6-2s3 2 6 2 3-2 6-2")),
-    HISTORY("History", lineIcon("history", "M4 19V9M10 19V5M16 19v-7M22 19H2"))
+    TODAY("Today", AppIcons.home),
+    BREATHE("Breathe", AppIcons.breathe),
+    HISTORY("History", AppIcons.chart)
 }
-
-private val pulse = lineIcon("pulse", "M3 12h4l2-5 4 10 2-5h6")
-private val close = lineIcon("close", "M6 6l12 12M18 6L6 18")
 
 /** Why the watch can't start a reading now; null when it can. */
 fun watchBlocker(connected: Boolean, charging: Boolean, onWrist: Boolean): String? = when {
@@ -111,7 +101,7 @@ fun FloatingNav(
                 if (measuring != null) Column(Modifier.padding(horizontal = Space.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text("Stop", fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
                     Text(measuring, fontSize = TypeScale.body, style = TextStyle(fontFeatureSettings = "tnum"))
-                } else Box(contentAlignment = Alignment.Center) { Icon(if (open) close else pulse, null, Modifier.size(28.dp)) }
+                } else Box(contentAlignment = Alignment.Center) { Icon(if (open) AppIcons.close else AppIcons.pulse, null, Modifier.size(28.dp)) }
             }
         }
     }
@@ -138,15 +128,15 @@ private fun Fade(modifier: Modifier) = Box(
     modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(0f to HealthColors.background.copy(alpha = 0f), 0.6f to HealthColors.background.copy(alpha = 0.94f)))
 )
 
-/** Settings isn't one of the three places, so it shows the way back instead of the bar. */
+/** Settings and a reading's page aren't one of the three places, so they show the way back instead of the bar. */
 @Composable
-fun BackToToday(onClick: () -> Unit, modifier: Modifier = Modifier) = Box(modifier.fillMaxSize()) {
+fun BackToToday(onClick: () -> Unit, modifier: Modifier = Modifier, text: String = "Today") = Box(modifier.fillMaxSize()) {
     Fade(Modifier.align(Alignment.BottomCenter))
     Surface(onClick = onClick, shape = CircleShape, color = HealthColors.teal, contentColor = HealthColors.onAccent, shadowElevation = 3.dp,
         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Space.l)) {
         Row(Modifier.height(64.dp).padding(start = 20.dp, end = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.l)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
-            Text("Today", fontSize = TypeScale.title, fontWeight = FontWeight.Medium)
+            Text(text, fontSize = TypeScale.title, fontWeight = FontWeight.Medium)
         }
     }
 }

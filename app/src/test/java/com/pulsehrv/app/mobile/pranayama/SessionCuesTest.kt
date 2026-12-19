@@ -8,9 +8,12 @@ class SessionCuesTest {
 
     @Test fun voiceSaysPhaseAndSkipsVeryShortPhases() {
         val phases = BreathTimeline.build(SessionConfig(calm))
-        assertEquals("Breathe in", SessionCues.voiceFor(phases.first { it.type == BreathPhaseType.INHALE }))
-        val short = phases.first().copy(durationSec = 1.0)
-        assertNull(SessionCues.voiceFor(short))
+        assertEquals("Inhale", SessionCues.voiceFor(phases.first { it.type == BreathPhaseType.INHALE }))
+        assertEquals("In", SessionCues.voiceFor(phases.first().copy(durationSec = 1.0)))     // fast part of Sudarshan Kriya
+        assertNull(SessionCues.voiceFor(phases.first().copy(durationSec = 0.5)))              // a tone instead
+        val box = BreathTimeline.build(SessionConfig(PranayamaCatalog.byId("box")!!)).take(4)
+        assertEquals(listOf("Inhale", "Hold in", "Exhale", "Hold out"), box.map(SessionCues::voiceFor))
+        assertEquals("Inhale, left", SessionCues.voiceFor(BreathTimeline.build(SessionConfig(PranayamaCatalog.byId("anulom_vilom")!!)).first()))
     }
 
     @Test fun everyPracticeHasTipsAndTheyChangeEveryTwoCycles() {
@@ -29,5 +32,21 @@ class SessionCuesTest {
         assertFalse(LowReadingRule.shouldSuggest(low, now - 60_000, false, 0L, now))
         assertFalse(LowReadingRule.shouldSuggest(low, now - 60_000, true, now - 60 * 60_000, now)) // asked 1 h ago
         assertFalse(LowReadingRule.shouldSuggest(low, now - 2 * 60 * 60_000, true, 0L, now))     // old reading
+    }
+
+    @Test fun liveTipsNeverSayNoseOrMouth() {
+        PranayamaCatalog.all.forEach { p ->
+            val t = SessionCues.tips(p)
+            assertTrue(p.id, t.size >= 2)
+            t.forEach { tip -> assertFalse("${p.id}: $tip", listOf("nose", "nostril", "mouth", "lips").any { it in tip.lowercase() }) }
+        }
+    }
+
+    @Test fun mudraInAFewWords() {
+        fun m(id: String) = MudraCatalog.byId(id)!!.shortHow
+        assertEquals("Thumb tip touches index tip", m("gyan"))
+        assertEquals("Thumb over the folded index finger", m("vayu"))
+        assertEquals("All fingertips touch the thumb", m("samana"))
+        MudraCatalog.all.forEach { assertTrue(it.id + it.shortHow, it.shortHow.length in 8..52) }
     }
 }

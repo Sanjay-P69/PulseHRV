@@ -15,6 +15,25 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Features added
+- Sudarshan Kriya in Breathe: slow 15, medium 14, fast 14 breaths, two rounds, then 10 slow. You can change the breaths and rounds, and add a 5-minute rest with music.
+- A page for each of the 27 breathing exercises: benefits, how to do it, what research shows with links, and who should be careful.
+- All 31 mudras with their pictures, benefits, steps and cautions.
+- Calm music during a practice: Ocean waves (default), Soft chords, Tanpura or Singing bowls. Listen and choose in Settings.
+- The voice says one clear word: Inhale, Hold in, Exhale, Hold out. "Add cycle" beside Pause makes the practice longer.
+- Silent night: automatic readings between 10 PM and 6 AM do not vibrate or light the watch, and the phone stays quiet. On by default.
+- Each reading has a ⋮ menu: View PDF, Download PDF, Recalculate, Delete.
+
+### Changes
+- During a practice the line moves from right to left, and the cue moves up and down with it.
+- History has four views: Day, Week, Month and Night. Week and Month use your morning readings; you can change this in Settings.
+- The reading page shows Recovery, Stress and Balance first. Everything technical is under Advanced.
+- Settings is one short list in groups. Details open on their own page.
+- The morning reading is now 3 minutes, the same as your other readings. The charts mark the day it changed.
+
+### Removed
+- The 90-day view, the 0 to 100 summary scores and the setting for who starts automatic readings (it had no effect).
+
 ### Changes
 - New Today screen: one result for the day with one short sentence, your HRV on your normal range, the last 7 mornings, today's readings as a plain list, the day's charts, and your sleep and walk. It replaces the long Feed.
 - One answer everywhere: the app uses only four words (Recovered, Balanced, Busy, Strained), from one rule, on Today, in History, in the PDF and on the home-screen widget.

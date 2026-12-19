@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.ui.charts.scrub
+import com.pulsehrv.app.mobile.ui.common.SlimSlider
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -67,16 +67,8 @@ fun DayProgressCard(readings: List<MeasurementSession>, b: ReadingInsights.Basel
             Text("At ${time.format(Date(pts[at].timestamp))}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = LocalTextStyle.current.merge(tab), modifier = Modifier.padding(top = 14.dp))
             listOf(pairs[pair].a, pairs[pair].b).forEach { s -> DayChart(s, pts, at, b) { mark = it } }
             Text("Slide to see another time", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.m))
-            Slider(
-                value = at.toFloat(), onValueChange = { mark = it.roundToInt() }, valueRange = 0f..pts.lastIndex.toFloat(),
-                steps = (pts.size - 2).coerceAtLeast(0),
-                thumb = { Box(Modifier.size(20.dp).background(HealthColors.teal, CircleShape)) },
-                track = {
-                    val done = if (pts.size > 1) at / pts.lastIndex.toFloat() else 1f
-                    Box(Modifier.fillMaxWidth().height(8.dp).background(HealthColors.track, CircleShape)) {
-                        Box(Modifier.fillMaxWidth(done).height(8.dp).background(HealthColors.teal, CircleShape))
-                    }
-                },
+            SlimSlider(
+                at.toFloat(), 0f..pts.lastIndex.toFloat(), steps = (pts.size - 2).coerceAtLeast(0), onChange = { mark = it.roundToInt() },
                 modifier = Modifier.semantics { contentDescription = "Time"; stateDescription = time.format(Date(pts[at].timestamp)) }
             )
             Row {

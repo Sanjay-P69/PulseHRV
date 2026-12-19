@@ -232,6 +232,15 @@ As the owner, I want a phone widget with my latest Energy and today's RMSSD vs n
 
 ---
 
+**E4. Redesigned History** (OK in tests, device check open)
+- I can switch between Day, Week, Month and Night, and the headline says in words how I did against my normal.
+- Week and Month use one morning reading a day. If I have none, all readings are used and the page says so.
+
+### Journey E2: Breathing practice
+- I can read the benefits, steps, research and cautions of every exercise, and the benefits, steps and cautions of every mudra.
+- I can do Sudarshan Kriya with my own breaths and rounds, with music and a one-word voice, and add a cycle while I practise.
+- After a practice I see my heart rate before and after, and can take a 3-minute reading.
+
 ### Journey F: PDF report
 
 **F1. Share a report** (PARTIAL)
@@ -300,7 +309,7 @@ As the owner, I want to choose how strict the beat filter is (20/25/30%, optiona
 
 **I2. Auto-reading interval and morning window** — see C4 and C5.
 
-**I3. Hourly trigger source** (DEAD)
+**I3. Hourly trigger source** (REMOVED 2026-12-19)
 As the owner, I'd expect "trigger source" to change who schedules readings. In fact it does nothing (U2). Remove it.
 
 **I4. Profile** (OK)

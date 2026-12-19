@@ -15,6 +15,22 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2026-12-19 — Full approved redesign: Reading, Measuring, History, Breathe, Settings, silent night (steps 2 to 7)
+- Type: feat + ui
+- What changed: phone `ui/reading/` (one page, ⋮ menu, Advanced), `ui/main/MeasuringScreen`, `ui/insight/` (Day, Week, Month, Night;
+  `insights/HistoryPeriod` is the pure part), `ui/pranayama/` (Breathe, setup, live wave, exercises, mudras), `ui/settings/SettingsList`,
+  `ui/common/Rows` + `AppIcons` (shared look), `BreathingMusic` (4 pieces, ocean waves default), Sudarshan Kriya in the catalogue.
+  Watch: `SilentNight` (no end vibration 22:00 to 06:00 for automatic readings, `/set_silent_night`), morning reading 3 minutes. Version 1.1.0 (2).
+- Why: the 18 screens Sanjay approved on 2026-12-18.
+- Decisions: practice length keeps 1 to 30 min; Month = 4 weekly points; the 90-day view and the 0 to 100 summary scores are gone;
+  the "who starts automatic readings" setting is gone because nothing read it; live tips never say nose or mouth;
+  mudra pages show no research; Kriya and advanced practices are never suggested by the app; silent night also holds back the phone's suggestion.
+- Verified: phone unit tests and light / dark / large-text pictures of every screen, compared with the approved ones; debug phone APK builds.
+  `:wear` compiled and its tests passed against local stand-ins for the Samsung classes, NOT the real AAR. Nothing run on a phone or watch yet.
+- Follow-ups: build phone + watch on the machine that has the Samsung AAR and the present signing key, install both, check over adb.
+
+---
+
 ## 2026-12-18 — New Today screen and one rule for every verdict (redesign steps 1 and 3)
 - Type: feat + ui
 - What changed: `PersonalNormal` (morning / daytime / night ranges, last 30 days), `ReadingInsights.state` (the only rule,

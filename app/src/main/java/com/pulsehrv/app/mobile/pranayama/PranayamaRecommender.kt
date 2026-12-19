@@ -92,7 +92,8 @@ object PranayamaRecommender {
         MudraCatalog.all.filter { allowed(it, i) }.sortedByDescending { scoreMudra(it, practice, i) }.take(n)
 
     fun recommend(i: Input): Result {
-        val practice = rankPractices(i).firstOrNull() ?: PranayamaCatalog.byId("box")!!
+        // Never suggested on its own: practices that need a teacher or a health check first.
+        val practice = rankPractices(i).firstOrNull { !it.advanced && it.id != PranayamaCatalog.SUDARSHAN_KRIYA } ?: PranayamaCatalog.byId("box")!!
         val why = when {
             i.highStress -> "Stress is high, so a calming pattern"
             i.lowHrv -> "HRV is below your normal, so a calming pattern"

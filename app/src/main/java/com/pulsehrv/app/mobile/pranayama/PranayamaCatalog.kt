@@ -5,7 +5,7 @@ import com.pulsehrv.app.mobile.pranayama.PracticeGroup.*
 import com.pulsehrv.app.mobile.pranayama.PracticeSection.*
 
 /**
- * The 24 breathing practices, with plain names first and the traditional name underneath.
+ * The 27 breathing practices, with plain names first and the traditional name underneath.
  * Ratios are In : HoldIn : Out : HoldOut in units of the inhale base. Guide text is written fresh
  * (plain words, "may help"), from the agreed features document of 17 Dec 2026.
  */
@@ -26,6 +26,11 @@ object PranayamaCatalog {
 
     private const val HOLD_CARE = "If your blood pressure is high or not controlled, shorten the hold or skip it. Stop and breathe normally if you feel dizzy."
     private const val SAFE_CARE = "Gentle and safe for most people. Stop and breathe normally if you feel lightheaded."
+    const val SUDARSHAN_KRIYA = "sudarshan_kriya"
+    /** The safety note on its setup page. */
+    const val KRIYA_CARE = "Practise it as your teacher taught you, sitting down. If you feel dizzy or unwell, stop and breathe normally. " +
+        "Ask your doctor first if you have high blood pressure or heart disease, are pregnant, had recent surgery, " +
+        "or have had seizures, bipolar disorder or schizophrenia."
     private const val STRONG_CARE = "Skip it if you have high blood pressure, heart disease, glaucoma, epilepsy, a hernia, recent surgery, or are pregnant. " +
         "Practise on an empty stomach, seated, never while driving or in water. Stop at once if dizzy."
 
@@ -218,7 +223,19 @@ object PranayamaCatalog {
             avoidAtNight = true, avoidHighStress = true, section = ENERGY, advanced = true, guide = g("Kapalabhati",
                 listOf("Sit tall, empty stomach.", "Pull the belly in sharply to puff air out of the nose.",
                     "Let the in-breath happen by itself.", "Rest with slow breaths between rounds."),
-                "May bring alertness in the morning.", STRONG_CARE, "morning", "sluggish", "alert", "kapalabhati"))
+                "May bring alertness in the morning.", STRONG_CARE, "morning", "sluggish", "alert", "kapalabhati")),
+        // The owner's own rhythm, confirmed by him on 18 Dec 2026: seconds, no holds, 2 rounds, then 10 slow breaths.
+        PranayamaPractice(SUDARSHAN_KRIYA, "Sudarshan Kriya", "Slow, medium and fast, with no holds", CLASSICAL, PracticeKind.MULTI_STAGE,
+            stages = listOf(
+                BreathStage("Slow", 15, s(5.0, 0.0, 5.0, 0.0, 5.0), NOSE_CUES),
+                BreathStage("Medium", 14, s(3.0, 0.0, 3.0, 0.0, 5.0), NOSE_CUES),
+                BreathStage("Fast", 14, s(1.0, 0.0, 1.0, 0.0, 5.0), NOSE_CUES)
+            ),
+            finish = BreathStage("Slow finish", 10, s(5.0, 0.0, 5.0, 0.0, 5.0), NOSE_CUES),
+            defaultPasses = 2, defaultBaseInhaleSec = 5.0, tags = listOf("Morning Rest", "Daily Balance"),
+            avoidAtNight = true, avoidHighStress = true, section = ENERGY, guide = g("Rhythmic breathing, SKY",
+                listOf("Breathe through the nose, without holding.", "Keep the shoulders loose and the breaths even.", "In the fast part, keep the breaths small and easy."),
+                "Used for stress, low mood and poor sleep.", KRIYA_CARE, "stress", "low mood", "feeling low", "sleep", "morning", "energy", "sky", "sudarshan", "kriya", "art of living"))
     )
 
     fun byId(id: String): PranayamaPractice? = all.firstOrNull { it.id == id }

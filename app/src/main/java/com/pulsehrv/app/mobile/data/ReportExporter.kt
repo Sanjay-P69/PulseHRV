@@ -14,7 +14,9 @@ import com.pulsehrv.app.mobile.insights.NightInsight
 interface ReportExporter {
     fun shareDay(screen: Context, readings: List<MeasurementSession>, packet: TelemetryPacket)
     fun shareReading(screen: Context, session: MeasurementSession)
-    /** The 7/30/90-day report from all readings. */
+    /** Opens one reading's PDF at once; nothing is saved to Downloads. */
+    fun viewReading(screen: Context, session: MeasurementSession)
+    /** The 7- or 30-day report from all readings. */
     fun sharePeriod(screen: Context, sessions: List<MeasurementSession>, days: Int)
     /** One night: verdict, night HRV chart, sleep, balance, last 7 nights and the night's readings. */
     fun shareNight(screen: Context, night: NightInsight.Summary, readings: List<MeasurementSession>)
@@ -25,7 +27,10 @@ class PdfReportExporter : ReportExporter {
         PdfReportGenerator.generateFullDaySummaryReport(screen, readings, packet)
     }
     override fun shareReading(screen: Context, session: MeasurementSession) {
-        PdfReportGenerator.generateAndShareReport(screen, session, emptyList())
+        PdfReportGenerator.generateAndShareReport(screen, session)
+    }
+    override fun viewReading(screen: Context, session: MeasurementSession) {
+        PdfReportGenerator.generateAndShareReport(screen, session, viewOnly = true)
     }
     override fun sharePeriod(screen: Context, sessions: List<MeasurementSession>, days: Int) {
         PdfReportGenerator.generatePeriodReport(screen, sessions, days)

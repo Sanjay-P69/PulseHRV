@@ -67,6 +67,7 @@ class FakeReports : ReportExporter {
     val shared = mutableListOf<String>()
     override fun shareDay(screen: Context, readings: List<MeasurementSession>, packet: TelemetryPacket) { shared += "day:${readings.map { it.id }}" }
     override fun shareReading(screen: Context, session: MeasurementSession) { shared += "reading:${session.id}" }
+    override fun viewReading(screen: Context, session: MeasurementSession) { shared += "view:${session.id}" }
     override fun sharePeriod(screen: Context, sessions: List<MeasurementSession>, days: Int) { shared += "period:$days:${sessions.size}" }
     override fun shareNight(screen: Context, night: NightInsight.Summary, readings: List<MeasurementSession>) { shared += "night:${night.day}:${readings.size}" }
 }

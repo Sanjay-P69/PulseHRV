@@ -29,7 +29,7 @@ class SettingsRepositoryTest {
     }
 
     @Test fun defaults_matchWhatTheWatchAssumes() {
-        assertEquals(WatchSettings("1H", 25, 0, false, 6, 9, "MOBILE"), repo.watchSettings.value)
+        assertEquals(WatchSettings("1H", 25, 0, false, 6, 9), repo.watchSettings.value)
         assertEquals(ProfileSettings(0, ""), repo.profile.value)
         assertEquals(emptyList<Pair<String, String>>(), sent)
     }
@@ -56,10 +56,20 @@ class SettingsRepositoryTest {
         assertEquals(listOf("/set_morning" to "1|5|8"), sent)
     }
 
-    @Test fun triggerSource_savedAndSent() {
-        repo.setTriggerSource("WATCH")
-        assertEquals("WATCH", prefs.getString("hourly_trigger_source", null))
-        assertEquals(listOf("/set_hourly_trigger_source" to "WATCH"), sent)
+    @Test fun silentNight_savedAndSent() {
+        assertEquals("on until switched off", true, repo.watchSettings.value.silentNight)
+        repo.setSilentNight(false)
+        assertEquals(false, prefs.getBoolean("silent_night", true))
+        assertEquals("/set_silent_night", sent.single().first)
+        assertEquals(false, repo.watchSettings.value.silentNight)
+    }
+
+    @Test fun chartsMorningOnly_savedOnThePhoneOnly() {
+        repo.setChartsMorningOnly(false)
+        assertEquals(false, repo.watchSettings.value.chartsMorningOnly)
+        repo.reload()
+        assertEquals(false, repo.watchSettings.value.chartsMorningOnly)
+        assertEquals(emptyList<Pair<String, String>>(), sent)
     }
 
     @Test fun profile_savedButNotSentToWatch() {

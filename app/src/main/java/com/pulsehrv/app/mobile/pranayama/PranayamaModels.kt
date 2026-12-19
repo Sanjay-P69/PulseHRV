@@ -4,7 +4,9 @@ package com.pulsehrv.app.mobile.pranayama
  * Breathing practices: plain data, no Android. A practice is a list of stages; each stage repeats one
  * breath shape (inhale, hold, exhale, empty) a number of times. Times are in seconds.
  */
-enum class BreathPhaseType(val label: String) { INHALE("Inhale"), HOLD_IN("Hold"), EXHALE("Exhale"), HOLD_OUT("Empty") }
+enum class BreathPhaseType(val label: String) { INHALE("Inhale"), HOLD_IN("Hold in"), EXHALE("Exhale"), HOLD_OUT("Hold out"),
+    /** Lying down at the end of a session, with music only. Not part of a breath. */
+    REST("Rest") }
 
 enum class CueRoute { NOSE, MOUTH, LEFT_NOSTRIL, RIGHT_NOSTRIL, HOLD, EMPTY }
 
@@ -64,6 +66,8 @@ data class PranayamaPractice(
     val stages: List<BreathStage>,
     /** Multi-stage: how many times the stage list repeats by default. */
     val defaultPasses: Int = 1,
+    /** Multi-stage: one last stage after all the rounds (Sudarshan Kriya's slow finish). */
+    val finish: BreathStage? = null,
     val defaultBaseInhaleSec: Double,
     /** Single-stage default cycles (multi-stage: passes × stage cycles). */
     val defaultCycles: Int = stages.sumOf { it.cycles } * defaultPasses,
@@ -115,4 +119,16 @@ data class Mudra(
     val tagWeights: Map<String, Double>,
     val avoidAtNight: Boolean = false,
     val avoidHighStress: Boolean = false
-)
+) {
+    /** The hand in a few words ("Thumb tip touches index tip"), for the live screen; the full steps are on its page. */
+    val shortHow: String get() {
+        val d = diagram as? HandDiagram.OneHand
+        fun names(f: Set<Finger>) = f.sorted().map { it.name.lowercase() }.let { if (it.size < 2) it.joinToString("") else it.dropLast(1).joinToString(", ") + " and " + it.last() }
+        return when {
+            d == null || d.thumbTucked || (d.touchThumb.isEmpty() == d.foldedUnderThumb.isEmpty()) -> focus
+            d.touchThumb.size == 4 -> "All fingertips touch the thumb"
+            d.touchThumb.isNotEmpty() -> "Thumb tip touches ${names(d.touchThumb)} tip${if (d.touchThumb.size > 1) "s" else ""}"
+            else -> "Thumb over the folded ${names(d.foldedUnderThumb)} finger"
+        }
+    }
+}

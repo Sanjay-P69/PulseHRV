@@ -1,292 +1,118 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.ui.draw.alpha
-import com.pulsehrv.app.mobile.BreathingNotices
-import com.pulsehrv.app.mobile.BreathingSession
-import kotlinx.coroutines.launch
-import com.pulsehrv.app.mobile.pranayama.BreathPhaseType
-import com.pulsehrv.app.mobile.pranayama.SessionCues
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Waves
-import androidx.compose.material.icons.outlined.Waves
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.pulsehrv.app.mobile.HealthColors
-import com.pulsehrv.app.mobile.Space
-import com.pulsehrv.app.mobile.TypeScale
-import com.pulsehrv.app.mobile.pranayama.BreathTimeline
-import com.pulsehrv.app.mobile.pranayama.Mudra
-import com.pulsehrv.app.mobile.pranayama.PracticeRecord
-import com.pulsehrv.app.mobile.pranayama.PracticeStore
-import com.pulsehrv.app.mobile.pranayama.SessionConfig
-import kotlin.math.ceil
+import com.pulsehrv.app.mobile.BreathingNotices
+import com.pulsehrv.app.mobile.BreathingSession
+import com.pulsehrv.app.mobile.BreathingTune
+import com.pulsehrv.app.mobile.MeasurementHistoryRepository
+import com.pulsehrv.app.mobile.TelemetryRepository
+import com.pulsehrv.app.mobile.pranayama.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.max
 
-
 /**
- * The live guide. A frame clock moves the breath line; phase changes give a light buzz and, unless
- * muted, a soft beep. The screen stays on until the session ends.
+ * The live guide. The session itself runs in BreathingService, so it goes on with the screen off; this
+ * screen draws it. Back and Pause do the same: pause and ask. The screen stays on until the end.
  */
 @Composable
-fun PranayamaPacerScreen(
-    config: SessionConfig,
-    mudras: List<Mudra>,
-    startMudra: Int,
-    onClose: () -> Unit,
-    onCheckHrv: () -> Unit,
-    onMeasureLive: () -> Unit = {}
-) {
-    val practice = config.practice
+fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra: Int, onClose: () -> Unit, onCheckHrv: () -> Unit, onMeasureLive: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { PracticeStore(context) }
-    // The session runs in BreathingService so it keeps going with the screen off; this screen only draws it.
     LaunchedEffect(config) {
         val r = BreathingSession.run.value
         if (r == null || r.config != config) BreathingSession.start(context, config)
     }
-    val run by BreathingSession.run.collectAsState()
-    val built = remember(config) { BreathTimeline.build(config) }
-    val phases = run?.phases ?: built
-    val total = phases.lastOrNull()?.endSec ?: 0.0
-    val paused = run?.paused == true
-    val muted = run?.muted == true
+    val live by BreathingSession.run.collectAsState()
     var finished by remember { mutableStateOf<PracticeRecord?>(null) }
-    var mudraIndex by remember { mutableIntStateOf(startMudra.coerceIn(0, max(0, mudras.size - 1))) }
-    var showMudraSteps by remember { mutableStateOf(false) }
-    var showInfo by remember { mutableStateOf(false) }
+    val mudra = mudras.getOrNull(startMudra.coerceIn(0, max(0, mudras.size - 1)))
+    var showMudra by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
 
-    // Smooth the service's 20-a-second clock into every frame.
-    val serviceElapsed = run?.elapsedSec ?: -BreathingSession.LEAD_IN_SEC
-    var elapsed by remember { mutableDoubleStateOf(serviceElapsed) }
-    LaunchedEffect(serviceElapsed, paused) {
-        elapsed = serviceElapsed
+    // Heart rate from the watch: the newest within 10 s, and the first and last of this session for the summary.
+    val packet by TelemetryRepository.currentPacket.collectAsState()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+    val heartRate = packet.heartRate.takeIf { it > 0 && now - packet.timestamp < 10_000 }
+    var firstHr by remember { mutableStateOf<Int?>(null) }
+    var lastHr by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(heartRate) { heartRate?.let { if (firstHr == null) firstHr = it; lastHr = it } }
+
+    // The service ticks 20 times a second; every frame in between is worked out here, so the line moves smoothly.
+    val served = live?.elapsedSec ?: -BreathingSession.LEAD_IN_SEC
+    var elapsed by remember { mutableDoubleStateOf(served) }
+    val paused = live?.paused == true
+    LaunchedEffect(served, paused) {
+        elapsed = served
         if (paused) return@LaunchedEffect
         val t0 = withFrameNanos { it }
-        while (true) withFrameNanos { now -> elapsed = serviceElapsed + minOf(0.1, (now - t0) / 1e9) }
+        while (true) withFrameNanos { f -> elapsed = served + minOf(0.1, (f - t0) / 1e9) }
     }
 
-    fun record(completed: Boolean): PracticeRecord {
-        val t = elapsed.coerceIn(0.0, total)
-        val idx = BreathTimeline.indexAt(phases, t)
-        val cycles = if (completed) (run?.config?.cycles ?: config.cycles) else (phases.getOrNull(idx)?.cycle ?: 1) - 1
-        return PracticeRecord(practice.id, cycles, t.toInt(), config.baseInhaleSec,
-            mudras.getOrNull(mudraIndex)?.name, System.currentTimeMillis() - (t * 1000).toLong(), completed, practice.name)
-    }
-    fun finish(completed: Boolean) {
-        if (finished != null) return
-        val rec = record(completed)
+    LaunchedEffect(live?.finished) {
+        val r = live ?: return@LaunchedEffect
+        if (!r.finished || finished != null) return@LaunchedEffect
+        if (r.discarded) { BreathingSession.clear(); onClose(); return@LaunchedEffect }
+        val t = r.elapsedSec.coerceIn(0.0, r.totalSec)
+        val whole = r.elapsedSec >= r.totalSec
+        val cycles = if (whole) r.cycles else (r.phase?.let { if (it.type == BreathPhaseType.REST) it.cycle else it.cycle - 1 } ?: 0)
+        val start = System.currentTimeMillis() - (t * 1000).toLong()
+        val rec = PracticeRecord(config.practice.id, cycles, t.toInt(), config.baseInhaleSec, mudra?.name, start, whole, config.practice.name, firstHr, lastHr.takeIf { firstHr != null })
         if (rec.durationSec >= 10) {
             store.save(rec)
             val app = context.applicationContext
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { BreathingNotices.writeMindfulness(app, rec) }
+            CoroutineScope(Dispatchers.IO).launch { BreathingNotices.writeMindfulness(app, rec) }
         }
         finished = rec
-        if (BreathingSession.run.value?.finished != true) BreathingSession.stop(context)
-    }
-    LaunchedEffect(run?.finished) {
-        if (run?.finished == true) finish(completed = run!!.elapsedSec >= total)
     }
 
-    // Keep the display on while the guide runs (same as FLAG_KEEP_SCREEN_ON).
     val view = LocalView.current
-    DisposableEffect(Unit) {
-        view.keepScreenOn = true
-        onDispose { view.keepScreenOn = false }
-    }
-
-    val idx = BreathTimeline.indexAt(phases, elapsed.coerceAtLeast(0.0))
-    val phase = phases.getOrNull(idx)
-    val haptics = LocalHapticFeedback.current
-    LaunchedEffect(idx, elapsed >= 0) {
-        if (elapsed >= 0 && finished == null) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-    }
-    val tips = remember(practice) { SessionCues.tips(practice) }
-    val tip = SessionCues.tipAt(tips, phase?.cycle ?: 1)
-    // Resting empty: the screen dims to about 40 % so it doesn't pull you out of the stillness.
-    val dim by animateFloatAsState(if (elapsed >= 0 && !paused && phase?.type == BreathPhaseType.HOLD_OUT) 0.4f else 1f,
-        tween(800), label = "rest dim")
-
-    BackHandler { finish(completed = false) }
+    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
 
     finished?.let { rec ->
-        PracticeSummary(practice.name, rec, onCheckHrv = { BreathingSession.clear(); onCheckHrv() },
-            onDone = { BreathingSession.clear(); onClose() })
+        val sessions by MeasurementHistoryRepository.sessions.collectAsState()
+        BackHandler { BreathingSession.clear(); onClose() }
+        PracticeSummary(rec, mudra, sessions, onCheckHrv = { BreathingSession.clear(); onCheckHrv() }, onDone = { BreathingSession.clear(); onClose() })
         return
     }
+    val run = live ?: return
 
-    Column(Modifier.fillMaxSize().background(HealthColors.background).statusBarsPadding().navigationBarsPadding()) {
-        // Top bar
-        Row(Modifier.fillMaxWidth().padding(horizontal = Space.s, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { finish(completed = false) }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Stop and go back", tint = HealthColors.titleColor)
-            }
-            Text(practice.name, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-            Spacer(Modifier.width(Space.s))
-            Surface(shape = RoundedCornerShape(50), color = HealthColors.optimal.copy(alpha = 0.15f)) {
-                Text("Cycle ${phase?.cycle ?: 1} of ${run?.config?.cycles ?: config.cycles}", color = HealthColors.optimal, fontSize = TypeScale.caption,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = Space.m, vertical = Space.xs))
-            }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { showInfo = true }) {
-                Icon(Icons.Outlined.Info, contentDescription = "About this practice", tint = HealthColors.subtitleColor)
-            }
-        }
-        HorizontalDivider(color = HealthColors.divider)
+    val haptics = LocalHapticFeedback.current
+    val step = BreathTimeline.indexAt(run.phases, elapsed.coerceAtLeast(0.0))
+    LaunchedEffect(step, elapsed >= 0) { if (elapsed >= 0 && !paused) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
 
-        // Countdown + phase name (no rings around it)
-        Spacer(Modifier.weight(1f))
-        val color = HealthColors.teal  // one colour; the word below says the phase
-        val secondsLeft = if (elapsed < 0) ceil(-elapsed).toInt() else phase?.let { ceil(it.endSec - elapsed).toInt() } ?: 0
-        Text(secondsLeft.toString().padStart(2, '0'), color = color, fontSize = 84.sp, fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"))
-        Text(if (elapsed < 0) "Get ready" else if (paused) "Paused" else phase?.type?.label ?: "", color = color,
-            fontSize = TypeScale.headline, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(Space.m))
+    fun pause() { if (!paused) BreathingSession.togglePause(context) }
+    BackHandler { pause() }
+    LivePractice(run, elapsed, mudra, heartRate, LiveActions(
+        onPause = ::pause, onAddCycle = BreathingSession::addCycle, onMusic = { BreathingSession.toggleMusic(context) }, onVoice = BreathingSession::toggleMute,
+        onStage = BreathingSession::goTo, onMeasure = onMeasureLive, onMudra = { showMudra = true }
+    ))
+    if (paused && !run.finished) PauseSheet(run, BreathingTune.chosen(context).label,
+        onResume = { if (BreathingSession.run.value?.paused == true) BreathingSession.togglePause(context) },
+        onEnd = { BreathingSession.stop(context) }, onDiscard = { BreathingSession.discard(context) },
+        onMusic = { BreathingSession.toggleMusic(context) }, onVoice = BreathingSession::toggleMute,
+        onAdd = { repeat(2) { BreathingSession.addCycle() } }, onAbout = { showAbout = true })
 
-        VLineGroovePacerCanvas(phases, elapsed, paused, practice.calming, Modifier.alpha(dim))
-
-        AnimatedContent(tip, transitionSpec = { fadeIn(tween(900)) togetherWith fadeOut(tween(600)) }, label = "tip",
-            modifier = Modifier.fillMaxWidth().alpha(dim).padding(horizontal = Space.xl, vertical = Space.m)) { t ->
-            Text(t ?: "", color = HealthColors.titleColor, fontSize = TypeScale.title, textAlign = TextAlign.Center,
-                maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, lineHeight = TypeScale.title * 1.3f, modifier = Modifier.fillMaxWidth())
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = Space.xl), horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Timer, contentDescription = null, tint = HealthColors.subtitleColor, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(Space.xs))
-            val left = (total - elapsed.coerceAtLeast(0.0)).coerceAtLeast(0.0).toInt()
-            Text("%d:%02d left · ratio %s".format(left / 60, left % 60, phase?.let { BreathTimeline.ratioText(it.cycleSec) } ?: ""),
-                color = HealthColors.subtitleColor, fontSize = TypeScale.body,
-                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
-        }
-        LiveHeartRate(onMeasureLive)
-        Spacer(Modifier.weight(1f))
-
-        // Hand position: picture, name and how to hold it, in the lower part of the screen
-        mudras.getOrNull(mudraIndex)?.let { m ->
-            Surface(onClick = { showMudraSteps = true }, shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
-                border = BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l)) {
-                Row(Modifier.padding(Space.m), verticalAlignment = Alignment.CenterVertically) {
-                    MudraIcon(m, HealthColors.bodyColor, size = 72.dp)
-                    Spacer(Modifier.width(Space.m))
-                    Column(Modifier.weight(1f)) {
-                        Text(m.name, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
-                        Text(m.steps.joinToString(" "), color = HealthColors.bodyColor, fontSize = TypeScale.body,
-                            maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        Text(m.focus, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, maxLines = 1)
-                    }
-                }
-                if (mudras.size > 1) {
-                    val next = (mudraIndex + 1) % mudras.size
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
-                        IconButton(onClick = { mudraIndex = next }) {
-                            Icon(Icons.Outlined.SwapHoriz, contentDescription = "Switch to ${mudras[next].name}", tint = HealthColors.subtitleColor)
-                        }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(Space.m))
-        OutlinedButton(onClick = { BreathingSession.addCycles() },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l).heightIn(min = 48.dp)) {
-            Text(if (practice.isMultiStage) "+ Add one more round" else "+ Add 2 more cycles", fontSize = TypeScale.body)
-        }
-
-        // Controls
-        Row(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.m), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            FilledTonalIconButton(onClick = { BreathingSession.toggleAmbient(context) }, modifier = Modifier.size(56.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.titleColor)) {
-                Icon(if (run?.ambient == true) Icons.Filled.Waves else Icons.Outlined.Waves,
-                    contentDescription = if (run?.ambient == true) "Background sound on. Tap to turn off" else "Background sound off. Tap to turn on")
-            }
-            FilledTonalIconButton(onClick = { BreathingSession.toggleMute() }, modifier = Modifier.size(56.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.titleColor)) {
-                Icon(if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                    contentDescription = if (muted) "Sound off. Tap to turn on" else "Sound on. Tap to mute")
-            }
-            Button(onClick = { BreathingSession.togglePause(context) }, modifier = Modifier.height(56.dp).widthIn(min = 160.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.titleColor)) {
-                Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, contentDescription = null)
-                Spacer(Modifier.width(Space.s))
-                Text(if (paused) "Resume" else "Pause", fontSize = TypeScale.title)
-            }
-            FilledIconButton(onClick = { finish(completed = false) }, modifier = Modifier.size(56.dp), shape = CircleShape,
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = HealthColors.danger, contentColor = HealthColors.onAccent)) {
-                Icon(Icons.Filled.Stop, contentDescription = "Stop session")
-            }
-        }
-    }
-
-    if (showMudraSteps) mudras.getOrNull(mudraIndex)?.let { m -> MudraStepsDialog(m) { showMudraSteps = false } }
-    if (showInfo) AlertDialog(
-        onDismissRequest = { showInfo = false },
-        confirmButton = { TextButton(onClick = { showInfo = false }) { Text("OK") } },
-        title = { Text(practice.name) },
-        text = {
-            Text(practice.subtitle + ". Follow the dot: line going up = breathe in, flat on top = hold, going down = breathe out, " +
-                "flat at the bottom = rest empty. If you feel dizzy or short of breath, stop and breathe normally.")
-        }
-    )
+    if (showMudra && mudra != null) Info(mudra.name, MudraInfos.of(mudra.id)?.howTo ?: mudra.steps) { showMudra = false }
+    if (showAbout) Info(config.practice.name, (ExerciseInfos.of(config.practice.id)?.let { it.howTo + it.restrictions }) ?: listOf(config.practice.subtitle)) { showAbout = false }
 }
 
 @Composable
-fun MudraStepsDialog(m: Mudra, onDismiss: () -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss,
-    confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
-    icon = { MudraIcon(m, HealthColors.teal, size = 72.dp) },
-    title = { Text(m.name) },
-    text = {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-            Text(m.focus, color = HealthColors.subtitleColor)
-            m.steps.forEachIndexed { i, s -> Text("${i + 1}. $s") }
-        }
-    }
+private fun Info(title: String, lines: List<String>, onClose: () -> Unit) = AlertDialog(
+    onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("OK") } }, title = { Text(title) },
+    text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { lines.forEach { Text(it) } } }
 )
-
-
-/** Heart rate from the watch while a reading runs; otherwise a button to start one. */
-@Composable
-private fun LiveHeartRate(onMeasure: () -> Unit) {
-    val packet by com.pulsehrv.app.mobile.TelemetryRepository.currentPacket.collectAsState()
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); now = System.currentTimeMillis() } }
-    val live = packet.heartRate > 0 && now - packet.timestamp < 10_000
-    Row(Modifier.fillMaxWidth().padding(horizontal = Space.xl), horizontalArrangement = Arrangement.Center) {
-        if (live) Text("Heart rate ${packet.heartRate} bpm", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
-        else TextButton(onClick = onMeasure) { Text("Show my heart rate from the watch") }
-    }
-}

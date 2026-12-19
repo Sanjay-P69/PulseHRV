@@ -15,6 +15,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -41,10 +42,15 @@ data class BreathingRun(
     val elapsedSec: Double,
     val paused: Boolean = false,
     val muted: Boolean = false,
-    val ambient: Boolean = false,
-    val finished: Boolean = false
+    val music: Boolean = false,
+    val finished: Boolean = false,
+    /** Cycles added with the Add cycle button. */
+    val added: Int = 0,
+    /** Stopped with Discard: nothing is saved. */
+    val discarded: Boolean = false
 ) {
     val totalSec: Double get() = phases.lastOrNull()?.endSec ?: 0.0
+    val cycles: Int get() = BreathTimeline.cycles(phases)
     val phase: BreathPhase? get() = phases.getOrNull(BreathTimeline.indexAt(phases, elapsedSec.coerceAtLeast(0.0)))
 }
 
@@ -54,29 +60,34 @@ object BreathingSession {
     val run: StateFlow<BreathingRun?> get() = state
 
     fun start(context: Context, config: SessionConfig) {
-        val ambientOn = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AMBIENT, true)
-        state.value = BreathingRun(config, BreathTimeline.build(config), -LEAD_IN_SEC, ambient = ambientOn)
+        val musicOn = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_MUSIC, true)
+        state.value = BreathingRun(config, BreathTimeline.build(config), -LEAD_IN_SEC, music = musicOn)
         ContextCompat.startForegroundService(context, Intent(context, BreathingService::class.java))
     }
     fun togglePause(context: Context) = send(context, BreathingService.ACTION_PAUSE)
     fun toggleMute() { state.value = state.value?.let { it.copy(muted = !it.muted) } }
-    /** Background sound is on by default; the choice is remembered for the next session. */
-    fun toggleAmbient(context: Context) {
+    /** Music is on by default; the choice is remembered for the next session. Which piece plays is chosen in Settings. */
+    fun toggleMusic(context: Context) {
         val r = state.value ?: return
-        state.value = r.copy(ambient = !r.ambient)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AMBIENT, !r.ambient).apply()
+        state.value = r.copy(music = !r.music)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_MUSIC, !r.music).apply()
     }
 
-    /** Adds cycles to the running session; the time already done stays the same. */
-    fun addCycles() {
+    /** Adds one cycle while the practice goes on; the time already done stays the same. */
+    fun addCycle() {
         val r = state.value ?: return
-        if (r.finished) return
-        val p = r.config.practice
-        val c = r.config.copy(cycles = r.config.cycles + if (p.isMultiStage) p.cyclesPerPass else 2)
-        state.value = r.copy(config = c, phases = BreathTimeline.build(c))
+        if (!r.finished) state.value = r.copy(phases = BreathTimeline.addCycle(r.phases, r.elapsedSec), added = r.added + 1)
+    }
+    /** Jumps to [sec] of the session (a part of Sudarshan Kriya). */
+    fun goTo(sec: Double) { jump.value = sec }
+    internal val jump = MutableStateFlow<Double?>(null)
+    /** Ends without saving. */
+    fun discard(context: Context) {
+        state.value = state.value?.copy(discarded = true)
+        stop(context)
     }
     private const val PREFS = "pranayama_prefs"
-    private const val KEY_AMBIENT = "ambient_sound" 
+    private const val KEY_MUSIC = "ambient_sound"
     fun stop(context: Context) = send(context, BreathingService.ACTION_STOP)
     /** Forget a finished or stopped session once the summary has been shown. */
     fun clear() { state.value = null }
@@ -100,7 +111,7 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
     private var ttsReady = false
     private var tone: ToneGenerator? = null
     private var wakeLock: PowerManager.WakeLock? = null
-    private val ambient = AmbientSound()
+    private val music by lazy { BreathingMusic(this) }
     private var baseRealtime = 0L      // realtime at which elapsed was 0 (moves forward while paused)
     private var pausedAt = 0L
 
@@ -115,10 +126,17 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         ttsReady = status == TextToSpeech.SUCCESS
         if (ttsReady) {
-            tts?.language = Locale.getDefault()
+            // The words are English; a clear Indian English voice if the phone has one.
+            listOf(Locale("en", "IN"), Locale.UK, Locale.US).firstOrNull { (tts?.isLanguageAvailable(it) ?: -2) >= TextToSpeech.LANG_AVAILABLE }?.let { tts?.language = it }
             tts?.setSpeechRate(0.85f)
-            tts?.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            tts?.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA) // follows the media volume, so silent mode doesn't mute it
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String?) = music.duck(true)
+                override fun onDone(id: String?) = music.duck(false)
+                override fun onStop(id: String?, interrupted: Boolean) = music.duck(false)
+                @Deprecated("Deprecated in Java") override fun onError(id: String?) = music.duck(false)
+            })
         }
     }
 
@@ -141,12 +159,16 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
         baseRealtime = SystemClock.elapsedRealtime() + (BreathingSession.LEAD_IN_SEC * 1000).toLong()
         wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PulseHRV:breathing")
-            .apply { acquire(((run.totalSec + 120) * 1000).toLong()) }
+            .apply { acquire(((run.totalSec + 30 * 60) * 1000).toLong()) /* room for pauses and added cycles */ }
         ticker = scope.launch {
             var lastIdx = -1
             while (isActive) {
                 val r = BreathingSession.state.value ?: break
-                ambient.set(r.ambient && !r.paused)
+                if (r.music && !r.paused) { if (!music.playing) music.start() } else if (music.playing) music.stop()
+                BreathingSession.jump.value?.let { to ->
+                    BreathingSession.jump.value = null
+                    if (!r.paused) { baseRealtime = SystemClock.elapsedRealtime() - (to * 1000).toLong(); lastIdx = -1 }
+                }
                 if (!r.paused) {
                     val t = (SystemClock.elapsedRealtime() - baseRealtime) / 1000.0
                     BreathingSession.state.value = r.copy(elapsedSec = t)
@@ -164,6 +186,7 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
     private fun onPhase(p: BreathPhase, run: BreathingRun) {
         if (!run.muted) {
             val words = SessionCues.voiceFor(p)
+            tts?.setSpeechRate(if (p.durationSec < SessionCues.FULL_WORD_SEC) 1.2f else 0.85f)
             if (words != null && ttsReady) tts?.speak(words, TextToSpeech.QUEUE_FLUSH, null, "phase")
             else tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
         }
@@ -186,7 +209,7 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
     private fun stopEverything() {
         ticker?.cancel(); ticker = null
         tts?.stop()
-        ambient.set(false)
+        music.stop()
         NotificationManagerCompat.from(this).cancel(ID_WATCH)
         wakeLock?.takeIf { it.isHeld }?.release()
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -195,7 +218,7 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         stopEverything()
-        tts?.shutdown(); tone?.release(); ambient.release()
+        tts?.shutdown(); tone?.release()
         scope.cancel()
         super.onDestroy()
     }
@@ -235,7 +258,7 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
         if (run.elapsedSec < 0) return "Get ready"
         val p = run.phase ?: return ""
         val left = (run.totalSec - run.elapsedSec).coerceAtLeast(0.0).toInt()
-        return "${p.type.label} · cycle ${p.cycle} of ${run.config.cycles} · %d:%02d left".format(left / 60, left % 60)
+        return "${p.type.label} · breath ${p.cycle} of ${run.cycles} · %d:%02d left".format(left / 60, left % 60)
     }
 
     private fun ensureChannels() {

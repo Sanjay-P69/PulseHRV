@@ -14,7 +14,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -83,29 +82,20 @@ fun TagPicker(selected: Set<String>, onChange: (Set<String>) -> Unit) {
     }
 }
 
-/** "What raises / lowers your HRV", once tags have enough readings. */
+/** What each of the user's tags does to HRV, from tagged readings against untagged ones. */
 @Composable
-fun TagEffectsCard(sessions: List<MeasurementSession>) {
+fun TagEffects(sessions: List<MeasurementSession>) {
     val effects = remember(sessions) { ReadingTags.effects(sessions) }
-    Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground,
-        border = androidx.compose.foundation.BorderStroke(1.dp, HealthColors.cardBorder), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("What raises or lowers your HRV", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
-            if (effects.isEmpty()) {
-                Text("Tag readings (coffee, alcohol, stress…) when you start one or from Read more. After 3 tagged and 3 untagged readings for a tag, its effect shows here.",
-                    color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
-            } else {
-                effects.take(6).forEach { e ->
-                    val up = e.pct >= 0
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (up) "▲" else "▼", color = if (up) HealthColors.optimal else HealthColors.strained, fontSize = TypeScale.body)
-                        Spacer(Modifier.width(8.dp))
-                        Text("${e.tag}: RMSSD ${if (up) "+" else "−"}${abs(e.pct)}% (${if (up) "raises" else "lowers"}, ${e.tagged} readings)",
-                            color = HealthColors.bodyColor, fontSize = TypeScale.body)
-                    }
-                }
-                Text("Compared with your untagged readings. A pattern, not proof of cause.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
-            }
+    if (effects.isEmpty()) {
+        Text("Tag readings (coffee, alcohol, stress…) when you start one or on the reading's page. After 3 tagged and 3 untagged readings for a tag, its effect shows here.",
+            color = HealthColors.subtitleColor, fontSize = TypeScale.body)
+        return
+    }
+    effects.take(6).forEach { e ->
+        Row(Modifier.padding(vertical = 4.dp)) {
+            Text(e.tag.replaceFirstChar { it.uppercase() } + " (${e.tagged} readings)", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+            Text(if (e.pct >= 0) "raises ${e.pct}%" else "lowers ${abs(e.pct)}%", color = if (e.pct >= 0) HealthColors.optimal else HealthColors.moderate, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
         }
     }
+    Text("Compares tagged readings with untagged ones. It shows a pattern, not proof of a cause.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
 }

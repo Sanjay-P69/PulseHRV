@@ -37,12 +37,15 @@ fun TodayScreen(
     onOpenSettings: () -> Unit,
     onOpenHistory: () -> Unit,
     onStartPractice: (String) -> Unit,
+    /** A reading to open now ("See the reading" after measuring). */
+    openReading: String? = null, onReadingOpened: () -> Unit = {},
     viewModel: TodayViewModel = viewModel(factory = TodayViewModel.Factory)
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current // the PDF's Open / Share dialog needs the screen
     LaunchedEffect(Unit) { viewModel.onShown() }
     var openId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(openReading) { if (openReading != null) { openId = openReading; onReadingOpened() } }
     TodayContent(
         state = state,
         watch = WatchStatus(isConnected, packet.isWatchCharging, packet.isOnBody, remainingSeconds.takeIf { isMeasuring }),
@@ -53,7 +56,7 @@ fun TodayScreen(
     )
     // Looked up by id, so a deleted or recalculated reading is never shown stale.
     state.allSessions.firstOrNull { it.id == openId }?.let { s ->
-        ReadingDetailDialog(s, state.baseline, onExportPdf = { viewModel.shareReadingPdf(context, s) },
+        ReadingDetailDialog(s, state.baseline, backTo = "Today", onViewPdf = { viewModel.viewReadingPdf(context, s) }, onDownloadPdf = { viewModel.shareReadingPdf(context, s) },
             onDelete = { openId = null; onDeleteSession(s) }, onClose = { openId = null })
     }
 }
