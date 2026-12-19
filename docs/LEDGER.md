@@ -15,6 +15,15 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2026-12-19 — "Watch not connected" after opening the app, fixed (1.1.2)
+- Type: fix
+- What changed: `TelemetryRepository` looks up the connected watch at start and every 12 s while not connected (look only, no message to the watch);
+  before, `lastPacketTimeMs == 0` meant it never looked. `WeekChart` on Today puts the number under the dot at a dip.
+- Why: the owner's phone showed it 16 s after 1.1.1 was installed, with the watch connected minutes before.
+- Verified: unit tests; 1.1.1 on device: installed, Month dates correct. 1.1.2 needs the phone check.
+
+---
+
 ## 2026-12-19 — 1.1.0 installed on the Pixel 8 and the watch; small display fixes (1.1.1)
 - Type: fix
 - What changed: `HistoryCharts` (dates on two lines, numbers under dips), `HistoryPeriod.headline` ("Both weeks"), `NightInsight` wording,

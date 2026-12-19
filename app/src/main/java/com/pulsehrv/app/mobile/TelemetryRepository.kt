@@ -234,9 +234,32 @@ object TelemetryRepository {
         }
     }
 
+    /**
+     * After the app starts nothing has come from the watch yet, so the link must be looked up: without this Today said
+     * "Watch not connected" until the next reading, with the watch on the wrist. Only looks; it does not wake the watch app.
+     */
+    internal fun shouldLookForWatch(connected: Boolean, switchedOff: Boolean, now: Long, lastLookMs: Long) =
+        !connected && !switchedOff && now - lastLookMs >= 12_000L
+
+    private fun lookForWatch(context: Context) {
+        try {
+            com.google.android.gms.wearable.Wearable.getNodeClient(context).connectedNodes.addOnSuccessListener { nodes ->
+                if (nodes.isNotEmpty() && !isBatterySaverDisconnected && !_isConnected.value) {
+                    _isConnected.value = true
+                    _connectionStatus.value = "Connected • ${nodes.first().displayName}"
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(tag, "Could not look for the watch: ${e.message}")
+        }
+    }
+
     private fun startConnectionWatchdog(context: Context) {
         scope.launch {
+            var lastLookMs = 0L
             while (isActive) {
+                val t = System.currentTimeMillis()
+                if (shouldLookForWatch(_isConnected.value, isBatterySaverDisconnected, t, lastLookMs)) { lastLookMs = t; lookForWatch(context) }
                 delay(4000L)
                 if (isBatterySaverDisconnected) {
                     continue
@@ -244,6 +267,11 @@ object TelemetryRepository {
                 val now = System.currentTimeMillis()
                 // The watch went quiet mid-"reading" (it finished or slept): no reading is running.
                 if (_currentPacket.value.isMeasuring180s && now - lastPacketTimeMs > 10_000L) clearMeasuring()
+                if (lastPacketTimeMs == 0L && _isConnected.value) {
+                    com.google.android.gms.wearable.Wearable.getNodeClient(context).connectedNodes.addOnSuccessListener { nodes ->
+                        if (nodes.isEmpty() && lastPacketTimeMs == 0L) { _isConnected.value = false; _connectionStatus.value = "Watch Disconnected" }
+                    }
+                }
                 if (lastPacketTimeMs > 0 && (now - lastPacketTimeMs > 15000L)) {
                     // Check if bluetooth wearable nodes are still available before declaring disconnected
                     try {

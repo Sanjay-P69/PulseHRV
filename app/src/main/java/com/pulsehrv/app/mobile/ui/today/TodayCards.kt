@@ -131,7 +131,7 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
             if (week.days.count { it.rmssd != null } >= 2) {
                 HorizontalDivider(Modifier.padding(top = Space.l, bottom = 14.dp), color = HealthColors.divider)
                 Text(if (week.mornings) "Last 7 mornings" else "Last 7 days", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-                WeekChart(week, Modifier.fillMaxWidth().height(124.dp).padding(top = Space.xs))
+                WeekChart(week, Modifier.fillMaxWidth().height(140.dp).padding(top = Space.xs))
             }
         }
     }
@@ -167,7 +167,7 @@ private fun WeekChart(week: TodaySummary.Week, modifier: Modifier) {
     Canvas(modifier.semantics { contentDescription = "HRV in ms: $words. Normal ${week.normal.low.roundToInt()} to ${week.normal.high.roundToInt()}." }) {
         val v = week.days.map { it.rmssd }
         val lo = minOf(v.filterNotNull().min(), week.normal.low); val hi = maxOf(v.filterNotNull().max(), week.normal.high)
-        val top = 24.dp.toPx(); val bottom = size.height - 30.dp.toPx()
+        val top = 24.dp.toPx(); val bottom = size.height - 46.dp.toPx()
         val step = size.width / 7f
         fun x(i: Int) = step * (i + 0.5f)
         fun y(k: Float) = bottom - (k - lo) / (hi - lo).coerceAtLeast(1f) * (bottom - top)
@@ -179,10 +179,12 @@ private fun WeekChart(week: TodaySummary.Week, modifier: Modifier) {
             val m = measurer.measure(text, TextStyle(color = color, fontSize = 14.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal))
             drawText(m, topLeft = Offset(cx - m.size.width / 2f, topY))
         }
-        pts.forEach { (i, p) ->
+        pts.forEachIndexed { n, (i, p) ->
             val r = (if (i == 6) 7.dp else 4.5.dp).toPx()
             drawCircle(bg, r + 1.dp.toPx(), p); drawCircle(line, r - 1.dp.toPx(), p)
-            label("${v[i]!!.roundToInt()}", p.x, p.y - 27.dp.toPx(), ink, i == 6)
+            // Under the dot at the bottom of a dip, so the line never crosses the number.
+            val dip = pts.size > 1 && listOfNotNull(pts.getOrNull(n - 1), pts.getOrNull(n + 1)).all { it.second.y < p.y }
+            label("${v[i]!!.roundToInt()}", p.x, if (dip) p.y + 6.dp.toPx() else p.y - 27.dp.toPx(), ink, i == 6)
         }
         week.days.forEachIndexed { i, d -> label(fmt("EEE", d.dayStart), x(i), size.height - 19.dp.toPx(), sub, i == 6) }
     }
