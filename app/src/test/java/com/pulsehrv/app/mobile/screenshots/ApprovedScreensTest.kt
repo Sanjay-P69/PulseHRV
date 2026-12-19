@@ -120,6 +120,13 @@ abstract class ApprovedScreens(private val suffix: String) {
         PracticeSummary(rec, MudraCatalog.byId("gyan"), day.allSessions.map { if (it.id == "t4") it.copy(timestamp = now) else it }, {}, {})
     }
 
+    // Fitify workouts, at the end of Today
+    @Test @Config(qualifiers = "+h520dp") fun fitify() = draw("fitify") {
+        val sets = List(4) { com.pulsehrv.app.mobile.fitify.FitifySet(20, seconds = true) }
+        fun w(start: Long, name: String, read: Int, all: Int) = com.pulsehrv.app.mobile.fitify.FitifyWorkout(start, name, 20, 201, List(read) { com.pulsehrv.app.mobile.fitify.FitifyExercise("Exercise ${it + 1}", sets) }, all)
+        com.pulsehrv.app.mobile.ui.fitify.FitifyCardContent(listOf(w(SampleSessions.today + 9 * 3_600_000L, "Tabata", 7, 7), w(SampleSessions.today - 15 * 3_600_000L, "Warm Up", 1, 4)), com.pulsehrv.app.mobile.fitify.FitifyImportState.Finished(1, null), onImport = {})
+    }
+
     // 14 to 18 Exercises and mudras
     @Test @Config(qualifiers = "+h2600dp") fun s14_exercises() = draw("14_exercises") { ExercisesScreen(Modifier, null, {}, {}) }
     @Test @Config(qualifiers = "+h1500dp") fun s15_exercise() = draw("15_exercise") { ExerciseInfoScreen(Modifier, "long_out", {}, {}) }

@@ -52,7 +52,8 @@ fun TodayScreen(
         modifier = modifier, listState = listState,
         onOpenReading = { openId = it.id },
         onStopMeasuring = onStopMeasuring, onReconnect = onReconnect, onOpenSettings = onOpenSettings, onOpenHistory = onOpenHistory,
-        onStartPractice = onStartPractice, onNextStepHandled = viewModel::nextStepHandled
+        onStartPractice = onStartPractice, onNextStepHandled = viewModel::nextStepHandled,
+        foot = { Box(Modifier.padding(start = Space.l, end = Space.l, top = Space.m)) { com.pulsehrv.app.mobile.ui.fitify.FitifyCard() } }
     )
     // Looked up by id, so a deleted or recalculated reading is never shown stale.
     state.allSessions.firstOrNull { it.id == openId }?.let { s ->
@@ -75,7 +76,9 @@ fun TodayContent(
     onOpenSettings: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onStartPractice: (String) -> Unit = {},
-    onNextStepHandled: (readingId: String) -> Unit = {}
+    onNextStepHandled: (readingId: String) -> Unit = {},
+    /** The last thing on the page (Fitify workouts in the app). */
+    foot: @Composable () -> Unit = {}
 ) {
     val t = state.summary
     val low = t.lowReading
@@ -113,6 +116,7 @@ fun TodayContent(
                 Text(line, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = Space.l, vertical = 14.dp))
             }
         }
+        item(key = "foot") { foot() }
     }
 }
 

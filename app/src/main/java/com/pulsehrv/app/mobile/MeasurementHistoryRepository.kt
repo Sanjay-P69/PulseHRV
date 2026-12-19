@@ -47,7 +47,9 @@ data class PulseHrvBackupSnapshot(
     /** Beat intervals per reading (added later; older backups have none). */
     val ibis: List<SessionIbiEntity> = emptyList(),
     /** Breathing practice log, remembered settings, favourites and own versions (JSON from PracticeStore; older backups have none). */
-    val pranayama: String? = null
+    val pranayama: String? = null,
+    /** Workouts imported from Fitify (JSON from FitifyStore; older backups have none). */
+    val fitify: String? = null
 )
 
 object MeasurementHistoryRepository {
@@ -177,7 +179,8 @@ object MeasurementHistoryRepository {
             sessions = allSessions,
             // Beat intervals travel with the backup so restored readings keep their tachogram and recalculation.
             ibis = runCatching { runBlocking(Dispatchers.IO) { dao()?.allIbis() } }.getOrNull().orEmpty(),
-            pranayama = appContext?.let { com.pulsehrv.app.mobile.pranayama.PracticeStore(it).exportJson() }
+            pranayama = appContext?.let { com.pulsehrv.app.mobile.pranayama.PracticeStore(it).exportJson() },
+            fitify = appContext?.let { com.pulsehrv.app.mobile.fitify.FitifyStore(it).exportJson() }
         )
         return GsonBuilder().setPrettyPrinting().create().toJson(snapshot)
     }
@@ -221,6 +224,7 @@ object MeasurementHistoryRepository {
         }
         val ibis = snapshot.ibis.orEmpty().filter { i -> resultList.any { it.id == i.sessionId } }
         snapshot.pranayama?.let { p -> appContext?.let { com.pulsehrv.app.mobile.pranayama.PracticeStore(it).importJson(p, merge) } }
+        snapshot.fitify?.let { f -> appContext?.let { com.pulsehrv.app.mobile.fitify.FitifyStore(it).importJson(f, merge) } }
         _sessions.value = resultList
         _latestSession.value = resultList.firstOrNull()
         scope.launch {
