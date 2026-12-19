@@ -38,6 +38,12 @@
             android:exported="true"
             android:foregroundServiceType="health" />
 
+        <!-- Heart rate only, while a breathing practice runs on the phone -->
+        <service
+            android:name=".LiveHeartService"
+            android:exported="false"
+            android:foregroundServiceType="health" />
+
         <service
             android:name=".WatchWearableListenerService"
             android:exported="true">

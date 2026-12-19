@@ -92,6 +92,8 @@ object HealthConnectRepository {
 
     /** Refreshes the last 30 days of sleep and workouts (for Trends) when permission is granted. */
     suspend fun refresh(context: Context) {
+        // What was kept earlier (or restored from a backup) shows even when Health Connect has nothing.
+        if (_sleep.value.isEmpty()) _sleep.value = SleepStore(context).read().nights
         if (!isAvailable(context)) { _connected.value = false; return }
         try {
             val client = HealthConnectClient.getOrCreate(context)
@@ -102,7 +104,7 @@ object HealthConnectRepository {
             val end = Instant.now()
             val start = end.minusSeconds(31L * 24 * 3600)
             val range = TimeRangeFilter.between(start, end)
-            _sleep.value = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, range)).records.map { r ->
+            val fresh = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, range)).records.map { r ->
                 val stages = r.stages.groupBy { stageName(it.stage) }
                     .mapValues { (_, list) -> list.sumOf { (it.endTime.toEpochMilli() - it.startTime.toEpochMilli()) / 60000 } }
                 // An awakening = an awake stage between two sleep stages (lying awake before sleep or after waking doesn't count).
@@ -114,6 +116,7 @@ object HealthConnectRepository {
                 }
                 Sleep(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), stages, wakes)
             }.sortedByDescending { it.start }
+            _sleep.value = SleepStore(context).add(fresh).nights
             _workouts.value = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records.map { r ->
                 Workout(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), exerciseName(r.exerciseType), r.title)
             }.sortedByDescending { it.start }
@@ -122,6 +125,9 @@ object HealthConnectRepository {
             Log.w(TAG, "Health Connect read failed", e)
         }
     }
+
+    /** Shows nights that came from a backup. */
+    fun showStoredSleep(context: Context) { _sleep.value = SleepStore(context).read().nights }
 
     /** Latest weight and height (last 2 years), if those permissions were granted. */
     private suspend fun readProfile(client: HealthConnectClient, granted: Set<String>) {

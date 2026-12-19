@@ -21,7 +21,9 @@ data class TodaySummary(
     val lowReading: MeasurementSession?,
     /** Last night's time asleep (not time in bed) and today's walking, in minutes; null when not known. */
     val asleepMin: Long?,
-    val walkedMin: Long?
+    val walkedMin: Long?,
+    /** Last night from Samsung Health, for the block in the main card. */
+    val night: NightInsight.SleepInfo? = null
 ) {
     data class DayValue(val dayStart: Long, val rmssd: Float?)
 
@@ -53,7 +55,8 @@ data class TodaySummary(
                 readings = today,
                 lowReading = low,
                 asleepMin = sleepFor(sleep, dayStart)?.asleepMinutes,
-                walkedMin = walked.takeIf { it > 0 }
+                walkedMin = walked.takeIf { it > 0 },
+                night = sleepFor(sleep, dayStart)
             )
         }
 

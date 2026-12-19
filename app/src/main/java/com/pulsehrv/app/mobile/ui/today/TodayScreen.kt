@@ -37,6 +37,7 @@ fun TodayScreen(
     onOpenSettings: () -> Unit,
     onOpenHistory: () -> Unit,
     onStartPractice: (String) -> Unit,
+    onOpenNight: () -> Unit = {},
     /** A reading to open now ("See the reading" after measuring). */
     openReading: String? = null, onReadingOpened: () -> Unit = {},
     viewModel: TodayViewModel = viewModel(factory = TodayViewModel.Factory)
@@ -51,7 +52,7 @@ fun TodayScreen(
         watch = WatchStatus(isConnected, packet.isWatchCharging, packet.isOnBody, remainingSeconds.takeIf { isMeasuring }),
         modifier = modifier, listState = listState,
         onOpenReading = { openId = it.id },
-        onStopMeasuring = onStopMeasuring, onReconnect = onReconnect, onOpenSettings = onOpenSettings, onOpenHistory = onOpenHistory,
+        onStopMeasuring = onStopMeasuring, onReconnect = onReconnect, onOpenSettings = onOpenSettings, onOpenHistory = onOpenHistory, onOpenNight = onOpenNight,
         onStartPractice = onStartPractice, onNextStepHandled = viewModel::nextStepHandled,
         foot = { Box(Modifier.padding(start = Space.l, end = Space.l, top = Space.m)) { com.pulsehrv.app.mobile.ui.fitify.FitifyCard() } }
     )
@@ -77,6 +78,7 @@ fun TodayContent(
     onOpenHistory: () -> Unit = {},
     onStartPractice: (String) -> Unit = {},
     onNextStepHandled: (readingId: String) -> Unit = {},
+    onOpenNight: () -> Unit = {},
     /** The last thing on the page (Fitify workouts in the app). */
     foot: @Composable () -> Unit = {}
 ) {
@@ -95,7 +97,7 @@ fun TodayContent(
     }
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
         item(key = "header") { TodayHeader(now, watch, state.allSessions, onStopMeasuring, onReconnect, onOpenSettings) }
-        item(key = "main") { MainResultCard(state, now, onOpenReading) }
+        item(key = "main") { MainResultCard(state, now, onOpenReading, onOpenNight) }
         if (low != null) item(key = "next-${low.id}") {
             NextStepCard(state.allSessions, now) { id -> onNextStepHandled(low.id); onStartPractice(id) }
         }
@@ -110,7 +112,8 @@ fun TodayContent(
             Heading("Progress of the day", Modifier.padding(start = 20.dp, top = Space.xl, bottom = Space.s))
             DayProgressCard(t.readings, state.baseline)
         }
-        val line = sleepAndWalk(t.asleepMin, t.walkedMin)
+        // Sleep is in the main card once there is one.
+        val line = sleepAndWalk(t.asleepMin.takeIf { t.main == null }, t.walkedMin)
         if (line != null) item(key = "sleep") {
             RowSurface(Modifier.padding(start = Space.l, end = Space.l, top = Space.m)) {
                 Text(line, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = Space.l, vertical = 14.dp))

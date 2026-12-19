@@ -33,12 +33,12 @@ internal fun clock(sec: Double): String = sec.coerceAtLeast(0.0).toInt().let { "
 
 internal class LiveActions(
     val onPause: () -> Unit = {}, val onAddCycle: () -> Unit = {}, val onMusic: () -> Unit = {}, val onVoice: () -> Unit = {},
-    val onStage: (Double) -> Unit = {}, val onMeasure: () -> Unit = {}, val onMudra: () -> Unit = {}
+    val onStage: (Double) -> Unit = {}, val onHeart: () -> Unit = {}, val onMudra: () -> Unit = {}
 )
 
 /** The live practice: count, breath line with its cue, the hand, and only four buttons. Draws what it is given. */
 @Composable
-internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, heartRate: Int?, go: LiveActions) {
+internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, heartRate: Int?, go: LiveActions, askingHeart: Boolean = false) {
     val phases = run.phases
     val phase = phases.getOrNull(BreathTimeline.indexAt(phases, elapsed.coerceAtLeast(0.0)))
     val p = run.config.practice
@@ -74,8 +74,9 @@ internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, hea
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp))
                 Row(Modifier.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${clock(run.totalSec - elapsed.coerceAtLeast(0.0))} left · ", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular)
-                    if (heartRate != null) Text("heart rate $heartRate", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular)
-                    else Text("show heart rate", color = HealthColors.teal, fontSize = TypeScale.body, modifier = Modifier.clickable(role = Role.Button, onClick = go.onMeasure).padding(vertical = 6.dp))
+                    val words = when { heartRate != null -> "heart rate $heartRate"; askingHeart -> "finding heart rate…"; else -> "show heart rate" }
+                    Text(words, color = if (heartRate != null || askingHeart) HealthColors.subtitleColor else HealthColors.teal, fontSize = TypeScale.body, style = tabular,
+                        modifier = Modifier.clickable(role = Role.Button, onClickLabel = if (askingHeart) "Stop the heart rate" else null, onClick = go.onHeart).padding(vertical = 6.dp))
                 }
             }
         }

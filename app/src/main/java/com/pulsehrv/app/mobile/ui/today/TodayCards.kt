@@ -1,5 +1,11 @@
 package com.pulsehrv.app.mobile.ui.today
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.pulsehrv.app.mobile.insights.NightInsight
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -101,7 +107,7 @@ internal fun mainResultTime(s: MeasurementSession, now: Long): String = when {
 
 /** The one main thing on the screen: a word, one sentence, HRV on its normal range, and the last 7 mornings. */
 @Composable
-internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (MeasurementSession) -> Unit) {
+internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (MeasurementSession) -> Unit, onOpenNight: () -> Unit = {}) {
     val s = state.summary.main
     val shape = RoundedCornerShape(28.dp)
     if (s == null) {
@@ -127,13 +133,46 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
             }
             NormalStrip(s.rmssdStandard, b.referenceFor(s).range, stateColor(st), HealthColors.cardBackground, Modifier.fillMaxWidth().padding(top = Space.s))
             Text(ReadingInsights.placeText(s, b), color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
+            state.summary.night?.let { LastNight(it, onOpenNight) }
             val week = state.summary.week
             if (week.days.count { it.rmssd != null } >= 2) {
-                HorizontalDivider(Modifier.padding(top = Space.l, bottom = 14.dp), color = HealthColors.divider)
-                Text(if (week.mornings) "Last 7 mornings" else "Last 7 days", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+                HorizontalDivider(Modifier.padding(top = if (state.summary.night == null) Space.l else 0.dp, bottom = 14.dp), color = HealthColors.divider)
+                Text(if (week.mornings) "Last 7 morning HRVs" else "HRV, last 7 days", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
                 WeekChart(week, Modifier.fillMaxWidth().height(140.dp).padding(top = Space.xs))
             }
         }
+    }
+}
+
+private fun hm(min: Long) = if (min < 60) "$min min" else "${min / 60} h ${"%02d".format(min % 60)} m"
+
+/** Last night in a few lines: times, hours slept, and deep, REM and light sleep. A tap opens the night in History. */
+@Composable
+private fun LastNight(n: NightInsight.SleepInfo, onOpen: () -> Unit) {
+    HorizontalDivider(Modifier.padding(top = Space.l), color = HealthColors.divider)
+    Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Open the night", onClick = onOpen).padding(vertical = 14.dp)) {
+        Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+        Text("${fmt("h:mm a", n.start)} to ${fmt("h:mm a", n.end)}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular)
+        val awake = n.stages["Awake"] ?: 0L
+        Text("Slept ${hm(n.asleepMinutes)}" + if (awake > 0) ", awake ${hm(awake)}" else "", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 2.dp))
+        val parts = listOf("Deep" to 1f, "REM" to 0.6f, "Light" to 0.3f).mapNotNull { (k, a) -> n.stages[k]?.takeIf { it > 0 }?.let { Triple(k, it, a) } }
+        if (parts.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp).height(12.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                parts.forEach { (_, min, a) -> Box(Modifier.weight(min.toFloat()).fillMaxHeight().background(HealthColors.teal.copy(alpha = a))) }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                parts.forEach { (k, min, a) ->
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.padding(end = 6.dp).size(10.dp).clip(CircleShape).background(HealthColors.teal.copy(alpha = a)))
+                            Text(k, color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+                        }
+                        Text(hm(min), color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, style = tabular)
+                    }
+                }
+            }
+        }
+        Text("Sleep from Samsung Health", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -228,13 +267,17 @@ internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.
         }
         return
     }
+    var all by rememberSaveable { mutableStateOf(false) }
+    val more = readings.size - FIRST_READINGS
+    val shown = if (all || more <= 0) readings else readings.take(FIRST_READINGS)
+    val rows = shown.size + if (more > 0) 1 else 0
     Column(Modifier.padding(horizontal = Space.l), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        readings.forEachIndexed { i, s ->
+        shown.forEachIndexed { i, s ->
             val st = ReadingInsights.state(s, b)
             // A poor reading gets no verdict: its number can't be trusted.
             val color = if (s.isLowQuality) HealthColors.subtitleColor else stateColor(st)
             Row(
-                Modifier.fillMaxWidth().clip(listShape(i, readings.size)).background(HealthColors.row).clickable { onOpen(s) }
+                Modifier.fillMaxWidth().clip(listShape(i, rows)).background(HealthColors.row).clickable { onOpen(s) }
                     .heightIn(min = 64.dp).padding(horizontal = Space.l, vertical = Space.s),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -248,8 +291,14 @@ internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.
                     textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 28.dp))
             }
         }
+        if (more > 0) Box(Modifier.fillMaxWidth().clip(listShape(rows - 1, rows)).background(HealthColors.row).clickable { all = !all }.heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
+            Text(if (all) "Show less" else "Show $more more", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+        }
     }
 }
+
+/** How many of today's readings show before "Show more". */
+private const val FIRST_READINGS = 5
 
 /** "Morning, good signal", "Auto, fair signal". */
 internal fun rowDetail(s: MeasurementSession): String {

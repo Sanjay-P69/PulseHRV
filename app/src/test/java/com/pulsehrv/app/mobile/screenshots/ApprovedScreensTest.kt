@@ -120,6 +120,19 @@ abstract class ApprovedScreens(private val suffix: String) {
         PracticeSummary(rec, MudraCatalog.byId("gyan"), day.allSessions.map { if (it.id == "t4") it.copy(timestamp = now) else it }, {}, {})
     }
 
+    // Changes of 19 Dec: last night in the main card, five readings, one group only
+    @Test @Config(qualifiers = "+h1700dp") fun today_night() = today("today_night", 1f)
+    @Test @Config(qualifiers = "+h1900dp") fun today_night_large() = today("today_night_font130", 1.3f)
+    private fun today(name: String, scale: Float) = draw(name, scale) {
+        val start = SampleSessions.today - 68 * 60_000L
+        val sleep = com.pulsehrv.app.mobile.HealthConnectRepository.Sleep(start, SampleSessions.today + 380 * 60_000L, mapOf("Deep" to 70L, "REM" to 95L, "Light" to 260L, "Awake" to 23L))
+        val many = day.allSessions + (1..4).map { k -> morning.copy(id = "x$k", timestamp = SampleSessions.today + (8 + k) * 3_600_000L, triggerType = "HOURLY_SCHEDULED") }
+        val b = com.pulsehrv.app.mobile.ReadingInsights.baseline(many, now)
+        com.pulsehrv.app.mobile.ui.today.TodayContent(com.pulsehrv.app.mobile.ui.today.TodayUiState(b, com.pulsehrv.app.mobile.insights.TodaySummary.of(many, b, listOf(sleep), emptyList(), now), many),
+            com.pulsehrv.app.mobile.ui.today.WatchStatus(true, false, true, null), now = now)
+    }
+    @Test @Config(qualifiers = "+h844dp") fun s14_calm_only() = draw("14_calm_only") { ExercisesScreen(Modifier, PracticeSection.CALM, {}, {}) }
+
     // Fitify workouts, at the end of Today
     @Test @Config(qualifiers = "+h520dp") fun fitify() = draw("fitify") {
         val sets = List(4) { com.pulsehrv.app.mobile.fitify.FitifySet(20, seconds = true) }

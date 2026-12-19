@@ -65,6 +65,11 @@ class WatchWearableListenerService : WearableListenerService() {
                 MorningReading.save(this, String(messageEvent.data ?: ByteArray(0)))
             }
             "/set_silent_night" -> SilentNight.save(this, String(messageEvent.data ?: ByteArray(0)))
+            "/pulse_command_live_hr_start" -> {
+                val intent = Intent(this, LiveHeartService::class.java).setAction(LiveHeartService.ACTION_START)
+                try { startForegroundService(intent) } catch (e: Exception) { Log.w(tag, "Live heart rate not started: ${e.message}") }
+            }
+            "/pulse_command_live_hr_stop" -> stopService(Intent(this, LiveHeartService::class.java))
             "/pulse_command_connect" -> {
                 // Ensure service is running and sensors are streaming
                 val intent = Intent(this, PulseSensorService::class.java).apply {

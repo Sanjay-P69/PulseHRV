@@ -28,7 +28,8 @@ enum class HistoryView(val label: String) { DAY("Day"), WEEK("Week"), MONTH("Mon
 
 /** The History tab: Day, Week, Month and Night, one PDF button, HRV open at the top and every other chart one tap away. */
 @Composable
-fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDeleteSession: (MeasurementSession) -> Unit, viewModel: InsightViewModel = viewModel(factory = InsightViewModel.Factory)) {
+fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDeleteSession: (MeasurementSession) -> Unit,
+    /** Open at last night (from Today). */ openNight: Boolean = false, onNightOpened: () -> Unit = {}, viewModel: InsightViewModel = viewModel(factory = InsightViewModel.Factory)) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current // the PDF's Open / Share dialog needs the screen
     val settings = remember { SettingsRepository.get(context) }
@@ -38,6 +39,7 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
     val today = ReadingTrends.dayStart(now)
     var view by rememberSaveable { mutableStateOf(HistoryView.WEEK) }
     var day by rememberSaveable { mutableLongStateOf(today) }
+    LaunchedEffect(openNight) { if (openNight) { view = HistoryView.NIGHT; day = today; onNightOpened() } }
     var openId by remember { mutableStateOf<String?>(null) }
     HistoryContent(
         state, view, day, chartSettings.chartsMorningOnly, now, modifier, onView = { view = it }, onDay = { day = it }, onOpen = { openId = it.id },

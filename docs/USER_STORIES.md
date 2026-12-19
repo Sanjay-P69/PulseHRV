@@ -241,6 +241,10 @@ As the owner, I want a phone widget with my latest Energy and today's RMSSD vs n
 - I can do Sudarshan Kriya with my own breaths and rounds, with music and a one-word voice, and add a cycle while I practise.
 - After a practice I see my heart rate before and after, and can take a 3-minute reading.
 
+### Journey E3: Fitify workouts (from 2026-12-18)
+- I tap Import from Fitify at the end of Today and get my latest workouts with every exercise, its sets and time.
+- The number of exercises equals the number Fitify shows. A workout that was cut short is read again at the next import.
+
 ### Journey F: PDF report
 
 **F1. Share a report** (PARTIAL)

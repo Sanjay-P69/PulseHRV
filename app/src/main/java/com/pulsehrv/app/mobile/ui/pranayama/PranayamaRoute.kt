@@ -1,12 +1,13 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.pulsehrv.app.mobile.HealthColors
 import com.pulsehrv.app.mobile.pranayama.Mudra
@@ -21,7 +22,7 @@ sealed interface PranayamaRoute {
     data class Extra(val kind: BreathingExtra) : PranayamaRoute
     data class Setup(val practiceId: String, val mudraId: String? = null) : PranayamaRoute
     data class Pacer(val config: SessionConfig, val mudras: List<Mudra>, val startMudra: Int) : PranayamaRoute
-    /** The list of every exercise, opened at [section]. */
+    /** Every exercise, or only those of [section]. */
     data class Exercises(val section: PracticeSection? = null) : PranayamaRoute
     data class Exercise(val practiceId: String) : PranayamaRoute
     /** The 31 mudras; with [forPractice], "Use" goes back to that practice's setup. */
@@ -32,13 +33,18 @@ sealed interface PranayamaRoute {
 
 /** The breathing pages as a pile: opening adds a page, Back takes the top one off. */
 @Composable
-fun PranayamaPages(pages: List<PranayamaRoute>, onPages: (List<PranayamaRoute>) -> Unit, onCheckHrv: () -> Unit, onMeasureLive: () -> Unit) {
+fun PranayamaPages(pages: List<PranayamaRoute>, onPages: (List<PranayamaRoute>) -> Unit, onCheckHrv: () -> Unit) {
     fun open(r: PranayamaRoute) = onPages(pages + r)
     fun back() = onPages(pages.dropLast(1))
     val route = pages.lastOrNull() ?: return
     val page = Modifier.fillMaxSize().background(HealthColors.background).statusBarsPadding().navigationBarsPadding()
     if (route !is PranayamaRoute.Pacer) BackHandler { back() }
-    Box(Modifier.fillMaxSize().background(HealthColors.background)) {
+    // Every page in the pile keeps its scroll place, so Back returns to where the owner was. A page taken off forgets it.
+    val places = rememberSaveableStateHolder()
+    val keys = pages.mapIndexed { i, r -> "$i:${if (r is PranayamaRoute.Pacer) "live" else r.toString()}" }
+    var before by remember { mutableStateOf(keys) }
+    LaunchedEffect(keys) { (before - keys.toSet()).forEach(places::removeState); before = keys }
+    Box(Modifier.fillMaxSize().background(HealthColors.background)) { places.SaveableStateProvider(keys.last()) {
         when (route) {
             is PranayamaRoute.Extra -> Box(page) { BreathingExtraScreen(route.kind, onBack = ::back, onStartPractice = { open(PranayamaRoute.Setup(it)) }) }
             is PranayamaRoute.Setup -> PranayamaSetupScreen(route.practiceId, route.mudraId, onBack = ::back,
@@ -47,7 +53,7 @@ fun PranayamaPages(pages: List<PranayamaRoute>, onPages: (List<PranayamaRoute>) 
                 onStart = { c, m, i -> open(PranayamaRoute.Pacer(c, m, i)) })
             // Leaving a finished practice goes back to the tab, not to its setup page.
             is PranayamaRoute.Pacer -> PranayamaPacerScreen(route.config, route.mudras, route.startMudra,
-                onClose = { onPages(emptyList()) }, onCheckHrv = { onPages(emptyList()); onCheckHrv() }, onMeasureLive = onMeasureLive)
+                onClose = { onPages(emptyList()) }, onCheckHrv = { onPages(emptyList()); onCheckHrv() })
             is PranayamaRoute.Exercises -> ExercisesScreen(page, route.section, ::back) { open(PranayamaRoute.Exercise(it)) }
             is PranayamaRoute.Exercise -> ExerciseInfoScreen(page, route.practiceId, ::back) {
                 // Opened from the setup page: Start goes back to it instead of piling up a second one.
@@ -55,14 +61,14 @@ fun PranayamaPages(pages: List<PranayamaRoute>, onPages: (List<PranayamaRoute>) 
                 if (below is PranayamaRoute.Setup && below.practiceId == route.practiceId) back() else open(PranayamaRoute.Setup(route.practiceId))
             }
             is PranayamaRoute.Mudras -> MudrasScreen(page, ::back) { open(PranayamaRoute.MudraPage(it, route.forPractice)) }
-            is PranayamaRoute.MudraPage -> MudraInfoScreen(page, route.mudraId, ::back) {
-                val target = PranayamaRoute.Setup(route.forPractice ?: practiceFor(route.mudraId), route.mudraId)
+            is PranayamaRoute.MudraPage -> MudraInfoScreen(page, route.mudraId, ::back) { mudra ->
+                val target = PranayamaRoute.Setup(route.forPractice ?: practiceFor(mudra), mudra)
                 // Drop the mudra pages and the setup they came from.
                 onPages(pages.dropLastWhile { it is PranayamaRoute.MudraPage || it is PranayamaRoute.Mudras || it is PranayamaRoute.Setup } + target)
             }
             PranayamaRoute.MyPractice -> MyPracticeScreen(page, ::back, onOpen = { open(PranayamaRoute.Setup(it)) }, onExtra = { open(PranayamaRoute.Extra(it)) })
         }
-    }
+    } }
 }
 
 /** The gentle practice that suits a mudra best, for "Use in a practice". */

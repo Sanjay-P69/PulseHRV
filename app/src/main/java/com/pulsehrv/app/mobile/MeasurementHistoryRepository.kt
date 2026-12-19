@@ -49,7 +49,9 @@ data class PulseHrvBackupSnapshot(
     /** Breathing practice log, remembered settings, favourites and own versions (JSON from PracticeStore; older backups have none). */
     val pranayama: String? = null,
     /** Workouts imported from Fitify (JSON from FitifyStore; older backups have none). */
-    val fitify: String? = null
+    val fitify: String? = null,
+    /** Nights from Samsung Health (JSON from SleepStore; older backups have none). */
+    val sleep: String? = null
 )
 
 object MeasurementHistoryRepository {
@@ -180,7 +182,8 @@ object MeasurementHistoryRepository {
             // Beat intervals travel with the backup so restored readings keep their tachogram and recalculation.
             ibis = runCatching { runBlocking(Dispatchers.IO) { dao()?.allIbis() } }.getOrNull().orEmpty(),
             pranayama = appContext?.let { com.pulsehrv.app.mobile.pranayama.PracticeStore(it).exportJson() },
-            fitify = appContext?.let { com.pulsehrv.app.mobile.fitify.FitifyStore(it).exportJson() }
+            fitify = appContext?.let { com.pulsehrv.app.mobile.fitify.FitifyStore(it).exportJson() },
+            sleep = appContext?.let { SleepStore(it).read().toJson() }
         )
         return GsonBuilder().setPrettyPrinting().create().toJson(snapshot)
     }
@@ -225,6 +228,7 @@ object MeasurementHistoryRepository {
         val ibis = snapshot.ibis.orEmpty().filter { i -> resultList.any { it.id == i.sessionId } }
         snapshot.pranayama?.let { p -> appContext?.let { com.pulsehrv.app.mobile.pranayama.PracticeStore(it).importJson(p, merge) } }
         snapshot.fitify?.let { f -> appContext?.let { com.pulsehrv.app.mobile.fitify.FitifyStore(it).importJson(f, merge) } }
+        snapshot.sleep?.let { n -> appContext?.let { SleepStore(it).importJson(n, merge); HealthConnectRepository.showStoredSleep(it) } }
         _sessions.value = resultList
         _latestSession.value = resultList.firstOrNull()
         scope.launch {

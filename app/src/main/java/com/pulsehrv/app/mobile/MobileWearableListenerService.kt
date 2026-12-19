@@ -35,6 +35,7 @@ class MobileWearableListenerService : WearableListenerService() {
                 Log.i(tag, "Received /pulse_session_record from watch!")
                 receiveSession(String(messageEvent.data, Charsets.UTF_8))
             }
+            "/pulse_live_hr" -> LiveHeart.received(String(messageEvent.data, Charsets.UTF_8))
             "/pulse_start_rejected" -> {
                 TelemetryRepository.onStartRejected(String(messageEvent.data, Charsets.UTF_8))
             }

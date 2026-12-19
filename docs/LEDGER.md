@@ -15,6 +15,21 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2026-12-19 — 1.2.0: swipe, Back keeps the place, last night on Today, Fitify back and fixed, heart-rate-only
+- Type: feat + fix
+- What changed: tabs in a `HorizontalPager` and saved places (`MainScreen`, `PranayamaPages`, Settings); Today: 5 readings then "Show more",
+  `LastNight` block; Breathe: a group shows only its own exercises, `MudraInfoScreen` swipes; setup kept on leaving (`rememberIfChanged`);
+  `SleepStore` + `fitify` + `sleep` in the backup; `fitify/` restored from the owner's PC (branch feat/fitify-import there, never pushed) and fixed;
+  `LiveHeart` (phone) + `LiveHeartService` (watch): heart rate only, nothing saved.
+- Why: Sanjay's list of 19 Dec. "show heart rate" had started and saved a 3-minute reading in the middle of slow breathing.
+- Fitify root cause: the exercise's own page shows its name under the same view id as the list, so `backTo` ended before the list was back and the
+  workout stopped early (2 of 7, 1 of 4). Reproduced in `FitifyImporterTest` with a slow Back. Cut-short workouts are read again, up to 3 times.
+- Lesson: 1.1.0 replaced an installed app that held unpushed work. Before installing over the owner's app, compare it with the branch (manifest, packages).
+- Verified: phone unit tests and screenshots, `WalkThroughTest` (the whole app: swipes, Back). `:wear` tests against local stand-ins for the Samsung classes.
+- Follow-ups: on device: Fitify import, heart rate during a practice, sleep block.
+
+---
+
 ## 2026-12-19 — "Watch not connected" after opening the app, fixed (1.1.2)
 - Type: fix
 - What changed: `TelemetryRepository` looks up the connected watch at start and every 12 s while not connected (look only, no message to the watch);

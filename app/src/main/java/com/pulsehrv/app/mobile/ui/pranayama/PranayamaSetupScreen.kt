@@ -37,6 +37,7 @@ fun PranayamaSetupScreen(
     viewModel: PranayamaSetupViewModel = viewModel(factory = PranayamaSetupViewModel.Factory)
 ) {
     LaunchedEffect(practiceId, mudraId) { viewModel.load(practiceId, mudraId) }
+    DisposableEffect(practiceId) { onDispose { viewModel.rememberIfChanged() } }
     val state by viewModel.state.collectAsState()
     val s = state?.takeIf { it.practice.id == practiceId } ?: return
     val go = SetupActions(

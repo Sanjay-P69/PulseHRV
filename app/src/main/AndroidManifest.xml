@@ -144,6 +144,13 @@
                     android:pathPrefix="/pulse_start_rejected"
                     android:scheme="wear" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/pulse_live_hr"
+                    android:scheme="wear" />
+            </intent-filter>
         </service>
 
         <provider

@@ -4,18 +4,22 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -29,6 +33,7 @@ import com.pulsehrv.app.mobile.HealthColors
 import com.pulsehrv.app.mobile.TypeScale
 import com.pulsehrv.app.mobile.pranayama.*
 import com.pulsehrv.app.mobile.ui.common.*
+import kotlinx.coroutines.launch
 
 private val edges = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)
 
@@ -44,17 +49,15 @@ private fun H2(text: String) = Text(text, color = HealthColors.titleColor, fontS
 /** "5 min", "10 min 24 s" for a practice as it comes. */
 internal fun practiceTime(p: PranayamaPractice) = BreathTimeline.durationText(BreathTimeline.totalSec(SessionConfig(p)))
 
-/** Every exercise in its six groups; a tap opens its page. */
+/** Every exercise in its six groups, or only the [section] that was tapped; a tap opens its page. */
 @Composable
 fun ExercisesScreen(modifier: Modifier, section: PracticeSection?, onBack: () -> Unit, onOpen: (String) -> Unit) = Column(modifier) {
     BackBar("Breathe", onBack)
-    // Item 0 is the title; each group is one item, so a group can be opened directly.
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = section?.let { it.ordinal + 1 } ?: 0)
-    LazyColumn(state = list, contentPadding = edges) {
-        item { PageHead("Breathing exercises", "Tap one to read its benefits and how to do it.") }
-        PracticeSection.entries.forEach { sec ->
+    LazyColumn(contentPadding = edges) {
+        item { PageHead(section?.label ?: "Breathing exercises", "Tap one to read its benefits and how to do it."); if (section != null) Spacer(Modifier.height(14.dp)) }
+        (section?.let { listOf(it) } ?: PracticeSection.entries).forEach { sec ->
             item(key = sec.name) {
-                GroupHead(sec.label)
+                if (section == null) GroupHead(sec.label)
                 val ps = remember(sec) { PranayamaCatalog.inSection(sec) }
                 ps.forEachIndexed { i, p -> ListRow(p.name, ExerciseInfos.of(p.id)?.goodFor ?: p.subtitle, i, ps.size, onClick = { onOpen(p.id) }, value = practiceTime(p), valueColor = HealthColors.subtitleColor) }
             }
@@ -180,28 +183,53 @@ fun MudrasScreen(modifier: Modifier, onBack: () -> Unit, onOpen: (String) -> Uni
     }
 }
 
+/** One mudra; a swipe left or right, or the arrows, goes to the next one in the order of the list. */
 @Composable
-fun MudraInfoScreen(modifier: Modifier, mudraId: String, onBack: () -> Unit, onUse: () -> Unit) {
-    val m = MudraCatalog.byId(mudraId) ?: return
-    val info = MudraInfos.of(mudraId) ?: return
+fun MudraInfoScreen(modifier: Modifier, mudraId: String, onBack: () -> Unit, onUse: (String) -> Unit) {
+    val order = remember { MudraInfos.groups.flatMap { MudraInfos.inGroup(it) } }
+    val start = order.indexOfFirst { it.id == mudraId }
+    if (start < 0) return
+    val pager = rememberPagerState(start) { order.size }
+    val scope = rememberCoroutineScope()
     Column(modifier) {
         BackBar("Mudras", onBack)
-        LazyColumn(contentPadding = edges) {
-            item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MudraPicture(m, Modifier.widthIn(max = 280.dp).fillMaxWidth(0.75f).aspectRatio(1f), corner = 32.dp) } }
-            item {
-                Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 16.dp)) {
-                    BigTitle(m.name)
-                    Text(info.use, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 2.dp))
-                }
-                MainButton("Use in a practice", onClick = onUse)
-            }
-            item {
-                H2("Benefits")
-                Text("In yoga tradition it is used for:", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-                Ticks(info.benefits)
-            }
-            item { H2("How to do it"); Steps(info.howTo) }
-            item { H2("Restrictions"); Restrictions(info.restrictions) }
+        HorizontalPager(pager, Modifier.weight(1f), key = { order[it].id }) { i ->
+            MudraPage(order[i], "${i + 1} of ${order.size}", onUse = { onUse(order[i].id) },
+                onPrevious = if (i == 0) null else ({ scope.launch { pager.animateScrollToPage(i - 1) } }), onNext = if (i == order.lastIndex) null else ({ scope.launch { pager.animateScrollToPage(i + 1) } }))
         }
+    }
+}
+
+@Composable
+private fun Arrow(icon: ImageVector, label: String, onClick: (() -> Unit)?) =
+    FilledIconButton(onClick = onClick ?: {}, enabled = onClick != null, modifier = Modifier.size(48.dp),
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.titleColor, disabledContainerColor = Color.Transparent, disabledContentColor = Color.Transparent)) { Icon(icon, label) }
+
+@Composable
+private fun MudraPage(m: Mudra, place: String, onUse: () -> Unit, onPrevious: (() -> Unit)?, onNext: (() -> Unit)?) {
+    val info = MudraInfos.of(m.id) ?: return
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = edges) {
+        item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MudraPicture(m, Modifier.widthIn(max = 280.dp).fillMaxWidth(0.75f).aspectRatio(1f), corner = 32.dp) } }
+        item {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Arrow(AppIcons.previous, "Previous mudra", onPrevious)
+                Text(place, color = HealthColors.subtitleColor, fontSize = TypeScale.body)
+                Arrow(AppIcons.next, "Next mudra", onNext)
+            }
+        }
+        item {
+            Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 16.dp)) {
+                BigTitle(m.name)
+                Text(info.use, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 2.dp))
+            }
+            MainButton("Use in a practice", onClick = onUse)
+        }
+        item {
+            H2("Benefits")
+            Text("In yoga tradition it is used for:", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+            Ticks(info.benefits)
+        }
+        item { H2("How to do it"); Steps(info.howTo) }
+        item { H2("Restrictions"); Restrictions(info.restrictions) }
     }
 }

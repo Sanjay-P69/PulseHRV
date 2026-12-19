@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.pulsehrv.app.mobile.BreathingNotices
 import com.pulsehrv.app.mobile.BreathingSession
 import com.pulsehrv.app.mobile.BreathingTune
+import com.pulsehrv.app.mobile.LiveHeart
 import com.pulsehrv.app.mobile.MeasurementHistoryRepository
 import com.pulsehrv.app.mobile.TelemetryRepository
 import com.pulsehrv.app.mobile.pranayama.*
@@ -30,7 +31,7 @@ import kotlin.math.max
  * screen draws it. Back and Pause do the same: pause and ask. The screen stays on until the end.
  */
 @Composable
-fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra: Int, onClose: () -> Unit, onCheckHrv: () -> Unit, onMeasureLive: () -> Unit = {}) {
+fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra: Int, onClose: () -> Unit, onCheckHrv: () -> Unit) {
     val context = LocalContext.current
     val store = remember { PracticeStore(context) }
     LaunchedEffect(config) {
@@ -47,7 +48,13 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     val packet by TelemetryRepository.currentPacket.collectAsState()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
-    val heartRate = packet.heartRate.takeIf { it > 0 && now - packet.timestamp < 10_000 }
+    val beat by LiveHeart.beat.collectAsState()
+    var askHeart by remember { mutableStateOf(false) }
+    // Heart rate only, never a reading: breathing on purpose changes HRV, so a reading now would mislead.
+    val ended = live?.finished == true
+    if (askHeart && !ended) DisposableEffect(Unit) { onDispose { LiveHeart.stop(context) } }
+    LaunchedEffect(askHeart, ended) { while (askHeart && !ended) { LiveHeart.ask(context); delay(LiveHeart.ASK_EVERY_MS) } }
+    val heartRate = LiveHeart.fresh(beat, now) ?: packet.heartRate.takeIf { it > 0 && now - packet.timestamp < 10_000 }
     var firstHr by remember { mutableStateOf<Int?>(null) }
     var lastHr by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(heartRate) { heartRate?.let { if (firstHr == null) firstHr = it; lastHr = it } }
@@ -97,9 +104,9 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
 
     fun pause() { if (!paused) BreathingSession.togglePause(context) }
     BackHandler { pause() }
-    LivePractice(run, elapsed, mudra, heartRate, LiveActions(
+    LivePractice(run, elapsed, mudra, heartRate, askingHeart = askHeart, go = LiveActions(
         onPause = ::pause, onAddCycle = BreathingSession::addCycle, onMusic = { BreathingSession.toggleMusic(context) }, onVoice = BreathingSession::toggleMute,
-        onStage = BreathingSession::goTo, onMeasure = onMeasureLive, onMudra = { showMudra = true }
+        onStage = BreathingSession::goTo, onHeart = { askHeart = !askHeart }, onMudra = { showMudra = true }
     ))
     if (paused && !run.finished) PauseSheet(run, BreathingTune.chosen(context).label,
         onResume = { if (BreathingSession.run.value?.paused == true) BreathingSession.togglePause(context) },

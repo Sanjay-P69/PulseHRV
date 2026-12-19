@@ -1,5 +1,11 @@
 package com.pulsehrv.app.mobile.ui.main
 
+import androidx.compose.foundation.layout.fillMaxSize
+import kotlinx.coroutines.flow.drop
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
 import android.widget.Toast
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -55,6 +61,13 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     var showActivityPromptDialog by remember { mutableStateOf(false) }
     var showCameraReading by remember { mutableStateOf(false) }
     var breathing by remember { mutableStateOf(emptyList<PranayamaRoute>()) }
+    // The tabs lie side by side: a swipe or the bar moves between them, and each keeps its place, also while a
+    // breathing page, Settings or the camera is open over them.
+    val pager = rememberPagerState { MainTab.entries.size }
+    val places = rememberSaveableStateHolder()
+    var openNight by remember { mutableStateOf(false) }
+    LaunchedEffect(activeTab) { if (pager.currentPage != activeTab.ordinal) pager.animateScrollToPage(activeTab.ordinal) }
+    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.drop(1).collect { activeTab = MainTab.entries[it] } }
     // A breathing notification's Start opens that practice; an unfinished session reopens its live guide.
     val openPractice by com.pulsehrv.app.mobile.BreathingNotices.openPractice.collectAsState()
     LaunchedEffect(openPractice) {
@@ -146,7 +159,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     // same 3-minute rest reading as the Measure button, tagged so the two can be compared.
     if (breathing.isNotEmpty()) {
         val measure = { viewModel.startReading("REST", setOf("pranayam")) }
-        PranayamaPages(breathing, { breathing = it }, onCheckHrv = measure, onMeasureLive = measure)
+        PranayamaPages(breathing, { breathing = it }, onCheckHrv = measure)
         return
     }
 
@@ -184,7 +197,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         } else {
             // Back from Breathe or History returns to Today before it leaves the app
             if (activeTab != MainTab.TODAY) androidx.activity.compose.BackHandler { activeTab = MainTab.TODAY }
-            when (activeTab) {
+            places.SaveableStateProvider("tabs") { HorizontalPager(pager, Modifier.fillMaxSize()) { i -> when (MainTab.entries[i]) {
                 MainTab.TODAY -> TodayScreen(
                     modifier = content,
                     listState = todayListState,
@@ -197,6 +210,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                     onReconnect = { viewModel.reconnect(); showMessage("Connecting to the watch…") },
                     onOpenSettings = { showSettings = true; activeTab = MainTab.TODAY },
                     onOpenHistory = { activeTab = MainTab.HISTORY },
+                    onOpenNight = { openNight = true; activeTab = MainTab.HISTORY },
                     onStartPractice = { breathing = listOf(PranayamaRoute.Setup(it)) },
                     openReading = readingToOpen, onReadingOpened = { readingToOpen = null }
                 )
@@ -204,8 +218,9 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                     modifier = content,
                     onOpen = { breathing = listOf(it) }
                 )
-                MainTab.HISTORY -> HistoryScreen(modifier = content, packet = packet, onDeleteSession = { session -> sessionPendingDelete = session })
-            }
+                MainTab.HISTORY -> HistoryScreen(modifier = content, packet = packet, onDeleteSession = { session -> sessionPendingDelete = session },
+                    openNight = openNight, onNightOpened = { openNight = false })
+            } } }
             FloatingNav(
                 tab = activeTab, onTab = { activeTab = it },
                 // A 300-beat reading (started on the watch) counts beats instead of time.

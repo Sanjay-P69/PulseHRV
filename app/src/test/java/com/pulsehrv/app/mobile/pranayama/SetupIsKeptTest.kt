@@ -1,0 +1,40 @@
+package com.pulsehrv.app.mobile.pranayama
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.pulsehrv.app.mobile.ui.FakeReadings
+import com.pulsehrv.app.mobile.ui.pranayama.PranayamaSetupViewModel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+class SetupIsKeptTest {
+    private val store = PracticeStore(ApplicationProvider.getApplicationContext<Context>())
+    private fun page(id: String) = PranayamaSetupViewModel(FakeReadings(emptyList()), store).apply { load(id) }
+
+    @Test fun lengthAndPaceComeBack_evenWithoutStarting() {
+        page("long_out").apply { setDurationSec(720.0); stepBase(0.5); rememberIfChanged() }
+        val again = page("long_out").state.value!!
+        assertEquals(true, again.isRemembered)
+        assertEquals(page("long_out").state.value!!.config.baseInhaleSec, again.config.baseInhaleSec, 0.0)
+        assertEquals(BreathTimeline.cyclesForDuration(SessionConfig(again.practice), 720.0), again.config.cycles)
+    }
+
+    @Test fun kriyaBreathsRoundsAndRestComeBack() {
+        page("sudarshan_kriya").apply { stepStage(0, -3); setRounds(3); setRest(true); rememberIfChanged() }
+        val c = page("sudarshan_kriya").state.value!!.config
+        assertEquals(12, c.stages[0].cycles); assertEquals(3, c.passes); assertEquals(300, c.restSec)
+    }
+
+    @Test fun onlyLookingOrResettingKeepsNothing() {
+        page("calm_six").rememberIfChanged()
+        assertNull(store.settings("calm_six"))
+        page("calm_six").apply { setDurationSec(600.0); resetToDefault(); rememberIfChanged() }
+        assertNull(store.settings("calm_six"))
+    }
+}

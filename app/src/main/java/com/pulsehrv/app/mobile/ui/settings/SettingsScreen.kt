@@ -114,9 +114,10 @@ fun SettingsScreen(
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     LaunchedEffect(page) { onPageOpen(page != null) }
     val open = page
+    val place = androidx.compose.foundation.lazy.rememberLazyListState() // back from a page returns to the same row
     if (open == null) SettingsList(
         watchSettings, isConnected, hcConnected, if (user == null) "Not signed in" else if (lastSyncedAtMs > 0L) "Last backup: $syncTimeStr" else "No backup yet", modifier,
-        onInterval = viewModel::setIntervalMode, onSilentNight = viewModel::setSilentNight, onMorningCharts = viewModel::setChartsMorningOnly, onOpen = { page = Page.entries[it] }
+        onInterval = viewModel::setIntervalMode, onSilentNight = viewModel::setSilentNight, onMorningCharts = viewModel::setChartsMorningOnly, onOpen = { page = Page.entries[it] }, place = place
     ) else Column(modifier.fillMaxSize()) {
         androidx.activity.compose.BackHandler { page = null }
         BackBar("Settings", { page = null })

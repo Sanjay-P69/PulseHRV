@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile.ui.settings
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
@@ -24,8 +26,8 @@ import com.pulsehrv.app.mobile.ui.common.*
 @Composable
 internal fun SettingsList(
     s: WatchSettings, watchConnected: Boolean, healthConnected: Boolean, driveText: String, modifier: Modifier = Modifier,
-    onInterval: (String) -> Unit = {}, onSilentNight: (Boolean) -> Unit = {}, onMorningCharts: (Boolean) -> Unit = {}, onOpen: (Int) -> Unit = {}
-) = LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 112.dp)) {
+    onInterval: (String) -> Unit = {}, onSilentNight: (Boolean) -> Unit = {}, onMorningCharts: (Boolean) -> Unit = {}, onOpen: (Int) -> Unit = {}, place: LazyListState = rememberLazyListState()
+) = LazyColumn(modifier.fillMaxSize(), state = place, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 112.dp)) {
     item { BigTitle("Settings", Modifier.padding(start = 4.dp)) }
     item {
         GroupHead("Readings")

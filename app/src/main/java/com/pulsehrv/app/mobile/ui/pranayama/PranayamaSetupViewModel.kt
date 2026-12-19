@@ -52,6 +52,8 @@ class PranayamaSetupViewModel(
     private val clock: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
     private val _state = MutableStateFlow<PranayamaSetupUiState?>(null)
+    /** The choices as they were opened or last kept, to see whether anything was changed. */
+    private var kept: SavedSettings? = null
     val state: StateFlow<PranayamaSetupUiState?> = _state.asStateFlow()
 
     /** Opens a practice; [mudraId] is a mudra picked on the Mudras pages. */
@@ -91,6 +93,7 @@ class PranayamaSetupViewModel(
         val sel = saved?.mudraId?.let { id -> mudras.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: 0
         _state.value = PranayamaSetupUiState(config, BreathTimeline.totalSec(config), auto, done, mudras, selectedMudra = sel,
             caution = caution, isRemembered = saved != null, isFavourite = practice.id in store.data.value.favourites)
+        kept = _state.value?.let(::current)
     }
 
     private fun update(c: SessionConfig) {
@@ -147,7 +150,14 @@ class PranayamaSetupViewModel(
     fun rememberCurrent() {
         val s = _state.value ?: return
         store.remember(s.practice.id, current(s))
+        kept = current(s)
         _state.value = s.copy(isRemembered = true)
+    }
+
+    /** Leaving the page: a changed length, pace or mudra is kept too, even when the practice was not started. */
+    fun rememberIfChanged() {
+        val s = _state.value ?: return
+        if (current(s) != kept) rememberCurrent()
     }
 
     private fun current(s: PranayamaSetupUiState) = SavedSettings(s.config.baseInhaleSec, s.config.cycles, s.config.difficulty.name,
@@ -158,6 +168,7 @@ class PranayamaSetupViewModel(
         store.forget(s.practice.id)
         val c = SessionConfig(s.practice)
         _state.value = s.copy(config = c, totalSec = BreathTimeline.totalSec(c), autoIncrease = false, isRemembered = false, selectedMudra = 0)
+        kept = _state.value?.let(::current)
     }
 
     fun ownVersions(): List<com.pulsehrv.app.mobile.pranayama.OwnVersion> {

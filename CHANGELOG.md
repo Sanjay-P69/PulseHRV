@@ -15,6 +15,19 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Features added
+- Swipe left or right to move between Today, Breathe and History, and between the 31 mudras.
+- Today shows last night from Samsung Health: sleep and wake time, hours slept, time awake, and deep, REM and light sleep.
+- Import from Fitify is at the end of Today. It now reads every exercise; workouts that were cut short are read again.
+- The backup now also holds your sleep nights and Fitify workouts.
+- "Show heart rate" in a practice shows only the number from the watch. No reading starts and nothing is saved.
+
+### Changes
+- Today shows your latest 5 readings; "Show more" opens the rest.
+- A breathing group, such as Calm, shows only its own exercises.
+- Back returns to the place you left, in every tab, list and in Settings.
+- A changed length, pace, rounds or mudra is kept for next time even if you did not start the practice.
+
 ### Fixes
 - Today no longer says "Watch not connected" after the app opens while the watch is connected.
 - The automatic hourly reading no longer covers the phone screen. The full measuring screen opens only when you tap Measure; otherwise the time left shows on Today and in the bar.
