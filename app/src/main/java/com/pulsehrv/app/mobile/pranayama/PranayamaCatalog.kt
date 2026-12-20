@@ -19,6 +19,7 @@ object PranayamaCatalog {
     private val L = BreathCue(LEFT_NOSTRIL)
     private val R = BreathCue(RIGHT_NOSTRIL)
     private val NOSE_CUES = listOf(N, H, N, E)
+    private val BOX_CUES = listOf(N, H, M, E)
 
     private fun r(i: Double, h: Double, e: Double, o: Double) = listOf(i, h, e, o)
     private fun g(trad: String, how: List<String>, benefits: String, care: String, vararg words: String) =
@@ -27,6 +28,7 @@ object PranayamaCatalog {
     private const val HOLD_CARE = "If your blood pressure is high or not controlled, shorten the hold or skip it. Stop and breathe normally if you feel dizzy."
     private const val SAFE_CARE = "Gentle and safe for most people. Stop and breathe normally if you feel lightheaded."
     const val SUDARSHAN_KRIYA = "sudarshan_kriya"
+    const val MORNING = "bright_morning"
     /** The safety note on its setup page. */
     const val KRIYA_CARE = "Practise it as your teacher taught you, sitting down. If you feel dizzy or unwell, stop and breathe normally. " +
         "Ask your doctor first if you have high blood pressure or heart disease, are pregnant, had recent surgery, " +
@@ -165,19 +167,19 @@ object PranayamaCatalog {
                 listOf("Sit, hands on knees, fingers spread.", "Breathe in through the nose.", "Open the mouth wide, stick the tongue out and breathe out with a strong \"haaa\"."),
                 "May release jaw and face tension and lift a low mood.", SAFE_CARE, "jaw", "tension", "low mood", "feeling low", "lion", "simha")),
         // ---- Energy & advanced
-        PranayamaPractice("bright_morning", "Morning Wake-Up", "Six stages from slow to brisk", FEATURED, PracticeKind.MULTI_STAGE,
+        PranayamaPractice(MORNING, "Morning Wake-Up", "Quick breaths and box breathing in turns", FEATURED, PracticeKind.MULTI_STAGE,
             stages = listOf(
                 BreathStage("Warm-up", 8, s(2.0, 0.0, 2.0, 0.0, 2.0), NOSE_CUES),
-                BreathStage("Hold & focus", 2, s(4.0, 4.0, 4.0, 4.0, 2.0), NOSE_CUES),
-                BreathStage("Fast rhythmic", 10, s(1.5, 0.0, 1.5, 0.0, 2.0), NOSE_CUES),
-                BreathStage("Deep retention", 3, s(6.0, 4.0, 6.0, 4.0, 2.0), NOSE_CUES),
-                BreathStage("Peak rhythm", 10, s(1.0, 0.0, 1.0, 0.0, 2.0), NOSE_CUES),
-                BreathStage("Long retention", 2, s(8.0, 4.0, 8.0, 4.0, 2.0), NOSE_CUES)
+                BreathStage("Box 7", 2, s(7.0, 7.0, 7.0, 7.0, 2.0), BOX_CUES),
+                BreathStage("Quick", 10, s(1.5, 0.0, 1.5, 0.0, 2.0), NOSE_CUES),
+                BreathStage("Box 9", 3, s(9.0, 7.0, 9.0, 7.0, 2.0), BOX_CUES),
+                BreathStage("Fast", 10, s(1.0, 0.0, 1.0, 0.0, 2.0), NOSE_CUES),
+                BreathStage("Box 11", 2, s(11.0, 7.0, 11.0, 7.0, 2.0), BOX_CUES)
             ),
             defaultPasses = 2, defaultBaseInhaleSec = 2.0, tags = listOf("Morning Rest", "Morning Power"),
             avoidAtNight = true, avoidHighStress = true, section = ENERGY, guide = g("Bright Morning (multi-stage)",
-                listOf("Sit up after waking, before breakfast.", "Follow each stage: the pace changes between quick and slow with holds.",
-                    "Breathe through the nose throughout."),
+                listOf("Sit up after waking, before breakfast.", "Follow each stage: the pace changes between quick breaths and box breathing with holds.",
+                    "Breathe through the nose; in the boxes, breathe out through the mouth."),
                 "May wake you up and lift energy for the morning.", "Not at night or when stressed. $HOLD_CARE",
                 "morning", "wake up", "energy", "tired", "sluggish")),
         PranayamaPractice("lung_builder", "Lung Builder", "Breaths that grow longer and fuller, stage by stage", CLASSICAL, PracticeKind.MULTI_STAGE,

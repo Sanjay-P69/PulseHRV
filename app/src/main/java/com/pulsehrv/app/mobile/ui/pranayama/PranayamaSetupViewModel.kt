@@ -128,7 +128,7 @@ class PranayamaSetupViewModel(
 
     fun setDifficulty(d: Difficulty) { _state.value?.let { update(it.config.copy(difficulty = d)) } }
 
-    /** Sudarshan Kriya: breaths of stage [i] (the slow finish is the last one). */
+    /** Sudarshan Kriya and Morning Wake-Up: breaths of stage [i] (the slow finish is the last one). */
     fun stepStage(i: Int, delta: Int) {
         val c = _state.value?.config ?: return
         val now = c.stages.map { it.cycles } + listOfNotNull(c.finish?.cycles)

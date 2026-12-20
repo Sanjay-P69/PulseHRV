@@ -31,6 +31,15 @@ class SetupIsKeptTest {
         assertEquals(12, c.stages[0].cycles); assertEquals(3, c.passes); assertEquals(300, c.restSec)
     }
 
+    @Test fun morningSetsCanChange_andResetBringsTheOwnersSetBack() {
+        page("bright_morning").apply { stepStage(0, -3); setRounds(1); rememberIfChanged() }
+        val c = page("bright_morning").state.value!!.config
+        assertEquals(5, c.stages[0].cycles); assertEquals(1, c.passes); assertEquals(32, BreathTimeline.cycles(BreathTimeline.build(c)))
+        page("bright_morning").resetToDefault()
+        assertEquals(listOf(8, 2, 10, 3, 10, 2), page("bright_morning").state.value!!.config.stages.map { it.cycles })
+        assertEquals(2, page("bright_morning").state.value!!.config.passes)
+    }
+
     @Test fun onlyLookingOrResettingKeepsNothing() {
         page("calm_six").rememberIfChanged()
         assertNull(store.settings("calm_six"))

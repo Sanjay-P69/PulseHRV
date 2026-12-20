@@ -224,7 +224,7 @@ object ExerciseInfos {
         "bright_morning" to ExerciseInfo(
             "Bright Morning, six stages", "After waking, before breakfast",
             listOf("Wakes you up with changes of pace", "Keeps the mind busy at the start of the day"),
-            listOf("Take your morning reading first.", "Sit up after waking, before breakfast.", "Follow each stage. The pace changes between quick and slow, with holds.", "Breathe through the nose throughout."),
+            listOf("Take your morning reading first.", "Sit up after waking, before breakfast.", "Follow each stage. Quick breaths and box breathing take turns, and the boxes grow longer.", "Breathe through the nose. In the boxes, breathe out through the mouth.", "Do the set twice. Change the breaths of any stage if you need to."),
             Evidence.NONE, "No study of this exact rhythm is listed yet.",
             refs("safe"),
             listOf(NIGHT, HOLD, DIZZY)

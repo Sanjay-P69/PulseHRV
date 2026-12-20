@@ -94,6 +94,7 @@ abstract class ApprovedScreens(private val suffix: String) {
     @Test @Config(qualifiers = "+h900dp") fun s08_setup_advanced() = draw("08_setup_advanced") { SetupContent(setup("bhastrika"), SetupActions()) }
     @Test @Config(qualifiers = "+h1200dp") fun s12_setup_kriya() = draw("12_setup_kriya") { SetupContent(setup("sudarshan_kriya"), SetupActions()) }
 
+    @Test @Config(qualifiers = "+h1200dp") fun s08_setup_morning() = draw("08_setup_morning") { SetupContent(setup("bright_morning"), SetupActions()) }
     @Test @Config(qualifiers = "+h1300dp") fun s08_setup_full() = draw("08_setup_full") { PranayamaSetupScreen("long_out", null, {}, {}, {}, { _, _, _ -> }) }
     @Test @Config(qualifiers = "+h844dp") fun s07_pace() = draw("07_tool_pace") { BreathingExtraScreen(BreathingExtra.BEST_PACE, {}, {}) }
     @Test @Config(qualifiers = "+h700dp") fun s07_plans() = draw("07_tool_plans") { BreathingExtraScreen(BreathingExtra.PLANS, {}, {}) }
