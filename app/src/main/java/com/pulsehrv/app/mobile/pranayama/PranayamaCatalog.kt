@@ -172,12 +172,12 @@ object PranayamaCatalog {
                 BreathStage("Warm-up", 8, s(2.0, 0.0, 2.0, 0.0, 2.0), NOSE_CUES),
                 BreathStage("Box 7", 2, s(7.0, 7.0, 7.0, 7.0, 2.0), BOX_CUES),
                 BreathStage("Quick", 10, s(1.5, 0.0, 1.5, 0.0, 2.0), NOSE_CUES),
-                BreathStage("Box 9", 3, s(9.0, 7.0, 9.0, 7.0, 2.0), BOX_CUES),
+                BreathStage("Box 9", 3, s(9.0, 9.0, 9.0, 9.0, 2.0), BOX_CUES),
                 BreathStage("Fast", 10, s(1.0, 0.0, 1.0, 0.0, 2.0), NOSE_CUES),
-                BreathStage("Box 11", 2, s(11.0, 7.0, 11.0, 7.0, 2.0), BOX_CUES)
+                BreathStage("Box 11", 2, s(11.0, 11.0, 11.0, 11.0, 2.0), BOX_CUES)
             ),
             defaultPasses = 2, defaultBaseInhaleSec = 2.0, tags = listOf("Morning Rest", "Morning Power"),
-            avoidAtNight = true, avoidHighStress = true, section = ENERGY, guide = g("Bright Morning (multi-stage)",
+            avoidAtNight = true, avoidHighStress = true, hasLongHold = true, section = ENERGY, guide = g("Bright Morning (multi-stage)",
                 listOf("Sit up after waking, before breakfast.", "Follow each stage: the pace changes between quick breaths and box breathing with holds.",
                     "Breathe through the nose; in the boxes, breathe out through the mouth."),
                 "May wake you up and lift energy for the morning.", "Not at night or when stressed. $HOLD_CARE",

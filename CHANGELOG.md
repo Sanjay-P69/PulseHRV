@@ -23,7 +23,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - "Show heart rate" in a practice shows only the number from the watch. No reading starts and nothing is saved.
 
 ### Changes
-- Morning Wake-Up is now 2 sets of 35 breaths: 8 of 2 s, 2 boxes of 7 s, 10 of 1.5 s, 3 boxes of 9 s, 10 of 1 s, 2 boxes of 11 s (holds 7 s).
+- Morning Wake-Up is now 2 sets of 35 breaths: 8 of 2 s, 2 boxes of 7 s, 10 of 1.5 s, 3 boxes of 9 s, 10 of 1 s, 2 boxes of 11 s.
 - "All hand positions" opens the mudras, on the Breathe tab and on the practice setup screen (was "All mudras" and "All 31").
 - The 31 mudra pictures are on white in the light theme and on black in the dark theme.
 - Today shows your latest 5 readings; "Show more" opens the rest.

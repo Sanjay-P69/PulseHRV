@@ -27,7 +27,7 @@ class PranayamaTest {
     @Test fun brightMorningKeepsStageSecondsAndScales() {
         val c = SessionConfig(p("bright_morning"))
         assertEquals(70, c.cycles)
-        assertEquals(612.0, BreathTimeline.totalSec(c), 1e-6)  // 2 sets × 306 s
+        assertEquals(668.0, BreathTimeline.totalSec(c), 1e-6)  // 2 sets × 334 s
         val ph = BreathTimeline.build(c)
         assertEquals(70, ph.last().cycle)
         // The owner's own morning set: 8 × 2/2, 2 boxes of 7, 10 × 1.5, 3 boxes of 9, 10 × 1, 2 boxes of 11; then again.
@@ -35,10 +35,10 @@ class PranayamaTest {
         assertEquals(List(8) { 2.0 } + List(2) { 7.0 } + List(10) { 1.5 } + List(3) { 9.0 } + List(10) { 1.0 } + List(2) { 11.0 }, set.take(35))
         assertEquals(set.take(35), set.drop(35))
         assertEquals(listOf(7.0, 7.0, 7.0, 7.0), ph.first { it.cycle == 9 }.cycleSec)
-        assertEquals(listOf(9.0, 7.0, 9.0, 7.0), ph.first { it.cycle == 21 }.cycleSec)
+        assertEquals(listOf(9.0, 9.0, 9.0, 9.0), ph.first { it.cycle == 21 }.cycleSec)
         assertEquals(CueRoute.MOUTH, ph.first { it.cycle == 9 && it.type == BreathPhaseType.EXHALE }.cue.route)
         // Ratio lock: base 2 → 3 scales every stage by 1.5
-        assertEquals(918.0, BreathTimeline.totalSec(c.copy(baseInhaleSec = 3.0)), 1e-6)
+        assertEquals(1002.0, BreathTimeline.totalSec(c.copy(baseInhaleSec = 3.0)), 1e-6)
     }
 
     @Test fun cyclesAndDurationSync() {
@@ -46,7 +46,7 @@ class PranayamaTest {
         assertEquals(10, BreathTimeline.cyclesForDuration(c, 160.0))
         assertEquals(1, BreathTimeline.cyclesForDuration(c, 1.0))
         val m = SessionConfig(p("bright_morning"))
-        assertEquals(35 * 3, BreathTimeline.cyclesForDuration(m, 918.0))
+        assertEquals(35 * 3, BreathTimeline.cyclesForDuration(m, 1002.0))
     }
 
     @Test fun difficultyAndWarmUp() {

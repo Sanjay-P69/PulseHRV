@@ -132,7 +132,7 @@ private fun MorningSets(s: PranayamaSetupUiState, go: SetupActions) = Column {
     SectionHead("Each set, ${c.stages.sumOf { it.cycles }} cycles")
     c.stages.forEachIndexed { i, st ->
         val (a, hold, out, rest) = st.ratio.map { BreathTimeline.fmt(it * c.effectiveBaseSec) }
-        val breath = if (st.ratio[1] > 0.0) "In $a, hold $hold, out $out, hold $rest s" else "$a s in, $out s out"
+        val breath = if (st.ratio.distinct().size == 1) "$a s each part" else if (st.ratio[1] > 0.0) "In $a, hold $hold, out $out, hold $rest s" else "$a s in, $out s out"
         ListRow(st.name, breath, i, c.stages.size, color = HealthColors.cardBackground,
             trailing = { Stepper("${st.cycles}", { go.onStage(i, -1) }, { go.onStage(i, 1) }, st.name) })
     }
