@@ -89,7 +89,7 @@ internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit
         }
         item { ListRow("My practice", "Calendar, streak, plans, best pace", 0, 1, Modifier.padding(top = 12.dp), icon = AppIcons.calendar, color = HealthColors.cardBackground, onClick = { onOpen(PranayamaRoute.MyPractice) }) }
         item {
-            SectionHead("Mudras", action = "All mudras", onAction = { onOpen(PranayamaRoute.Mudras()) })
+            SectionHead("Mudras", action = "All hand positions", onAction = { onOpen(PranayamaRoute.Mudras()) })
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 listOf("gyan", "vayu", "shunya", "anjali").mapNotNull { MudraCatalog.byId(it) }.forEach { m ->
                     MudraPicture(m, Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(20.dp)).clickable { onOpen(PranayamaRoute.MudraPage(m.id)) }.semantics { contentDescription = m.name }, corner = 20.dp)

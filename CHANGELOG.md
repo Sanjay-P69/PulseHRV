@@ -23,6 +23,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - "Show heart rate" in a practice shows only the number from the watch. No reading starts and nothing is saved.
 
 ### Changes
+- "All hand positions" opens the mudras, on the Breathe tab and on the practice setup screen (was "All mudras" and "All 31").
 - The 31 mudra pictures are on white in the light theme and on black in the dark theme.
 - Today shows your latest 5 readings; "Show more" opens the rest.
 - A breathing group, such as Calm, shows only its own exercises.

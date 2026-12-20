@@ -36,17 +36,17 @@ class WalkThroughTest {
     @Test fun backFromAMudraReturnsToTheMudras() {
         tab("Breathe")
         rule.onNodeWithText("How do you feel? e.g. can't sleep").onAncestors().filter(hasScrollToIndexAction()).onFirst().performTouchInput { swipeUp(); swipeUp() }
-        rule.onNodeWithText("All mudras").assertIsDisplayed()
+        rule.onNodeWithText("All hand positions").assertIsDisplayed()
         rule.onNodeWithContentDescription("Gyan Mudra").performClick()
         rule.onNodeWithText("1 of 31").assertIsDisplayed()
         swipe(left = true); rule.onNodeWithText("2 of 31").assertIsDisplayed()
         rule.onAllNodesWithContentDescription("Next mudra").onFirst().performClick(); rule.waitForIdle()
         rule.onNodeWithText("3 of 31").assertIsDisplayed()
         back()
-        rule.onNodeWithText("All mudras").assertIsDisplayed()
+        rule.onNodeWithText("All hand positions").assertIsDisplayed()
         // and the same after looking at another tab
         tab("History"); tab("Breathe")
-        rule.onNodeWithText("All mudras").assertIsDisplayed()
+        rule.onNodeWithText("All hand positions").assertIsDisplayed()
     }
 
     @Test fun listsInsideBreatheKeepTheirPlace() {

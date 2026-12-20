@@ -121,10 +121,10 @@ private fun KriyaRounds(s: PranayamaSetupUiState, go: SetupActions) = Column {
     }
 }
 
-/** Three mudras that suit the practice, the chosen one large; "All 31" opens the rest. */
+/** Three mudras that suit the practice, the chosen one large; "All hand positions" opens the rest. */
 @Composable
 private fun MudraPicker(s: PranayamaSetupUiState, go: SetupActions) = Column(Modifier.padding(top = 8.dp)) {
-    SectionHead("Mudras", action = "All 31", onAction = go.onAllMudras)
+    SectionHead("Mudras", action = "All hand positions", onAction = go.onAllMudras)
     Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         s.mudras.forEachIndexed { i, m ->
             val on = i == s.selectedMudra
