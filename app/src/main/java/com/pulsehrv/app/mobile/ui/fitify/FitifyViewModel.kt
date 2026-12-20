@@ -19,4 +19,11 @@ class FitifyViewModel(app: Application) : AndroidViewModel(app) {
         service.startImport()
         return true
     }
+
+    /** Every workout since 2023, or a short test of it; false when the Accessibility permission is off. */
+    fun startFullImport(testMinutes: Int?): Boolean {
+        val service = FitifyImportService.running ?: return false
+        service.startFullImport(testMinutes)
+        return true
+    }
 }

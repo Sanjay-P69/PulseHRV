@@ -1,44 +1,20 @@
 package com.pulsehrv.app.mobile.fitify
 
-import kotlinx.coroutines.delay
 import java.util.Calendar
-
-/** What the importer can see and do on Fitify's current screen. Implemented by [FitifyImportService]. */
-interface FitifyScreen {
-    /** Visible texts in reading order, cleaned; empty while Fitify is not in front. */
-    fun texts(): List<String>
-    /** Texts of the views with this id (the part after "id/"). */
-    fun textsById(id: String): List<String>
-    fun hasId(id: String): Boolean
-    /** Taps the element showing exactly [text] (or its tappable parent); with [id], only views with that id count. */
-    fun tap(text: String, id: String? = null): Boolean
-    fun tapId(id: String): Boolean
-    fun scroll(forward: Boolean): Boolean
-    /** Scrolls just enough to show the whole block that contains [text]. */
-    fun reveal(text: String): Boolean
-    fun back()
-    fun openStats()
-}
-
-/** Why an import ended early, in words for the owner. */
-class FitifyImportException(message: String) : Exception(message)
 
 /**
  * Walks Fitify's own screens: Stats > Workouts > each new workout > each exercise > Exercise History.
  * It only opens screens, scrolls and goes back. It never touches Fitify's rating, share or menu buttons.
  */
 class FitifyImporter(
-    private val screen: FitifyScreen,
-    private val dayFirst: Boolean,
+    screen: FitifyScreen,
+    dayFirst: Boolean,
     private val onProgress: (workout: String, done: Int, total: Int) -> Unit
-) {
+) : FitifyWalk(screen, dayFirst) {
     /** Imports workouts not in [known] yet, oldest first, handing each finished one to [save]. Returns how many. */
     suspend fun run(known: List<FitifyWorkout>, save: (FitifyWorkout) -> Unit): Int {
         onProgress("Opening Fitify", 0, 0)
-        screen.openStats()
-        waitFor("Fitify's Stats screen didn't open. Open Fitify once, check you are signed in, then try again.", OPEN_MS) {
-            screen.texts().let { "Stats" in it && "Workouts" in it }
-        }
+        openStats()
         screen.tap("Workouts")
         waitFor("Fitify's workout list didn't open.", OPEN_MS) { visibleCards().isNotEmpty() }
 
@@ -54,8 +30,6 @@ class FitifyImporter(
         return todo.size
     }
 
-    private fun visibleCards() = FitifyParser.cards(screen.texts(), dayFirst)
-
     private suspend fun collectCards(known: List<FitifyWorkout>): List<FitifyCard> {
         val found = LinkedHashMap<String, FitifyCard>()
         repeat(MAX_LIST_PAGES) {
@@ -64,20 +38,6 @@ class FitifyImporter(
             if (found.values.any { it.start < cutoff } || !scrollAndSettle(forward = true)) return found.values.sortedByDescending { it.start }
         }
         return found.values.sortedByDescending { it.start }
-    }
-
-    private suspend fun openCard(card: FitifyCard) {
-        for (forward in listOf(false, true)) {
-            repeat(MAX_LIST_PAGES + 1) {
-                if (card in visibleCards()) {
-                    screen.tap(card.dateText)
-                    waitFor("Couldn't open ${card.name} in Fitify.", OPEN_MS) { card.name in screen.textsById(ID_WORKOUT) }
-                    return
-                }
-                if (!scrollAndSettle(forward)) return@repeat
-            }
-        }
-        throw FitifyImportException("Couldn't find ${card.name} in Fitify's list again.")
     }
 
     private suspend fun readWorkout(card: FitifyCard, position: Int, twins: Int, triesBefore: Int): FitifyWorkout {
@@ -117,8 +77,6 @@ class FitifyImporter(
         return FitifyExercise(name, sets.orEmpty(), setsRead = sets != null)
     }
 
-    private fun onInstructions(name: String) = screen.hasId(ID_CATEGORY) && name in screen.textsById(ID_EXERCISE)
-
     /**
      * This workout's sets in the open history. History shows only the day, so when the same workout was done
      * twice that day ([twins]) the blocks are matched by order, and only if their number agrees.
@@ -141,59 +99,8 @@ class FitifyImporter(
         return null
     }
 
-    private suspend fun backTo(what: String, arrived: () -> Boolean) {
-        screen.back()
-        waitFor("Lost the way back to $what in Fitify.", OPEN_MS, arrived)
-    }
-
-    /** True when the screen moved. */
-    private suspend fun scrollAndSettle(forward: Boolean): Boolean {
-        val before = screen.texts()
-        if (!screen.scroll(forward)) return false
-        poll(SHORT_MS) { screen.texts() != before }
-        settle()
-        return screen.texts() != before
-    }
-
-    /** Waits until two looks in a row agree, so a moving list is never read. */
-    private suspend fun settle() {
-        var last = screen.texts()
-        repeat(SETTLE_LOOKS) {
-            delay(POLL_MS)
-            val now = screen.texts()
-            if (now == last && now.isNotEmpty()) return
-            last = now
-        }
-    }
-
-    private suspend fun poll(timeoutMs: Long, condition: () -> Boolean): Boolean {
-        var waited = 0L
-        while (!condition()) {
-            if (waited >= timeoutMs) return false
-            delay(POLL_MS); waited += POLL_MS
-        }
-        return true
-    }
-
-    private suspend fun waitFor(problem: String, timeoutMs: Long, condition: () -> Boolean) {
-        if (!poll(timeoutMs, condition)) throw FitifyImportException(problem)
-    }
-
     companion object {
-        private const val ID_WORKOUT = "txtWorkout"
-        private const val ID_EXERCISE = "txtExerciseName"
-        private const val ID_CATEGORY = "txtExerciseCategory"
-        private const val ID_HISTORY_CARD = "exerciseHistoryCard"
-        private const val POLL_MS = 100L
-        private const val SHORT_MS = 1_500L
-        private const val OPEN_MS = 10_000L
-        private const val SETTLE_LOOKS = 15
-        private const val MAX_LIST_PAGES = 4
         private const val MAX_HISTORY_PAGES = 6
-
-        private fun dayOf(ms: Long): Long = Calendar.getInstance().apply {
-            timeInMillis = ms; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
 
         /** First import: the latest workout day. Later: everything since the last imported day, or since a workout that was cut short. */
         private fun cutoff(cards: Collection<FitifyCard>, known: List<FitifyWorkout>): Long =

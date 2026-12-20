@@ -16,6 +16,7 @@ class FitifyStore(context: Context) {
     val data: StateFlow<FitifyData> get() = shared(file)
 
     fun save(workout: FitifyWorkout) = update { it.with(workout) }
+    fun save(workouts: List<FitifyWorkout>, muscles: Map<String, Muscles>) = update { it.withAll(workouts).copy(muscles = it.muscles + muscles) }
     fun exportJson(): String = data.value.toJson()
     fun importJson(json: String, merge: Boolean) = update { it.mergedWith(FitifyData.fromJson(json), merge) }
 
@@ -43,4 +44,18 @@ class FitifyStore(context: Context) {
             ).also { state = it }
         }
     }
+}
+
+/** How far the long import got, and the exercise histories it has read, so it can go on after a break. On this phone only. */
+class FitifyHistoryStore(context: Context) {
+    private val file = AtomicFile(File(context.applicationContext.filesDir, "fitify_histories.json"))
+
+    fun read(): FitifyProgress = FitifyProgress.fromJson(runCatching { file.readFully().decodeToString() }.getOrNull())
+
+    fun save(p: FitifyProgress) {
+        val out = file.startWrite()
+        try { out.write(p.toJson().toByteArray()); file.finishWrite(out) } catch (e: java.io.IOException) { file.failWrite(out); throw e }
+    }
+
+    companion object { const val FIRST_YEAR = 2023 }
 }

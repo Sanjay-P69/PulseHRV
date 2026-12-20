@@ -16,6 +16,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 ### Features added
+- "All workouts since 2023" at the end of Today reads your whole Fitify record, week by week. It starts with a 5-minute test, can be stopped at any time and goes on from there. It also notes which muscles each exercise uses (shown later).
 - Swipe left or right to move between Today, Breathe and History, and between the 31 mudras.
 - Today shows last night from Samsung Health: sleep and wake time, hours slept, time awake, and deep, REM and light sleep.
 - Import from Fitify is at the end of Today. It now reads every exercise; workouts that were cut short are read again.

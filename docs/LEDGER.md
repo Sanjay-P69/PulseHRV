@@ -15,6 +15,18 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2026-12-20 — Whole Fitify record since 2023 (1.2.2), not yet tried on the phone
+- Type: feat
+- What changed: `FitifyHistoryImporter` (new) walks Fitify's Stats chart back week by week (`olderWeek` = a drawn swipe) and reads each exercise's whole
+  history once, so older workouts need no further visit; progress in `fitify_histories.json`. Shared steps moved to `FitifyWalk`. `MuscleReader` reads Fitify's
+  body picture (screenshot API, Android 11+; picture not kept). The history parser now accepts names such as "Total Body". Service: gestures + screenshot.
+- Why: owner wants every workout since 2023; Fitify has no export that we found.
+- Verified: unit tests against a pretend year (break and resume, chart that jumps back, failed week, start of the record); muscles match two real pictures.
+- Check on device: the 5-minute test first. Unknown: the chart's title for older weeks, whether the chart jumps back after Back, speed.
+- PR: none yet (branch claude/today-redesign) | Follow-ups: rest of 1.3.0 waits for the owner's "build".
+
+---
+
 ## 2026-12-19 — Mudra pictures on white for the light theme (1.2.1)
 - Type: ui
 - What changed: owner's 31 white pictures in `res/drawable-nodpi`, the black ones moved to `res/drawable-night-nodpi`; `HealthColors.mudraCard` / `mudraRing`.

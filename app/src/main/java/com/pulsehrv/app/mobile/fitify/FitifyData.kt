@@ -22,6 +22,9 @@ data class FitifyExercise(val name: String, val sets: List<FitifySet> = emptyLis
     }
 }
 
+/** How strongly an exercise uses each muscle, 1 (light) to 5; [stretch] when it stretches them instead. */
+data class Muscles(val stretch: Boolean, val levels: Map<String, Int>)
+
 /** One finished Fitify workout. [start] is the time shown in Fitify's list, which has no seconds. */
 data class FitifyWorkout(
     val start: Long,
@@ -41,13 +44,18 @@ data class FitifyWorkout(
 }
 
 /** All imported workouts, newest first. Stored as one JSON file and carried in the backup. */
-data class FitifyData(val workouts: List<FitifyWorkout> = emptyList()) {
+data class FitifyData(val workouts: List<FitifyWorkout> = emptyList(), /** By exercise name, read once from its page. */ val muscles: Map<String, Muscles> = emptyMap()) {
 
-    fun with(w: FitifyWorkout): FitifyData = FitifyData((workouts.filter { it.key != w.key } + w).sortedByDescending { it.start })
+    fun with(w: FitifyWorkout): FitifyData = withAll(listOf(w))
+
+    fun withAll(new: List<FitifyWorkout>): FitifyData {
+        val keys = new.map { it.key }.toSet()
+        return copy(workouts = (workouts.filter { it.key !in keys } + new).sortedByDescending { it.start })
+    }
 
     /** Restore: merge keeps what is already on the phone; replace takes the backup as it is. */
     fun mergedWith(other: FitifyData, merge: Boolean): FitifyData =
-        if (!merge) other else FitifyData((workouts + other.workouts).distinctBy { it.key }.sortedByDescending { it.start })
+        if (!merge) other else FitifyData((workouts + other.workouts).distinctBy { it.key }.sortedByDescending { it.start }, other.muscles + muscles)
 
     fun toJson(): String = gson.toJson(this)
 
@@ -57,7 +65,7 @@ data class FitifyData(val workouts: List<FitifyWorkout> = emptyList()) {
         @Suppress("SENSELESS_COMPARISON") // Gson leaves missing fields null
         fun fromJson(json: String?): FitifyData {
             val d = json?.let { runCatching { gson.fromJson(it, FitifyData::class.java) }.getOrNull() } ?: return FitifyData()
-            return if (d.workouts == null) FitifyData() else d
+            return FitifyData(d.workouts ?: return FitifyData(), d.muscles ?: emptyMap())
         }
     }
 }

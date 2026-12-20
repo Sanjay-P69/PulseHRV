@@ -34,7 +34,16 @@ fun FitifyCard(viewModel: FitifyViewModel = viewModel()) {
     val context = LocalContext.current
     var askPermission by remember { mutableStateOf(false) }
 
-    FitifyCardContent(data.workouts, importState, onImport = { if (!viewModel.startImport()) askPermission = true })
+    var askAll by remember { mutableStateOf(false) }
+    FitifyCardContent(data.workouts, importState, onImport = { if (!viewModel.startImport()) askPermission = true }, onImportAll = { askAll = true })
+    fun all(minutes: Int?) { askAll = false; if (!viewModel.startFullImport(minutes)) askPermission = true }
+    if (askAll) AlertDialog(
+        onDismissRequest = { askAll = false },
+        title = { Text("All workouts since 2023") },
+        text = { Text("Keep the phone charging and unlocked, and don't touch it. Start with the 5-minute test. You can stop at any time; what has been read stays, and the next start goes on from there.") },
+        confirmButton = { TextButton(onClick = { all(5) }) { Text("5-minute test") } },
+        dismissButton = { TextButton(onClick = { all(null) }) { Text("Read everything") } }
+    )
 
     if (askPermission) AlertDialog(
         onDismissRequest = { askPermission = false },
@@ -54,7 +63,7 @@ fun FitifyCard(viewModel: FitifyViewModel = viewModel()) {
 }
 
 @Composable
-internal fun FitifyCardContent(workouts: List<FitifyWorkout>, state: FitifyImportState, onImport: () -> Unit) {
+internal fun FitifyCardContent(workouts: List<FitifyWorkout>, state: FitifyImportState, onImportAll: () -> Unit = {}, onImport: () -> Unit) {
     val dayFormat = remember { SimpleDateFormat("EEE d MMM", Locale.getDefault()) }
     val days = remember(workouts) { workouts.groupBy { dayFormat.format(Date(it.start)) }.toList() }
     var showEarlier by rememberSaveable { mutableStateOf(false) }
@@ -81,6 +90,9 @@ internal fun FitifyCardContent(workouts: List<FitifyWorkout>, state: FitifyImpor
                 colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
             ) { Text("Import from Fitify", fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold) }
+            OutlinedButton(onClick = onImportAll, enabled = state !is FitifyImportState.Running, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("All workouts since 2023", color = HealthColors.teal, fontSize = TypeScale.body)
+            }
         }
     }
 }
@@ -93,7 +105,8 @@ internal fun importMessage(state: FitifyImportState): Pair<String, Boolean>? = w
     is FitifyImportState.Running -> "Reading Fitify now. Leave the phone alone until it returns here." to false
     is FitifyImportState.Finished -> {
         val saved = when (state.saved) { 0 -> null; 1 -> "1 new workout imported."; else -> "${state.saved} new workouts imported." }
-        if (state.problem != null) listOfNotNull(state.problem, saved).joinToString(" ") to true
+        if (state.note != null) state.note to false
+        else if (state.problem != null) listOfNotNull(state.problem, saved).joinToString(" ") to true
         else (saved ?: "No new workouts in Fitify.") to false
     }
 }

@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 sealed interface FitifyImportState {
     data object Idle : FitifyImportState
     data class Running(val workout: String, val done: Int, val total: Int) : FitifyImportState
-    data class Finished(val saved: Int, val problem: String?) : FitifyImportState
+    data class Finished(val saved: Int, val problem: String?, /** Said instead of the count, after the long import. */ val note: String? = null) : FitifyImportState
 
     companion object {
         private val _state = MutableStateFlow<FitifyImportState>(Idle)

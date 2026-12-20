@@ -243,6 +243,7 @@ As the owner, I want a phone widget with my latest Energy and today's RMSSD vs n
 
 ### Journey E3: Fitify workouts (from 2026-12-18)
 - I tap Import from Fitify at the end of Today and get my latest workouts with every exercise, its sets and time.
+- I tap "All workouts since 2023", leave the phone charging, and every older workout comes in with its exercises and sets. If I stop it, the next start goes on from there.
 - The number of exercises equals the number Fitify shows. A workout that was cut short is read again at the next import.
 
 ### Journey F: PDF report
