@@ -149,7 +149,8 @@ fun ExerciseInfoScreen(modifier: Modifier, practiceId: String, onBack: () -> Uni
                 Ticks(info.benefits)
             }
             item { H2("How to do it"); Steps(info.howTo) }
-            item {
+            // Only where a study of this exercise is listed; without one the section is left out (owner, 21 Dec).
+            if (info.studiedItself) item {
                 H2("What research shows")
                 Column(Modifier.padding(horizontal = 4.dp)) {
                     Text(info.evidence.text, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)

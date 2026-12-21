@@ -14,7 +14,15 @@ data class Reference(val title: String, val url: String)
 data class ExerciseInfo(
     val otherName: String, val goodFor: String, val benefits: List<String>, val howTo: List<String>,
     val evidence: Evidence, val research: String, val references: List<Reference>, val restrictions: List<String>
-)
+) {
+    /** True only when a listed study tested this exercise itself; a study of something like it does not count (owner, 21 Dec). */
+    val studiedItself: Boolean get() = evidence != Evidence.NONE && references.isNotEmpty() &&
+        NOT_ITSELF.none { research.contains(it, ignoreCase = true) }
+
+    private companion object {
+        val NOT_ITSELF = listOf("not listed in a study", "exact exercise was not tested", "slower form is not listed", "almost no direct research")
+    }
+}
 
 /** Texts and sources of the approved exercise pages (screens 14 to 16). Nothing here claims to cure an illness. */
 object ExerciseInfos {

@@ -6,6 +6,12 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-21 — 1.3.2: research only where studied; new workout PDF
+- Owner: remove "research" where no paper exists; PDF clearer, with muscle figure and exercise symbols.
+- `ExerciseInfo.studiedItself`: evidence not NONE, references listed, and the text does not say this exact exercise was not studied. 16 of 27 keep the section.
+- `WorkoutPdf.draw()` split from `make()` so the page can be drawn to a picture in tests (Robolectric cannot open PdfDocument). Body parts shared from BodyMap. `ExerciseKind.of(name)` picks a symbol by words in the name (unit test).
+- VO2 max asked: not built yet; options put to the owner.
+
 ## YYYY-MM-DD — <outcome in plain words>
 - Type: feat | fix | ui | refactor | decision | attempt-failed | chore
 - What changed: <files/modules, 1-3 lines>

@@ -155,6 +155,17 @@ abstract class ApprovedScreens(private val suffix: String) {
     private val sampleMuscles = mapOf("Bridges" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Glutes" to 4, "Hamstrings" to 2, "Abs" to 2, "Lower back" to 2)),
         "Kneeled Narrow Push-Ups" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Chest" to 2, "Back of arms" to 3, "Shoulders" to 1)),
         "Superman" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Lower back" to 3, "Glutes" to 2, "Shoulders" to 2)))
+    /** Draws the PDF's first page to a picture, so its look can be checked. */
+    @Test fun n_workout_pdf() {
+        if (suffix.isNotEmpty()) return
+        val hr = (0..33).map { SampleSessions.at(9) + it * 60_000L to (100 + 40 * kotlin.math.sin(it / 5.0)).toInt() }
+        val pages = mutableListOf<android.graphics.Bitmap>()
+        com.pulsehrv.app.mobile.ui.workout.WorkoutPdf.draw(com.pulsehrv.app.mobile.workout.WorkoutDay.of(sampleWorkouts, sampleMuscles, hr, 58), sampleMuscles, 58) {
+            val b = android.graphics.Bitmap.createBitmap(1190, 1684, android.graphics.Bitmap.Config.ARGB_8888).also { pages += it }
+            android.graphics.Canvas(b).apply { drawColor(android.graphics.Color.WHITE); scale(2f, 2f) }
+        }
+        pages.forEachIndexed { i, b -> java.io.File("build/screenshots/new_n_workout_pdf_$i.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+    }
     @Test @Config(qualifiers = "+h520dp") fun n_workout_card() = draw("n_workout_card") { androidx.compose.foundation.layout.Column { com.pulsehrv.app.mobile.ui.fitify.WorkoutsCard("Today's workouts", sampleWorkouts, sampleMuscles) {} } }
     @Test @Config(qualifiers = "+h2300dp") fun n_workout_report() = draw("n_workout_report") {
         val hr = (0..33).map { SampleSessions.at(9) + it * 60_000L to (100 + 40 * kotlin.math.sin(it / 5.0)).toInt() }
