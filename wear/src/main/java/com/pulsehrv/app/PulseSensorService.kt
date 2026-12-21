@@ -1081,12 +1081,15 @@ class PulseSensorService : Service(), SensorEventListener {
             // tapping it returns to the app. It goes away with this notification when the session ends.
             try {
                 val now = android.os.SystemClock.elapsedRealtime()
+                // A practice running on the phone at the same time shows beside the reading on the watch face.
+                val practice = PracticeMirror.now.value?.takeIf { !isExercising }
                 val status = androidx.wear.ongoing.Status.Builder()
-                    .addTemplate(if (isExercising) "Exercise #t#" else "HRV #t#")
+                    .addTemplate(if (isExercising) "Exercise #t#" else if (practice != null) "HRV #t# · Breathe #b#" else "HRV #t#")
                     .addPart("t", if (isExercising)
                         androidx.wear.ongoing.Status.StopwatchPart(now - (System.currentTimeMillis() - exerciseStartMs))
                     else
                         androidx.wear.ongoing.Status.TimerPart(now + remainingSeconds * 1000L))
+                    .apply { if (practice != null) addPart("b", androidx.wear.ongoing.Status.TimerPart(now + PracticeMirror.leftSec(practice) * 1000L)) }
                     .build()
                 androidx.wear.ongoing.OngoingActivity.Builder(applicationContext, notificationId, builder)
                     .setStaticIcon(R.drawable.ic_ongoing_heart)

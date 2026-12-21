@@ -1,22 +1,19 @@
 package com.pulsehrv.app.mobile.ui.today
 
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import com.pulsehrv.app.mobile.insights.NightInsight
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pulsehrv.app.mobile.*
+import com.pulsehrv.app.mobile.insights.NightInsight
 import com.pulsehrv.app.mobile.insights.TodaySummary
 import com.pulsehrv.app.mobile.pranayama.BreathTimeline
 import com.pulsehrv.app.mobile.pranayama.PranayamaRecommender
@@ -66,43 +64,10 @@ internal fun stateColor(s: ReadingInsights.State): Color = when (s) {
 internal fun RowSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = HealthColors.row, content = content)
 
-/** Date, one line about the watch, and the gear that opens Settings. */
-@Composable
-internal fun TodayHeader(now: Long, watch: WatchStatus, sessions: List<MeasurementSession>, onStop: () -> Unit, onReconnect: () -> Unit, onSettings: () -> Unit) {
-    val last = sessions.maxByOrNull { it.timestamp }?.timestamp
-    val line = when {
-        watch.measuringSecondsLeft != null -> "Reading now, ${watch.measuringSecondsLeft / 60}:${"%02d".format(watch.measuringSecondsLeft % 60)} left"
-        !watch.connected -> "Watch not connected" + (last?.let { ", last reading ${if (ReadingTrends.dayStart(it) == ReadingTrends.dayStart(now)) fmt("h:mm a", it) else fmt("EEE h:mm a", it)}" } ?: "")
-        watch.charging -> "Watch is charging"
-        !watch.onWrist -> "Watch is not on your wrist"
-        else -> "Watch connected"
-    }
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = Space.s, top = 20.dp, bottom = Space.s)) {
-        Column(Modifier.weight(1f)) {
-            Text(fmt("EEEE, d MMM", now), color = HealthColors.titleColor, fontSize = TypeScale.headline, fontWeight = FontWeight.Medium)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (watch.connected && watch.onWrist && !watch.charging) Box(Modifier.padding(end = 6.dp).size(8.dp).clip(CircleShape).background(HealthColors.teal))
-                Text(line, color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular)
-            }
-            val action = when { watch.measuringSecondsLeft != null -> "Stop reading" to onStop; !watch.connected -> "Reconnect" to onReconnect; else -> null }
-            action?.let { (label, act) ->
-                TextButton(onClick = act, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.offset(x = (-12).dp).heightIn(min = 48.dp)) {
-                    Text(label, color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-                }
-            }
-        }
-        FilledIconButton(onClick = onSettings, modifier = Modifier.size(48.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.subtitleColor)) {
-            Icon(Icons.Outlined.Settings, contentDescription = "Settings")
-        }
-    }
-}
-
-/** "This morning at 7:00", "Today at 1:15 PM", "Last reading, Wed 16 Dec at 9:10 PM". */
+/** "Latest reading, 3:18 PM", "Last reading, Wed 16 Dec at 9:10 PM". */
 internal fun mainResultTime(s: MeasurementSession, now: Long): String = when {
     ReadingTrends.dayStart(s.timestamp) != ReadingTrends.dayStart(now) -> "Last reading, ${fmt("EEE d MMM", s.timestamp)} at ${fmt("h:mm a", s.timestamp)}"
-    s.isMorning -> "This morning at ${fmt("h:mm", s.timestamp)}"
-    else -> "Today at ${fmt("h:mm a", s.timestamp)}"
+    else -> "Latest reading, ${fmt("h:mm a", s.timestamp)}"
 }
 
 /** The one main thing on the screen: a word, one sentence, HRV on its normal range, and the last 7 mornings. */
@@ -133,13 +98,16 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
             }
             NormalStrip(s.rmssdStandard, b.referenceFor(s).range, stateColor(st), HealthColors.cardBackground, Modifier.fillMaxWidth().padding(top = Space.s))
             Text(ReadingInsights.placeText(s, b), color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
-            state.summary.night?.let { LastNight(it, onOpenNight) }
+            state.summary.morning?.takeIf { it.reading.id != s.id || it.late }?.let { MorningLine(it, b, onOpen) }
             val week = state.summary.week
             if (week.days.count { it.rmssd != null } >= 2) {
-                HorizontalDivider(Modifier.padding(top = if (state.summary.night == null) Space.l else 0.dp, bottom = 14.dp), color = HealthColors.divider)
-                Text(if (week.mornings) "Last 7 morning HRVs" else "HRV, last 7 days", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+                HorizontalDivider(Modifier.padding(top = Space.l, bottom = 14.dp), color = HealthColors.divider)
+                Text(if (week.mornings) "Last 7 mornings" else "HRV, last 7 days", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
                 WeekChart(week, Modifier.fillMaxWidth().height(140.dp).padding(top = Space.xs))
+                if (week.mornings && week.days.any { it.late && it.rmssd != null })
+                    Text("Open dot: the morning reading was missed, a later one is used.", color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp)
             }
+            state.summary.night?.let { LastNight(it, onOpenNight) }
         }
     }
 }
@@ -149,7 +117,7 @@ private fun hm(min: Long) = if (min < 60) "$min min" else "${min / 60} h ${"%02d
 /** Last night in a few lines: times, hours slept, and deep, REM and light sleep. A tap opens the night in History. */
 @Composable
 private fun LastNight(n: NightInsight.SleepInfo, onOpen: () -> Unit) {
-    HorizontalDivider(Modifier.padding(top = Space.l), color = HealthColors.divider)
+    HorizontalDivider(Modifier.padding(top = Space.m), color = HealthColors.divider)
     Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Open the night", onClick = onOpen).padding(vertical = 14.dp)) {
         Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
         Text("${fmt("h:mm a", n.start)} to ${fmt("h:mm a", n.end)}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular)
@@ -221,6 +189,7 @@ private fun WeekChart(week: TodaySummary.Week, modifier: Modifier) {
         pts.forEachIndexed { n, (i, p) ->
             val r = (if (i == 6) 7.dp else 4.5.dp).toPx()
             drawCircle(bg, r + 1.dp.toPx(), p); drawCircle(line, r - 1.dp.toPx(), p)
+            if (week.mornings && week.days[i].late) drawCircle(bg, r - 3.dp.toPx(), p)
             // Under the dot at the bottom of a dip, so the line never crosses the number.
             val dip = pts.size > 1 && listOfNotNull(pts.getOrNull(n - 1), pts.getOrNull(n + 1)).all { it.second.y < p.y }
             label("${v[i]!!.roundToInt()}", p.x, if (dip) p.y + 6.dp.toPx() else p.y - 27.dp.toPx(), ink, i == 6)
@@ -258,9 +227,15 @@ internal fun listShape(i: Int, n: Int, big: Dp = 24.dp, small: Dp = 4.dp) = Roun
     bottomStart = if (i == n - 1) big else small, bottomEnd = if (i == n - 1) big else small
 )
 
+/** The same for a row of boxes: big corners only on the outer sides. */
+internal fun listShapeH(i: Int, n: Int, big: Dp = 24.dp, small: Dp = 8.dp) = RoundedCornerShape(
+    topStart = if (i == 0) big else small, bottomStart = if (i == 0) big else small,
+    topEnd = if (i == n - 1) big else small, bottomEnd = if (i == n - 1) big else small
+)
+
 /** Plain list, newest first: time, word and detail, a small strip, HRV in ms. Tap opens the reading. */
 @Composable
-internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit) {
+internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit, afterWorkout: Set<String> = emptySet()) {
     if (readings.isEmpty()) {
         RowSurface(Modifier.padding(horizontal = Space.l)) {
             Text("No readings yet today.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = Space.l, vertical = 18.dp))
@@ -284,7 +259,7 @@ internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.
                 Text(fmt("h:mm a", s.timestamp), color = HealthColors.titleColor, fontSize = TypeScale.body, style = tabular, maxLines = 1, modifier = Modifier.widthIn(min = 64.dp))
                 Column(Modifier.weight(1f)) {
                     Text(if (s.isLowQuality) "Not clear" else "${toneSymbol(st.tone)} ${st.title}", color = color, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-                    Text(rowDetail(s), color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 18.sp)
+                    Text(if (s.id in afterWorkout) "Soon after your workout" else rowDetail(s), color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 18.sp)
                 }
                 if (!s.isLowQuality) NormalStrip(s.rmssdStandard, b.referenceFor(s).range, color, HealthColors.row, Modifier.width(44.dp), small = true)
                 Text(if (s.isLowQuality) "–" else "${s.rmssdStandard.roundToInt()}", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, style = tabular,

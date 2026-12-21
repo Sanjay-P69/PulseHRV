@@ -56,7 +56,9 @@ fun FloatingNav(
     measuring: String?,
     watchBlocker: String?,
     onStop: () -> Unit, onMeasureWatch: () -> Unit, onMeasureCamera: () -> Unit,
-    modifier: Modifier = Modifier, startOpen: Boolean = false
+    modifier: Modifier = Modifier, startOpen: Boolean = false,
+    /** Without a supported watch the button goes straight to the camera reading. */
+    hasWatch: Boolean = true
 ) {
     var open by remember { mutableStateOf(startOpen) }
     if (open) androidx.activity.compose.BackHandler { open = false }
@@ -92,7 +94,7 @@ fun FloatingNav(
             }
             val corner by animateDpAsState(if (open) 32.dp else 20.dp, label = "corner")
             Surface(
-                onClick = { if (measuring != null) onStop() else open = !open },
+                onClick = { if (measuring != null) onStop() else if (!hasWatch) onMeasureCamera() else open = !open },
                 shape = RoundedCornerShape(corner), shadowElevation = 3.dp,
                 color = if (measuring != null) HealthColors.strained else if (open) HealthColors.teal else HealthColors.measure,
                 contentColor = if (measuring != null || open) HealthColors.onAccent else HealthColors.onMeasure,

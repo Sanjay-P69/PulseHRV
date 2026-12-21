@@ -77,8 +77,8 @@ abstract class ApprovedScreens(private val suffix: String) {
     }
 
     // 6 Settings
-    @Test @Config(qualifiers = "+h1900dp") fun s06_settings() = draw("06_settings") { SettingsList(WatchSettings(morningEnabled = true), true, true, "Last backup: today, 7:02 AM"); BackToToday({}) }
-    @Test @Config(qualifiers = "+h2300dp") fun s06_settings_large() = draw("06_settings_font130", 1.3f) { SettingsList(WatchSettings(), false, false, "Not signed in") }
+    @Test @Config(qualifiers = "+h1900dp") fun s06_settings() = draw("06_settings") { SettingsList(com.pulsehrv.app.mobile.data.Setup(firstStartDone = true), WatchSettings(morningEnabled = true), true, true, "Last backup: today, 7:02 AM"); BackToToday({}) }
+    @Test @Config(qualifiers = "+h2300dp") fun s06_settings_large() = draw("06_settings_font130", 1.3f) { SettingsList(com.pulsehrv.app.mobile.data.Setup(firstStartDone = true), WatchSettings(), false, false, "Not signed in") }
 
     // 7 Breathe, 8 and 12 Setup
     private fun practice(id: String) = PranayamaCatalog.byId(id)!!
@@ -140,6 +140,42 @@ abstract class ApprovedScreens(private val suffix: String) {
         fun w(start: Long, name: String, read: Int, all: Int) = com.pulsehrv.app.mobile.fitify.FitifyWorkout(start, name, 20, 201, List(read) { com.pulsehrv.app.mobile.fitify.FitifyExercise("Exercise ${it + 1}", sets) }, all)
         com.pulsehrv.app.mobile.ui.fitify.FitifyCardContent(listOf(w(SampleSessions.today + 9 * 3_600_000L, "Tabata", 7, 7), w(SampleSessions.today - 15 * 3_600_000L, "Warm Up", 1, 4)), com.pulsehrv.app.mobile.fitify.FitifyImportState.Finished(1, null), onImport = {})
     }
+
+    // 1.3.0, 21 Dec
+    @Test @Config(qualifiers = "+h2100dp") fun n_today() = draw("n_today") {
+        val skip = com.pulsehrv.app.mobile.SkippedReadings.Skip(SampleSessions.today + 7 * 3_600_000L + 180_000, "OFF_BODY")
+        val all = day.allSessions.filter { !it.isMorning } + SampleSessions.lowQuality.copy(id = "z", timestamp = SampleSessions.at(9), rmssdStandard = 0f)
+        val b = com.pulsehrv.app.mobile.ReadingInsights.baseline(all, now)
+        com.pulsehrv.app.mobile.ui.today.TodayContent(com.pulsehrv.app.mobile.ui.today.TodayUiState(b, com.pulsehrv.app.mobile.insights.TodaySummary.of(all, b, emptyList(), emptyList(), now, skips = listOf(skip)), all),
+            com.pulsehrv.app.mobile.ui.today.WatchStatus(true, false, true, null), now = now, battery = 31)
+    }
+    private val sampleWorkouts = listOf(
+        com.pulsehrv.app.mobile.fitify.FitifyWorkout(SampleSessions.at(9), "Warm Up", 3, 16, listOf(com.pulsehrv.app.mobile.fitify.FitifyExercise("Bridges", List(2) { com.pulsehrv.app.mobile.fitify.FitifySet(12, false) })), 1),
+        com.pulsehrv.app.mobile.fitify.FitifyWorkout(SampleSessions.at(9) + 4 * 60_000L, "Strength Sets", 21, 192, listOf("Bridges", "Kneeled Narrow Push-Ups", "Superman").map { com.pulsehrv.app.mobile.fitify.FitifyExercise(it, List(3) { com.pulsehrv.app.mobile.fitify.FitifySet(10, false) }) }, 3))
+    private val sampleMuscles = mapOf("Bridges" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Glutes" to 4, "Hamstrings" to 2, "Abs" to 2, "Lower back" to 2)),
+        "Kneeled Narrow Push-Ups" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Chest" to 2, "Back of arms" to 3, "Shoulders" to 1)),
+        "Superman" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Lower back" to 3, "Glutes" to 2, "Shoulders" to 2)))
+    @Test @Config(qualifiers = "+h2300dp") fun n_workout_report() = draw("n_workout_report") {
+        val hr = (0..33).map { SampleSessions.at(9) + it * 60_000L to (100 + 40 * kotlin.math.sin(it / 5.0)).toInt() }
+        com.pulsehrv.app.mobile.ui.workout.WorkoutReport(com.pulsehrv.app.mobile.workout.WorkoutDay.of(sampleWorkouts, sampleMuscles, hr, 58), sampleMuscles, "Today", {}, {})
+    }
+    @Test @Config(qualifiers = "+h1250dp") fun n_breathe_recent() = tab("n_breathe_recent", MainTab.BREATHE) {
+        val c = SessionConfig(practice("long_out")); val c2 = SessionConfig(practice("calm_six"))
+        BreathingTabContent(breathe.copy(recent = listOf(PracticeStats.Recent(practice("long_out"), c, BreathTimeline.totalSec(c), now - 3_600_000L, 6),
+            PracticeStats.Recent(practice("calm_six"), c2, BreathTimeline.totalSec(c2), now - 20 * 3_600_000L, 4))), {}, {})
+    }
+    @Test @Config(qualifiers = "+h1400dp") fun n_setup_morning_advanced() = draw("n_setup_morning_advanced") {
+        val s = setup("bright_morning") { c -> c.copy(parts = (0 until c.practice.stages.size).map(c::secondsOf)) }
+        SetupContent(s, SetupActions())
+    }
+    @Test @Config(qualifiers = "+h1300dp") fun n_setup_stress() = draw("n_setup_stress") { SetupContent(setup("stress_relief"), SetupActions()) }
+    @Test @Config(qualifiers = "+h844dp") fun n_get_ready() = draw("n_get_ready") { GetReady(SessionConfig(practice("long_out")), MudraCatalog.byId("apana_vayu"), {}, {}) }
+    @Test @Config(qualifiers = "+h844dp") fun n_live_morning() = live("n_live_morning", "bright_morning", 40.0)
+    @Test @Config(qualifiers = "+h844dp") fun n_measuring_water() = draw("n_measuring_water") { MeasuringContent(Measuring.Running(80, 180, 72, false)) }
+    @Test @Config(qualifiers = "+h1700dp") fun n_history_calendar() = history("n_history_calendar", HistoryView.DAY)
+    @Test @Config(qualifiers = "+h900dp") fun n_my_watch() = draw("n_my_watch") { com.pulsehrv.app.mobile.ui.settings.MyWatchPage(com.pulsehrv.app.mobile.data.Setup(firstStartDone = true), true) }
+    @Test @Config(qualifiers = "+h600dp") fun n_battery() = draw("n_battery") { com.pulsehrv.app.mobile.ui.settings.BatteryPage(com.pulsehrv.app.mobile.data.Setup(firstStartDone = true)) }
+    @Test @Config(qualifiers = "+h844dp") fun n_first_start() = draw("n_first_start") { FirstStart {} }
 
     // 14 to 18 Exercises and mudras
     @Test @Config(qualifiers = "+h2600dp") fun s14_exercises() = draw("14_exercises") { ExercisesScreen(Modifier, null, {}, {}) }

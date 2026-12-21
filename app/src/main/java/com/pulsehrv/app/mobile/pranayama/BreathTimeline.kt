@@ -21,12 +21,41 @@ data class SessionConfig(
     /** Breaths of each stage when the user changed them (the finish last); null = the practice's own. */
     val stageCycles: List<Int>? = null,
     /** Quiet rest after the last breath, with music only. */
-    val restSec: Int = 0
+    val restSec: Int = 0,
+    /** Advanced: each part's seconds (in, hold, out, hold) for each stage, the finish last; null = in proportion. */
+    val parts: List<List<Double>>? = null,
+    /** Practices whose pause after the out-breath grows: start, step per breath and top, in seconds. */
+    val ramp: Ramp? = practice.defaultRamp()
 ) {
-    val stages: List<BreathStage> get() = practice.stages.mapIndexed { i, s -> s.copy(cycles = stageCycles?.getOrNull(i) ?: s.cycles) }
+    /** "Box 9" follows its seconds when the parts were changed: a 10-second box is called Box 10. */
+    val stages: List<BreathStage> get() = practice.stages.mapIndexed { i, s -> named(s.copy(cycles = stageCycles?.getOrNull(i) ?: s.cycles), parts?.getOrNull(i)) }
+    private fun named(s: BreathStage, p: List<Double>?): BreathStage =
+        if (p != null && BOX.matches(s.name) && p.distinct().size == 1) s.copy(name = "Box ${BreathTimeline.fmt(p[0])}") else s
+    /** Seconds of each part of stage [i] (the finish is index stages.size), as the session will run them. */
+    fun secondsOf(i: Int): List<Double> {
+        val st = if (i < practice.stages.size) practice.stages[i] else practice.finish ?: practice.stages[0]
+        return parts?.getOrNull(i) ?: st.ratio.map { it * effectiveBaseSec }
+    }
     val finish: BreathStage? get() = practice.finish?.let { f -> f.copy(cycles = stageCycles?.getOrNull(practice.stages.size) ?: f.cycles) }
     val effectiveBaseSec: Double get() = baseInhaleSec * difficulty.factor
     val passes: Int get() = if (practice.isMultiStage) max(1, cycles / practice.cyclesPerPass) else 1
+    /** Breaths in one set, with the user's own counts. */
+    val cyclesPerSet: Int get() = stages.sumOf { it.cycles }
+    val isAdvanced: Boolean get() = parts != null
+
+    private companion object { val BOX = Regex("""Box \d+(\.\d)?""") }
+}
+
+/** The pause after the out-breath: [startSec] on the first breath, [stepSec] more each breath, never over [stopSec]. */
+data class Ramp(val startSec: Double, val stepSec: Double, val stopSec: Double) {
+    fun at(breath: Int): Double = (startSec + stepSec * breath).coerceAtMost(stopSec).coerceAtLeast(0.0)
+}
+
+/** Stress Relief: 0, 1, 2 … 8 s, then 8 s to the end. Growing Pause: 1 s, half a second more each breath, up to 6 s. */
+fun PranayamaPractice.defaultRamp(): Ramp? = when {
+    holdOutRampFrom == null || holdOutRampTo == null -> null
+    id == "stress_relief" -> Ramp(0.0, 1.0, 8.0)
+    else -> Ramp(holdOutRampFrom * defaultBaseInhaleSec, 0.5, holdOutRampTo * defaultBaseInhaleSec)
 }
 
 /** One timed phase on the session timeline. [cycle] counts from 1. */
@@ -62,18 +91,17 @@ object BreathTimeline {
         val out = ArrayList<BreathPhase>(n * 4)
         var t = 0.0
         var i = 0
+        val order: List<Int> = if (p.isMultiStage) List(c.passes) { p.stages.indices.toList() }.flatten() + listOfNotNull(c.finish?.let { p.stages.size }) else listOf(0)
         val stagesInOrder: List<BreathStage> =
             if (p.isMultiStage) List(c.passes) { c.stages }.flatten() + listOfNotNull(c.finish) else listOf(p.stages[0].copy(cycles = n))
         stagesInOrder.forEachIndexed { k, stage ->
+            val own = c.parts?.getOrNull(order[k])
             val round = k / p.stages.size + 1
             repeat(stage.cycles) { b ->
-                val ramp = if (i < rampCycles) 0.75 + 0.25 * i / rampCycles else 1.0
-                val unit = c.effectiveBaseSec * ramp
-                val ratio = stage.ratio.toMutableList()
-                if (p.holdOutRampFrom != null && p.holdOutRampTo != null) {
-                    ratio[3] = p.holdOutRampFrom + (p.holdOutRampTo - p.holdOutRampFrom) * (if (n > 1) i.toDouble() / (n - 1) else 0.0)
-                }
-                val secs = ratio.map { it * unit }
+                val warm = if (i < rampCycles) 0.75 + 0.25 * i / rampCycles else 1.0
+                val unit = c.effectiveBaseSec * warm
+                val secs = (own?.map { it * warm } ?: stage.ratio.map { it * unit }).toMutableList()
+                c.ramp?.let { secs[3] = it.at(i) }
                 val cues = cuesFor(p, stage, i)
                 BREATH.forEachIndexed { j, type ->
                     if (secs[j] > 0.0) {
@@ -92,6 +120,26 @@ object BreathTimeline {
 
     /** Breaths in the session (the rest at the end isn't one). */
     fun cycles(phases: List<BreathPhase>): Int = phases.lastOrNull()?.cycle ?: 0
+
+    /**
+     * "+ 1 set" during a practice with sets: the whole set once more, before the slow finish (Sudarshan Kriya)
+     * or at the end. What is done stays where it is.
+     */
+    fun addSet(phases: List<BreathPhase>, practice: PranayamaPractice): List<BreathPhase> {
+        val breaths = phases.filter { it.type != BreathPhaseType.REST }
+        val finishName = practice.finish?.name
+        val sets = breaths.filter { it.stageName != finishName }
+        val last = sets.maxOfOrNull { it.round } ?: return phases
+        val one = sets.filter { it.round == last }
+        if (one.isEmpty()) return phases
+        val len = one.last().endSec - one.first().startSec
+        val shift = one.last().endSec - one.first().startSec
+        val cyclesIn = one.last().cycle - one.first().cycle + 1
+        val added = one.map { it.copy(startSec = it.startSec + shift, round = last + 1, cycle = it.cycle + cyclesIn) }
+        val before = phases.filter { it.startSec < one.last().endSec - 1e-9 }
+        val after = phases.drop(before.size).map { it.copy(startSec = it.startSec + len, cycle = it.cycle + cyclesIn) }
+        return before + added + after
+    }
 
     /**
      * "Add cycle" during a session: one more breath of the kind being done now, at the end of its stage.

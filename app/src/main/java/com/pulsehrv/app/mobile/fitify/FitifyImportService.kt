@@ -89,10 +89,10 @@ class FitifyImportService : AccessibilityService(), FitifyScreen {
         job = scope.launch {
             var saved = 0
             val result = try {
-                FitifyImporter(this@FitifyImportService, dayFirst = dayFirst()) { workout, done, total ->
+                FitifyImporter(this@FitifyImportService, dayFirst = dayFirst(), onProgress = { workout, done, total ->
                     FitifyImportState.set(FitifyImportState.Running(workout, done, total))
                     banner.show(if (total > 0) "$workout: $done of $total exercises" else workout)
-                }.run(store.data.value.workouts) { store.save(it); saved++ }
+                }, knownMuscles = store.data.value.muscles.keys, onMuscles = { name, m -> store.save(emptyList(), mapOf(name to m)) }).run(store.data.value.workouts) { store.save(it); saved++ }
                 FitifyImportState.Finished(saved, problem = null)
             } catch (e: CancellationException) {
                 FitifyImportState.set(FitifyImportState.Finished(saved, "Import stopped."))

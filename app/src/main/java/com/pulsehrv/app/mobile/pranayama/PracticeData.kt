@@ -29,7 +29,11 @@ data class SavedSettings(
     val mudraId: String? = null,
     /** Sudarshan Kriya: breaths of each stage (the finish last) and the rest at the end. */
     val stageCycles: List<Int>? = null,
-    val restSec: Int = 0
+    val restSec: Int = 0,
+    /** Advanced: each part's seconds per stage. */
+    val parts: List<List<Double>>? = null,
+    /** Growing pause: start, step and top in seconds. */
+    val ramp: List<Double>? = null
 )
 
 /** "Save my version": a practice with the user's own settings and name. */

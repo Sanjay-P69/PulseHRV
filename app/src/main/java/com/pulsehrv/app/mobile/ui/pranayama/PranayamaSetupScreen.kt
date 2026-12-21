@@ -27,7 +27,8 @@ import kotlin.math.roundToInt
 /** Everything a tap on the setup page can do. */
 internal class SetupActions(
     val onBack: () -> Unit = {}, val onInfo: () -> Unit = {}, val onAllMudras: () -> Unit = {}, val onStart: () -> Unit = {}, val onFavourite: () -> Unit = {},
-    val onDuration: (Double) -> Unit = {}, val onMudra: (Int) -> Unit = {}, val onStage: (Int, Int) -> Unit = { _, _ -> }, val onRounds: (Int) -> Unit = {}, val onRest: (Boolean) -> Unit = {}
+    val onDuration: (Double) -> Unit = {}, val onMudra: (Int) -> Unit = {}, val onStage: (Int, Int) -> Unit = { _, _ -> }, val onRounds: (Int) -> Unit = {}, val onRest: (Boolean) -> Unit = {},
+    val onSets: (Int) -> Unit = {}, val onRamp: (Int, Double) -> Unit = { _, _ -> }
 )
 
 /** Practice setup: how long, which mudra, and the breath itself for those who want to adjust it. */
@@ -42,9 +43,9 @@ fun PranayamaSetupScreen(
     val s = state?.takeIf { it.practice.id == practiceId } ?: return
     val go = SetupActions(
         onBack, onInfo, onAllMudras, { viewModel.rememberCurrent(); onStart(s.config, s.mudras, s.selectedMudra) }, viewModel::toggleFavourite,
-        viewModel::setDurationSec, viewModel::selectMudra, viewModel::stepStage, viewModel::setRounds, viewModel::setRest
+        viewModel::setDurationSec, viewModel::selectMudra, viewModel::stepStage, viewModel::setRounds, viewModel::setRest, viewModel::stepSets, viewModel::stepRamp
     )
-    SetupContent(s, go) { AdjustBreath(s, viewModel) }
+    SetupContent(s, go) { AdjustBreathBlock(s, viewModel) }
 }
 
 @Composable
@@ -68,9 +69,14 @@ internal fun SetupContent(s: PranayamaSetupUiState, go: SetupActions, adjust: @C
             }
             s.caution?.let { msg -> item { Restrictions(listOf(msg)); Spacer(Modifier.height(12.dp)) } }
             when {
-                p.finish != null -> item { KriyaRounds(s, go) }
-                p.id == PranayamaCatalog.MORNING -> item { MorningSets(s, go) }
-                else -> item { HowLong(s, go.onDuration) }
+                p.isMultiStage -> item {
+                    SetsBlock(s, go, go.onSets)
+                    if (p.finish != null) KriyaExtras(s, go)
+                }
+                else -> item {
+                    HowLong(s, go.onDuration)
+                    s.config.ramp?.let { RampBlock(it, go.onRamp) }
+                }
             }
             item { MudraPicker(s, go) }
             item { adjust() }
@@ -101,44 +107,12 @@ private fun HowLong(s: PranayamaSetupUiState, onDuration: (Double) -> Unit) = Co
 
 private const val MAX_MIN = 30f
 
-/** Sudarshan Kriya: breaths of each part, rounds, and the rest at the end. */
+/** Sudarshan Kriya: the rest at the end and its care note. */
 @Composable
-private fun KriyaRounds(s: PranayamaSetupUiState, go: SetupActions) = Column {
-    val c = s.config
-    SectionHead("Each round")
-    val rows = c.stages + listOfNotNull(c.finish)
-    rows.forEachIndexed { i, st ->
-        val last = i == rows.size - 1
-        if (last) Spacer(Modifier.height(8.dp))
-        val sec = BreathTimeline.fmt(st.ratio[0] * c.effectiveBaseSec)
-        ListRow(if (last) "Slow finish, once" else st.name, "$sec s in, $sec s out", if (last) 0 else i, if (last) 1 else rows.size - 1, color = HealthColors.cardBackground,
-            trailing = { Stepper("${st.cycles} breaths", { go.onStage(i, -1) }, { go.onStage(i, 1) }, st.name) })
-    }
-    Row(Modifier.padding(start = 4.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Rounds", color = HealthColors.titleColor, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(end = 16.dp))
-        Segments(listOf(1 to "1", 2 to "2", 3 to "3"), c.passes, onPick = go.onRounds)
-    }
-    Spacer(Modifier.height(12.dp))
-    SwitchRow("Rest at the end", "5 minutes lying down, with music only", c.restSec > 0, 0, 1, onChange = go.onRest)
+private fun KriyaExtras(s: PranayamaSetupUiState, go: SetupActions) = Column(Modifier.padding(top = 12.dp)) {
+    SwitchRow("Rest at the end", "5 minutes lying down, with music only", s.config.restSec > 0, 0, 1, onChange = go.onRest)
     Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.row, modifier = Modifier.padding(top = 12.dp).fillMaxWidth()) {
         Text(PranayamaCatalog.KRIYA_CARE, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 20.sp, modifier = Modifier.padding(16.dp))
-    }
-}
-
-/** Morning Wake-Up: how many of each breath in a set, and how many sets. "Reset to default" brings back the 8, 2, 10, 3, 10, 2. */
-@Composable
-private fun MorningSets(s: PranayamaSetupUiState, go: SetupActions) = Column {
-    val c = s.config
-    SectionHead("Each set, ${c.stages.sumOf { it.cycles }} cycles")
-    c.stages.forEachIndexed { i, st ->
-        val (a, hold, out, rest) = st.ratio.map { BreathTimeline.fmt(it * c.effectiveBaseSec) }
-        val breath = if (st.ratio.distinct().size == 1) "$a s each part" else if (st.ratio[1] > 0.0) "In $a, hold $hold, out $out, hold $rest s" else "$a s in, $out s out"
-        ListRow(st.name, breath, i, c.stages.size, color = HealthColors.cardBackground,
-            trailing = { Stepper("${st.cycles}", { go.onStage(i, -1) }, { go.onStage(i, 1) }, st.name) })
-    }
-    Row(Modifier.padding(start = 4.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Sets", color = HealthColors.titleColor, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(end = 16.dp))
-        Segments(listOf(1 to "1", 2 to "2", 3 to "3"), c.passes, onPick = go.onRounds)
     }
 }
 
@@ -159,35 +133,6 @@ private fun MudraPicker(s: PranayamaSetupUiState, go: SetupActions) = Column(Mod
             Text(m.name, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium)
             Text(m.steps.first(), color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp)
             MudraInfos.of(m.id)?.let { Text(it.use, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp) }
-        }
-    }
-}
-
-/** "Adjust breath (4 s in, 8 s out)": the in-breath, cycles, level, auto-increase and saved versions, closed by default. */
-@Composable
-private fun AdjustBreath(s: PranayamaSetupUiState, vm: PranayamaSetupViewModel) {
-    val c = s.config; val p = s.practice
-    var open by remember(p.id) { mutableStateOf(false) }
-    var versions by remember(p.id) { mutableStateOf(vm.ownVersions()) }
-    val first = BreathTimeline.build(c.copy(warmUp = false)).filter { it.cycle == 1 }.map { it.type to it.durationSec }
-    Column(Modifier.padding(top = 16.dp)) {
-        HorizontalDivider(color = HealthColors.divider)
-        Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Close" else "Open") { open = !open }.heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (open) AppIcons.down else AppIcons.next, null, tint = HealthColors.subtitleColor, modifier = Modifier.size(20.dp))
-            Text("Adjust breath", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(start = 12.dp))
-            Text("  (${breathText(first).replaceFirstChar { it.lowercase() }})", color = HealthColors.subtitleColor, fontSize = TypeScale.body, maxLines = 1, modifier = Modifier.weight(1f))
-        }
-        HorizontalDivider(color = HealthColors.divider)
-        if (open) Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Line("In-breath") { Stepper("${BreathTimeline.fmt(c.baseInhaleSec)} s", { vm.stepBase(-0.5) }, { vm.stepBase(0.5) }, "in-breath") }
-            if (p.finish == null && p.id != PranayamaCatalog.MORNING) Line("Cycles") { Stepper("${c.cycles}", { vm.stepCycles(false) }, { vm.stepCycles(true) }, "cycles") }
-            Text("The other parts of the breath keep their share of the in-breath.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
-            Text("Level", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-            Segments(Difficulty.entries.map { it to it.label.substringAfter(' ') }, c.difficulty, onPick = vm::setDifficulty)
-            SwitchRow("Increase slowly", "Starts each session gently, and adds half a second after every 3 full sessions (${s.completions} done)", s.autoIncrease, 0, 1, onChange = vm::setAutoIncrease)
-            MyVersionsRow(versions, s.isRemembered, onApply = vm::applyOwnVersion,
-                onDelete = { vm.deleteOwnVersion(it); versions = vm.ownVersions() },
-                onSave = { vm.saveOwnVersion(it); versions = vm.ownVersions() }, onReset = vm::resetToDefault)
         }
     }
 }

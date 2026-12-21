@@ -10,6 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.MaterialTheme
 
 class WearMainActivity : ComponentActivity() {
@@ -35,6 +37,7 @@ class WearMainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleStartExtra(intent)
+        BatteryReminder.schedule(this)
 
         setContent {
             MaterialTheme {
@@ -82,6 +85,25 @@ fun WearAppScreen(viewModel: WearMainViewModel) {
     }
 
     val canMeasure = service.packet.hardwareState != "CHARGING" && service.packet.hardwareState != "OFF_BODY"
+    // A reading on the watch and a practice on the phone at once: pick which to see; each has a button to the other.
+    val practice by PracticeMirror.now.collectAsState()
+    var pick by remember { mutableStateOf<Both?>(null) }
+    val both = state.screen == WearScreen.MEASURING && practice != null
+    if (!both) pick = null
+    if (both) {
+        val p = practice!!
+        when (pick) {
+            null -> RunningChooser(service.remainingSec, service.packet.heartRate, p, onPick = { pick = it })
+            Both.PRACTICE -> PracticeMirrorScreen(p, readingLeft = service.remainingSec, onReading = { pick = Both.READING },
+                onPause = { PracticeMirror.send(context, PracticeMirror.PATH_PAUSE) }, onStop = { PracticeMirror.send(context, PracticeMirror.PATH_STOP) })
+            Both.READING -> androidx.compose.foundation.layout.Box {
+                ActiveMeasurementScreen(bpm = service.packet.heartRate, remainingSec = service.remainingSec, onStop = viewModel::cancelReading, totalSec = service.measurementTotalSec,
+                    signalWeak = service.packet.signalWeak, kind = WatchState.triggerLabel(service.activeTrigger), beatTarget = service.beatTarget, beats = service.beatsCounted)
+                SwitchChip(Both.PRACTICE, p, service.remainingSec, androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.Center).padding(top = 112.dp)) { pick = Both.PRACTICE }
+            }
+        }
+        return
+    }
     when (state.screen) {
         WearScreen.REFUSED -> RefusedScreen(charging = state.refusedCharging, onOk = viewModel::dismissRefusal)
         WearScreen.MEASURING -> ActiveMeasurementScreen(

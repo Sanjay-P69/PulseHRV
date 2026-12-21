@@ -18,6 +18,13 @@ import org.robolectric.annotation.GraphicsMode
 class WalkThroughTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
+    /** A new phone starts with the three questions: answer them as a Galaxy Watch and Fitify user. */
+    @org.junit.Before fun pastFirstStart() {
+        if (rule.onAllNodesWithText("Welcome to PulseHRV").fetchSemanticsNodes().isEmpty()) return
+        repeat(3) { rule.onNodeWithText("Next").performClick(); rule.waitForIdle() }
+        rule.onNodeWithText("Start using PulseHRV").performClick(); rule.waitForIdle()
+    }
+
     private fun back() { rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
     private fun tab(name: String) { rule.onNodeWithContentDescription(name).performClick(); rule.waitForIdle() }
     private fun swipe(left: Boolean) {

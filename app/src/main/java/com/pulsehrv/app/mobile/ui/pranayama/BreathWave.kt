@@ -63,7 +63,9 @@ internal fun cueOf(p: BreathPhase): Cue {
  * is out. The cue sits on the dot and goes up and down with it, always naming the present action.
  */
 @Composable
-fun BreathWave(phases: List<BreathPhase>, elapsedSec: Double, paused: Boolean, modifier: Modifier = Modifier) {
+fun BreathWave(phases: List<BreathPhase>, elapsedSec: Double, paused: Boolean, modifier: Modifier = Modifier,
+               /** False when the word already stands large above the line: the cue then shows only the picture and the sound. */
+               showWord: Boolean = true) {
     val now = elapsedSec.coerceAtLeast(0.0)
     val active = phases.getOrNull(BreathTimeline.indexAt(phases, now))
     val done = HealthColors.teal; val ahead = HealthColors.divider; val paper = HealthColors.background
@@ -97,12 +99,13 @@ fun BreathWave(phases: List<BreathPhase>, elapsedSec: Double, paused: Boolean, m
         }
         Layout(content = {
             Surface(shape = CircleShape, color = done, contentColor = HealthColors.onAccent, modifier = Modifier.clearAndSetSemantics { contentDescription = if (paused || elapsedSec < 0) word else cue?.spoken ?: "" }) {
-                Row(Modifier.height(64.dp).padding(start = 8.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                val sound = cue?.sound?.takeIf { !paused && elapsedSec >= 0 }
+                Row(Modifier.height(64.dp).padding(start = 8.dp, end = if (showWord || sound != null) 20.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(48.dp).clip(CircleShape).background(HealthColors.onAccent), contentAlignment = Alignment.Center) {
                         Icon(if (paused || cue == null) AppIcons.hold else cue.icon, null, tint = done, modifier = Modifier.size(30.dp))
                     }
-                    Text(word, fontSize = TypeScale.headline, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
-                    if (!paused && elapsedSec >= 0) cue?.sound?.let { Text(it, fontSize = TypeScale.headline, maxLines = 1, modifier = Modifier.padding(start = 8.dp)) }
+                    if (showWord) Text(word, fontSize = TypeScale.headline, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
+                    sound?.let { Text(it, fontSize = TypeScale.headline, maxLines = 1, modifier = Modifier.padding(start = if (showWord) 8.dp else 10.dp)) }
                 }
             }
         }) { items, limits ->

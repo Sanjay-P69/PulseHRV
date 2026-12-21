@@ -3,7 +3,6 @@ package com.pulsehrv.app.mobile.pranayama
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Keeps the breathing tab's data ([PracticeData]) in a small preferences file, on the phone only,
@@ -35,6 +34,8 @@ class PracticeStore(context: Context) {
     companion object {
         private const val KEY = "data_v2"
         @Volatile private var state: MutableStateFlow<PracticeData>? = null
+        /** The data already loaded by any screen, for lines that only show the user's own length. */
+        fun loaded(): PracticeData? = state?.value
 
         private fun shared(prefs: android.content.SharedPreferences): MutableStateFlow<PracticeData> =
             state ?: synchronized(this) {

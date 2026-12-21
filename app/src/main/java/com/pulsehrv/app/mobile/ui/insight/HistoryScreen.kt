@@ -37,7 +37,7 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
     LaunchedEffect(Unit) { viewModel.loadSkippedReadings() }
     val now = remember(state) { System.currentTimeMillis() }
     val today = ReadingTrends.dayStart(now)
-    var view by rememberSaveable { mutableStateOf(HistoryView.WEEK) }
+    var view by rememberSaveable { mutableStateOf(HistoryView.DAY) } // first in the row, so a swipe right goes back to Breathe
     var day by rememberSaveable { mutableLongStateOf(today) }
     LaunchedEffect(openNight) { if (openNight) { view = HistoryView.NIGHT; day = today; onNightOpened() } }
     var openId by remember { mutableStateOf<String?>(null) }
@@ -66,8 +66,13 @@ internal fun HistoryContent(
     startOpen: HistoryMetric? = null
 ) {
     val has = state.sessions.isNotEmpty()
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 128.dp)) {
-        item {
+    // Day, Week, Month and Night lie side by side: a swipe moves between them; from Day a swipe right goes back to Breathe.
+    val pager = androidx.compose.foundation.pager.rememberPagerState(view.ordinal) { HistoryView.entries.size }
+    LaunchedEffect(view) { if (pager.currentPage != view.ordinal) pager.animateScrollToPage(view.ordinal) }
+    val hv = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(pager.settledPage) { if (pager.settledPage != view.ordinal) { Haptics.tick(hv); onView(HistoryView.entries[pager.settledPage]) } }
+    Column(modifier.fillMaxSize()) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BigTitle("History", Modifier.weight(1f).padding(start = 4.dp))
                 FilledTonalButton(onClick = onPdf, enabled = has, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(start = 16.dp, end = 18.dp),
@@ -75,14 +80,32 @@ internal fun HistoryContent(
                     Icon(AppIcons.pdf, null, Modifier.size(20.dp)); Text("PDF report", fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp))
                 }
             }
-            Segments(HistoryView.entries.map { it to it.label }, view, Modifier.padding(top = 16.dp, bottom = 16.dp), onView)
+            Segments(HistoryView.entries.map { it to it.label }, HistoryView.entries[pager.targetPage], Modifier.padding(top = 16.dp, bottom = 16.dp), onView)
         }
-        when (view) {
-            HistoryView.WEEK, HistoryView.MONTH -> item(key = view) { PeriodView(state, view == HistoryView.MONTH, morningsOnly, now, onOpen, startOpen) }
-            HistoryView.DAY -> item(key = view) { DayPicker(state, day, now, onDay); DayView(state, day, now, onOpen, onDelete) }
-            HistoryView.NIGHT -> item(key = view) { DayPicker(state, day, now, onDay, night = true); NightView(state, day, onOpen) }
+        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top, key = { it }) { page ->
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 128.dp)) {
+                when (HistoryView.entries[page]) {
+                    HistoryView.WEEK -> item { PeriodView(state, false, morningsOnly, now, onOpen, startOpen) }
+                    HistoryView.MONTH -> item { PeriodView(state, true, morningsOnly, now, onOpen, startOpen) }
+                    HistoryView.DAY -> item { HistoryCalendar(state, day, now, onDay, onOpen); DayWorkouts(day); DayView(state, day, now, onOpen, onDelete) }
+                    HistoryView.NIGHT -> item { DayPicker(state, day, now, onDay, night = true); NightView(state, day, onOpen) }
+                }
+            }
         }
     }
+}
+
+/** That day's workouts (earlier days live here, not on Today); a tap opens the workout report. */
+@Composable
+private fun DayWorkouts(day: Long) {
+    val context = LocalContext.current
+    val setup by remember { com.pulsehrv.app.mobile.data.AppSetup.state(context) }.collectAsState()
+    val data by remember { com.pulsehrv.app.mobile.fitify.FitifyStore(context).data }.collectAsState()
+    val list = remember(data, day) { data.workouts.filter { ReadingTrends.dayStart(it.start) == day } }
+    var open by remember { mutableStateOf(false) }
+    if (!setup.workouts || list.isEmpty()) return
+    Box(Modifier.layoutWide(16.dp)) { Column { com.pulsehrv.app.mobile.ui.fitify.WorkoutsCard("Workouts", list, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) { open = true } } }
+    if (open) com.pulsehrv.app.mobile.ui.workout.WorkoutReportDialog(list, data.muscles, backTo = "History") { open = false }
 }
 
 @Composable

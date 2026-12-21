@@ -15,6 +15,20 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2026-12-21 — 1.3.0: the agreed list (24 items) plus the owner's 7 additions, not yet on the devices
+- Type: feat
+- What changed: phone: `TodaySummary` (latest on top, morning stand-in, not-taken list, after-workout), `TodayParts`, workout report (`workout/WorkoutDay`, `ui/workout/*`, HC heart rate),
+  Breathe (`PracticeStats`, Recent, `GetReady`, new `LivePractice`, `SetupBreath`: levels/Advanced parts/sets/ramp; `BreathTimeline` parts, `Ramp`, `addSet`), `PracticeEndFeedback`,
+  `data/AppSetup` (first start, watch model, workout apps, battery), Settings pages (`SetupPages`), `FirstStart`, History pager + `HistoryCalendar`/`DayStory`, water fill, `Haptics`, 5 water sounds.
+  Watch: `WatchExtras` (battery check at the set time, taps, practice mirror), `WatchBoth` (reading + practice chooser), ongoing status shows both.
+  Mudra pictures: transparent, lines only (owner, 21 Dec), slow turn (owner chose B).
+- Decisions: other workout apps only through Health Connect (Play policy limits screen reading; per-app readers break when an app changes); unsupported watches = camera only (owner's rule).
+  History opens at Day so a swipe right returns to Breathe. Old saved "Advanced" level opens as Deep.
+- Verified: 366 phone tests (new: sets/parts/ramp, Today summary, workout day, screens); `:wear` compiled against local Samsung stand-ins. Nothing run on phone or watch yet.
+- PR: none yet (branch claude/today-redesign) | Follow-ups: device check of everything; the Fitify 5-minute test is still waiting.
+
+---
+
 ## 2026-12-20 — Whole Fitify record since 2023 (1.2.2), not yet tried on the phone
 - Type: feat
 - What changed: `FitifyHistoryImporter` (new) walks Fitify's Stats chart back week by week (`olderWeek` = a drawn swipe) and reads each exercise's whole

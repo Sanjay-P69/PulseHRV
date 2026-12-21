@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,6 +23,7 @@ import com.pulsehrv.app.mobile.TypeScale
 import com.pulsehrv.app.mobile.pranayama.ExerciseInfos
 import com.pulsehrv.app.mobile.pranayama.MudraCatalog
 import com.pulsehrv.app.mobile.pranayama.PracticeSection
+import com.pulsehrv.app.mobile.pranayama.PracticeStats
 import com.pulsehrv.app.mobile.ui.common.*
 
 enum class BreathingExtra { BEST_PACE, PLANS, HOLD_CHECK, REMINDERS }
@@ -42,11 +44,12 @@ private val EXAMPLES = mapOf(
 fun BreathingTabScreen(modifier: Modifier = Modifier, onOpen: (PranayamaRoute) -> Unit, viewModel: BreathingViewModel = viewModel(factory = BreathingViewModel.Factory)) {
     val s by viewModel.state.collectAsState()
     LaunchedEffect(Unit) { viewModel.refreshSuggestion() }
-    BreathingTabContent(s, viewModel::search, onOpen, modifier)
+    BreathingTabContent(s, viewModel::search, onOpen, modifier, onStartNow = { onOpen(viewModel.startNow(it)) })
 }
 
 @Composable
-internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit, onOpen: (PranayamaRoute) -> Unit, modifier: Modifier = Modifier) {
+internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit, onOpen: (PranayamaRoute) -> Unit, modifier: Modifier = Modifier,
+                                 onStartNow: (PracticeStats.Recent) -> Unit = {}) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 112.dp)) {
         item { BigTitle("Breathe", Modifier.padding(horizontal = 4.dp)) }
         item {
@@ -67,14 +70,17 @@ internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit
             }
             return@LazyColumn
         }
+        if (s.recent.isNotEmpty()) item { RecentRow(s.recent, onStartNow) { onOpen(PranayamaRoute.Setup(it)) } }
         s.suggestion?.let { g ->
             item {
+                if (s.recent.isNotEmpty()) Text("For you now", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp))
                 Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("For you now · ${g.reason}", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp)
+                            Text(if (s.recent.isNotEmpty()) g.reason.replaceFirstChar { it.uppercase() } else "For you now · ${g.reason}", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp)
                             Text(g.practice.name, color = HealthColors.titleColor, fontSize = TypeScale.section, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
                             Text("${practiceTime(g.practice)} · ${g.practice.subtitle.replaceFirstChar { it.lowercase() }}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp)
+                            Text(doneLine(g.practice.id) ?: "Not done yet", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp)
                         }
                         Button(onClick = { onOpen(PranayamaRoute.Setup(g.practice.id)) }, modifier = Modifier.padding(start = 12.dp).heightIn(min = 48.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) { Text("Start", fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
@@ -97,4 +103,42 @@ internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit
             }
         }
     }
+}
+
+/** The practices done lately, side by side: own length, when last done, times this month, and a Start that begins at once. */
+@Composable
+private fun RecentRow(list: List<PracticeStats.Recent>, onStart: (PracticeStats.Recent) -> Unit, onOpen: (String) -> Unit) {
+    Text("Recent", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+    val month = remember { java.time.LocalDate.now().month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault()) }
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(list.size, key = { list[it].practice.id }) { i ->
+            val r = list[i]; val first = i == 0
+            Surface(onClick = { onOpen(r.practice.id) }, shape = RoundedCornerShape(28.dp), color = if (first) HealthColors.measure else HealthColors.cardBackground, contentColor = if (first) HealthColors.onMeasure else HealthColors.titleColor, modifier = Modifier.width(236.dp)) {
+                Column(Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).androidxBackground(if (first) HealthColors.teal else HealthColors.tile), contentAlignment = Alignment.Center) {
+                            Icon(icon(r.practice.section), null, tint = if (first) HealthColors.onAccent else HealthColors.onTile, modifier = Modifier.size(22.dp))
+                        }
+                        Text(com.pulsehrv.app.mobile.pranayama.BreathTimeline.durationText(r.totalSec), fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
+                    }
+                    Text(r.practice.name, fontSize = TypeScale.section, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(top = 12.dp))
+                    Text(whenText(r.lastDone), fontSize = TypeScale.body)
+                    Text(if (r.thisMonth == 0) "Not yet in $month" else "${r.thisMonth} ${if (r.thisMonth == 1) "time" else "times"} in $month", fontSize = TypeScale.body)
+                    Button(onClick = { onStart(r) }, modifier = Modifier.padding(top = 14.dp).fillMaxWidth().heightIn(min = 52.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (first) HealthColors.teal else HealthColors.tile, contentColor = if (first) HealthColors.onAccent else HealthColors.onTile)) {
+                        Icon(AppIcons.play, null, Modifier.size(18.dp)); Text("  Start", fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.androidxBackground(c: Color) = this.background(c)
+
+/** "Today, 3:14 pm", "Yesterday, 9:20 pm", "Sat 19 Dec". */
+private fun whenText(t: Long): String {
+    val d = java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()).toLocalDate(); val today = java.time.LocalDate.now()
+    val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(t))
+    return when (d) { today -> "Today, $time"; today.minusDays(1) -> "Yesterday, $time"; else -> java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.getDefault()).format(java.util.Date(t)) }
 }

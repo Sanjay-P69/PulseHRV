@@ -55,7 +55,7 @@ data class BreathingRun(
 }
 
 object BreathingSession {
-    const val LEAD_IN_SEC = 3.0
+    const val LEAD_IN_SEC = 1.0 // Get ready already gave five seconds
     internal val state = MutableStateFlow<BreathingRun?>(null)
     val run: StateFlow<BreathingRun?> get() = state
 
@@ -71,6 +71,12 @@ object BreathingSession {
         val r = state.value ?: return
         state.value = r.copy(music = !r.music)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_MUSIC, !r.music).apply()
+    }
+
+    /** "+ 1 set": the whole set once more, before the slow finish. */
+    fun addSet() {
+        val r = state.value ?: return
+        if (!r.finished) state.value = r.copy(phases = BreathTimeline.addSet(r.phases, r.config.practice), added = r.added + 1)
     }
 
     /** Adds one cycle while the practice goes on; the time already done stays the same. */
@@ -172,7 +178,7 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
                 if (!r.paused) {
                     val t = (SystemClock.elapsedRealtime() - baseRealtime) / 1000.0
                     BreathingSession.state.value = r.copy(elapsedSec = t)
-                    if (t >= r.totalSec) { finish(); break }
+                    if (t >= r.totalSec) { PracticeEndFeedback.play(this@BreathingService); finish(); break }
                     if (t >= 0) {
                         val idx = BreathTimeline.indexAt(r.phases, t)
                         if (idx != lastIdx) { lastIdx = idx; onPhase(r.phases[idx], r) }
@@ -207,6 +213,7 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun stopEverything() {
+        tellWatch(null)
         ticker?.cancel(); ticker = null
         tts?.stop()
         music.stop()
@@ -223,7 +230,25 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
         super.onDestroy()
     }
 
+    private var watchSaid = ""
+
+    /** Tells the watch the practice's end time, so it can show it beside a reading there. Only when it changes. */
+    private fun tellWatch(run: BreathingRun?) {
+        val say = if (run == null || run.finished) "" else {
+            val left = (run.totalSec - run.elapsedSec.coerceAtLeast(0.0)).toInt()
+            "${run.config.practice.name}|${System.currentTimeMillis() + left * 1000L}|${if (run.paused) 1 else 0}|$left"
+        }
+        // Small drift of the end time is not worth a message.
+        if (say.isNotEmpty() && watchSaid.isNotEmpty() && say.substringBefore('|') == watchSaid.substringBefore('|') && say.split('|')[2] == watchSaid.split('|')[2] &&
+            kotlin.math.abs((say.split('|')[1].toLongOrNull() ?: 0) - (watchSaid.split('|')[1].toLongOrNull() ?: 0)) < 3000) return
+        if (say == watchSaid) return
+        watchSaid = say
+        val app = applicationContext
+        runCatching { com.google.android.gms.wearable.Wearable.getNodeClient(app).connectedNodes.addOnSuccessListener { ns -> ns.forEach { com.google.android.gms.wearable.Wearable.getMessageClient(app).sendMessage(it.id, "/pulse_practice_state", say.toByteArray()) } } }
+    }
+
     private fun notifyBoth(run: BreathingRun) {
+        tellWatch(run)
         val nm = NotificationManagerCompat.from(this)
         if (!nm.areNotificationsEnabled()) return
         runCatching {

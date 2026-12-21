@@ -78,7 +78,7 @@ class FitifyImporterTest {
 
     private fun import(f: FitifyScreen, known: List<FitifyWorkout> = emptyList()): List<FitifyWorkout> {
         val saved = mutableListOf<FitifyWorkout>()
-        runBlocking { FitifyImporter(f, dayFirst = true) { _, _, _ -> }.run(known) { saved += it } }
+        runBlocking { FitifyImporter(f, dayFirst = true, onProgress = { _, _, _ -> }).run(known) { saved += it } }
         return saved
     }
 

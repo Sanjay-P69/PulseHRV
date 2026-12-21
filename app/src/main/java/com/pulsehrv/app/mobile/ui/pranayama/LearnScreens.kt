@@ -47,7 +47,17 @@ private fun PageHead(title: String, sub: String) = Column(Modifier.padding(horiz
 private fun H2(text: String) = Text(text, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 10.dp))
 
 /** "5 min", "10 min 24 s" for a practice as it comes. */
-internal fun practiceTime(p: PranayamaPractice) = BreathTimeline.durationText(BreathTimeline.totalSec(SessionConfig(p)))
+/** "Last done Sat 20 Dec · 6 times this month"; null when never finished. */
+internal fun doneLine(id: String): String? {
+    val h = PracticeStore.loaded()?.history ?: return null
+    val last = PracticeStats.lastDone(id, h) ?: return null
+    val n = PracticeStats.timesThisMonth(id, h, java.time.LocalDate.now())
+    val day = java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.getDefault()).format(java.util.Date(last))
+    return "Last done $day · " + if (n == 0) "not yet this month" else "$n ${if (n == 1) "time" else "times"} this month"
+}
+
+/** The length the user last set for it, else as it is made. */
+internal fun practiceTime(p: PranayamaPractice) = BreathTimeline.durationText(BreathTimeline.totalSec(PracticeStats.configFor(p, PracticeStore.loaded()?.settings?.get(p.id))))
 
 /** Every exercise in its six groups, or only the [section] that was tapped; a tap opens its page. */
 @Composable
@@ -59,7 +69,7 @@ fun ExercisesScreen(modifier: Modifier, section: PracticeSection?, onBack: () ->
             item(key = sec.name) {
                 if (section == null) GroupHead(sec.label)
                 val ps = remember(sec) { PranayamaCatalog.inSection(sec) }
-                ps.forEachIndexed { i, p -> ListRow(p.name, ExerciseInfos.of(p.id)?.goodFor ?: p.subtitle, i, ps.size, onClick = { onOpen(p.id) }, value = practiceTime(p), valueColor = HealthColors.subtitleColor) }
+                ps.forEachIndexed { i, p -> ListRow(p.name, listOfNotNull(ExerciseInfos.of(p.id)?.goodFor ?: p.subtitle, doneLine(p.id)).joinToString("\n"), i, ps.size, onClick = { onOpen(p.id) }, value = practiceTime(p), valueColor = HealthColors.subtitleColor) }
             }
         }
     }
@@ -124,6 +134,7 @@ fun ExerciseInfoScreen(modifier: Modifier, practiceId: String, onBack: () -> Uni
                             Column(Modifier.weight(1f)) {
                                 Text(practiceTime(p), color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
                                 Text(timing(p), color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp)
+                                doneLine(p.id)?.let { Text(it, color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp) }
                             }
                             Button(onClick = onStart, modifier = Modifier.padding(start = 12.dp).heightIn(min = 52.dp), colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) {
                                 Text("Start", fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
@@ -209,7 +220,7 @@ private fun Arrow(icon: ImageVector, label: String, onClick: (() -> Unit)?) =
 private fun MudraPage(m: Mudra, place: String, onUse: () -> Unit, onPrevious: (() -> Unit)?, onNext: (() -> Unit)?) {
     val info = MudraInfos.of(m.id) ?: return
     LazyColumn(Modifier.fillMaxSize(), contentPadding = edges) {
-        item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MudraPicture(m, Modifier.widthIn(max = 280.dp).fillMaxWidth(0.75f).aspectRatio(1f), corner = 32.dp) } }
+        item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MudraPicture(m, Modifier.widthIn(max = 280.dp).fillMaxWidth(0.75f).aspectRatio(1f), corner = 32.dp, turn = true) } }
         item {
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Arrow(AppIcons.previous, "Previous mudra", onPrevious)

@@ -18,6 +18,7 @@ import com.pulsehrv.app.mobile.pranayama.PranayamaRecommender
 import com.pulsehrv.app.mobile.pranayama.RecommendInput
 import com.pulsehrv.app.mobile.pranayama.SessionConfig
 import com.pulsehrv.app.mobile.pranayama.SavedSettings
+import com.pulsehrv.app.mobile.pranayama.defaultRamp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,9 +77,12 @@ class PranayamaSetupViewModel(
             saved != null -> saved.baseInhaleSec
             else -> practice.defaultBaseInhaleSec
         }
-        val difficulty = saved?.difficulty?.let { d -> Difficulty.entries.firstOrNull { it.name == d } } ?: Difficulty.L2
+        // "Advanced" now means each part on its own; an old saved Advanced level opens as Deep.
+        val difficulty = (saved?.difficulty?.let { d -> Difficulty.entries.firstOrNull { it.name == d } } ?: Difficulty.L2).let { if (it == Difficulty.L4) Difficulty.L3 else it }
         val config = SessionConfig(practice, baseInhaleSec = base, cycles = saved?.cycles ?: practice.defaultCycles,
-            difficulty = difficulty, warmUp = auto, stageCycles = saved?.stageCycles, restSec = saved?.restSec ?: 0)
+            difficulty = difficulty, warmUp = auto, stageCycles = saved?.stageCycles, restSec = saved?.restSec ?: 0,
+            parts = saved?.parts?.takeIf { practice.id != PranayamaCatalog.SUDARSHAN_KRIYA },
+            ramp = saved?.ramp?.takeIf { it.size == 3 }?.let { com.pulsehrv.app.mobile.pranayama.Ramp(it[0], it[1], it[2]) } ?: practice.defaultRamp())
         val caution = when {
             !PranayamaRecommender.allowed(practice, input) && input.highStress ->
                 "Your stress is high. Long holds and fast breathing are better left for a calmer moment."
@@ -161,7 +165,39 @@ class PranayamaSetupViewModel(
     }
 
     private fun current(s: PranayamaSetupUiState) = SavedSettings(s.config.baseInhaleSec, s.config.cycles, s.config.difficulty.name,
-        s.autoIncrease, s.mudras.getOrNull(s.selectedMudra)?.id, s.config.stageCycles, s.config.restSec)
+        s.autoIncrease, s.mudras.getOrNull(s.selectedMudra)?.id, s.config.stageCycles, s.config.restSec,
+        s.config.parts, s.config.ramp?.let { listOf(it.startSec, it.stepSec, it.stopSec) })
+
+    /** Easy, Standard or Deep: the breath in proportion, as the exercise is made. Advanced: each part on its own, starting from the present seconds. */
+    fun setLevel(d: Difficulty) {
+        val c = _state.value?.config ?: return
+        if (d == Difficulty.L4) {
+            if (c.parts == null) update(c.copy(parts = (0 until c.practice.stages.size + (if (c.practice.finish != null) 1 else 0)).map { i -> c.secondsOf(i).map(::half) }))
+        } else update(c.copy(difficulty = d, parts = null))
+    }
+
+    /** Advanced: one part of one stage, in half seconds, 0 to 20 s (in-breath and out-breath at least 1 s). */
+    fun stepPart(stage: Int, part: Int, delta: Double) {
+        val c = _state.value?.config ?: return
+        val now = c.parts ?: return
+        val min = if (part == 0 || part == 2) 1.0 else 0.0
+        update(c.copy(parts = now.mapIndexed { i, p -> if (i != stage) p else p.mapIndexed { k, v -> if (k == part) (v + delta).coerceIn(min, MAX_PART) else v } }))
+    }
+
+    /** Stress Relief and Growing Pause: where the pause starts, how much it grows each breath, where it stops. */
+    fun stepRamp(which: Int, delta: Double) {
+        val c = _state.value?.config ?: return
+        val r = c.ramp ?: return
+        val v = listOf(r.startSec, r.stepSec, r.stopSec).toMutableList()
+        v[which] = (v[which] + delta).coerceIn(if (which == 1) 0.5 else 0.0, MAX_PART)
+        if (v[0] > v[2]) v[if (which == 0) 2 else 0] = v[which]
+        update(c.copy(ramp = com.pulsehrv.app.mobile.pranayama.Ramp(v[0], v[1], v[2])))
+    }
+
+    /** Sets of a practice with sets: any number from 1 to 10. */
+    fun stepSets(delta: Int) { _state.value?.let { s -> update(s.config.copy(cycles = (s.config.passes + delta).coerceIn(1, 10) * s.practice.cyclesPerPass)) } }
+
+    private fun half(v: Double) = kotlin.math.round(v * 2) / 2
 
     fun resetToDefault() {
         val s = _state.value ?: return
@@ -188,7 +224,7 @@ class PranayamaSetupViewModel(
     fun applyOwnVersion(v: com.pulsehrv.app.mobile.pranayama.OwnVersion) {
         val s = _state.value ?: return
         val d = Difficulty.entries.firstOrNull { it.name == v.settings.difficulty } ?: Difficulty.L2
-        update(s.config.copy(baseInhaleSec = v.settings.baseInhaleSec, cycles = v.settings.cycles, difficulty = d, stageCycles = v.settings.stageCycles, restSec = v.settings.restSec))
+        update(s.config.copy(baseInhaleSec = v.settings.baseInhaleSec, cycles = v.settings.cycles, difficulty = if (d == Difficulty.L4) Difficulty.L3 else d, stageCycles = v.settings.stageCycles, restSec = v.settings.restSec, parts = v.settings.parts))
         val sel = v.settings.mudraId?.let { id -> s.mudras.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
         _state.value = _state.value?.copy(autoIncrease = v.settings.autoIncrease, selectedMudra = sel ?: s.selectedMudra)
     }
@@ -217,6 +253,7 @@ class PranayamaSetupViewModel(
 
     companion object {
         const val REST_SEC = 300
+        const val MAX_PART = 20.0
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY]!! as Application

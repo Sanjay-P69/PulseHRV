@@ -103,18 +103,20 @@ fun SwitchRow(title: String, sub: String?, checked: Boolean, index: Int, count: 
 
 /** Connected buttons: pick one. */
 @Composable
-fun <T> Segments(options: List<Pair<T, String>>, selected: T, modifier: Modifier = Modifier, onPick: (T) -> Unit) =
+fun <T> Segments(options: List<Pair<T, String>>, selected: T, modifier: Modifier = Modifier, onPick: (T) -> Unit) {
+    val view = androidx.compose.ui.platform.LocalView.current
     Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         options.forEachIndexed { i, (v, label) ->
             val on = v == selected; val r = 24.dp; val k = 8.dp
             val shape = when { on || options.size == 1 -> CircleShape; i == 0 -> RoundedCornerShape(r, k, k, r); i == options.size - 1 -> RoundedCornerShape(k, r, r, k); else -> RoundedCornerShape(k) }
             Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(shape).background(if (on) HealthColors.teal else HealthColors.innerSurface)
-                .selectable(on, role = Role.RadioButton) { onPick(v) }.padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                .selectable(on, role = Role.RadioButton) { if (!on) Haptics.tick(view); onPick(v) }.padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                 Text(label, color = if (on) HealthColors.onAccent else HealthColors.titleColor, fontSize = TypeScale.body, textAlign = TextAlign.Center, lineHeight = 18.sp,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 2)
             }
         }
     }
+}
 
 /** Round − and + buttons with the value between them. */
 @Composable
@@ -125,19 +127,23 @@ fun Stepper(value: String, onLess: () -> Unit, onMore: () -> Unit, what: String,
 }
 
 @Composable
-fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
-    FilledIconButton(onClick = onClick, modifier = modifier.size(48.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = HealthColors.tile, contentColor = HealthColors.onTile)) {
+fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    FilledIconButton(onClick = { Haptics.tick(view); onClick() }, modifier = modifier.size(48.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = HealthColors.tile, contentColor = HealthColors.onTile)) {
         Icon(icon, label, Modifier.size(20.dp))
     }
+}
 
 /** The one main button of a page. */
 @Composable
-fun MainButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) =
-    Button(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 60.dp),
+fun MainButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    Button(onClick = { Haptics.firm(view); onClick() }, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 60.dp),
         colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) {
         icon?.let { Icon(it, null, Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)) }
         Text(text, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
     }
+}
 
 /** Numbered steps in a group. */
 @Composable
@@ -187,8 +193,9 @@ fun Modifier.layoutWide(side: Dp) = layout { m, c ->
 @Composable
 fun SlimSlider(value: Float, range: ClosedFloatingPointRange<Float>, modifier: Modifier = Modifier, steps: Int = 0, onChange: (Float) -> Unit) {
     val done = ((value - range.start) / (range.endInclusive - range.start).coerceAtLeast(0.001f)).coerceIn(0f, 1f)
+    val view = androidx.compose.ui.platform.LocalView.current
     Slider(
-        value = value, onValueChange = onChange, valueRange = range, steps = steps, modifier = modifier,
+        value = value, onValueChange = { v -> if (steps > 0 && v != value) Haptics.tick(view); onChange(v) }, valueRange = range, steps = steps, modifier = modifier,
         thumb = { Box(Modifier.size(20.dp).background(HealthColors.teal, CircleShape)) },
         track = {
             Box(Modifier.fillMaxWidth().height(8.dp).background(HealthColors.track, CircleShape)) {

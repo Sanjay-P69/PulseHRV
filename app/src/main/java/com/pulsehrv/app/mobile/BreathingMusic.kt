@@ -13,6 +13,11 @@ import kotlin.concurrent.thread
 /** The four pieces for breathing practice, made for PulseHRV. Each repeats from 1 s to 65 s, where the seam can't be heard. */
 enum class BreathingTune(val key: String, val label: String, val about: String, @RawRes val res: Int) {
     OCEAN("ocean", "Ocean waves", "Gentle waves with a quiet, low tone", R.raw.breathing_ocean_waves),
+    RIVER("river", "River", "A real river, flowing steadily", R.raw.breathing_river),
+    STREAM("stream", "Small stream", "A real stream over small stones", R.raw.breathing_stream),
+    RAIN("rain", "Soft rain", "Light rain, even and quiet", R.raw.breathing_rain),
+    LAKE("lake", "Lake shore", "Small waves lapping on the shore", R.raw.breathing_lake),
+    WATERFALL("waterfall", "Distant waterfall", "A soft, steady rush far away", R.raw.breathing_waterfall),
     CHORDS("chords", "Soft chords", "Slow, warm notes with a light bell", R.raw.breathing_soft_chords),
     TANPURA("tanpura", "Tanpura", "Steady Indian drone", R.raw.breathing_tanpura),
     BOWLS("bowls", "Singing bowls", "Deep bowls that fade slowly", R.raw.breathing_singing_bowls);
@@ -20,6 +25,7 @@ enum class BreathingTune(val key: String, val label: String, val about: String, 
     companion object {
         private const val PREFS = "pranayama_prefs"
         private const val KEY = "breathing_tune"
+        fun isWater(t: BreathingTune) = t.ordinal < 6
         fun chosen(context: Context): BreathingTune =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null).let { k -> entries.firstOrNull { it.key == k } ?: OCEAN }
         fun choose(context: Context, tune: BreathingTune) =

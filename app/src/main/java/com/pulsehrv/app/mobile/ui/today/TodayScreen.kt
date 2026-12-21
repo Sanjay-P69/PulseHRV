@@ -40,6 +40,7 @@ fun TodayScreen(
     onOpenNight: () -> Unit = {},
     /** A reading to open now ("See the reading" after measuring). */
     openReading: String? = null, onReadingOpened: () -> Unit = {},
+    setup: com.pulsehrv.app.mobile.data.Setup = com.pulsehrv.app.mobile.data.Setup(firstStartDone = true),
     viewModel: TodayViewModel = viewModel(factory = TodayViewModel.Factory)
 ) {
     val state by viewModel.state.collectAsState()
@@ -54,7 +55,9 @@ fun TodayScreen(
         onOpenReading = { openId = it.id },
         onStopMeasuring = onStopMeasuring, onReconnect = onReconnect, onOpenSettings = onOpenSettings, onOpenHistory = onOpenHistory, onOpenNight = onOpenNight,
         onStartPractice = onStartPractice, onNextStepHandled = viewModel::nextStepHandled,
-        foot = { Box(Modifier.padding(start = Space.l, end = Space.l, top = Space.m)) { com.pulsehrv.app.mobile.ui.fitify.FitifyCard() } }
+        foot = { if (setup.workouts) com.pulsehrv.app.mobile.ui.fitify.TodayWorkouts() },
+        showWatch = setup.hasWatch,
+        battery = setup.lowBattery?.takeIf { setup.hasWatch && System.currentTimeMillis() - setup.lowBatteryAt < 12 * 3_600_000L && !packet.isWatchCharging }
     )
     // Looked up by id, so a deleted or recalculated reading is never shown stale.
     state.allSessions.firstOrNull { it.id == openId }?.let { s ->
@@ -80,7 +83,11 @@ fun TodayContent(
     onNextStepHandled: (readingId: String) -> Unit = {},
     onOpenNight: () -> Unit = {},
     /** The last thing on the page (Fitify workouts in the app). */
-    foot: @Composable () -> Unit = {}
+    foot: @Composable () -> Unit = {},
+    /** False when no watch is set up: no watch symbol. */
+    showWatch: Boolean = true,
+    /** The watch's battery when the evening check found it low; a card until it charges. */
+    battery: Int? = null
 ) {
     val t = state.summary
     val low = t.lowReading
@@ -96,7 +103,8 @@ fun TodayContent(
         }
     }
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
-        item(key = "header") { TodayHeader(now, watch, state.allSessions, onStopMeasuring, onReconnect, onOpenSettings) }
+        item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch) }
+        if (battery != null) item(key = "battery") { BatteryCard(battery) }
         item(key = "main") { MainResultCard(state, now, onOpenReading, onOpenNight) }
         if (low != null) item(key = "next-${low.id}") {
             NextStepCard(state.allSessions, now) { id -> onNextStepHandled(low.id); onStartPractice(id) }
@@ -106,7 +114,8 @@ fun TodayContent(
                 Heading("Today's readings", Modifier.weight(1f))
                 TextButton(onClick = onOpenHistory) { Text("History", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
             }
-            ReadingRows(t.readings, state.baseline, onOpenReading)
+            ReadingRows(t.readings, state.baseline, onOpenReading, t.afterWorkout)
+            NotTakenRow(t.notTaken)
         }
         item(key = "progress") {
             Heading("Progress of the day", Modifier.padding(start = 20.dp, top = Space.xl, bottom = Space.s))

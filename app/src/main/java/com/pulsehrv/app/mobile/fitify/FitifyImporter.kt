@@ -9,7 +9,10 @@ import java.util.Calendar
 class FitifyImporter(
     screen: FitifyScreen,
     dayFirst: Boolean,
-    private val onProgress: (workout: String, done: Int, total: Int) -> Unit
+    private val onProgress: (workout: String, done: Int, total: Int) -> Unit,
+    /** Exercises whose muscles are already known; the others are read from the exercise's page. */
+    private val knownMuscles: Set<String> = emptySet(),
+    private val onMuscles: (name: String, muscles: Muscles) -> Unit = { _, _ -> }
 ) : FitifyWalk(screen, dayFirst) {
     /** Imports workouts not in [known] yet, oldest first, handing each finished one to [save]. Returns how many. */
     suspend fun run(known: List<FitifyWorkout>, save: (FitifyWorkout) -> Unit): Int {
@@ -70,6 +73,10 @@ class FitifyImporter(
             backTo(name) { onInstructions(name) }
             found
         } else null
+        if (name !in knownMuscles) {
+            for (page in 1..4) if (!scrollAndSettle(forward = true)) break
+            screen.muscles()?.let { onMuscles(name, it) }
+        }
         // The exercise's own page also shows its name under the same id, so its category must be gone first;
         // without this the page being left was taken for the list, and the workout ended early (2 of 7).
         backTo(card.name) { !screen.hasId(ID_CATEGORY) && name in screen.textsById(ID_EXERCISE) }

@@ -38,7 +38,9 @@ data class BreathingUiState(
     val streak: Int = 0,
     val monthMinutes: Int = 0,
     val effects: List<PracticeEffects.Effect> = emptyList(),
-    val suggestion: Suggestion? = null
+    val suggestion: Suggestion? = null,
+    /** Finished lately, newest first: Start goes straight to the practice with the user's own settings. */
+    val recent: List<com.pulsehrv.app.mobile.pranayama.PracticeStats.Recent> = emptyList()
 ) {
     /** One practice for now, with the reason in a few words ("your 1:15 PM reading was busy"). */
     data class Suggestion(val practice: PranayamaPractice, val reason: String)
@@ -50,7 +52,9 @@ data class BreathingUiState(
 fun PracticeRecord.localDate(): LocalDate = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
 
 /** The Breathing tab: search, calendar, sections. Reads the practice log and the readings (for before/after). */
-class BreathingViewModel(readings: ReadingsRepository, store: PracticeStore) : ViewModel() {
+class BreathingViewModel(private val readings: ReadingsRepository, private val storeRef: PracticeStore) : ViewModel() {
+    private val store get() = storeRef
+    private fun sessionsNow() = readings.sessions.value
     private val query = MutableStateFlow("")
     private val now = MutableStateFlow(System.currentTimeMillis())
 
@@ -69,11 +73,21 @@ class BreathingViewModel(readings: ReadingsRepository, store: PracticeStore) : V
             streak = PracticeEffects.streak(days, today),
             monthMinutes = data.history.filter { it.localDate().month == today.month && it.localDate().year == today.year }.sumOf { it.durationSec } / 60,
             effects = PracticeEffects.effects(data.history, sessions),
-            suggestion = suggest(sessions, t)
+            suggestion = suggest(sessions, t),
+            recent = com.pulsehrv.app.mobile.pranayama.PracticeStats.recent(data, today)
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BreathingUiState())
 
     fun search(q: String) { query.value = q }
+
+    /** Start without the setup page: the user's own settings and mudra, else the best mudras for now. */
+    fun startNow(r: com.pulsehrv.app.mobile.pranayama.PracticeStats.Recent): PranayamaRoute.Pacer {
+        val t = System.currentTimeMillis()
+        val input = RecommendInput.from(sessionsNow(), t, Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).hour)
+        val saved = storeRef.data.value.settings[r.practice.id]?.mudraId?.let { com.pulsehrv.app.mobile.pranayama.MudraCatalog.byId(it) }
+        val mudras = (listOfNotNull(saved) + PranayamaRecommender.topMudras(r.practice, input)).distinct().take(3)
+        return PranayamaRoute.Pacer(r.config, mudras, 0)
+    }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {

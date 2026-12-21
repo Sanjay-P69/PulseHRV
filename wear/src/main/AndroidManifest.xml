@@ -57,6 +57,14 @@
         </service>
 
         <receiver
+            android:name=".BatteryReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".HourlyMeasurementReceiver"
             android:exported="true">
             <intent-filter>

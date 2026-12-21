@@ -25,6 +25,7 @@ object AppIcons {
     val next = line("next", "M9 6l6 6-6 6")
     val previous = line("previous", "M15 6l-6 6 6 6")
     val down = line("down", "M6 9l6 6 6-6")
+    val vibrate = line("vibrate", "M8 5h8v14H8zM4 8v8M20 8v8")
     val up = line("up", "M6 15l6-6 6 6")
     val search = line("search", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4")
     val check = line("check", "M5 12l5 5 9-10")
@@ -51,6 +52,10 @@ object AppIcons {
 
     // Settings
     val clock = line("clock", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2")
+    val bell = line("bell", "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 20h4")
+    val battery = line("battery", "M4 8h14v8H4zM20 11v2M6 10h4v4H6z")
+    val run = line("run", "M13 4a2 2 0 1 0 0.01 0M7 21l3-6 3 2v4M10 15l1-5 4 3 3-1M8 10l3-1")
+    val feedback = line("feedback", "M4 5h16v11H8l-4 4zM8 9h8M8 12h5")
     val note = line("note", "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z")
     val voice = line("voice", "M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11")
     val sun = line("sun", "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2")

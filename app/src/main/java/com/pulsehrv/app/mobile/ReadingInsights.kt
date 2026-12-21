@@ -257,7 +257,7 @@ object ReadingInsights {
      */
     fun mainReading(day: List<MeasurementSession>): MeasurementSession? {
         val good = day.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }
-        return good.filter { it.isMorning }.maxByOrNull { it.timestamp } ?: good.maxByOrNull { it.timestamp }
+        return good.maxByOrNull { it.timestamp } // the latest clear one, as on top of Today
     }
 
     data class Briefing(val headline: String, val night: String, val day: String, val recommended: String)

@@ -45,7 +45,7 @@ import java.util.Date
 import java.util.Locale
 
 private fun clock(ts: Long) = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(ts))
-private fun mmss(sec: Int) = String.format(Locale.US, "%d:%02d", sec.coerceAtLeast(0) / 60, sec.coerceAtLeast(0) % 60)
+internal fun mmss(sec: Int) = String.format(Locale.US, "%d:%02d", sec.coerceAtLeast(0) / 60, sec.coerceAtLeast(0) % 60)
 
 /**
  * Home: one answer at a glance (Energy score, word and shape) and one button to take a reading.

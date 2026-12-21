@@ -1,16 +1,21 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -33,63 +38,112 @@ internal fun clock(sec: Double): String = sec.coerceAtLeast(0.0).toInt().let { "
 
 internal class LiveActions(
     val onPause: () -> Unit = {}, val onAddCycle: () -> Unit = {}, val onMusic: () -> Unit = {}, val onVoice: () -> Unit = {},
-    val onStage: (Double) -> Unit = {}, val onHeart: () -> Unit = {}, val onMudra: () -> Unit = {}
+    val onStage: (Double) -> Unit = {}, val onHeart: () -> Unit = {}, val onMudra: () -> Unit = {}, val onAddSet: () -> Unit = {}
 )
 
-/** The live practice: count, breath line with its cue, the hand, and only four buttons. Draws what it is given. */
+/**
+ * The live practice. In the middle: the word and its seconds, still. Below: the breath line with the moving cue (nose, lips,
+ * open mouth, a ring for a hold, and the sound). Then the time done riding a line, the time left right under it, a tip that
+ * fills as you breathe out, and one row of buttons: music, voice, a large Pause, and + 1 breath (or + 1 set).
+ */
 @Composable
 internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, heartRate: Int?, go: LiveActions, askingHeart: Boolean = false) {
     val phases = run.phases
     val phase = phases.getOrNull(BreathTimeline.indexAt(phases, elapsed.coerceAtLeast(0.0)))
     val p = run.config.practice
     val resting = phase?.type == BreathPhaseType.REST
+    val sets = p.isMultiStage
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         BackBar(p.name, go.onPause, strong = true) {
             Text(when {
                 phase == null || resting -> "Rest"
-                p.finish != null -> if (phase.stageName == p.finish.name) "Finish" else "Round ${phase.round} of ${run.config.passes}"
+                p.finish != null && phase.stageName == p.finish.name -> "Finish"
+                sets -> "Set ${phase.round} of ${phases.filter { it.stageName != p.finish?.name && it.type != BreathPhaseType.REST }.maxOfOrNull { it.round } ?: 1}"
                 else -> "${phase.cycle} / ${run.cycles}"
             }, color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular, modifier = Modifier.padding(end = 8.dp))
         }
-        BoxWithConstraints(Modifier.weight(1f)) {
-            val roomy = maxHeight > 520.dp; val tall = maxHeight > 440.dp
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (p.finish != null && phase != null && !resting) StageTabs(p, phases, phase, go.onStage)
-                if (p.isMultiStage && phase != null && !resting) Text("${phase.stageName} · breath ${phase.breath} of ${phase.stageBreaths}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular, modifier = Modifier.padding(top = 6.dp))
-                val left = if (elapsed < 0) ceil(-elapsed).toInt() else phase?.let { ceil(it.endSec - elapsed - 1e-6).toInt().coerceAtLeast(1) } ?: 0
-                val count = if (p.isMultiStage || !roomy) TypeScale.hero else TypeScale.count
-                Text(if (resting) clock(phase!!.endSec - elapsed) else "$left", color = HealthColors.teal, fontSize = count, lineHeight = count, fontWeight = FontWeight.SemiBold, style = tabular, modifier = Modifier.padding(top = 4.dp))
-                if (resting) Box(Modifier.weight(0.5f), contentAlignment = Alignment.Center) {
-                    Text("Lie down, close your eyes and breathe normally.", color = HealthColors.titleColor, fontSize = TypeScale.section, lineHeight = 28.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
-                } else BreathWave(phases, elapsed, run.paused, Modifier.weight(0.46f).heightIn(min = 150.dp))
-                val lift = heightAt(phases, elapsed).toFloat()
-                if (mudra != null) {
-                    // The card rises a little with the breath.
-                    MudraPicture(mudra, Modifier.padding(top = 10.dp).weight(0.42f, fill = false).aspectRatio(1f)
-                        .graphicsLayer { translationY = -6.dp.toPx() * lift; val k = 0.97f + 0.03f * lift; scaleX = k; scaleY = k }, ring = true, lift = lift)
-                    Text(mudra.name, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp).clickable(onClickLabel = "How to hold it", role = Role.Button, onClick = go.onMudra))
-                    if (roomy) Text(mudra.shortHow, color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
-                }
-                if (!resting && tall) Text(SessionCues.tipAt(remember(p.id) { SessionCues.tips(p) }, phase?.cycle ?: 1) ?: "", color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp, textAlign = TextAlign.Center,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp))
-                Row(Modifier.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${clock(run.totalSec - elapsed.coerceAtLeast(0.0))} left · ", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular)
-                    val words = when { heartRate != null -> "heart rate $heartRate"; askingHeart -> "finding heart rate…"; else -> "show heart rate" }
-                    Text(words, color = if (heartRate != null || askingHeart) HealthColors.subtitleColor else HealthColors.teal, fontSize = TypeScale.body, style = tabular,
-                        modifier = Modifier.clickable(role = Role.Button, onClickLabel = if (askingHeart) "Stop the heart rate" else null, onClick = go.onHeart).padding(vertical = 6.dp))
-                }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (sets && phase != null && !resting) "${phase.stageName}, breath ${phase.breath} of ${phase.stageBreaths}" else "", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular, modifier = Modifier.weight(1f))
+            HeartChip(heartRate, askingHeart, go.onHeart)
+        }
+        if (p.finish != null && phase != null && !resting) StageTabs(p, phases, phase, go.onStage)
+        val cue = phase?.let(::cueOf)
+        val word = when { elapsed < 0 -> "Get ready"; run.paused -> "Paused"; resting -> "Rest"; else -> cue?.word ?: "" }
+        val left = if (elapsed < 0) ceil(-elapsed).toInt() else phase?.let { ceil(it.endSec - elapsed - 1e-6).toInt().coerceAtLeast(1) } ?: 0
+        Text(word, color = HealthColors.teal, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+        Text(if (resting) clock(phase!!.endSec - elapsed) else "$left", color = HealthColors.titleColor, fontSize = 64.sp, lineHeight = 66.sp, fontWeight = FontWeight.SemiBold, style = tabular,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        if (resting) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Text("Lie down, close your eyes and breathe normally.", color = HealthColors.titleColor, fontSize = TypeScale.section, lineHeight = 28.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+        } else BreathWave(phases, elapsed, run.paused, Modifier.weight(1f).heightIn(min = 160.dp), showWord = false)
+        DoneLine(elapsed.coerceAtLeast(0.0), run.totalSec)
+        val tip = remember(p.id) { SessionCues.tips(p) }
+        val outFill = if (phase?.type == BreathPhaseType.EXHALE) ((elapsed - phase.startSec) / phase.durationSec).toFloat().coerceIn(0f, 1f) else if (phase?.type == BreathPhaseType.HOLD_OUT) 1f else 0f
+        if (!resting) TipCard(SessionCues.tipAt(tip, phase?.cycle ?: 1) ?: "", outFill)
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ToggleSquare(AppIcons.note, "Music", run.music, go.onMusic)
+            ToggleSquare(AppIcons.voice, "Voice", !run.muted, go.onVoice)
+            Button(onClick = go.onPause, modifier = Modifier.weight(1.3f).height(84.dp), shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) { Icon(AppIcons.pause, "Pause", Modifier.size(36.dp)) }
+            FilledTonalButton(onClick = if (sets) go.onAddSet else go.onAddCycle, enabled = !resting, modifier = Modifier.weight(1.2f).heightIn(min = 56.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = HealthColors.tile, contentColor = HealthColors.onTile), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                Icon(AppIcons.plus, null, Modifier.size(20.dp)); Text(if (sets) " 1 set" else " 1 breath", fontSize = TypeScale.body, maxLines = 1)
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            SoundChip("Music", AppIcons.note, run.music, go.onMusic)
-            SoundChip("Voice", AppIcons.voice, !run.muted, go.onVoice)
-        }
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigQuiet("Pause", null, AppIcons.pause, Modifier.weight(1f), onClick = go.onPause)
-            BigQuiet("Add cycle", run.added.takeIf { it > 0 }?.let { "$it added" }, AppIcons.plus, Modifier.weight(1f), enabled = !resting, onClick = go.onAddCycle)
         }
     }
 }
+
+/** The time done in a small label that rides a thin line, and the time left right under its end. */
+@Composable
+private fun DoneLine(done: Double, total: Double) = Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+    val f = if (total > 0) (done / total).toFloat().coerceIn(0f, 1f) else 0f
+    BoxWithConstraints(Modifier.fillMaxWidth().height(34.dp)) {
+        val w = 64.dp
+        Box(Modifier.offset(x = ((maxWidth - w) * f)).width(w).height(30.dp).clip(CircleShape).background(HealthColors.measure), contentAlignment = Alignment.Center) {
+            Text(clock(done), color = HealthColors.onMeasure, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold, style = tabular)
+        }
+    }
+    LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(6.dp), color = HealthColors.teal, trackColor = HealthColors.track, drawStopIndicator = {})
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
+        Text(clock(total - done), color = HealthColors.titleColor, fontSize = TypeScale.headline, fontWeight = FontWeight.SemiBold, style = tabular)
+        Text(" left", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
+    }
+}
+
+/** One short tip; its background fills from the left while you breathe out. */
+@Composable
+private fun TipCard(text: String, fill: Float) {
+    val fillColor = HealthColors.tile
+    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(HealthColors.cardBackground)
+        .drawBehind { drawRect(fillColor, size = size.copy(width = size.width * fill)) }.heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(AppIcons.calm, null, tint = HealthColors.teal, modifier = Modifier.size(28.dp))
+            Text(text, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 14.dp))
+        }
+    }
+}
+
+/** Heart rate from the watch with a heart that beats at that pace; "Heart rate" asks the watch for it. */
+@Composable
+private fun HeartChip(bpm: Int?, asking: Boolean, onClick: () -> Unit) {
+    val beat = if (bpm != null) {
+        val t = rememberInfiniteTransition(label = "beat")
+        t.animateFloat(1f, 1.18f, infiniteRepeatable(tween((60_000 / bpm.coerceIn(30, 200)) / 2), RepeatMode.Reverse), label = "k").value
+    } else 1f
+    Surface(onClick = onClick, shape = CircleShape, color = HealthColors.cardBackground, modifier = Modifier.heightIn(min = 48.dp)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(AppIcons.heart, null, tint = HealthColors.strained, modifier = Modifier.size(24.dp).graphicsLayer { scaleX = beat; scaleY = beat })
+            Text(when { bpm != null -> " $bpm"; asking -> " …"; else -> " Heart rate" }, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, style = tabular)
+            if (bpm != null) Text(" bpm", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.ToggleSquare(icon: ImageVector, what: String, on: Boolean, onClick: () -> Unit) = Surface(
+    onClick = onClick, shape = RoundedCornerShape(16.dp), color = if (on) HealthColors.tile else HealthColors.cardBackground, contentColor = if (on) HealthColors.onTile else HealthColors.subtitleColor,
+    modifier = Modifier.weight(0.7f).height(56.dp).semantics { role = Role.Switch; toggleableState = ToggleableState(on); contentDescription = "$what ${if (on) "on" else "off"}" }
+) { Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(24.dp)) } }
 
 /** Slow, Medium, Fast of the present round; a tap goes to that part. */
 @Composable
@@ -125,6 +179,8 @@ internal fun BigQuiet(text: String, sub: String?, icon: ImageVector, modifier: M
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PauseSheet(run: BreathingRun, tune: String, onResume: () -> Unit, onEnd: () -> Unit, onDiscard: () -> Unit, onMusic: () -> Unit, onVoice: () -> Unit, onAdd: () -> Unit, onAbout: () -> Unit) {
+    val hv = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(Unit) { Haptics.soft(hv); onDispose { Haptics.soft(hv) } }
     ModalBottomSheet(onDismissRequest = onResume, containerColor = HealthColors.background, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         PauseChoices(run, tune, onResume, onEnd, onDiscard, onMusic, onVoice, onAdd, onAbout)
     }

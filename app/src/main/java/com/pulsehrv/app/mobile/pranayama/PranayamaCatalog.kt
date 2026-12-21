@@ -68,7 +68,7 @@ object PranayamaCatalog {
                     "Let the out-breath be twice as long, without forcing the end."),
                 "May calm a racing heart quickly; a long out-breath slows the heart on each breath.",
                 SAFE_CARE, "stress", "anxious", "panic", "nervous", "exhale")),
-        single("stress_relief", "Stress Relief", "In 9, quick out 2, then a rest that grows to 8", CALM, r(1.0, 0.0, 2.0 / 9, 0.0), 9.0, 9,
+        single("stress_relief", "Stress Relief", "In 9, quick out 2, then a rest that grows to 8", CALM, r(1.0, 0.0, 2.0 / 9, 0.0), 9.0, 25,
             listOf(N, H, M, E), listOf("High Stress", "Anxiety"), calming = true, rampFrom = 0.0, rampTo = 8.0 / 9, guide = g("Long in, short out, growing empty pause",
                 listOf("Breathe in slowly through the nose for the full count.", "Let the air out quickly through the mouth in two seconds.",
                     "Rest with empty lungs; the rest grows from nothing to eight seconds over the session.",

@@ -5,6 +5,7 @@ import com.pulsehrv.app.mobile.MeasurementSession
 import com.pulsehrv.app.mobile.PersonalNormal
 import com.pulsehrv.app.mobile.ReadingInsights
 import com.pulsehrv.app.mobile.ReadingTrends
+import com.pulsehrv.app.mobile.SkippedReadings
 import java.util.Calendar
 
 /**
@@ -12,10 +13,10 @@ import java.util.Calendar
  * mornings, the next step and the sleep/walk line. Pure Kotlin, unit-tested; the screen only draws it.
  */
 data class TodaySummary(
-    /** The reading that stands for today (this morning's, else today's latest, else the last one saved). */
+    /** On top: today's latest clear reading, else the last clear one saved. */
     val main: MeasurementSession?,
     val week: Week,
-    /** Today's rest readings, newest first (low-quality ones included, marked as such). */
+    /** Today's clear rest readings, newest first. Poor ones are in [notTaken]. */
     val readings: List<MeasurementSession>,
     /** The latest clean reading of today when it is below normal and not yet dealt with; null = no card. */
     val lowReading: MeasurementSession?,
@@ -23,9 +24,22 @@ data class TodaySummary(
     val asleepMin: Long?,
     val walkedMin: Long?,
     /** Last night from Samsung Health, for the block in the main card. */
-    val night: NightInsight.SleepInfo? = null
+    val night: NightInsight.SleepInfo? = null,
+    /** This morning's reading; when the morning one was missed, the next clear one before noon. */
+    val morning: Morning? = null,
+    /** Today's readings that could not be used: skipped by the watch, or too poor to count. Never in a graph. */
+    val notTaken: List<NotTaken> = emptyList(),
+    /** Readings taken within an hour after a workout ended: heart and HRV are not at rest yet. */
+    val afterWorkout: Set<String> = emptySet()
 ) {
-    data class DayValue(val dayStart: Long, val rmssd: Float?)
+    /** [late]: not the morning reading itself; [missed]: why that one is not there, when known. */
+    data class Morning(val reading: MeasurementSession, val late: Boolean, val missed: String?)
+
+    enum class Why(val word: String) { OFF_WRIST("Not on the wrist"), POOR("Poor signal"), CHARGING("Watch charging"), LOW_BATTERY("Watch battery low"), BUSY("Something else was running"), OTHER("Not taken") }
+    data class NotTaken(val timestamp: Long, val why: Why, val detail: String)
+
+    /** [late]: that day's morning reading was missed, so a later one stands in. */
+    data class DayValue(val dayStart: Long, val rmssd: Float?, val late: Boolean = false)
 
     /** [mornings] is false when there were no morning readings this week, so daily middle values are shown instead. */
     data class Week(val days: List<DayValue>, val normal: PersonalNormal.Range, val mornings: Boolean)
@@ -38,33 +52,74 @@ data class TodaySummary(
             workouts: List<HealthConnectRepository.Workout>,
             now: Long,
             /** Id of the low reading whose next step was already used or scrolled past. */
-            handledLowId: String? = null
+            handledLowId: String? = null,
+            /** Auto readings the watch skipped, with their reason. */
+            skips: List<SkippedReadings.Skip> = emptyList(),
+            /** When each workout ended. */
+            workoutEnds: List<Long> = emptyList()
         ): TodaySummary {
             val dayStart = ReadingTrends.dayStart(now)
             val dayEnd = addDays(dayStart, 1)
-            val today = sessions.filter { !it.isExercise && it.timestamp in dayStart until dayEnd }.sortedByDescending { it.timestamp }
+            val all = sessions.filter { !it.isExercise && it.timestamp in dayStart until dayEnd }.sortedByDescending { it.timestamp }
+            val today = all.filter(::isClean)
             val clean = sessions.filter(::isClean)
-            val latestToday = today.firstOrNull(::isClean)
+            val latestToday = today.firstOrNull()
+            val todaySkips = skips.filter { it.timestamp in dayStart until dayEnd }
+            val morning = morningOf(clean, dayStart)?.let { (s, late) ->
+                val missedSkip = todaySkips.filter { it.timestamp < s.timestamp && it.timestamp >= dayStart + MORNING_FROM_H * HOUR }.minByOrNull { it.timestamp }
+                val missedPoor = all.filter { !isClean(it) && it.isMorning }.minByOrNull { it.timestamp }
+                Morning(s, late, if (!late) null else missedSkip?.let { why(it.reason).word.lowercase() } ?: missedPoor?.let { "poor signal" })
+            }
+            val notTaken = (todaySkips.map { NotTaken(it.timestamp, why(it.reason), detailFor(why(it.reason))) } +
+                all.filter { !isClean(it) }.map { NotTaken(it.timestamp, Why.POOR, if (it.rmssdStandard <= 0f) "Too few clear beats, so it showed 0 ms. Left out of the graphs." else "Watch was loose or you were moving. Left out of the graphs.") })
+                .sortedByDescending { it.timestamp }
             val low = latestToday?.takeIf {
                 it.id != handledLowId && baseline.referenceFor(it).range.place(it.rmssdStandard) == PersonalNormal.Place.BELOW
             }
             val walked = workouts.filter { it.start in dayStart until dayEnd && it.type.contains("walk", ignoreCase = true) }.sumOf { it.durationMin }
             return TodaySummary(
-                main = ReadingInsights.mainReading(today) ?: clean.maxByOrNull { it.timestamp },
+                main = latestToday ?: clean.maxByOrNull { it.timestamp },
                 week = week(clean, baseline, dayStart),
                 readings = today,
                 lowReading = low,
                 asleepMin = sleepFor(sleep, dayStart)?.asleepMinutes,
                 walkedMin = walked.takeIf { it > 0 },
-                night = sleepFor(sleep, dayStart)
+                night = sleepFor(sleep, dayStart),
+                morning = morning,
+                notTaken = notTaken,
+                afterWorkout = today.filter { r -> workoutEnds.any { r.timestamp - it in 0 until HOUR } }.map { it.id }.toSet()
             )
+        }
+
+        private const val HOUR = 3_600_000L
+        /** A stand-in for a missed morning reading is taken from this hour to noon. */
+        private const val MORNING_FROM_H = 5L
+        private const val MORNING_TO_H = 12L
+
+        /** The day's morning reading, or the first clear one after it was missed (before noon); true = a stand-in. */
+        internal fun morningOf(clean: List<MeasurementSession>, day: Long): kotlin.Pair<MeasurementSession, Boolean>? {
+            val inDay = clean.filter { it.timestamp in day until day + 24 * HOUR }
+            inDay.filter { it.isMorning }.maxByOrNull { it.timestamp }?.let { return it to false }
+            return inDay.filter { it.timestamp in day + MORNING_FROM_H * HOUR until day + MORNING_TO_H * HOUR }.minByOrNull { it.timestamp }?.let { it to true }
+        }
+
+        private fun why(reason: String) = when (reason) {
+            "OFF_BODY" -> Why.OFF_WRIST; "CHARGING" -> Why.CHARGING; "LOW_BATTERY" -> Why.LOW_BATTERY; "BUSY" -> Why.BUSY; else -> Why.OTHER
+        }
+
+        private fun detailFor(w: Why) = when (w) {
+            Why.OFF_WRIST -> "The watch could not feel your wrist, so no reading was taken."
+            Why.CHARGING -> "The watch was on the charger."
+            Why.LOW_BATTERY -> "The watch saved its battery."
+            Why.BUSY -> "Another reading or a practice was running."
+            else -> "The watch did not start this reading."
         }
 
         private fun week(clean: List<MeasurementSession>, b: ReadingInsights.Baseline, today: Long): Week {
             val days = (6 downTo 0).map { addDays(today, -it) }
             val byDay = clean.groupBy { ReadingTrends.dayStart(it.timestamp) }
-            val mornings = days.map { d -> DayValue(d, byDay[d].orEmpty().filter { it.isMorning }.maxByOrNull { it.timestamp }?.rmssdStandard) }
-            if (mornings.any { it.rmssd != null }) return Week(mornings, PersonalNormal.reference(PersonalNormal.Kind.MORNING, b.normal).range, true)
+            val mornings = days.map { d -> morningOf(byDay[d].orEmpty(), d).let { DayValue(d, it?.first?.rmssdStandard, it?.second == true) } }
+            if (mornings.any { it.rmssd != null && !it.late }) return Week(mornings, PersonalNormal.reference(PersonalNormal.Kind.MORNING, b.normal).range, true)
             val middle = days.map { d ->
                 val v = byDay[d].orEmpty().map { it.rmssdStandard }.sorted()
                 DayValue(d, v.getOrNull(v.size / 2))

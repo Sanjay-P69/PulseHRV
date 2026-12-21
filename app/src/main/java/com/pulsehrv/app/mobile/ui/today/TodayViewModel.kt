@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Everything the Today screen shows about saved readings. */
@@ -42,6 +43,8 @@ class TodayViewModel(
     private val readings: ReadingsRepository,
     private val reports: ReportExporter,
     private val nextStep: NextStepStore,
+    /** When each workout (Fitify or Health Connect) ended. */
+    private val workoutEnds: kotlinx.coroutines.flow.Flow<List<Long>> = kotlinx.coroutines.flow.flowOf(emptyList()),
     private val now: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
 
@@ -50,15 +53,21 @@ class TodayViewModel(
         while (true) { emit(ReadingTrends.dayStart(now())); delay(60_000L) }
     }.distinctUntilChanged()
 
-    private fun build(sessions: List<MeasurementSession>, sleep: List<HealthConnectRepository.Sleep>, workouts: List<HealthConnectRepository.Workout>, handled: String?): TodayUiState {
+    private fun build(sessions: List<MeasurementSession>, sleep: List<HealthConnectRepository.Sleep>, workouts: List<HealthConnectRepository.Workout>, handled: String?,
+                      skips: List<com.pulsehrv.app.mobile.SkippedReadings.Skip> = readings.skippedReadings.value, ends: List<Long> = emptyList()): TodayUiState {
         val baseline = ReadingInsights.baseline(sessions, now())
-        return TodayUiState(baseline, TodaySummary.of(sessions, baseline, sleep, workouts, now(), handled), sessions)
+        val allEnds = ends + workouts.map { it.end }
+        return TodayUiState(baseline, TodaySummary.of(sessions, baseline, sleep, workouts, now(), handled, skips, allEnds), sessions)
     }
 
     // Sleep or workouts arriving from Health Connect rebuild the state too.
     // Runs only while the screen is shown (the minute check stops 5 s after it leaves).
-    val state: StateFlow<TodayUiState> = combine(readings.sessions, readings.sleep, readings.workouts, nextStep.handledLowId, day) { sessions, sleep, workouts, handled, _ ->
-        build(sessions, sleep, workouts, handled)
+    val state: StateFlow<TodayUiState> = combine(
+        combine(readings.sessions, readings.sleep, readings.workouts, nextStep.handledLowId, day) { a, b, c, d, _ -> listOf(a, b, c, d) },
+        readings.skippedReadings, workoutEnds
+    ) { v, skips, ends ->
+        @Suppress("UNCHECKED_CAST")
+        build(v[0] as List<MeasurementSession>, v[1] as List<HealthConnectRepository.Sleep>, v[2] as List<HealthConnectRepository.Workout>, v[3] as String?, skips, ends)
     }.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000L),
         build(readings.sessions.value, readings.sleep.value, readings.workouts.value, nextStep.handledLowId.value)
@@ -77,7 +86,9 @@ class TodayViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY]!!
-                TodayViewModel(AppReadingsRepository(app), PdfReportExporter(), PrefsNextStep(app))
+                val fitify = com.pulsehrv.app.mobile.fitify.FitifyStore(app).data
+                val ends = fitify.map { d -> d.workouts.map { it.start + it.minutes * 60_000L } }
+                TodayViewModel(AppReadingsRepository(app), PdfReportExporter(), PrefsNextStep(app), ends)
             }
         }
     }

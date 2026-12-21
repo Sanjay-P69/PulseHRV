@@ -24,12 +24,35 @@ class TodaySummaryTest {
     private fun of(list: List<MeasurementSession>, handled: String? = null, sleep: List<HealthConnectRepository.Sleep> = emptyList(), workouts: List<HealthConnectRepository.Workout> = emptyList()) =
         TodaySummary.of(list, ReadingInsights.baseline(list, now), sleep, workouts, now, handled)
 
-    @Test fun mainResultIsThisMorning_evenAfterLaterReadings() = assertEquals("m", of(past + morning + noon + lowNow).main?.id)
+    @Test fun mainResultIsTheLatestClearReading() = assertEquals("low", of(past + morning + noon + lowNow).main?.id)
+    @Test fun thisMorningStaysInItsOwnLine() = assertEquals("m", of(past + morning + noon + lowNow).morning?.reading?.id)
     @Test fun mainResult_withoutMorning_isTodaysLatestClean() = assertEquals("n", of(past + noon + s("bad", 0, 14, 5f, low = true)).main?.id)
     @Test fun mainResult_withNothingToday_isTheLastReading() = assertEquals("d1", of(past).main?.id)
     @Test fun noReadings() { val t = of(emptyList()); assertNull(t.main); assertNull(t.lowReading); assertTrue(t.readings.isEmpty()) }
 
     @Test fun readingsAreNewestFirst() = assertEquals(listOf("low", "n", "m"), of(past + morning + noon + lowNow).readings.map { it.id })
+
+    @Test fun aMissedMorning_theNextClearOneStandsIn_andSaysWhy() {
+        val skip = com.pulsehrv.app.mobile.SkippedReadings.Skip(today + 7 * hour + 180_000, "OFF_BODY")
+        val eight = s("e", 0, 8, 38f)
+        val t = TodaySummary.of(past + eight + noon, ReadingInsights.baseline(past, now), emptyList(), emptyList(), now, skips = listOf(skip))
+        assertEquals("e", t.morning?.reading?.id); assertTrue(t.morning!!.late); assertEquals("not on the wrist", t.morning!!.missed)
+        assertTrue("a stand-in also in the week", t.week.days.last().late); assertEquals(38f, t.week.days.last().rmssd)
+        assertEquals(listOf(TodaySummary.Why.OFF_WRIST), t.notTaken.map { it.why })
+    }
+
+    @Test fun poorAndZeroReadingsAreNotTaken_neverInTheList() {
+        val zero = s("z", 0, 9, 0f, low = true); val poor = s("p", 0, 10, 12f, low = true)
+        val t = of(past + morning + zero + poor + noon)
+        assertEquals(listOf("n", "m"), t.readings.map { it.id })
+        assertEquals(2, t.notTaken.size); assertTrue(t.notTaken.all { it.why == TodaySummary.Why.POOR })
+        assertTrue(t.notTaken.last().detail.contains("0 ms"))
+    }
+
+    @Test fun aReadingSoonAfterAWorkoutIsMarked() {
+        val t = TodaySummary.of(past + noon, ReadingInsights.baseline(past, now), emptyList(), emptyList(), now, workoutEnds = listOf(today + 11 * hour + 30 * 60_000))
+        assertEquals(setOf("n"), t.afterWorkout)
+    }
 
     @Test fun nextStep_onlyWhenLatestCleanReadingIsBelowNormal() {
         assertNull(of(past + morning + noon).lowReading)

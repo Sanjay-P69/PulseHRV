@@ -21,7 +21,8 @@ import com.pulsehrv.app.mobile.ui.common.BigTitle
 import kotlinx.coroutines.launch
 
 
-private enum class Page(val title: String) { MORNING("Morning reading"), WATCH("Galaxy Watch"), HEALTH("Sleep and workouts"), DRIVE("Google Drive"), COPY("A copy on this phone"), PROFILE("Age and sex"), NUMBERS("How the numbers are calculated"), ABOUT("PulseHRV") }
+private enum class Page(val title: String) { MORNING("Morning reading"), WATCH("Galaxy Watch"), HEALTH("Sleep and workouts"), DRIVE("Google Drive"), COPY("A copy on this phone"), PROFILE("Age and sex"), NUMBERS("How the numbers are calculated"), ABOUT("PulseHRV"),
+    MY_WATCH("My watch"), BATTERY("Watch battery"), WORKOUTS("Workout apps") }
 
 /**
  * Settings: one grouped list in plain words; details open on their own page. The cards of each page live in their own files.
@@ -115,8 +116,10 @@ fun SettingsScreen(
     LaunchedEffect(page) { onPageOpen(page != null) }
     val open = page
     val place = androidx.compose.foundation.lazy.rememberLazyListState() // back from a page returns to the same row
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val setup by remember { com.pulsehrv.app.mobile.data.AppSetup.state(context) }.collectAsState()
     if (open == null) SettingsList(
-        watchSettings, isConnected, hcConnected, if (user == null) "Not signed in" else if (lastSyncedAtMs > 0L) "Last backup: $syncTimeStr" else "No backup yet", modifier,
+        setup, watchSettings, isConnected, hcConnected, if (user == null) "Not signed in" else if (lastSyncedAtMs > 0L) "Last backup: $syncTimeStr" else "No backup yet", modifier,
         onInterval = viewModel::setIntervalMode, onSilentNight = viewModel::setSilentNight, onMorningCharts = viewModel::setChartsMorningOnly, onOpen = { page = Page.entries[it] }, place = place
     ) else Column(modifier.fillMaxSize()) {
         androidx.activity.compose.BackHandler { page = null }
@@ -223,6 +226,9 @@ fun SettingsScreen(
                     item { BeatFilterCard(watchSettings.beatFilterTolerancePct, watchSettings.beatFilterCapMs, viewModel::setBeatFilter) }
                 }
                 Page.ABOUT -> item { AboutCard() }
+                Page.MY_WATCH -> item { MyWatchPage(setup, isConnected) }
+                Page.BATTERY -> item { BatteryPage(setup) }
+                Page.WORKOUTS -> item { WorkoutAppsPage(setup, onAllowHealth = { healthPermissionLauncher.launch(viewModel.healthPermissions) }) }
             }
         }
     }

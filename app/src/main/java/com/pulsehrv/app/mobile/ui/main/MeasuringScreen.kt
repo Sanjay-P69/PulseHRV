@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -63,8 +64,9 @@ internal fun MeasuringContent(state: Measuring, onBack: () -> Unit = {}, onSee: 
     val done = state as? Measuring.Done
     val word = done?.let { ReadingInsights.state(it.reading, it.baseline) }
     Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
-        SlowShape(moving = state is Measuring.Running, color = if (done != null) HealthColors.teal else HealthColors.measure)
-        val ink = if (done != null) HealthColors.onAccent else HealthColors.onMeasure
+        val fill = when (state) { is Measuring.Running -> 1f - state.secondsLeft / state.totalSec.coerceAtLeast(1).toFloat(); else -> 1f }
+        SlowShape(moving = state is Measuring.Running, color = if (done != null) HealthColors.teal else HealthColors.measure, fill = fill, water = HealthColors.teal)
+        val ink = if (done != null || fill > 0.55f) HealthColors.onAccent else HealthColors.onMeasure
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val (big, small) = when (state) {
                 is Measuring.Running -> t(state.secondsLeft) to "left of ${t(state.totalSec)}"
@@ -94,9 +96,12 @@ internal fun MeasuringContent(state: Measuring, onBack: () -> Unit = {}, onSee: 
     if (done != null) MainButton("See the reading", Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) { onSee(done.reading) }
 }
 
-/** A soft shape that slowly turns and changes, so the screen is alive without asking for attention. */
+/**
+ * A soft shape that slowly turns and changes, and fills with water from the bottom as the reading goes on ([fill], 0 to 1).
+ * The water's surface moves gently; when it is full the reading is done.
+ */
 @Composable
-private fun SlowShape(moving: Boolean, color: androidx.compose.ui.graphics.Color) {
+private fun SlowShape(moving: Boolean, color: androidx.compose.ui.graphics.Color, fill: Float = 0f, water: androidx.compose.ui.graphics.Color = color) {
     val clock = rememberInfiniteTransition(label = "shape")
     val a by clock.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(24_000, easing = LinearEasing)), label = "turn")
     val swell by animateFloatAsState(if (moving) 1f else 0f, tween(800), label = "swell")
@@ -110,5 +115,14 @@ private fun SlowShape(moving: Boolean, color: androidx.compose.ui.graphics.Color
             if (i == 0) p.moveTo(o.x, o.y) else p.lineTo(o.x, o.y)
         }
         p.close(); drawPath(p, color)
+        if (fill > 0f && fill < 1f) clipPath(p) {
+            val level = size.height * (1f - fill)
+            val w = Path().apply {
+                moveTo(0f, size.height); lineTo(0f, level)
+                for (i in 0..60) { val x = i / 60f * size.width; lineTo(x, level + 6.dp.toPx() * sin(x / size.width * 4 * PI.toFloat() + 3 * a)) }
+                lineTo(size.width, size.height); close()
+            }
+            drawPath(w, water)
+        }
     }
 }

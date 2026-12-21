@@ -35,6 +35,11 @@ object HealthColors {
     val teal get() = pick(0xFF82D5C8, 0xFF006A60)
     val accent get() = pick(0xFFC9BEEA, 0xFF5B4E8A)
 
+    /** Heart-rate zones, light to very hard (as in Samsung Health: blue, green, yellow, orange, red). Always with words. */
+    val zones get() = listOf(pick(0xFF8CC8F0, 0xFF3D8BC0), pick(0xFF7DCB8C, 0xFF2E8540), pick(0xFFF2C14E, 0xFFB48600), pick(0xFFFFA36B, 0xFFD2691E), pick(0xFFFF8FA0, 0xFFC0283E))
+    /** A muscle's level 1..5 on the body picture: lightest to darkest teal. */
+    fun muscle(level: Int): Color = Color(if (isDark) listOf(0xFF2C5C55, 0xFF3A7D74, 0xFF4F9F93, 0xFF82D5C8, 0xFFB9FFF3)[level - 1] else listOf(0xFFB5DCD5, 0xFF7FC0B6, 0xFF3F9C90, 0xFF006A60, 0xFF003B35)[level - 1])
+
     // Text
     val titleColor get() = pick(0xFFDEE4E1, 0xFF171D1B)
     val subtitleColor get() = pick(0xFFBEC9C5, 0xFF3F4946)
@@ -52,7 +57,7 @@ object HealthColors {
     val row get() = pick(0xFF18211E, 0xFFEFF5F2)
     val track get() = pick(0xFF38423F, 0xFFDDE4E1)
     val normalBand get() = pick(0xFF3A7D74, 0xFF80B5AD)
-    val mudraCard get() = pick(0xFF000000, 0xFFFFFFFF)   // the mudra pictures are drawn on black or on white
+    val mudraCard get() = Color.Transparent   // the mudra pictures are lines only, with nothing behind them
     val mudraRing get() = pick(0xFF9EF2E4, 0xFF006A60)
     /** The Measure button and its two choices. */
     val measure get() = pick(0xFF005048, 0xFF9EF2E4)

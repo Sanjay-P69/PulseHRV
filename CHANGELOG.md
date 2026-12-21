@@ -16,6 +16,17 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 ### Features added
+- First start: a short note and three questions (your watch, your workouts, your age). PulseHRV then shows only what fits: no watch screens without a supported watch, no workout cards without workouts.
+- Today: the date with a watch symbol beside Settings; the latest clear reading on top, "This morning" in its own line (when the 7 am reading was missed, the next clear one stands in and says why); last 7 mornings above last night; "Readings not taken" with the time and reason of each (0 ms and poor-signal readings are never in a graph); "Soon after your workout"; the time rides on the slider; only today's workouts.
+- Workout report: Fitify totals, muscles worked 1 to 5 on a body picture, heart rate and its zones from Samsung Health, every exercise with its sets, and a PDF.
+- Breathe: Recent practices on top with Start that begins at once, your own length everywhere, last done and times this month.
+- Practice: 5 seconds to get ready with the hand position; a new live screen (the word and seconds still, the moving cue, time done and time left, a beating heart, a tip that fills as you breathe out, one row of buttons); a soft bell and two light taps when it ends (both can be turned off).
+- Adjust breath: Easy, Standard and Deep keep the proportion; Advanced sets each part on its own. Practices with sets: change any step, any number of sets, "+ 1 set" during the practice. Stress Relief: the pause grows 0, 1, 2 … 8 s, then stays at 8, 25 breaths; you set where it starts, grows and stops.
+- Settings: My watch (choose your model), Watch battery (a 9 pm reminder below 40 %, both can be changed), Workout apps (Fitify, and any app that shares with Health Connect, added by its Play Store link), Background sound closed until tapped with 6 water sounds and 3 music, Send feedback.
+- History: swipe between Day, Week, Month and Night; Day has a calendar where each date shows HRV, sleep, breathing and exercise, and the day told in order; earlier workouts live here.
+- The reading shape fills with water as the reading goes on. Light taps on tabs, choices, steppers and Start.
+- Watch: a reading and a practice running together show side by side; tap to pick one. The evening battery message, and the two taps when a practice ends.
+- Mudras: only the line figure, no background, in both themes; on the mudra page and before a practice the hand turns slowly.
 - "All workouts since 2023" at the end of Today reads your whole Fitify record, week by week. It starts with a 5-minute test, can be stopped at any time and goes on from there. It also notes which muscles each exercise uses (shown later).
 - Swipe left or right to move between Today, Breathe and History, and between the 31 mudras.
 - Today shows last night from Samsung Health: sleep and wake time, hours slept, time awake, and deep, REM and light sleep.

@@ -64,15 +64,24 @@ fun DayProgressCard(readings: List<MeasurementSession>, b: ReadingInsights.Basel
                 return@Column
             }
             val at = mark.coerceIn(0, pts.lastIndex)
-            Text("At ${time.format(Date(pts[at].timestamp))}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = LocalTextStyle.current.merge(tab), modifier = Modifier.padding(top = 14.dp))
             listOf(pairs[pair].a, pairs[pair].b).forEach { s -> DayChart(s, pts, at, b) { mark = it } }
             Text("Slide to see another time", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.m))
+            // The time rides above the knob.
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = Space.s).height(34.dp)) {
+                val frac = if (pts.size > 1) at / pts.lastIndex.toFloat() else 1f
+                val label = time.format(Date(pts[at].timestamp))
+                val bubbleW = 96.dp
+                val x = (maxWidth - 20.dp) * frac + 10.dp - bubbleW / 2
+                Box(Modifier.offset(x = x.coerceIn(0.dp, maxWidth - bubbleW)).width(bubbleW).height(34.dp).clip(RoundedCornerShape(17.dp)).background(HealthColors.teal), contentAlignment = Alignment.Center) {
+                    Text(label, color = HealthColors.onAccent, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.merge(tab))
+                }
+            }
             SlimSlider(
                 at.toFloat(), 0f..pts.lastIndex.toFloat(), steps = (pts.size - 2).coerceAtLeast(0), onChange = { mark = it.roundToInt() },
                 modifier = Modifier.semantics { contentDescription = "Time"; stateDescription = time.format(Date(pts[at].timestamp)) }
             )
             Row {
-                Text("12 AM", color = HealthColors.subtitleColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(time.format(Date(pts.first().timestamp)), color = HealthColors.subtitleColor, fontSize = 14.sp, style = LocalTextStyle.current.merge(tab), modifier = Modifier.weight(1f))
                 Text(time.format(Date(pts.last().timestamp)), color = HealthColors.subtitleColor, fontSize = 14.sp, style = LocalTextStyle.current.merge(tab))
             }
         }

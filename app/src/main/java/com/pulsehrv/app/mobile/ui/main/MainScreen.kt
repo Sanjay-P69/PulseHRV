@@ -55,6 +55,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     val isConnected by viewModel.isConnected.collectAsState()
     val sessions by viewModel.sessions.collectAsState()
     val measure by viewModel.measure.collectAsState()
+    val setup by remember { com.pulsehrv.app.mobile.data.AppSetup.state(context) }.collectAsState()
+    if (!setup.firstStartDone) { FirstStart {}; return }
 
     var activeTab by remember { mutableStateOf(MainTab.TODAY) }
     var showSettings by remember { mutableStateOf(false) }
@@ -67,7 +69,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     val places = rememberSaveableStateHolder()
     var openNight by remember { mutableStateOf(false) }
     LaunchedEffect(activeTab) { if (pager.currentPage != activeTab.ordinal) pager.animateScrollToPage(activeTab.ordinal) }
-    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.drop(1).collect { activeTab = MainTab.entries[it] } }
+    val hapticView = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.drop(1).collect { com.pulsehrv.app.mobile.ui.common.Haptics.tick(hapticView); activeTab = MainTab.entries[it] } }
     // A breathing notification's Start opens that practice; an unfinished session reopens its live guide.
     val openPractice by com.pulsehrv.app.mobile.BreathingNotices.openPractice.collectAsState()
     LaunchedEffect(openPractice) {
@@ -212,7 +215,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                     onOpenHistory = { activeTab = MainTab.HISTORY },
                     onOpenNight = { openNight = true; activeTab = MainTab.HISTORY },
                     onStartPractice = { breathing = listOf(PranayamaRoute.Setup(it)) },
-                    openReading = readingToOpen, onReadingOpened = { readingToOpen = null }
+                    openReading = readingToOpen, onReadingOpened = { readingToOpen = null },
+                    setup = setup
                 )
                 MainTab.BREATHE -> BreathingTabScreen(
                     modifier = content,
@@ -227,6 +231,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                 measuring = if (!isMeasuring || remainingSeconds <= 0) null else if (packet.beatTarget > 0) "${packet.ibiCount}/${packet.beatTarget}"
                     else "${remainingSeconds / 60}:${"%02d".format(remainingSeconds % 60)}",
                 watchBlocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody),
+                hasWatch = setup.hasWatch,
                 onStop = ::stopReading,
                 onMeasureWatch = {
                     when (viewModel.onMeasureButtonTapped()) {
