@@ -15,6 +15,19 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2026-12-21 — 1.3.1: automatic readings came out empty; the watch was woken every 16 s
+- Type: fix
+- Found on the watch (log read by a read-only .bat): the hourly alarm did fire (6 pm), but Samsung's beats were 0 for the whole
+  reading and our beat finder's 203 beats were judged not usable, so it saved 0 ms and showed as "not taken". The phone's
+  connection watchdog sent /pulse_command_connect every ~16 s all day (since the first commit), restarting the watch service
+  ~225 times an hour; a start arriving while it was closing stopped the app (ForegroundServiceDidNotStartInTime, 1:31 pm).
+- What changed: phone pings at most every 10 min (`shouldPingWatch`); watch calls startForeground on every start; when
+  Samsung's beats are under 100 and ours are 100+, ours are used; the hourly timer and battery check are set again after
+  an app update (MY_PACKAGE_REPLACED).
+- Verified: 367 phone tests, watch tests and build against stand-ins. On device: not yet; whether Samsung's beats return is unknown.
+
+---
+
 ## 2026-12-21 — 1.3.0: the agreed list (24 items) plus the owner's 7 additions, not yet on the devices
 - Type: feat
 - What changed: phone: `TodaySummary` (latest on top, morning stand-in, not-taken list, after-workout), `TodayParts`, workout report (`workout/WorkoutDay`, `ui/workout/*`, HC heart rate),

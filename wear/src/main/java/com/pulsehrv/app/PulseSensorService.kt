@@ -101,6 +101,8 @@ class PulseSensorService : Service(), SensorEventListener {
         const val ACTION_TOGGLE_HOURLY_SYNC = "com.pulsehrv.app.TOGGLE_HOURLY_SYNC"
         const val ACTION_TOGGLE_MOBILE_CONNECTION = "com.pulsehrv.app.TOGGLE_MOBILE_CONNECTION"
         const val ACTION_CONNECT = "com.pulsehrv.app.CONNECT"
+        /** Fewer beats than this in 3 minutes is no reading. */
+        private const val MIN_BEATS = 100
         const val ACTION_BRING_TO_FRONT = "com.pulsehrv.app.BRING_TO_FRONT"
         const val ACTION_START_EXERCISE = "com.pulsehrv.app.START_EXERCISE"
         const val ACTION_STOP_EXERCISE = "com.pulsehrv.app.STOP_EXERCISE"
@@ -152,15 +154,7 @@ class PulseSensorService : Service(), SensorEventListener {
         }
 
         createNotificationChannel()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                notificationId,
-                createNotification("PulseHRV Continuous Monitoring Active"),
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH
-            )
-        } else {
-            startForeground(notificationId, createNotification("PulseHRV Continuous Monitoring Active"))
-        }
+        goForeground()
 
         isRunning = true
 
@@ -171,6 +165,9 @@ class PulseSensorService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Android requires startForeground() after every startForegroundService(), not only the first: a start that
+        // arrived while the service was closing used to stop the whole app (21 Dec, 1:31 pm).
+        goForeground()
         val action = intent?.action ?: ACTION_INIT
         Log.i(tag, "onStartCommand with action: $action")
 
@@ -245,6 +242,18 @@ class PulseSensorService : Service(), SensorEventListener {
         }
 
         return START_NOT_STICKY
+    }
+
+    private fun goForeground() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(notificationId, createNotification("PulseHRV Continuous Monitoring Active"), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
+            } else {
+                startForeground(notificationId, createNotification("PulseHRV Continuous Monitoring Active"))
+            }
+        } catch (e: Exception) {
+            Log.w(tag, "Could not go to the foreground: ${e.message}")
+        }
     }
 
     private fun stopServiceCleanly() {
@@ -649,10 +658,13 @@ class PulseSensorService : Service(), SensorEventListener {
         val ppg = ibiTracker.ppgBeats()
         val tol = IbiArtifactFilter.medianTolerance
         val noisy = HrvMethods.pulseNoisy(ppg, hrvEngine.rawBeats(), samsungExport.second, samsungExport.third, tol)
-        val usePulse = BeatFilterSettings.usePulseSignal(this) &&
-            HrvMethods.pulseUsable(ppg, samsungExport.third, tol) && !noisy
+        // Samsung's own beats can be missing for a whole reading (21 Dec, 6 pm: none, while our finder had 203).
+        // Then our beats are used rather than saving an empty 0 ms reading; its quality check still applies.
+        val samsungEmpty = hrvEngine.getAcceptedRawIbis().size < MIN_BEATS && ppg.size >= MIN_BEATS
+        val usePulse = samsungEmpty || (BeatFilterSettings.usePulseSignal(this) &&
+            HrvMethods.pulseUsable(ppg, samsungExport.third, tol) && !noisy)
         val engine = if (usePulse) HrvEngine().also { it.loadBeats(ppg, samsungExport.third) } else hrvEngine
-        Log.i(tag, "Beat source: ${if (usePulse) "our beat finder" else "Samsung"} (pulse beats=${ppg.size}, noisy=$noisy)")
+        Log.i(tag, "Beat source: ${if (usePulse) "our beat finder" else "Samsung"} (pulse beats=${ppg.size}, noisy=$noisy, samsungEmpty=$samsungEmpty)")
         ibiTracker.saveRawSignal(filesDir)
 
         val filtered = engine.getFilteredResult()

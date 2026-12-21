@@ -15,6 +15,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Fixed
+- Automatic readings no longer come out empty when the watch's own beat list is missing; the phone no longer wakes the watch every 16 seconds; the watch app no longer stops when a reading starts as it closes.
+
 ### Features added
 - First start: a short note and three questions (your watch, your workouts, your age). PulseHRV then shows only what fits: no watch screens without a supported watch, no workout cards without workouts.
 - Today: the date with a watch symbol beside Settings; the latest clear reading on top, "This morning" in its own line (when the 7 am reading was missed, the next clear one stands in and says why); last 7 mornings above last night; "Readings not taken" with the time and reason of each (0 ms and poor-signal readings are never in a graph); "Soon after your workout"; the time rides on the slider; only today's workouts.

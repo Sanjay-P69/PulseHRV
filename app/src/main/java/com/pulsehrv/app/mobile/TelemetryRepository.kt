@@ -254,6 +254,11 @@ object TelemetryRepository {
         }
     }
 
+    /** Waking the watch's reading service is costly: at most once every 10 minutes (it used to be every 16 s, all day). */
+    internal fun shouldPingWatch(now: Long, lastPingMs: Long) = now - lastPingMs >= PING_EVERY_MS
+    private var lastPingMs = 0L
+    private const val PING_EVERY_MS = 10 * 60_000L
+
     private fun startConnectionWatchdog(context: Context) {
         scope.launch {
             var lastLookMs = 0L
@@ -280,8 +285,9 @@ object TelemetryRepository {
                             if (nodes.isEmpty()) {
                                 _isConnected.value = false
                                 _connectionStatus.value = "Watch Disconnected"
-                            } else {
-                                // Nodes are connected, ping for telemetry
+                            } else if (shouldPingWatch(System.currentTimeMillis(), lastPingMs)) {
+                                // The watch is there and simply quiet between readings: ask for one fresh status, rarely.
+                                lastPingMs = System.currentTimeMillis()
                                 val messageClient = com.google.android.gms.wearable.Wearable.getMessageClient(context)
                                 for (node in nodes) {
                                     messageClient.sendMessage(node.id, "/pulse_command_connect", byteArrayOf())

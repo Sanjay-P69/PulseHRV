@@ -70,6 +70,7 @@
             <intent-filter>
                 <action android:name="com.pulsehrv.app.ACTION_HOURLY_ALARM" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 
