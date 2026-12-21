@@ -15,6 +15,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Added (1.3.2)
+- Fitness (VO2 max) in the workout report and its PDF. It shows a value that a watch or app has measured and shared through Health Connect; otherwise a rough estimate from your morning pulse and age, marked "about".
+
 ### Changed (1.3.2)
 - "What research shows" now appears only for exercises that were studied themselves. It is gone from 11 exercises (for example Stress Relief, Deep Calm, Lung Builder, Bright Morning). Mudras already had none.
 - The workout PDF has a new look: totals with symbols, the body front and back shaded by how hard each muscle worked, heart-rate zones as a coloured bar, and a symbol for each exercise (push, legs, hips, core, back, cardio, stretch).

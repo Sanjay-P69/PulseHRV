@@ -10,7 +10,7 @@ Template:
 - Owner: remove "research" where no paper exists; PDF clearer, with muscle figure and exercise symbols.
 - `ExerciseInfo.studiedItself`: evidence not NONE, references listed, and the text does not say this exact exercise was not studied. 16 of 27 keep the section.
 - `WorkoutPdf.draw()` split from `make()` so the page can be drawn to a picture in tests (Robolectric cannot open PdfDocument). Body parts shared from BodyMap. `ExerciseKind.of(name)` picks a symbol by words in the name (unit test).
-- VO2 max asked: not built yet; options put to the owner.
+- VO2 max (owner chose C): `Vo2Max.pick(measured, estimate)`. Measured = newest Vo2MaxRecord in Health Connect (READ_VO2_MAX added). Note: a CareClinic help page says Samsung keeps VO2 max out of Health Connect, so the estimate is likely what shows. Estimate = Uth 2004, 15.3 × HRmax/HRrest, HRmax Tanaka; HRrest = middle of clean morning readings' average pulse, 30 days, at least 3. Unit tests in Vo2MaxTest.
 
 ## YYYY-MM-DD — <outcome in plain words>
 - Type: feat | fix | ui | refactor | decision | attempt-failed | chore

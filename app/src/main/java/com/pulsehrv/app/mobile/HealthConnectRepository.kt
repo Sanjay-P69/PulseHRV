@@ -7,6 +7,7 @@ import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.Vo2MaxRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.WeightRecord
@@ -49,7 +50,8 @@ object HealthConnectRepository {
     /** Lets PulseHRV save each reading's RMSSD to Health Connect (optional). */
     val writeHrvPermission = HealthPermission.getWritePermission(HeartRateVariabilityRmssdRecord::class)
     /** Everything the Connect button asks for; weight, height and HRV writing are optional. */
-    val permissions = corePermissions + bodyPermissions + writeHrvPermission + heartRatePermission + BreathingNotices.mindfulnessPermission
+    val vo2Permission = HealthPermission.getReadPermission(Vo2MaxRecord::class)
+    val permissions = corePermissions + bodyPermissions + writeHrvPermission + heartRatePermission + vo2Permission + BreathingNotices.mindfulnessPermission
 
     /**
      * Saves one reading's RMSSD as a HeartRateVariabilityRmssdRecord, if the user allowed it.
@@ -138,6 +140,17 @@ object HealthConnectRepository {
             client.readRecords(ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to))))
                 .records.flatMap { r -> r.samples.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() } }.sortedBy { it.first }
         } catch (e: Exception) { Log.w(TAG, "Heart rate read failed", e); emptyList() }
+    }
+
+    /** The newest VO2 max any app shared in the last 180 days (Samsung Health may keep its own to itself). */
+    suspend fun latestVo2Max(context: Context, now: Long = System.currentTimeMillis()): com.pulsehrv.app.mobile.workout.Vo2Max? {
+        if (!isAvailable(context)) return null
+        return try {
+            val client = HealthConnectClient.getOrCreate(context)
+            if (vo2Permission !in client.permissionController.getGrantedPermissions()) return null
+            client.readRecords(ReadRecordsRequest(Vo2MaxRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(now - 180 * 86_400_000L), Instant.ofEpochMilli(now))))
+                .records.maxByOrNull { it.time }?.let { com.pulsehrv.app.mobile.workout.Vo2Max(it.vo2MillilitersPerMinuteKilogram, measured = true, date = it.time.toEpochMilli()) }
+        } catch (e: Exception) { Log.w(TAG, "VO2 max read failed", e); null }
     }
 
     /** True when the app [pkg] has shared any workout with Health Connect in the last year (needs the workout permission). */

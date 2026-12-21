@@ -160,16 +160,18 @@ abstract class ApprovedScreens(private val suffix: String) {
         if (suffix.isNotEmpty()) return
         val hr = (0..33).map { SampleSessions.at(9) + it * 60_000L to (100 + 40 * kotlin.math.sin(it / 5.0)).toInt() }
         val pages = mutableListOf<android.graphics.Bitmap>()
-        com.pulsehrv.app.mobile.ui.workout.WorkoutPdf.draw(com.pulsehrv.app.mobile.workout.WorkoutDay.of(sampleWorkouts, sampleMuscles, hr, 58), sampleMuscles, 58) {
+        com.pulsehrv.app.mobile.ui.workout.WorkoutPdf.draw(com.pulsehrv.app.mobile.workout.WorkoutDay.of(sampleWorkouts, sampleMuscles, hr, 58), sampleMuscles, 58,
+            com.pulsehrv.app.mobile.workout.Vo2Max(42.7, false, SampleSessions.at(7), 60)) {
             val b = android.graphics.Bitmap.createBitmap(1190, 1684, android.graphics.Bitmap.Config.ARGB_8888).also { pages += it }
             android.graphics.Canvas(b).apply { drawColor(android.graphics.Color.WHITE); scale(2f, 2f) }
         }
         pages.forEachIndexed { i, b -> java.io.File("build/screenshots/new_n_workout_pdf_$i.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
     @Test @Config(qualifiers = "+h520dp") fun n_workout_card() = draw("n_workout_card") { androidx.compose.foundation.layout.Column { com.pulsehrv.app.mobile.ui.fitify.WorkoutsCard("Today's workouts", sampleWorkouts, sampleMuscles) {} } }
-    @Test @Config(qualifiers = "+h2300dp") fun n_workout_report() = draw("n_workout_report") {
+    @Test @Config(qualifiers = "+h2600dp") fun n_workout_report() = draw("n_workout_report") {
         val hr = (0..33).map { SampleSessions.at(9) + it * 60_000L to (100 + 40 * kotlin.math.sin(it / 5.0)).toInt() }
-        com.pulsehrv.app.mobile.ui.workout.WorkoutReport(com.pulsehrv.app.mobile.workout.WorkoutDay.of(sampleWorkouts, sampleMuscles, hr, 58), sampleMuscles, "Today", {}, {})
+        com.pulsehrv.app.mobile.ui.workout.WorkoutReport(com.pulsehrv.app.mobile.workout.WorkoutDay.of(sampleWorkouts, sampleMuscles, hr, 58), sampleMuscles, "Today", {}, {},
+            vo2 = com.pulsehrv.app.mobile.workout.Vo2Max(42.7, false, SampleSessions.at(7), 60))
     }
     @Test @Config(qualifiers = "+h1250dp") fun n_breathe_recent() = tab("n_breathe_recent", MainTab.BREATHE) {
         val c = SessionConfig(practice("long_out")); val c2 = SessionConfig(practice("calm_six"))

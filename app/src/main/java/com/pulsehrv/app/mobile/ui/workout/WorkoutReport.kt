@@ -34,6 +34,8 @@ import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.fitify.FitifyWorkout
 import com.pulsehrv.app.mobile.fitify.Muscles
 import com.pulsehrv.app.mobile.workout.WorkoutDay
+import com.pulsehrv.app.mobile.workout.Vo2Max
+import com.pulsehrv.app.mobile.MeasurementHistoryRepository
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -49,15 +51,19 @@ fun WorkoutReportDialog(workouts: List<FitifyWorkout>, muscles: Map<String, Musc
     val samples by produceState(emptyList<kotlin.Pair<Long, Int>>(), from, to) { value = HealthConnectRepository.heartRate(context, from - 60_000L, to + 120_000L) }
     val age = remember { UserProfile.load(context, HealthConnectRepository.profile.value).ageYears }
     val day = remember(workouts, muscles, samples) { WorkoutDay.of(workouts, muscles, samples, age) }
+    val vo2 by produceState<Vo2Max?>(null) {
+        val mornings = MeasurementHistoryRepository.sessions.value.filter { it.isMorning && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }.map { it.timestamp to it.heartRateAvg }
+        value = Vo2Max.pick(HealthConnectRepository.latestVo2Max(context), Vo2Max.estimate(age, mornings, System.currentTimeMillis()))
+    }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
-            WorkoutReport(day, muscles, backTo, onClose, onPdf = { WorkoutPdf.share(context, day, muscles, age) }, ageKnown = age != null)
+            WorkoutReport(day, muscles, backTo, onClose, onPdf = { WorkoutPdf.share(context, day, muscles, age, vo2) }, ageKnown = age != null, vo2 = vo2)
         }
     }
 }
 
 @Composable
-fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String, onBack: () -> Unit, onPdf: () -> Unit, ageKnown: Boolean = true) {
+fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String, onBack: () -> Unit, onPdf: () -> Unit, ageKnown: Boolean = true, vo2: Vo2Max? = null) {
     LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item {
             TextButton(onClick = onBack, modifier = Modifier.padding(start = Space.s, top = Space.s).heightIn(min = 48.dp)) {
@@ -98,6 +104,10 @@ fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String
                 else HeartPart(h, ageKnown)
             }
         }
+        item {
+            Head("Fitness", "VO2 max")
+            Card { FitnessPart(vo2) }
+        }
         item { Head("Exercises", "From Fitify") }
         day.workouts.forEachIndexed { i, w -> item(key = w.key) { WorkoutBlock(w, muscles, startOpen = i == day.workouts.indices.maxByOrNull { day.workouts[it].exercises.size }) } }
         item {
@@ -107,6 +117,23 @@ fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String
             }
         }
     }
+}
+
+@Composable
+private fun FitnessPart(v: Vo2Max?) {
+    if (v == null) {
+        Text("Not enough morning readings yet. After 3 morning readings in a month, an estimate shows here.", color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 22.sp)
+        return
+    }
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(v.shown, color = HealthColors.titleColor, fontSize = 32.sp, fontWeight = FontWeight.Medium, style = tabular)
+        Text("  ml/kg/min", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(bottom = 4.dp))
+    }
+    Text(if (v.measured) "Measured ${fmt("d MMM", v.date)}, shared through Health Connect." else "Estimate from your morning pulse of ${v.restingBpm} bpm (last 30 days) and your age.",
+        color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 22.sp, modifier = Modifier.padding(top = Space.xs))
+    Text(if (v.measured) "How much oxygen your body can use. Higher is fitter."
+        else "How much oxygen your body can use. Higher is fitter. This is a rough guide; a measured value replaces it when one is shared.",
+        color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = Space.s))
 }
 
 @Composable private fun Note(t: String) = Text(t, color = HealthColors.subtitleColor, fontSize = 14.sp, modifier = Modifier.padding(start = 20.dp, top = Space.s))

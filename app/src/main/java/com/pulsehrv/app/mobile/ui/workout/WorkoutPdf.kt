@@ -12,6 +12,7 @@ import com.pulsehrv.app.mobile.PdfReportGenerator
 import com.pulsehrv.app.mobile.fitify.Muscles
 import com.pulsehrv.app.mobile.workout.ExerciseKind
 import com.pulsehrv.app.mobile.workout.WorkoutDay
+import com.pulsehrv.app.mobile.workout.Vo2Max
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -30,8 +31,8 @@ object WorkoutPdf {
     private val KIND_BG = mapOf(ExerciseKind.STRETCH to 0xFF7FC0B6.toInt(), ExerciseKind.CARDIO to 0xFFD2691E.toInt(), ExerciseKind.PUSH to 0xFF4F6BB5.toInt(),
         ExerciseKind.LEGS to 0xFF2E8540.toInt(), ExerciseKind.GLUTES to 0xFF8E5BB5.toInt(), ExerciseKind.CORE to 0xFFB48600.toInt(), ExerciseKind.BACK to 0xFF3D8BC0.toInt())
 
-    fun share(context: Context, day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?) {
-        try { PdfReportGenerator.sharePdfFile(context, make(context, day, muscles, age)) }
+    fun share(context: Context, day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, vo2: Vo2Max? = null) {
+        try { PdfReportGenerator.sharePdfFile(context, make(context, day, muscles, age, vo2)) }
         catch (e: Exception) { Toast.makeText(context, "Could not make the PDF.", Toast.LENGTH_LONG).show() }
     }
 
@@ -54,10 +55,10 @@ object WorkoutPdf {
         }
     }
 
-    fun make(context: Context, day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?): File {
+    fun make(context: Context, day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, vo2: Vo2Max? = null): File {
         val doc = PdfDocument()
         var page: PdfDocument.Page? = null; var no = 0
-        draw(day, muscles, age, newPage = {
+        draw(day, muscles, age, vo2, newPage = {
             page?.let { doc.finishPage(it) }
             doc.startPage(PdfDocument.PageInfo.Builder(595, 842, ++no).create()).also { page = it }.canvas
         })
@@ -70,7 +71,7 @@ object WorkoutPdf {
     }
 
     /** Draws the report on A4 pages (595 × 842 points); [newPage] gives the canvas of the next page. */
-    fun draw(day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, newPage: () -> Canvas) {
+    fun draw(day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, vo2: Vo2Max? = null, newPage: () -> Canvas) {
         val w = 595f; val h = 842f; val m = 40f
         var c = newPage()
         var y = 0f
@@ -135,11 +136,23 @@ object WorkoutPdf {
             y += 132f
         }
 
+        // Fitness
+        vo2?.let { v ->
+            need(76f); card(y, 62f)
+            c.symbol("M4 18a8 8 0 1 1 16 0M12 18l4-6", m + 16f, y + 14f, 18f, TEAL)
+            c.drawText("Fitness, VO2 max", m + 42f, y + 28f, paint(INK, 14f, true))
+            val big = paint(INK, 20f, true); val vx = w - m - 16f - big.measureText(v.shown) - 70f
+            c.drawText(v.shown, vx, y + 34f, big); c.drawText("ml/kg/min", vx + big.measureText(v.shown) + 6f, y + 34f, paint(SUB, 10f))
+            c.drawText(if (v.measured) "Measured ${SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(v.date))}, shared through Health Connect. Higher is fitter."
+                else "Rough estimate from your morning pulse of ${v.restingBpm} bpm and your age. Higher is fitter.", m + 16f, y + 50f, paint(SUB, 10f))
+            y += 76f
+        }
+
         // Every exercise with its symbol
         need(40f)
         c.drawText("Exercises", m, y + 16f, paint(INK, 14f, true)); y += 28f
         day.workouts.forEach { wk ->
-            need(40f)
+            need(62f) // the title stays with its first exercise
             c.drawText("${wk.name}  ·  ${t.format(Date(wk.start))}  ·  ${wk.minutes} min  ·  ${wk.calories} cal", m, y + 12f, paint(TEAL, 11.5f, true)); y += 20f
             wk.exercises.forEach { e ->
                 need(40f)
