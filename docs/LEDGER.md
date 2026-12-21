@@ -24,7 +24,8 @@ Template:
 - What changed: phone pings at most every 10 min (`shouldPingWatch`); watch calls startForeground on every start; when
   Samsung's beats are under 100 and ours are 100+, ours are used; the hourly timer and battery check are set again after
   an app update (MY_PACKAGE_REPLACED).
-- Verified: 367 phone tests, watch tests and build against stand-ins. On device: not yet; whether Samsung's beats return is unknown.
+- Also: workout card on Today/History = option B (owner, 21 Dec 6:56 pm): totals with symbols, time bar, body + top 3 muscles.
+- Verified: 369 phone tests, watch tests and build against stand-ins. On device: not yet; whether Samsung's beats return is unknown.
 
 ---
 

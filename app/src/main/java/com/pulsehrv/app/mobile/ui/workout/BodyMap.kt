@@ -34,14 +34,14 @@ private val back = common + listOf(
 
 /** Front and back figure, each muscle shaded by its level 1..5 (darker = worked harder). */
 @Composable
-fun BodyMap(levels: Map<String, Int>, modifier: Modifier = Modifier) {
+fun BodyMap(levels: Map<String, Int>, modifier: Modifier = Modifier, figureWidth: androidx.compose.ui.unit.Dp = 110.dp, labels: Boolean = true) {
     val body = HealthColors.track
     val words = levels.entries.sortedByDescending { it.value }.joinToString { "${it.key} ${it.value} of 5" }
     Row(modifier.semantics { contentDescription = "Muscles worked: $words" }, horizontalArrangement = Arrangement.SpaceEvenly) {
         listOf("Front" to front, "Back" to back).forEach { (label, parts) ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Canvas(Modifier.width(110.dp).height(242.dp)) { figure(parts, levels, body) }
-                Text(label, color = HealthColors.subtitleColor, fontSize = TypeScale.body)
+                Canvas(Modifier.width(figureWidth).height(figureWidth * 2.2f)) { figure(parts, levels, body) }
+                if (labels) Text(label, color = HealthColors.subtitleColor, fontSize = TypeScale.body)
             }
         }
     }

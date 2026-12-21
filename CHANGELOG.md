@@ -15,6 +15,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Changed
+- The workout card on Today (and in History): totals with symbols, a time bar of the workouts, a small body with the three muscles worked most.
+
 ### Fixed
 - Automatic readings no longer come out empty when the watch's own beat list is missing; the phone no longer wakes the watch every 16 seconds; the watch app no longer stops when a reading starts as it closes.
 

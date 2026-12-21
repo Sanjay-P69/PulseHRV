@@ -155,6 +155,7 @@ abstract class ApprovedScreens(private val suffix: String) {
     private val sampleMuscles = mapOf("Bridges" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Glutes" to 4, "Hamstrings" to 2, "Abs" to 2, "Lower back" to 2)),
         "Kneeled Narrow Push-Ups" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Chest" to 2, "Back of arms" to 3, "Shoulders" to 1)),
         "Superman" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Lower back" to 3, "Glutes" to 2, "Shoulders" to 2)))
+    @Test @Config(qualifiers = "+h520dp") fun n_workout_card() = draw("n_workout_card") { androidx.compose.foundation.layout.Column { com.pulsehrv.app.mobile.ui.fitify.WorkoutsCard("Today's workouts", sampleWorkouts, sampleMuscles) {} } }
     @Test @Config(qualifiers = "+h2300dp") fun n_workout_report() = draw("n_workout_report") {
         val hr = (0..33).map { SampleSessions.at(9) + it * 60_000L to (100 + 40 * kotlin.math.sin(it / 5.0)).toInt() }
         com.pulsehrv.app.mobile.ui.workout.WorkoutReport(com.pulsehrv.app.mobile.workout.WorkoutDay.of(sampleWorkouts, sampleMuscles, hr, 58), sampleMuscles, "Today", {}, {})

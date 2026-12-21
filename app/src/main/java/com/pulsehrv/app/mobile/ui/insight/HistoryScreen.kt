@@ -104,7 +104,7 @@ private fun DayWorkouts(day: Long) {
     val list = remember(data, day) { data.workouts.filter { ReadingTrends.dayStart(it.start) == day } }
     var open by remember { mutableStateOf(false) }
     if (!setup.workouts || list.isEmpty()) return
-    Box(Modifier.layoutWide(16.dp)) { Column { com.pulsehrv.app.mobile.ui.fitify.WorkoutsCard("Workouts", list, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) { open = true } } }
+    Box(Modifier.layoutWide(16.dp)) { Column { com.pulsehrv.app.mobile.ui.fitify.WorkoutsCard("Workouts", list, data.muscles, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) { open = true } } }
     if (open) com.pulsehrv.app.mobile.ui.workout.WorkoutReportDialog(list, data.muscles, backTo = "History") { open = false }
 }
 

@@ -2,8 +2,9 @@ package com.pulsehrv.app.mobile.ui.fitify
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,7 +37,7 @@ fun TodayWorkouts(viewModel: FitifyViewModel = viewModel(), now: Long = System.c
         hc.filter { it.source in pk && ReadingTrends.dayStart(it.start) == ReadingTrends.dayStart(now) }.map { it to pk.getValue(it.source).name }
     }
     if (today.isEmpty() && others.isEmpty()) return
-    if (today.isNotEmpty()) WorkoutsCard("Today's workouts", today) { report = true }
+    if (today.isNotEmpty()) WorkoutsCard("Today's workouts", today, data.muscles) { report = true }
     if (others.isNotEmpty()) {
         if (today.isEmpty()) Text("Today's workouts", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 20.dp, top = Space.xl, bottom = Space.s))
         val time = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
@@ -55,26 +56,59 @@ fun TodayWorkouts(viewModel: FitifyViewModel = viewModel(), now: Long = System.c
     if (report) WorkoutReportDialog(today, data.muscles, backTo = "Today") { report = false }
 }
 
-/** A day's workouts: one line of totals, a row for each, the whole card opens the report. */
+/**
+ * A day's workouts (option B, chosen 21 Dec): one line of totals with symbols, a bar of the workouts in time order with a
+ * colour each, then a small body with the three muscles worked most. The whole card opens the workout report.
+ */
 @Composable
-fun WorkoutsCard(title: String, workouts: List<FitifyWorkout>, modifier: Modifier = Modifier.padding(start = Space.l, end = Space.l, top = Space.xl), onOpen: () -> Unit) {
+fun WorkoutsCard(title: String, workouts: List<FitifyWorkout>, muscles: Map<String, com.pulsehrv.app.mobile.fitify.Muscles> = emptyMap(),
+                 modifier: Modifier = Modifier.padding(start = Space.l, end = Space.l, top = Space.xl), onOpen: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val time = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val sorted = workouts.sortedBy { it.start }
+    val from = sorted.first().start; val to = sorted.last().start + sorted.last().minutes * 60_000L
+    val bpm by produceState<Int?>(null, from, to) { value = HealthConnectRepository.heartRate(context, from, to).takeIf { it.size > 2 }?.map { it.second }?.average()?.toInt() }
+    val top = remember(workouts, muscles) { com.pulsehrv.app.mobile.workout.WorkoutDay.muscleLevels(workouts, muscles).take(3) }
+    val shades = listOf(HealthColors.teal, HealthColors.muscle(2), HealthColors.zones[0], HealthColors.muscle(4), HealthColors.zones[1])
     Text(title, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = modifier.padding(start = Space.xs, bottom = Space.s).semantics { heading() })
     Surface(onClick = onOpen, modifier = Modifier.padding(horizontal = Space.l).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground) {
-        Column(Modifier.padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${time.format(Date(sorted.first().start))} to ${time.format(Date(sorted.last().start + sorted.last().minutes * 60_000L))} · ${workouts.sumOf { it.minutes }} min · ${workouts.sumOf { it.calories }} cal",
-                    color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Open the workout report", tint = HealthColors.subtitleColor)
-            }
-            sorted.forEach { w ->
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(w.name, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Text("${w.minutes} min, ${w.exercises.size} exercises", color = HealthColors.subtitleColor, fontSize = 14.sp)
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(com.pulsehrv.app.mobile.ui.common.AppIcons.clock, null, tint = HealthColors.subtitleColor, modifier = Modifier.size(18.dp))
+                Text("${workouts.sumOf { it.minutes }} min", color = HealthColors.titleColor, fontSize = TypeScale.body)
+                Icon(com.pulsehrv.app.mobile.ui.common.AppIcons.fire, null, tint = HealthColors.zones[3], modifier = Modifier.padding(start = 8.dp).size(18.dp))
+                Text("${workouts.sumOf { it.calories }} cal", color = HealthColors.titleColor, fontSize = TypeScale.body)
+                bpm?.let {
+                    Icon(com.pulsehrv.app.mobile.ui.common.AppIcons.heart, null, tint = HealthColors.strained, modifier = Modifier.padding(start = 8.dp).size(18.dp))
+                    Text("avg $it bpm", color = HealthColors.titleColor, fontSize = TypeScale.body)
                 }
             }
-            Text("Tap for exercises, muscles and heart rate", color = HealthColors.teal, fontSize = 14.sp, modifier = Modifier.padding(top = Space.m))
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp).height(14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                sorted.forEachIndexed { i, w -> Box(Modifier.weight(w.minutes.coerceAtLeast(1).toFloat()).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(shades[i % shades.size])) }
+            }
+            sorted.forEachIndexed { i, w ->
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(shades[i % shades.size]))
+                    Text(w.name, color = HealthColors.titleColor, fontSize = TypeScale.body, maxLines = 1, modifier = Modifier.padding(start = 8.dp).weight(1f))
+                    Text("${time.format(Date(w.start))} · ${w.minutes} min", color = HealthColors.subtitleColor, fontSize = 14.sp)
+                }
+            }
+            if (top.isNotEmpty()) {
+                HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 12.dp), color = HealthColors.divider)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.pulsehrv.app.mobile.ui.workout.BodyMap(top.toMap(), Modifier.width(110.dp), figureWidth = 46.dp, labels = false)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text("Worked most", color = HealthColors.subtitleColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        top.forEach { (m, lv) ->
+                            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(m, color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { repeat(5) { k -> Box(Modifier.size(width = 14.dp, height = 8.dp).clip(RoundedCornerShape(2.dp)).background(if (k < lv) HealthColors.teal else HealthColors.track)) } }
+                            }
+                        }
+                    }
+                }
+            }
+            Text("Open the workout report ›", color = HealthColors.teal, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
         }
     }
 }

@@ -52,6 +52,7 @@ object AppIcons {
 
     // Settings
     val clock = line("clock", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2")
+    val fire = line("fire", "M12 3c3 4 6 6 6 10a6 6 0 0 1-12 0c0-2 1-4 3-5 0 2 1 3 2 3 0-3 0-5 1-8z")
     val bell = line("bell", "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 20h4")
     val battery = line("battery", "M4 8h14v8H4zM20 11v2M6 10h4v4H6z")
     val run = line("run", "M13 4a2 2 0 1 0 0.01 0M7 21l3-6 3 2v4M10 15l1-5 4 3 3-1M8 10l3-1")
