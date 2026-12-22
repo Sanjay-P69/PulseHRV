@@ -65,6 +65,20 @@ class PhoneScreensTest {
 
     @Test @Config(qualifiers = "+h1600dp") fun advancedMeasures() = shot("advanced_measures") { AdvancedMeasures(SampleSessions.latest, SampleSessions.baseline) }
 
+    @Test fun fitifyPastImports() = shot("fitify_past_imports") {
+        com.pulsehrv.app.mobile.ui.fitify.FitifyCardContent(
+            emptyList(), com.pulsehrv.app.mobile.fitify.FitifyImportState.Idle,
+            record = com.pulsehrv.app.mobile.ui.fitify.FitifyRecord(
+                progress = "Read back to August 2026, about 8 % of 2023 to today.",
+                runs = listOf(
+                    "22 Dec, 11:40 am · 5-minute test" to "The test time was over. Ended 22 Dec, 11:45 am. 1 weeks, 6 workouts, 2 exercises read.",
+                    "21 Dec, 11:05 pm" to "Cut off: Android or the phone stopped it. Last saved 22 Dec, 6:59 am. 17 weeks, 259 workouts, 195 exercises read."
+                )
+            ),
+            showRuns = true, onImport = {}
+        )
+    }
+
     /** Full-screen pictures for screens that scroll by themselves (a LazyColumn can't sit in [shot]'s scrolling box). */
     private fun screen(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
         compose.setContent {

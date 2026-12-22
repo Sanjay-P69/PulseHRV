@@ -1,0 +1,96 @@
+package com.pulsehrv.app.mobile.ui.insight
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pulsehrv.app.mobile.*
+import com.pulsehrv.app.mobile.fitify.FitifyStore
+import com.pulsehrv.app.mobile.insights.HeartTimeline
+import com.pulsehrv.app.mobile.pranayama.PracticeStore
+import com.pulsehrv.app.mobile.ui.common.*
+import com.pulsehrv.app.mobile.ui.today.stateColor
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private const val MIN = 60_000L
+private const val DAY_MS = 24 * 60 * MIN
+
+/** Something that was going on at a time of the day. */
+internal data class Doing(val from: Long, val to: Long, val name: String)
+
+/** The chosen day's heart rate, read from Health Connect, with sleep, exercise, breathing and HRV readings on it. */
+@Composable
+internal fun DayHeart(state: InsightUiState, day: Long, now: Long) {
+    val context = LocalContext.current
+    val samples by produceState<List<Pair<Long, Int>>?>(null, day) { value = null; value = HealthConnectRepository.heartRate(context, day, day + DAY_MS - 1) }
+    val practices by remember { PracticeStore(context).data }.collectAsState()
+    val fitify by remember { FitifyStore(context).data }.collectAsState()
+    val sleep = remember(state, day) {
+        state.sleep.filter { it.end > day && it.start < day + DAY_MS }.map { Doing(maxOf(it.start, day), minOf(it.end, day + DAY_MS), "Sleep") }
+    }
+    val exercise = remember(state, fitify, day) {
+        val mine = fitify.workouts.filter { it.start in day until day + DAY_MS }.map { Doing(it.start, it.start + it.minutes * MIN, it.name) }
+        mine + com.pulsehrv.app.mobile.insights.HistoryActivity.others(fitify.workouts, state.workouts)
+            .filter { it.start in day until day + DAY_MS }.map { Doing(it.start, it.end, it.title ?: it.type) }
+    }
+    val breathing = remember(practices, day) {
+        practices.history.filter { it.timestamp in day until day + DAY_MS }.map { Doing(it.timestamp, it.endTs, it.name ?: "Breathing practice") }
+    }
+    val readings = remember(state, day) { state.sessions.filter { it.timestamp in day until day + DAY_MS && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f } }
+    DayHeartCard(samples, day, now, sleep, exercise, breathing, readings, state.baseline)
+}
+
+/** [samples] is null while they are being read. */
+@Composable
+internal fun DayHeartCard(
+    samples: List<Pair<Long, Int>>?, day: Long, now: Long, sleep: List<Doing>, exercise: List<Doing>, breathing: List<Doing>,
+    readings: List<MeasurementSession>, baseline: ReadingInsights.Baseline
+) = Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+    Column(Modifier.padding(14.dp)) {
+        val title = if (now - day in 0 until DAY_MS) "Your heart, today" else "Your heart, " + SimpleDateFormat("d MMMM", Locale.getDefault()).format(Date(day))
+        if (samples == null || samples.isEmpty()) {
+            Text(title, color = HealthColors.titleColor, fontSize = TypeScale.title)
+            Text(if (samples == null) "Reading heart rate…" else "No heart rate from the watch for this day. In Samsung Health on the watch, set heart rate to Measure continuously, and allow heart rate in Settings, Health Connect.",
+                color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp, modifier = Modifier.padding(top = 8.dp))
+            return@Column
+        }
+        val lines = remember(samples) { HeartTimeline.lines(samples) }
+        val awake = HealthColors.zones[3]; val asleep = HealthColors.zones[0]; val moving = HealthColors.zones[1]; val breath = HealthColors.teal
+        val things = breathing.map { it to breath } + exercise.map { it to moving } + sleep.map { it to asleep }
+        val time = SimpleDateFormat("h:mm a", Locale.getDefault()); val hour = SimpleDateFormat("h a", Locale.getDefault())
+        HeartCard(
+            pill = "Day", pillColor = awake, title = title,
+            lines = lines, from = day, to = day + DAY_MS,
+            colorAt = { t, _ -> things.firstOrNull { t in it.first.from..it.first.to }?.second ?: awake },
+            xLabels = (0..8).map { day + it * 3 * 60 * MIN }.map { it to hour.format(Date(it)) },
+            reading = { at ->
+                val doing = things.firstOrNull { at in it.first.from..it.first.to }
+                val near = readings.minByOrNull { abs(it.timestamp - at) }?.takeIf { abs(it.timestamp - at) <= 20 * MIN }
+                val bpm = HeartTimeline.at(samples, at)
+                CardReading(
+                    // Without a heart rate there is nothing to say you were awake, and later hours have not happened.
+                    listOfNotNull(time.format(Date(at)), doing?.first?.name ?: "Awake".takeIf { bpm != null }).joinToString(" · "),
+                    bpm, doing?.second ?: awake,
+                    near?.let { val st = ReadingInsights.state(it, baseline); "HRV ${it.rmssdStandard.roundToInt()} ms · ${toneSymbol(st.tone)} ${st.title}" } ?: ""
+                )
+            },
+            description = "Heart rate through the day, from ${samples.minOf { it.second }} to ${samples.maxOf { it.second }} bpm",
+            bands = sleep.map { CardBand(it.from, it.to, asleep, "Sleep") } +
+                exercise.map { CardBand(it.from, it.to, moving, it.name) } + breathing.map { CardBand(it.from, it.to, breath, it.name) },
+            marks = readings.map { CardMark(it.timestamp, "${it.rmssdStandard.roundToInt()}", stateColor(ReadingInsights.state(it, baseline))) },
+            legend = listOf(CardLegend("Awake", awake), CardLegend("Sleep", asleep), CardLegend("Exercise", moving), CardLegend("Breathing", breath)),
+            totals = listOf("Lowest" to "${samples.minOf { it.second }} bpm", "Average" to "${samples.map { it.second }.average().roundToInt()} bpm",
+                "Highest" to "${samples.maxOf { it.second }} bpm"),
+            note = "Swipe the graph sideways. Boxed numbers are HRV in ms. A gap means no heart rate was received.",
+            width = 1200.dp, startAt = samples.first().first
+        )
+    }
+}

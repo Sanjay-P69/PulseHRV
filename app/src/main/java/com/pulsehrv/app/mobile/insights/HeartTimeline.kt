@@ -1,0 +1,100 @@
+package com.pulsehrv.app.mobile.insights
+
+import com.pulsehrv.app.mobile.fitify.FitifyExercise
+import com.pulsehrv.app.mobile.fitify.FitifyWorkout
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** Heart rate over time, and where each exercise falls on it. Pure Kotlin. */
+object HeartTimeline {
+    private const val MIN = 60_000L
+    /** Seconds allowed for one repetition, and for a set nobody could read. */
+    private const val REP_SEC = 3
+    private const val UNKNOWN_SEC = 45
+
+    /** [number] is the exercise's place in the workout, the same in every round. */
+    data class Span(val name: String, val summary: String, val from: Long, val to: Long, val number: Int = 0, val round: Int = 1, val rounds: Int = 1) {
+        val title: String get() = if (rounds > 1) "$name · Round $round of $rounds" else name
+    }
+
+    /**
+     * The samples (oldest first) as lines to draw: one point per [stepMs] (the average), and a new line
+     * after a silence longer than [gapMs], so nothing is drawn where the watch sent nothing.
+     */
+    fun lines(samples: List<Pair<Long, Int>>, stepMs: Long = 5 * MIN, gapMs: Long = 20 * MIN): List<List<Pair<Long, Int>>> {
+        val points = samples.groupBy { it.first / stepMs }.values.map { g ->
+            g.map { it.first }.average().toLong() to g.map { it.second }.average().roundToInt()
+        }.sortedBy { it.first }
+        val out = mutableListOf<MutableList<Pair<Long, Int>>>()
+        points.forEach { p ->
+            val last = out.lastOrNull()?.last()
+            if (last == null || p.first - last.first > gapMs) out += mutableListOf(p) else out.last() += p
+        }
+        return out
+    }
+
+    /** The heart rate measured nearest to [time], or null when none was within [withinMs]. */
+    fun at(samples: List<Pair<Long, Int>>, time: Long, withinMs: Long = 10 * MIN): Int? =
+        samples.minByOrNull { abs(it.first - time) }?.takeIf { abs(it.first - time) <= withinMs }?.second
+
+    /** Workouts that follow each other within half an hour (warm-up, main, stretch), in order. */
+    fun blocks(workouts: List<FitifyWorkout>): List<List<FitifyWorkout>> {
+        val out = mutableListOf<MutableList<FitifyWorkout>>()
+        workouts.sortedBy { it.start }.forEach { w ->
+            val last = out.lastOrNull()?.last()
+            if (last != null && w.start - (last.start + last.minutes * MIN) < 30 * MIN) out.last() += w else out += mutableListOf(w)
+        }
+        return out
+    }
+
+    /**
+     * When each exercise was done. Fitify gives only the start and length of a workout, so this is an
+     * estimate: the sets fill the workout's time in proportion to their length, done round by round
+     * (every exercise once, then the whole round again). Exercises with a single set, such as a warm-up
+     * or a stretch, stay where they are in the list, before or after the rounds.
+     */
+    fun exercises(workouts: List<FitifyWorkout>): List<Span> {
+        var before = 0
+        return workouts.sortedBy { it.start }.flatMap { w ->
+            val turns = turns(w.exercises)
+            val seconds = turns.map { (i, round) ->
+                val set = w.exercises[i].takeIf { it.setsRead }?.sets?.getOrNull(round - 1)
+                if (set == null) UNKNOWN_SEC else (if (set.seconds) set.amount else set.amount * REP_SEC).coerceAtLeast(1)
+            }
+            val total = seconds.sum().toDouble()
+            val length = w.minutes * MIN
+            var done = 0
+            val first = before
+            before += w.exercises.size
+            turns.mapIndexed { n, (i, round, rounds) ->
+                val e = w.exercises[i]
+                val from = w.start + (length * (done / total)).toLong()
+                done += seconds[n]
+                val summary = if (rounds == 1) e.summary else e.takeIf { it.setsRead }?.sets?.getOrNull(round - 1)?.text ?: e.summary
+                Span(e.name, summary, from, w.start + (length * (done / total)).toLong(), first + i + 1, round, rounds)
+            }
+        }
+    }
+
+    /** One exercise done once: its place in the list, which round, and how many rounds its group has. */
+    private data class Turn(val index: Int, val round: Int, val rounds: Int)
+
+    private fun turns(exercises: List<FitifyExercise>): List<Turn> {
+        val groups = mutableListOf<MutableList<Int>>()
+        var repeated: Boolean? = null
+        exercises.forEachIndexed { i, e ->
+            // An exercise whose sets could not be read goes along with the one before it.
+            val kind = if (e.setsRead && e.sets.isNotEmpty()) e.sets.size > 1 else repeated ?: false
+            if (kind != repeated) groups += mutableListOf<Int>()
+            groups.last() += i
+            repeated = kind
+        }
+        return groups.flatMap { group ->
+            val rounds = group.maxOf { exercises[it].sets.size }.coerceAtLeast(1)
+            (1..rounds).flatMap { round ->
+                group.filter { round <= exercises[it].sets.size || !exercises[it].setsRead || exercises[it].sets.isEmpty() }
+                    .map { Turn(it, round, rounds) }
+            }
+        }
+    }
+}

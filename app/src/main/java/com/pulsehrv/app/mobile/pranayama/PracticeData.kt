@@ -15,7 +15,12 @@ data class PracticeRecord(
     val name: String? = null,
     /** Heart rate from the watch just before and at the end; null when the watch sent none. */
     val hrBefore: Int? = null,
-    val hrAfter: Int? = null
+    val hrAfter: Int? = null,
+    /** The watch's heart rate during the practice: seconds from the start, bpm, and 1 while breathing in. */
+    val hrLine: List<List<Int>>? = null,
+    /** Seconds spent breathing in and out. */
+    val inSec: Int? = null,
+    val outSec: Int? = null
 ) {
     val endTs: Long get() = timestamp + durationSec * 1000L
 }
@@ -56,7 +61,7 @@ data class PracticeData(
     val activePlan: ActivePlan? = null
 ) {
     fun withRecord(r: PracticeRecord): PracticeData = copy(
-        history = (history + r).takeLast(MAX_HISTORY),
+        history = (history + r).takeLast(MAX_HISTORY).let { all -> all.mapIndexed { i, x -> if (i < all.size - MAX_LINES && x.hrLine != null) x.copy(hrLine = null) else x } },
         completions = if (r.completed) completions + (r.practiceId to (completions[r.practiceId] ?: 0) + 1) else completions
     )
 
@@ -74,6 +79,8 @@ data class PracticeData(
 
     companion object {
         const val MAX_HISTORY = 2000
+        /** Heart lines are bulky, so only the newest practices keep theirs. */
+        const val MAX_LINES = 100
         private val gson = Gson()
         fun fromJson(json: String?): PracticeData =
             json?.let { runCatching { gson.fromJson(it, PracticeData::class.java) }.getOrNull() }?.normalised() ?: PracticeData()

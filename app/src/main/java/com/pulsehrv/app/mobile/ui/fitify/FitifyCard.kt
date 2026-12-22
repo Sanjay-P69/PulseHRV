@@ -35,7 +35,8 @@ fun FitifyCard(viewModel: FitifyViewModel = viewModel()) {
     var askPermission by remember { mutableStateOf(false) }
 
     var askAll by remember { mutableStateOf(false) }
-    FitifyCardContent(data.workouts, importState, onImport = { if (!viewModel.startImport()) askPermission = true }, onImportAll = { askAll = true })
+    val record by viewModel.record.collectAsState()
+    FitifyCardContent(data.workouts, importState, record = record, onImport = { if (!viewModel.startImport()) askPermission = true }, onImportAll = { askAll = true })
     fun all(minutes: Int?) { askAll = false; if (!viewModel.startFullImport(minutes)) askPermission = true }
     if (askAll) AlertDialog(
         onDismissRequest = { askAll = false },
@@ -63,7 +64,7 @@ fun FitifyCard(viewModel: FitifyViewModel = viewModel()) {
 }
 
 @Composable
-internal fun FitifyCardContent(workouts: List<FitifyWorkout>, state: FitifyImportState, onImportAll: () -> Unit = {}, onImport: () -> Unit) {
+internal fun FitifyCardContent(workouts: List<FitifyWorkout>, state: FitifyImportState, onImportAll: () -> Unit = {}, record: FitifyRecord = FitifyRecord(), showRuns: Boolean = false, onImport: () -> Unit) {
     val dayFormat = remember { SimpleDateFormat("EEE d MMM", Locale.getDefault()) }
     val days = remember(workouts) { workouts.groupBy { dayFormat.format(Date(it.start)) }.toList() }
     var showEarlier by rememberSaveable { mutableStateOf(false) }
@@ -93,6 +94,8 @@ internal fun FitifyCardContent(workouts: List<FitifyWorkout>, state: FitifyImpor
             OutlinedButton(onClick = onImportAll, enabled = state !is FitifyImportState.Running, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text("All workouts since 2023", color = HealthColors.teal, fontSize = TypeScale.body)
             }
+            record.progress?.let { Text(it, color = HealthColors.bodyColor, fontSize = TypeScale.body) }
+            if (record.runs.isNotEmpty()) PastImports(record.runs, showRuns)
         }
     }
 }
@@ -108,6 +111,20 @@ internal fun importMessage(state: FitifyImportState): Pair<String, Boolean>? = w
         if (state.note != null) state.note to false
         else if (state.problem != null) listOfNotNull(state.problem, saved).joinToString(" ") to true
         else (saved ?: "No new workouts in Fitify.") to false
+    }
+}
+
+@Composable
+private fun PastImports(runs: List<Pair<String, String>>, openAtFirst: Boolean) {
+    var open by rememberSaveable { mutableStateOf(openAtFirst) }
+    TextButton(onClick = { open = !open }, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(if (open) "Hide past imports" else "Show past imports", color = HealthColors.teal, fontSize = TypeScale.body)
+    }
+    if (open) runs.forEach { (title, detail) ->
+        Column {
+            Text(title, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+        }
     }
 }
 

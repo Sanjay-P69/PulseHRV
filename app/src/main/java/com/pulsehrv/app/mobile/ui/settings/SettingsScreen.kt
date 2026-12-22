@@ -46,6 +46,7 @@ fun SettingsScreen(
     val hcConnected by viewModel.healthConnectConnected.collectAsState()
     val hrvWrite by viewModel.hrvWriteAllowed.collectAsState()
     val hcProfile by viewModel.healthProfile.collectAsState()
+    val bodyAllowed by viewModel.bodyAllowed.collectAsState()
 
     val user by viewModel.signedInUser.collectAsState()
     val avatar by viewModel.avatar.collectAsState()
@@ -145,6 +146,7 @@ fun SettingsScreen(
                 weightKg = hcProfile.weightKg,
                 heightCm = hcProfile.heightCm,
                 connected = hcConnected,
+                allowed = bodyAllowed,
                 ageText = ageText,
                 sex = profile.sex,
                 onAgeTextChange = { typed ->

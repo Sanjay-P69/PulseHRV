@@ -165,6 +165,7 @@ abstract class ApprovedScreens(private val suffix: String) {
             val b = android.graphics.Bitmap.createBitmap(1190, 1684, android.graphics.Bitmap.Config.ARGB_8888).also { pages += it }
             android.graphics.Canvas(b).apply { drawColor(android.graphics.Color.WHITE); scale(2f, 2f) }
         }
+        java.io.File("build/screenshots").mkdirs() // not there yet on a fresh copy when this test runs first
         pages.forEachIndexed { i, b -> java.io.File("build/screenshots/new_n_workout_pdf_$i.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
     @Test @Config(qualifiers = "+h520dp") fun n_workout_card() = draw("n_workout_card") { androidx.compose.foundation.layout.Column { com.pulsehrv.app.mobile.ui.fitify.WorkoutsCard("Today's workouts", sampleWorkouts, sampleMuscles) {} } }

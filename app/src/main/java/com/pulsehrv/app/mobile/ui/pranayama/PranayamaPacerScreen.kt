@@ -60,6 +60,14 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     var firstHr by remember { mutableStateOf<Int?>(null) }
     var lastHr by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(heartRate) { heartRate?.let { if (firstHr == null) firstHr = it; lastHr = it } }
+    // The heart line for the breathing card: a point at most every 3 seconds.
+    val hrLine = remember { mutableListOf<List<Int>>() }
+    LaunchedEffect(beat) {
+        val b = beat ?: return@LaunchedEffect
+        val run = BreathingSession.run.value ?: return@LaunchedEffect
+        if (run.paused || run.finished || run.elapsedSec < 0 || (hrLine.isNotEmpty() && run.elapsedSec - hrLine.last()[0] < 3)) return@LaunchedEffect
+        hrLine += listOf(run.elapsedSec.toInt(), b.bpm, if (run.phase?.type == BreathPhaseType.INHALE) 1 else 0)
+    }
 
     // The service ticks 20 times a second; every frame in between is worked out here, so the line moves smoothly.
     val served = live?.elapsedSec ?: -BreathingSession.LEAD_IN_SEC
@@ -80,7 +88,10 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
         val whole = r.elapsedSec >= r.totalSec
         val cycles = if (whole) r.cycles else (r.phase?.let { if (it.type == BreathPhaseType.REST) it.cycle else it.cycle - 1 } ?: 0)
         val start = System.currentTimeMillis() - (t * 1000).toLong()
-        val rec = PracticeRecord(config.practice.id, cycles, t.toInt(), config.baseInhaleSec, mudra?.name, start, whole, config.practice.name, firstHr, lastHr.takeIf { firstHr != null })
+        val rec = PracticeRecord(config.practice.id, cycles, t.toInt(), config.baseInhaleSec, mudra?.name, start, whole, config.practice.name, firstHr, lastHr.takeIf { firstHr != null },
+            hrLine.toList().takeIf { it.size >= 2 },
+            r.phases.filter { it.type == BreathPhaseType.INHALE && it.startSec < t }.sumOf { minOf(it.endSec, t) - it.startSec }.toInt(),
+            r.phases.filter { it.type == BreathPhaseType.EXHALE && it.startSec < t }.sumOf { minOf(it.endSec, t) - it.startSec }.toInt())
         // Breaths or sets added in a finished practice become its length next time.
         if (whole && r.added > 0) store.settings(config.practice.id)?.let { saved ->
             val p = config.practice

@@ -91,8 +91,10 @@ fun BreathWave(phases: List<BreathPhase>, elapsedSec: Double, paused: Boolean, m
                 }
                 lineTo(x(b), y(heightAt(phases, b)))
             }
-            drawPath(line(elapsedSec, to), ahead, style = stroke)
-            drawPath(line(from, elapsedSec), done, style = stroke)
+            // The line stops with the last breath: no flat tail after the final set.
+            val end = (phases.lastOrNull()?.endSec ?: 0.0) - 1e-6
+            if (elapsedSec < end) drawPath(line(elapsedSec, minOf(to, end)), ahead, style = stroke)
+            drawPath(line(from, minOf(elapsedSec, end)), done, style = stroke)
             val dot = Offset(anchor, dotY)
             drawCircle(paper, 14.dp.toPx(), dot)
             drawCircle(done, 11.dp.toPx(), dot, style = Stroke(5.dp.toPx()))

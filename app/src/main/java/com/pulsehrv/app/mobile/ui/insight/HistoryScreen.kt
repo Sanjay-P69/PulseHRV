@@ -39,11 +39,12 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
     val today = ReadingTrends.dayStart(now)
     var view by rememberSaveable { mutableStateOf(HistoryView.DAY) } // first in the row, so a swipe right goes back to Breathe
     var day by rememberSaveable { mutableLongStateOf(today) }
-    LaunchedEffect(openNight) { if (openNight) { view = HistoryView.NIGHT; day = today; onNightOpened() } }
+    var kind by rememberSaveable { mutableStateOf(HistoryKind.ALL) }
+    LaunchedEffect(openNight) { if (openNight) { view = HistoryView.NIGHT; kind = HistoryKind.ALL; day = today; onNightOpened() } }
     var openId by remember { mutableStateOf<String?>(null) }
     HistoryContent(
         state, view, day, chartSettings.chartsMorningOnly, now, modifier, onView = { view = it }, onDay = { day = it }, onOpen = { openId = it.id },
-        onDelete = viewModel::deleteReadings,
+        onDelete = viewModel::deleteReadings, kind = kind, onKind = { kind = it },
         onPdf = {
             when (view) {
                 HistoryView.DAY -> viewModel.shareDayPdf(context, insightDay(state, day, night = false), packet)
@@ -63,7 +64,7 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
 internal fun HistoryContent(
     state: InsightUiState, view: HistoryView, day: Long, morningsOnly: Boolean, now: Long, modifier: Modifier = Modifier,
     onView: (HistoryView) -> Unit = {}, onDay: (Long) -> Unit = {}, onOpen: (MeasurementSession) -> Unit = {}, onDelete: (Set<String>) -> Unit = {}, onPdf: () -> Unit = {},
-    startOpen: HistoryMetric? = null
+    startOpen: HistoryMetric? = null, kind: HistoryKind = HistoryKind.ALL, onKind: (HistoryKind) -> Unit = {}
 ) {
     val has = state.sessions.isNotEmpty()
     // Day, Week, Month and Night lie side by side: a swipe moves between them; from Day a swipe right goes back to Breathe.
@@ -75,26 +76,35 @@ internal fun HistoryContent(
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BigTitle("History", Modifier.weight(1f).padding(start = 4.dp))
-                FilledTonalButton(onClick = onPdf, enabled = has, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(start = 16.dp, end = 18.dp),
+                if (kind.showsHrv) FilledTonalButton(onClick = onPdf, enabled = has, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(start = 16.dp, end = 18.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.titleColor)) {
                     Icon(AppIcons.pdf, null, Modifier.size(20.dp)); Text("PDF report", fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp))
                 }
             }
-            Segments(HistoryView.entries.map { it to it.label }, HistoryView.entries[pager.targetPage], Modifier.padding(top = 16.dp, bottom = 16.dp), onView)
+            HistoryKindPicker(kind, onKind, Modifier.padding(top = 12.dp))
+            Segments(HistoryView.entries.map { it to it.label }, HistoryView.entries[pager.targetPage], Modifier.padding(top = 12.dp, bottom = 16.dp), onView)
         }
         androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top, key = { it }) { page ->
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 128.dp)) {
-                when (HistoryView.entries[page]) {
-                    HistoryView.WEEK -> item { PeriodView(state, false, morningsOnly, now, onOpen, startOpen) }
-                    HistoryView.MONTH -> item { PeriodView(state, true, morningsOnly, now, onOpen, startOpen) }
-                    HistoryView.DAY -> item { HistoryCalendar(state, day, now, onDay, onOpen); DayWorkouts(day); DayView(state, day, now, onOpen, onDelete) }
-                    HistoryView.NIGHT -> item { DayPicker(state, day, now, onDay, night = true); NightView(state, day, onOpen) }
+                val v = HistoryView.entries[page]
+                when {
+                    kind == HistoryKind.PRESSURE -> item { HistoryNote("Blood pressure will appear here after you add a monitor.") }
+                    v == HistoryView.NIGHT && !kind.showsHrv -> item { HistoryNote("Night is about your sleep. Choose Day, Week or Month to see your ${kind.label.lowercase()}.") }
+                    v == HistoryView.NIGHT -> item { DayPicker(state, day, now, onDay, night = true); NightView(state, day, onOpen) }
+                    v == HistoryView.DAY -> item {
+                        HistoryCalendar(state, day, now, onDay, onOpen, kind)
+                        if (kind == HistoryKind.ALL || kind == HistoryKind.EXERCISE) DayWorkouts(day)
+                        if (kind == HistoryKind.ALL || kind == HistoryKind.BREATHING) BreathingHeart(day, alone = kind == HistoryKind.BREATHING)
+                        if (kind != HistoryKind.BREATHING) Box(Modifier.padding(top = 12.dp)) { DayHeart(state, day, now) }
+                        if (kind.showsHrv) DayView(state, day, now, onOpen, onDelete)
+                    }
+                    !kind.showsHrv -> item { ActivityView(state, kind, v == HistoryView.MONTH, now) }
+                    else -> item { PeriodView(state, v == HistoryView.MONTH, morningsOnly, now, onOpen, startOpen, all = kind == HistoryKind.ALL) }
                 }
             }
         }
     }
 }
-
 /** That day's workouts (earlier days live here, not on Today); a tap opens the workout report. */
 @Composable
 private fun DayWorkouts(day: Long) {
@@ -123,7 +133,7 @@ private fun dots(s: PeriodStats, month: Boolean): List<Dot> {
 }
 
 @Composable
-private fun PeriodView(state: InsightUiState, month: Boolean, morningsOnly: Boolean, now: Long, onOpen: (MeasurementSession) -> Unit, startOpen: HistoryMetric?) = Column {
+private fun PeriodView(state: InsightUiState, month: Boolean, morningsOnly: Boolean, now: Long, onOpen: (MeasurementSession) -> Unit, startOpen: HistoryMetric?, all: Boolean) = Column {
     val b = state.baseline
     val hrv = remember(state, month, morningsOnly) { HistoryPeriod.stats(state.sessions, HistoryMetric.HRV, month, morningsOnly, b, now) }
     ChartCard(HistoryPeriod.headline(hrv, month)) {
@@ -133,7 +143,15 @@ private fun PeriodView(state: InsightUiState, month: Boolean, morningsOnly: Bool
         } else Text("Take a reading, or keep automatic readings on, and your HRV is drawn here.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(4.dp))
         if (morningsOnly && !hrv.mornings && hrv.average != null) Text("No morning readings here, so each ${if (month) "week" else "day"} is the middle of all its readings.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 4.dp))
     }
-    val rows = hrv.points.filter { it.value != null }.reversed()
+    // A morning row is that reading: its word, and a tap opens it.
+    fun morning(from: Long, to: Long) = if (month || !hrv.mornings) null else state.sessions.filter { it.timestamp in from until to && !it.isLowQuality && it.isMorning }.maxByOrNull { it.timestamp }
+    if (all) AllActivityView(state, hrv, month, now) { p ->
+        val s = morning(p.from, p.to)
+        val st = s?.let { ReadingInsights.state(it, b) } ?: p.value?.let { HistoryPeriod.wordFor(it, hrv.band ?: PersonalNormal.TYPICAL) }
+        st?.let { "${toneSymbol(it.tone)} ${it.title}" to stateColor(it) } to s?.let { { onOpen(it) } }
+    }
+    // Under All the day-by-day list takes the place of the mornings or weeks list.
+    val rows = if (all) emptyList() else hrv.points.filter { it.value != null }.reversed()
     if (rows.isNotEmpty()) SectionHead(if (month) "Weeks" else if (hrv.mornings) "Mornings this week" else "Days this week")
     val dayName = SimpleDateFormat("EEE d MMM", Locale.getDefault())
     rows.forEachIndexed { i, p ->

@@ -47,7 +47,7 @@ private val partNames = listOf("HRV", "Sleep", "Breathing", "Exercise")
  * Below, the chosen day told in order. Tapping a date chooses it.
  */
 @Composable
-internal fun HistoryCalendar(state: InsightUiState, day: Long, now: Long, onDay: (Long) -> Unit, onOpen: (MeasurementSession) -> Unit) {
+internal fun HistoryCalendar(state: InsightUiState, day: Long, now: Long, onDay: (Long) -> Unit, onOpen: (MeasurementSession) -> Unit, kind: HistoryKind = HistoryKind.ALL) {
     val context = LocalContext.current
     val practices by remember { PracticeStore(context).data }.collectAsState()
     val fitify by remember { FitifyStore(context).data }.collectAsState()
@@ -90,14 +90,22 @@ internal fun HistoryCalendar(state: InsightUiState, day: Long, now: Long, onDay:
             }
         }
     }
-    val story = remember(state, practices, fitify, day) {
+    val whole = remember(state, practices, fitify, day) {
         val t = SimpleDateFormat("h:mm a", Locale.getDefault())
         DayStory.of(day, state.sessions, state.baseline, state.sleep, practices.history, fitify.workouts, state.workouts) { t.format(Date(it)) }
     }
+    val story = whole.filter { e -> when (kind) {
+        HistoryKind.HRV -> e.kind == DayStory.Kind.HRV || e.kind == DayStory.Kind.SLEEP
+        HistoryKind.BREATHING -> e.kind == DayStory.Kind.BREATHING
+        HistoryKind.EXERCISE -> e.kind == DayStory.Kind.EXERCISE
+        else -> true
+    } }
+    val breathed = practices.history.filter { it.completed && ReadingTrends.dayStart(it.timestamp) == day }.sumOf { it.durationSec }
     Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Column(Modifier.padding(16.dp)) {
             Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date(day)), color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium)
-            if (story.isEmpty()) Text("Nothing recorded on this day.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 8.dp))
+            if (kind == HistoryKind.BREATHING && breathed > 0) Text("Breathing: ${(breathed + 30) / 60} min", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 4.dp))
+            if (story.isEmpty()) Text(if (kind == HistoryKind.ALL) "Nothing recorded on this day." else "No ${kind.label.let { if (it == "HRV") it else it.lowercase() }} on this day.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 8.dp))
             val time = SimpleDateFormat("h:mm a", Locale.getDefault())
             story.forEachIndexed { i, e ->
                 val c = colors[when (e.kind) { DayStory.Kind.HRV -> 0; DayStory.Kind.SLEEP -> 1; DayStory.Kind.BREATHING -> 2; DayStory.Kind.EXERCISE -> 3 }]

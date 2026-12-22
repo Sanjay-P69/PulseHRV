@@ -6,6 +6,42 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-22 — Heart cards, History drop-down and Fitify run log uploaded to GitHub
+- Type: chore
+- Verified (automated): 453 phone and watch tests, 0 failed; phone, watch and watch face debug builds. ui-reviewer on Fitify card, weight/height note and breathing screen: no must-fix. On device: nothing new checked.
+- Follow-ups from that review: "Everything is in" shows even when weeks failed; Import dialog has no Cancel; weight/height note wording and permission check; pacer shows "..." with no watch.
+- PR: not opened for this branch; open PR 31 is already contained in it.
+
+## 2026-12-22 — The four agreed heart cards built (Day, Sleep, Workout, Breathing)
+- Owner's video showed the old graphs: the drawings had been approved in their mind, not built. One shared `ui/common/HeartCard.kt` (fixed bpm scale, sideways graph, one slider in step with it, legend, totals) replaces `HeartGraph.kt`.
+- Sleep keeps stage times now (`Sleep.timeline`); nights stored earlier draw in one colour. Practices keep `hrLine` (newest 100); older ones fall back to Health Connect samples.
+- ui-reviewer findings fixed (light-theme contrast, text overlap, zone word and minutes, "Awake" without data, drag on graphs that fit). Left: in/out-breath colours look alike (kept as drawn), TalkBack detail, long-workout name width.
+- Automated: 405 tests, 0 failed, debug build OK. On-device: NOT installed yet (phone unplugged), so nothing here is verified on the phone.
+
+## 2026-12-22 — Weight/height permission dead end; breathing line stops with the last set
+- Type: fix
+- Owner's video: "Allow weight and height" stayed after allowing, and tapping did nothing. Added `READ_HEALTH_DATA_HISTORY` (Health Connect hides data older than 30 days before first grant) and `bodyAllowed`, which swaps the button for a note when all is allowed. Whether Samsung Health shares weight and height at all is unknown.
+- `BreathWave` no longer draws the flat tail past the last phase.
+- Verified (automated): 401 phone tests, debug build, breath picture looked at; the profile card was not pictured; no ui-reviewer run. On device: installed 18:52 (with the rounds change), app opens without a crash; the owner has not yet tried the fixes.
+- PR: none yet | PDF branding: sample picture only (`app/build/samples/`), waiting for approval.
+
+## 2026-12-22 — History drop-down, day heart rate with HRV, exercise bands on workout heart rate
+- Type: feat
+- What changed: `HeartTimeline`, `HistoryActivity` (pure, unit-tested), `HeartGraph` shared by `DayHeartCard` and `WorkoutHeartGraph`, `HistoryActivityViews`; `HealthConnectRepository.heartRate` now reads every page.
+- Why: owner approved drawings 3, 6 and 7 on the design canvas.
+- Exercise times are estimated (sets fill the workout's length; 3 s a rep): Fitify gives only start and length.
+- Verified (automated): 399 phone tests and debug build; screen pictures looked at; ui-reviewer findings fixed (all three pictures looked at again). On device: installed 16:13, new screens not yet checked by the owner.
+- Same day: owner does sets as rounds (every exercise once, then again), so `HeartTimeline.exercises` now repeats bands round by round (single-set exercises such as warm-up stay in place). 400 tests, debug build, workout picture looked at. This change is not installed yet (phone not connected); no ui-reviewer run for it.
+- PR: none yet | Follow-ups: check how dense Samsung's heart rate is on the phone; drawings 4 (numbers on graphs) and 5 (mudra) still to approve.
+
+## 2026-12-22 — Fitify long import: run log and progress line (point 1), installed on the phone 15:07, not yet tried
+- Type: feat
+- What changed: `FitifyRuns` (new: `fitify_runs.json`, newest 30 runs, written at start and after each week), importer counts weeks, service records why a run ended, Fitify card shows the progress line and past runs. One-line fix in `ApprovedScreensTest.n_workout_pdf` (made no folder on a fresh checkout).
+- Why: after ~5-6 h on 21 Dec the owner could not tell what had been read.
+- Read off the phone 22 Dec: the history read has gaps and an unexplained older block; no log of why it stopped.
+- Verified (automated): 387 phone and 48 watch tests, phone, watch and watch face debug builds; card picture looked at. Self-reviewed only (no ui-reviewer run). On device: nothing yet. Open-PR check failed (api.github.com unreachable).
+- PR: none yet | Follow-ups: owner to install and run the 5-minute test; look into the 2025 block; points 3-6 drawings; car readings.
+
 ## 2026-12-21 — 1.3.2: research only where studied; new workout PDF
 - Owner: remove "research" where no paper exists; PDF clearer, with muscle figure and exercise symbols.
 - `ExerciseInfo.studiedItself`: evidence not NONE, references listed, and the text does not say this exact exercise was not studied. 16 of 27 keep the section.

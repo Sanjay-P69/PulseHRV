@@ -51,6 +51,12 @@ class FitifyHistoryImporter(
     private var at = 0 // weeks back on the Stats chart
     private var saved = 0
     private var readNow = 0
+    /** Weeks brought in by this run, and those it could not read; for the run log. */
+    var weeksRead = 0
+        private set
+    var weeksFailed = 0
+        private set
+    val exercisesRead get() = readNow
     private var swiped = false
     private var nothingOlder = false
     private var reached: LocalDate? = null
@@ -64,8 +70,8 @@ class FitifyHistoryImporter(
         names += known.map { it.name }
         val have = known.filter { it.exercises.size >= it.expectedExercises }.map { it.key }.toMutableSet()
         reached = before.reached?.let(LocalDate::parse)
-        var gap = false; var failed = 0; var failedInARow = 0
-        fun result(finished: Boolean) = Result(saved, readNow, finished, reached, failed)
+        var gap = false; var failedInARow = 0
+        fun result(finished: Boolean) = Result(saved, readNow, finished, reached, weeksFailed)
         onProgress("Opening Fitify")
         openStats(); settle(); at = shownWeek() ?: 0
         var k = 0
@@ -78,10 +84,10 @@ class FitifyHistoryImporter(
             if (nothingOlder) break
             if (ok == false) return result(false) // time is over
             if (ok == null) {
-                failed++; gap = true
+                weeksFailed++; gap = true
                 if (++failedInARow >= 3) throw FitifyImportException("Fitify's screens could not be read for three weeks in a row, around ${weekEnd(k)}. $lastProblem")
             } else {
-                failedInARow = 0
+                failedInARow = 0; weeksRead++
                 if (!gap) reached = weekStart(k)
             }
             save(emptyList(), emptyMap(), progress())

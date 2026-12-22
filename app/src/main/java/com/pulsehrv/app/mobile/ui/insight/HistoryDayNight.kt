@@ -112,6 +112,7 @@ internal fun NightView(state: InsightUiState, day: Long, onOpen: (MeasurementSes
     val good = n.points.filter { !it.lowQuality && it.rmssd > 0f }.sortedBy { it.time }
     val b = state.baseline
     val band = PersonalNormal.reference(PersonalNormal.Kind.NIGHT, b.normal).range
+    NightHeart(state, day)
     ChartCard(n.title) {
         Text(n.text, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
         if (good.isNotEmpty()) {

@@ -58,6 +58,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val hrvWriteAllowed: StateFlow<Boolean> = HealthConnectRepository.hrvWriteAllowed
     val healthProfile: StateFlow<HealthConnectRepository.Profile> = HealthConnectRepository.profile
     val healthPermissions get() = HealthConnectRepository.permissions
+    val bodyAllowed: StateFlow<Boolean> = HealthConnectRepository.bodyAllowed
     fun healthPermissionContract() = HealthConnectRepository.permissionContract()
     fun refreshHealthConnect() { viewModelScope.launch { HealthConnectRepository.refresh(app) } }
 

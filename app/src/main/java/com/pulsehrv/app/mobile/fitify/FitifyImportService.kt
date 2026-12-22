@@ -35,6 +35,7 @@ import kotlin.coroutines.resume
 class FitifyImportService : AccessibilityService(), FitifyScreen {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
+    private var stoppedByOwner = false
     private val banner by lazy { ImportBanner(this) { stopImport() } }
 
     override fun onServiceConnected() { running = this }
@@ -48,30 +49,45 @@ class FitifyImportService : AccessibilityService(), FitifyScreen {
      */
     fun startFullImport(testMinutes: Int?) {
         if (job?.isActive == true) return
-        val store = FitifyStore(this); val kept = FitifyHistoryStore(this)
+        val store = FitifyStore(this); val kept = FitifyHistoryStore(this); val log = FitifyRunStore(this)
+        stoppedByOwner = false
+        val run = FitifyRun(started = System.currentTimeMillis(), testMinutes = testMinutes)
+        longRun = run.started
+        log.save(run)
         job = scope.launch {
             val began = SystemClock.elapsedRealtime()
             var count = 0
+            var importer: FitifyHistoryImporter? = null
+            fun soFar() = run.copy(lastSaved = System.currentTimeMillis(), workouts = count,
+                weeks = importer?.weeksRead ?: 0, weeksFailed = importer?.weeksFailed ?: 0, exercises = importer?.exercisesRead ?: 0)
+            fun logEnd(outcome: String, why: String) = log.save(soFar().copy(ended = System.currentTimeMillis(), outcome = outcome, why = why))
             fun end(text: String, problem: Boolean) { FitifyImportState.set(FitifyImportState.Finished(count, text.takeIf { problem }, note = text.takeIf { !problem })) }
             try {
-                val result = FitifyHistoryImporter(this@FitifyImportService, dayFirst = dayFirst(), today = LocalDate.now(), until = LocalDate.of(FitifyHistoryStore.FIRST_YEAR, 1, 1),
+                val reading = FitifyHistoryImporter(this@FitifyImportService, dayFirst = dayFirst(), today = LocalDate.now(), until = LocalDate.of(FitifyHistoryStore.FIRST_YEAR, 1, 1),
                     goOn = { testMinutes == null || SystemClock.elapsedRealtime() - began < testMinutes * 60_000L },
                     onProgress = { FitifyImportState.set(FitifyImportState.Running(it, 0, 0)); banner.show(it) }
                 ) { workouts, muscles, progress ->
                     withContext(Dispatchers.IO) { if (workouts.isNotEmpty() || muscles.isNotEmpty()) store.save(workouts, muscles); kept.save(progress) }
                     count += workouts.size
-                }.run(store.data.value.workouts, kept.read())
+                    log.save(soFar())
+                }
+                importer = reading
+                val result = reading.run(store.data.value.workouts, kept.read())
+                if (result.finished) logEnd(FitifyRun.FINISHED, "Finished.") else logEnd(FitifyRun.TIME_UP, "The test time was over.")
                 val minutes = ((SystemClock.elapsedRealtime() - began) / 60_000.0).let { "%.1f".format(it) }
                 end("$minutes min: ${result.workouts} workouts and ${result.exercises} exercises read" + (result.reached?.let { ", back to $it" } ?: "") +
                     (if (result.weeksFailed > 0) ". ${result.weeksFailed} weeks could not be read" else "") + if (result.finished) ". Everything is in." else ". It goes on from here next time.", problem = false)
             } catch (e: CancellationException) {
+                logEnd(FitifyRun.STOPPED, if (stoppedByOwner) "You tapped Stop." else "Android turned the import off (its permission was switched off, or the app closed).")
                 end("Stopped. $count workouts are saved; it goes on from here next time.", problem = false)
                 banner.hide()
                 throw e
             } catch (e: FitifyImportException) {
+                logEnd(FitifyRun.PROBLEM, e.message.orEmpty())
                 end("${e.message} $count workouts are saved.", problem = true)
             } catch (e: Exception) {
                 Log.w(TAG, "Full Fitify import failed", e)
+                logEnd(FitifyRun.PROBLEM, "It stopped unexpectedly (${e.javaClass.simpleName}).")
                 end("The import stopped unexpectedly. $count workouts are saved.", problem = true)
             }
             Log.i(TAG, "Full import: ${(FitifyImportState.state.value as? FitifyImportState.Finished)?.let { it.note ?: it.problem }}")
@@ -110,7 +126,7 @@ class FitifyImportService : AccessibilityService(), FitifyScreen {
         }
     }
 
-    private fun stopImport() { job?.cancel() }
+    private fun stopImport() { stoppedByOwner = true; job?.cancel() }
 
     // ---- FitifyScreen ----
 
@@ -195,6 +211,10 @@ class FitifyImportService : AccessibilityService(), FitifyScreen {
         const val FITIFY_PACKAGE = "com.fitifyworkouts.bodyweight.workoutapp"
         private const val TAG = "FitifyImport"
         private const val SHOT_GAP_MS = 400L
+
+        /** When the long import now running (or last run by this process) started, to tell it from one that was cut off. */
+        @Volatile var longRun: Long? = null
+            private set
 
         /** The connected service, or null while the Accessibility permission is off. */
         @Volatile var running: FitifyImportService? = null

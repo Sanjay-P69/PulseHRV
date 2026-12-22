@@ -15,6 +15,17 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Fixed (after 1.3.2)
+- Settings, Age and sex: "Allow weight and height" no longer stays there doing nothing after you have allowed it, and PulseHRV can now ask to read a weight or height saved more than a month ago.
+- Breathing practice: the line ends with the last breath of the last set, with no flat line after it.
+
+### Added (after 1.3.2)
+- History: a drop-down to see All, HRV, Breathing or Exercise (blood pressure later). Week and Month also show your breathing and exercise minutes, with a day-by-day list.
+- Four heart-rate cards, all read the same way: Day, Sleep (line coloured by sleep stage), Workout (line coloured by zone, exercise names and rounds) and Breathing. One slider under each moves along the graph, and wider graphs swipe sideways.
+- Breathing practices now keep the heart line from the watch, so new practices show it on the Breathing card.
+- Workout report: the heart rate graph now shows a numbered band for each exercise, repeated round by round when you have several sets; slide to see which exercise and which round. Exercise times are estimated.
+- Fitify: a line under the Import buttons says how far back "All workouts since 2023" has read, and "Show past imports" lists each run: when it started and ended, why it stopped, and what it read. A run cut off by the phone says so.
+
 ### Added (1.3.2)
 - Fitness (VO2 max) in the workout report and its PDF. It shows a value that a watch or app has measured and shared through Health Connect; otherwise a rough estimate from your morning pulse and age, marked "about".
 

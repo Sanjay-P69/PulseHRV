@@ -26,9 +26,10 @@ import java.time.Instant
 object HealthConnectRepository {
     private const val TAG = "HealthConnect"
 
-    data class Sleep(val start: Long, val end: Long, val stages: Map<String, Long>, val awakenings: Int = 0) {
+    data class Sleep(val start: Long, val end: Long, val stages: Map<String, Long>, val awakenings: Int = 0, /** When each stage came; null for nights kept before this was stored. */ val timeline: List<Stage>? = null) {
         val durationMin: Long get() = (end - start) / 60000
     }
+    data class Stage(val from: Long, val to: Long, val name: String)
     data class Workout(val start: Long, val end: Long, val type: String, val title: String?, /** The app that shared it (package name). */ val source: String = "") {
         val durationMin: Long get() = (end - start) / 60000
     }
@@ -45,13 +46,19 @@ object HealthConnectRepository {
         HealthPermission.getReadPermission(WeightRecord::class),
         HealthPermission.getReadPermission(HeightRecord::class)
     )
+    /** Without it Health Connect hides anything older than a month, such as a height entered once long ago. */
+    private val historyPermission = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
     /** Heart rate during workouts, for the workout report (optional). */
     val heartRatePermission = HealthPermission.getReadPermission(HeartRateRecord::class)
     /** Lets PulseHRV save each reading's RMSSD to Health Connect (optional). */
     val writeHrvPermission = HealthPermission.getWritePermission(HeartRateVariabilityRmssdRecord::class)
     /** Everything the Connect button asks for; weight, height and HRV writing are optional. */
     val vo2Permission = HealthPermission.getReadPermission(Vo2MaxRecord::class)
-    val permissions = corePermissions + bodyPermissions + writeHrvPermission + heartRatePermission + vo2Permission + BreathingNotices.mindfulnessPermission
+    val permissions = corePermissions + bodyPermissions + writeHrvPermission + heartRatePermission + vo2Permission + BreathingNotices.mindfulnessPermission + historyPermission
+
+    private val _bodyAllowed = MutableStateFlow(false)
+    /** Weight, height and older data are all allowed, so asking again would show nothing. */
+    val bodyAllowed: StateFlow<Boolean> = _bodyAllowed.asStateFlow()
 
     /**
      * Saves one reading's RMSSD as a HeartRateVariabilityRmssdRecord, if the user allowed it.
@@ -105,6 +112,7 @@ object HealthConnectRepository {
             val granted = client.permissionController.getGrantedPermissions()
             _connected.value = granted.containsAll(corePermissions)
             _hrvWriteAllowed.value = writeHrvPermission in granted
+            _bodyAllowed.value = granted.containsAll(bodyPermissions + historyPermission)
             if (!_connected.value) return
             val end = Instant.now()
             val start = end.minusSeconds(31L * 24 * 3600)
@@ -119,7 +127,7 @@ object HealthConnectRepository {
                 val wakes = if (firstSleep < 0) 0 else (firstSleep..lastSleep).count { i ->
                     stageName(ordered[i].stage) == "Awake" && (i == firstSleep || stageName(ordered[i - 1].stage) != "Awake")
                 }
-                Sleep(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), stages, wakes)
+                Sleep(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), stages, wakes, ordered.map { Stage(it.startTime.toEpochMilli(), it.endTime.toEpochMilli(), stageName(it.stage)) })
             }.sortedByDescending { it.start }
             _sleep.value = SleepStore(context).add(fresh).nights
             _workouts.value = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records.map { r ->
@@ -137,8 +145,16 @@ object HealthConnectRepository {
         return try {
             val client = HealthConnectClient.getOrCreate(context)
             if (heartRatePermission !in client.permissionController.getGrantedPermissions()) return emptyList()
-            client.readRecords(ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to))))
-                .records.flatMap { r -> r.samples.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() } }.sortedBy { it.first }
+            val range = TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to))
+            val records = mutableListOf<HeartRateRecord>()
+            var page: String? = null
+            do { // a whole day can be more records than one answer holds
+                val answer = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, range, pageToken = page))
+                records += answer.records
+                page = answer.pageToken
+            } while (!page.isNullOrEmpty())
+            records.flatMap { r -> r.samples.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() } }
+                .filter { it.first in from..to }.sortedBy { it.first }
         } catch (e: Exception) { Log.w(TAG, "Heart rate read failed", e); emptyList() }
     }
 
