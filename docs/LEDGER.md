@@ -6,6 +6,10 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-23 — Shankh sample redone: 3D hands close, then fade into the app's drawing
+- Type: docs/tooling. The first Shankh sample was "not proper"; owner chose "3D hands close, then fade into the exact drawing". `shankh.py` now fits the hands to points on the drawing and holds the app's own picture at the end. App unchanged.
+- Verified: still frames checked; Python tools only, builds not rerun. Open: the drawing appears to show the left fingers wrapping the right thumb, while the written steps say the reverse; check before shipping.
+
 ## 2026-12-23 — Moving line-drawing mudras: Shankh sample (waiting for owner)
 - Type: docs/tooling. Owner accepted the Gyan direction and asked for Shankh next (relayed by another session). `tools/mudra3d/shankh.py` adds two hands (left is a mirrored right hand), placed by solving for the contacts. App unchanged.
 - Verified: frames checked by eye; right thumb and left middle tip meet in the model. Builds not rerun (only Python tools changed). Next: owner approves, then Vayu, Shunya, Prithvi, Jal.
