@@ -6,6 +6,10 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-23 — Moving line-drawing mudras: Shankh sample (waiting for owner)
+- Type: docs/tooling. Owner accepted the Gyan direction and asked for Shankh next (relayed by another session). `tools/mudra3d/shankh.py` adds two hands (left is a mirrored right hand), placed by solving for the contacts. App unchanged.
+- Verified: frames checked by eye; right thumb and left middle tip meet in the model. Builds not rerun (only Python tools changed). Next: owner approves, then Vayu, Shunya, Prithvi, Jal.
+
 ## 2026-12-23 — Moving 3D line-drawing mudras: Gyan sample (waiting for owner)
 - Type: docs/tooling. Owner did not want shaded 3D figures; wants the current line drawing animated in 3D, fingers closing then the hand turning (choice C). `tools/mudra3d/` draws it from its own jointed hand model (numpy + Pillow, no downloaded model or artwork; capsule distance formula after Inigo Quilez, iquilezles.org). App unchanged.
 - Verified: phone tests, phone and watch-face debug builds (watch app not built: no Samsung SDK here). Not tried inside the app; playing animated pictures there still needs code. Next: owner approves Gyan, then Vayu, Shunya, Prithvi, Jal (poses already solve), then sets of 5.

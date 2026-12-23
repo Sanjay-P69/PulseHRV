@@ -271,25 +271,26 @@ def smin(a, b, k):
 
 
 def field(p, prims, with_group=False):
+    """Groups are 10 * hand + part (0 = palm, 1-4 fingers, 5 thumb); parts blend only with their own palm."""
     groups = {}
     for a, b, ra, rb, g, k in prims:
         d = round_cone(p, a, b, ra, rb)
         groups[g] = d if g not in groups else smin(groups[g], d, k)
-    palm = groups.get(0)
     out = np.full(len(p), 1e3)
     gid = np.zeros(len(p), int)
     for g, d in groups.items():
-        if g and palm is not None:
-            d = smin(palm, d, 0.75 if g == 5 else 0.5)
+        palm = groups.get(g - g % 10)
+        if g % 10 and palm is not None:
+            d = smin(palm, d, 0.75 if g % 10 == 5 else 0.5)
         if with_group:
-            own = groups[g] + (0.0 if g else 0.02)
+            own = groups[g] + (0.0 if g % 10 else 0.02)
             d_cmp = np.where(own < 0.12, d - 0.001, d)
             gid = np.where(d_cmp < out, g, gid)
         out = np.minimum(out, d)
     return (out, gid) if with_group else out
 
 
-def render(prims, nails, creases, view, size, palette, meet, lines=False, frame=None):
+def render(prims, nails, creases, view, size, palette, meet, lines=False, frame=None, hands=((np.eye(3), np.zeros(3)),)):
     """lines=True gives the line drawing only, as a coverage mask; frame=(centre u, centre v, width) fixes the framing."""
     ss = 2
     n = size * ss
@@ -361,9 +362,11 @@ def render(prims, nails, creases, view, size, palette, meet, lines=False, frame=
                 along = q @ axis
                 near = (np.linalg.norm(q - along[:, None] * axis, axis=1) < reach) & (nr @ pn > 0.35)
                 ink = np.maximum(ink, near * np.clip(1 - np.abs(along) / 0.085, 0, 1))
-            palm_face = (nr[:, 2] > 0.2) & (p[:, 2] > 0.0) & ((gid == 0) | (gid == 5) & (p[:, 1] < 4.5))
-            for line in PALM_LINES:
-                ink = np.maximum(ink, palm_face * np.clip(1 - line_distance(p, line) / 0.09, 0, 1) * 0.75)
+            for h, (turned, moved) in enumerate(hands):  # palm lines, in each hand's own coordinates
+                lp, ln = (p - moved) @ turned, nr @ turned
+                palm_face = (ln[:, 2] > 0.2) & (lp[:, 2] > 0.0) & ((gid == 10 * h) | (gid == 10 * h + 5) & (lp[:, 1] < 4.5))
+                for line in PALM_LINES:
+                    ink = np.maximum(ink, palm_face * np.clip(1 - line_distance(lp, line) / 0.09, 0, 1) * 0.75)
             nl = np.zeros(len(p))
             for c, d, pn, r in nails:
                 q = p - c
