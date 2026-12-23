@@ -5,14 +5,14 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * Optional daily 2-minute reading on waking. Runs once a day inside a time window
+ * Optional daily 3-minute reading on waking. Runs once a day inside a time window
  * (default 06:00–09:00): on the first wrist-on in the window, or at the first
  * scheduled auto reading in the window if the watch was already on the wrist.
  * Settings arrive from the phone on /set_morning as "enabled|startHour|endHour".
  */
 object MorningReading {
     const val TRIGGER = "MORNING"
-    const val DURATION_SEC = 120 // enough beats (>=100) for the quality gate even at a resting 55 bpm
+    const val DURATION_SEC = 180 // as long as every other reading, so SDNN can be compared (was 120 until 19 Dec 2026)
     private const val PREFS = "pulse_prefs"
     private const val KEY_ENABLED = "morning_enabled"
     private const val KEY_START = "morning_start_hour"

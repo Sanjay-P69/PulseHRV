@@ -6,6 +6,8 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.Vo2MaxRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.WeightRecord
@@ -24,10 +26,11 @@ import java.time.Instant
 object HealthConnectRepository {
     private const val TAG = "HealthConnect"
 
-    data class Sleep(val start: Long, val end: Long, val stages: Map<String, Long>) {
+    data class Sleep(val start: Long, val end: Long, val stages: Map<String, Long>, val awakenings: Int = 0, /** When each stage came; null for nights kept before this was stored. */ val timeline: List<Stage>? = null) {
         val durationMin: Long get() = (end - start) / 60000
     }
-    data class Workout(val start: Long, val end: Long, val type: String, val title: String?) {
+    data class Stage(val from: Long, val to: Long, val name: String)
+    data class Workout(val start: Long, val end: Long, val type: String, val title: String?, /** The app that shared it (package name). */ val source: String = "") {
         val durationMin: Long get() = (end - start) / 60000
     }
 
@@ -43,10 +46,19 @@ object HealthConnectRepository {
         HealthPermission.getReadPermission(WeightRecord::class),
         HealthPermission.getReadPermission(HeightRecord::class)
     )
+    /** Without it Health Connect hides anything older than a month, such as a height entered once long ago. */
+    private val historyPermission = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
+    /** Heart rate during workouts, for the workout report (optional). */
+    val heartRatePermission = HealthPermission.getReadPermission(HeartRateRecord::class)
     /** Lets PulseHRV save each reading's RMSSD to Health Connect (optional). */
     val writeHrvPermission = HealthPermission.getWritePermission(HeartRateVariabilityRmssdRecord::class)
     /** Everything the Connect button asks for; weight, height and HRV writing are optional. */
-    val permissions = corePermissions + bodyPermissions + writeHrvPermission
+    val vo2Permission = HealthPermission.getReadPermission(Vo2MaxRecord::class)
+    val permissions = corePermissions + bodyPermissions + writeHrvPermission + heartRatePermission + vo2Permission + BreathingNotices.mindfulnessPermission + historyPermission
+
+    private val _bodyAllowed = MutableStateFlow(false)
+    /** Weight, height and older data are all allowed, so asking again would show nothing. */
+    val bodyAllowed: StateFlow<Boolean> = _bodyAllowed.asStateFlow()
 
     /**
      * Saves one reading's RMSSD as a HeartRateVariabilityRmssdRecord, if the user allowed it.
@@ -92,29 +104,84 @@ object HealthConnectRepository {
 
     /** Refreshes the last 30 days of sleep and workouts (for Trends) when permission is granted. */
     suspend fun refresh(context: Context) {
+        // What was kept earlier (or restored from a backup) shows even when Health Connect has nothing.
+        if (_sleep.value.isEmpty()) _sleep.value = SleepStore(context).read().nights
         if (!isAvailable(context)) { _connected.value = false; return }
         try {
             val client = HealthConnectClient.getOrCreate(context)
             val granted = client.permissionController.getGrantedPermissions()
             _connected.value = granted.containsAll(corePermissions)
             _hrvWriteAllowed.value = writeHrvPermission in granted
+            _bodyAllowed.value = granted.containsAll(bodyPermissions + historyPermission)
             if (!_connected.value) return
             val end = Instant.now()
             val start = end.minusSeconds(31L * 24 * 3600)
             val range = TimeRangeFilter.between(start, end)
-            _sleep.value = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, range)).records.map { r ->
+            val fresh = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, range)).records.map { r ->
                 val stages = r.stages.groupBy { stageName(it.stage) }
                     .mapValues { (_, list) -> list.sumOf { (it.endTime.toEpochMilli() - it.startTime.toEpochMilli()) / 60000 } }
-                Sleep(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), stages)
+                // An awakening = an awake stage between two sleep stages (lying awake before sleep or after waking doesn't count).
+                val ordered = r.stages.sortedBy { it.startTime }
+                val firstSleep = ordered.indexOfFirst { stageName(it.stage) != "Awake" }
+                val lastSleep = ordered.indexOfLast { stageName(it.stage) != "Awake" }
+                val wakes = if (firstSleep < 0) 0 else (firstSleep..lastSleep).count { i ->
+                    stageName(ordered[i].stage) == "Awake" && (i == firstSleep || stageName(ordered[i - 1].stage) != "Awake")
+                }
+                Sleep(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), stages, wakes, ordered.map { Stage(it.startTime.toEpochMilli(), it.endTime.toEpochMilli(), stageName(it.stage)) })
             }.sortedByDescending { it.start }
+            _sleep.value = SleepStore(context).add(fresh).nights
             _workouts.value = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records.map { r ->
-                Workout(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), exerciseName(r.exerciseType), r.title)
+                Workout(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), exerciseName(r.exerciseType), r.title, r.metadata.dataOrigin.packageName)
             }.sortedByDescending { it.start }
             readProfile(client, granted)
         } catch (e: Exception) {
             Log.w(TAG, "Health Connect read failed", e)
         }
     }
+
+    /** Heart-rate samples (time, bpm) between [from] and [to]; empty when not allowed or not there. */
+    suspend fun heartRate(context: Context, from: Long, to: Long): List<kotlin.Pair<Long, Int>> {
+        if (!isAvailable(context)) return emptyList()
+        return try {
+            val client = HealthConnectClient.getOrCreate(context)
+            if (heartRatePermission !in client.permissionController.getGrantedPermissions()) return emptyList()
+            val range = TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to))
+            val records = mutableListOf<HeartRateRecord>()
+            var page: String? = null
+            do { // a whole day can be more records than one answer holds
+                val answer = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, range, pageToken = page))
+                records += answer.records
+                page = answer.pageToken
+            } while (!page.isNullOrEmpty())
+            records.flatMap { r -> r.samples.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() } }
+                .filter { it.first in from..to }.sortedBy { it.first }
+        } catch (e: Exception) { Log.w(TAG, "Heart rate read failed", e); emptyList() }
+    }
+
+    /** The newest VO2 max any app shared in the last 180 days (Samsung Health may keep its own to itself). */
+    suspend fun latestVo2Max(context: Context, now: Long = System.currentTimeMillis()): com.pulsehrv.app.mobile.workout.Vo2Max? {
+        if (!isAvailable(context)) return null
+        return try {
+            val client = HealthConnectClient.getOrCreate(context)
+            if (vo2Permission !in client.permissionController.getGrantedPermissions()) return null
+            client.readRecords(ReadRecordsRequest(Vo2MaxRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(now - 180 * 86_400_000L), Instant.ofEpochMilli(now))))
+                .records.maxByOrNull { it.time }?.let { com.pulsehrv.app.mobile.workout.Vo2Max(it.vo2MillilitersPerMinuteKilogram, measured = true, date = it.time.toEpochMilli()) }
+        } catch (e: Exception) { Log.w(TAG, "VO2 max read failed", e); null }
+    }
+
+    /** True when the app [pkg] has shared any workout with Health Connect in the last year (needs the workout permission). */
+    suspend fun sharesWorkouts(context: Context, pkg: String): Boolean? {
+        if (!isAvailable(context)) return null
+        return try {
+            val client = HealthConnectClient.getOrCreate(context)
+            if (!client.permissionController.getGrantedPermissions().containsAll(corePermissions)) return null
+            val range = TimeRangeFilter.between(Instant.now().minusSeconds(365L * 24 * 3600), Instant.now())
+            client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range, dataOriginFilter = setOf(androidx.health.connect.client.records.metadata.DataOrigin(pkg)), pageSize = 1)).records.isNotEmpty()
+        } catch (e: Exception) { Log.w(TAG, "Workout source check failed", e); null }
+    }
+
+    /** Shows nights that came from a backup. */
+    fun showStoredSleep(context: Context) { _sleep.value = SleepStore(context).read().nights }
 
     /** Latest weight and height (last 2 years), if those permissions were granted. */
     private suspend fun readProfile(client: HealthConnectClient, granted: Set<String>) {

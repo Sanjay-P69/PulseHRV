@@ -44,7 +44,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun morningStartLater() = applyMorningWindow(watchSettings.value.morningStartLater())
     fun morningEndEarlier() = applyMorningWindow(watchSettings.value.morningEndEarlier())
     fun morningEndLater() = applyMorningWindow(watchSettings.value.morningEndLater())
-    fun setTriggerSource(source: String) = settings.setTriggerSource(source)
+    fun setSilentNight(on: Boolean) = settings.setSilentNight(on)
+    fun setChartsMorningOnly(on: Boolean) = settings.setChartsMorningOnly(on)
 
     private fun applyMorningWindow(window: Pair<Int, Int>?) {
         window ?: return
@@ -57,6 +58,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val hrvWriteAllowed: StateFlow<Boolean> = HealthConnectRepository.hrvWriteAllowed
     val healthProfile: StateFlow<HealthConnectRepository.Profile> = HealthConnectRepository.profile
     val healthPermissions get() = HealthConnectRepository.permissions
+    val bodyAllowed: StateFlow<Boolean> = HealthConnectRepository.bodyAllowed
     fun healthPermissionContract() = HealthConnectRepository.permissionContract()
     fun refreshHealthConnect() { viewModelScope.launch { HealthConnectRepository.refresh(app) } }
 

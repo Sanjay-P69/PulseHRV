@@ -82,6 +82,20 @@ class MainViewModelTest {
         assertFalse(vm.measure.value.localMeasuring)
     }
 
+    @Test fun onlyAReadingAskedForHere_opensTheMeasuringScreen() {
+        fun running(sec: Int) { watch.packet.value = watch.packet.value.copy(isMeasuring180s = sec > 0, remainingSeconds180s = sec); idle() }
+        running(180)                                              // the hourly reading
+        assertTrue(vm.measure.value.localMeasuring)
+        assertFalse(vm.measure.value.askedHere)
+        running(170); assertFalse(vm.measure.value.askedHere)
+        running(0)
+        vm.startReading("REST", emptySet()); idle()               // the owner taps Measure
+        running(180); assertTrue(vm.measure.value.askedHere)
+        running(170); assertTrue(vm.measure.value.askedHere)
+        running(0)
+        running(180); assertFalse(vm.measure.value.askedHere)     // the next hourly one
+    }
+
     @Test fun heartButtonWhileMeasuring_cancelsOnTheWatch() {
         watch.packet.value = watch.packet.value.copy(isMeasuring180s = true, remainingSeconds180s = 100)
         idle()

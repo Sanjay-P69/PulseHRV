@@ -3,160 +3,110 @@ package com.pulsehrv.app.mobile.ui.charts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import com.pulsehrv.app.mobile.HealthColors
 import com.pulsehrv.app.mobile.TypeScale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
- * Which point of a chart the finger is on. [select] gives a small tick (haptic) each time the
- * crosshair moves to a new point, like the detent on a dial.
+ * Touch-to-inspect for a chart: tap or drag sideways and the nearest point is selected.
+ * Only horizontal drags are claimed, so the screen still scrolls up and down normally.
+ * [xs] are the points' x positions in px (as drawn); [selected] is the chosen index, or -1.
  */
-class ScrubState(private val haptics: HapticFeedback) {
-    var index by mutableStateOf<Int?>(null)
-        private set
-
-    fun select(i: Int?) {
-        if (i != null && i != index) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        index = i
-    }
-
-    fun clear() { index = null }
-}
-
-@Composable
-fun rememberScrubState(vararg keys: Any?): ScrubState {
-    val haptics = LocalHapticFeedback.current
-    return remember(*keys) { ScrubState(haptics) }
-}
-
-/**
- * Tap or drag sideways across a chart to move the crosshair. [pick] turns a finger x (px, in the
- * chart's own space) and the chart width into a point index. Sideways drags only start after the
- * finger has clearly moved sideways (touch slop), so an up/down swipe still scrolls the page, and the
- * chart consumes the sideways drag so a parent pager does not turn the page underneath it.
- */
-fun Modifier.scrubGestures(state: ScrubState, pick: State<(x: Float, width: Int) -> Int?>): Modifier = this
-    .pointerInput(state) { detectTapGestures { state.select(pick.value(it.x, size.width)) } }
-    .pointerInput(state) {
+fun Modifier.scrub(xs: () -> List<Float>, onSelect: (Int) -> Unit): Modifier = this
+    .pointerInput(Unit) { detectTapGestures { o -> onSelect(nearest(xs(), o.x)) } }
+    .pointerInput(Unit) {
         detectHorizontalDragGestures(
-            onDragStart = { state.select(pick.value(it.x, size.width)) }
-        ) { change, _ ->
-            change.consume()
-            state.select(pick.value(change.position.x, size.width))
-        }
-    }
-
-/**
- * TalkBack: the chart is one picture, so it reads [description] and offers "Next/Previous point"
- * actions that move the crosshair; the card then announces itself (live region).
- */
-fun Modifier.scrubSemantics(state: ScrubState, description: String, count: Int, valid: (Int) -> Boolean, noun: String): Modifier =
-    semantics {
-        contentDescription = description
-        fun step(dir: Int): Boolean {
-            var i = (state.index ?: if (dir > 0) -1 else count) + dir
-            while (i in 0 until count && !valid(i)) i += dir
-            if (i !in 0 until count) return false
-            state.select(i); return true
-        }
-        customActions = listOf(
-            CustomAccessibilityAction("Next $noun") { step(1) },
-            CustomAccessibilityAction("Previous $noun") { step(-1) }
+            onDragStart = { o -> onSelect(nearest(xs(), o.x)) },
+            onHorizontalDrag = { change, _ -> change.consume(); onSelect(nearest(xs(), change.position.x)) }
         )
     }
 
-/** The vertical crosshair line and a ring on the selected point. */
-fun DrawScope.crosshair(x: Float, y: Float?, top: Float, bottom: Float, color: Color, ring: Color) {
-    drawLine(color, Offset(x, top), Offset(x, bottom), strokeWidth = 1.5.dp.toPx())
-    if (y != null) {
-        drawCircle(ring, 7.dp.toPx(), Offset(x, y))
-        drawCircle(color, 4.dp.toPx(), Offset(x, y))
-    }
-}
+private fun nearest(xs: List<Float>, x: Float): Int =
+    if (xs.isEmpty()) -1 else xs.indices.minBy { abs(xs[it] - x) }
 
-/** One line of the tooltip: muted small text, the main value, or a coloured delta. */
-data class TipLine(val text: String, val style: Style = Style.CAPTION, val color: Color? = null) {
-    enum class Style { CAPTION, VALUE }
+/** Remembers the selected index and gives a light tick each time it moves to a new point. */
+@Composable
+fun rememberScrubIndex(key: Any?): MutableIntState {
+    val idx = remember(key) { mutableIntStateOf(-1) }
+    val haptic = LocalHapticFeedback.current
+    var last by remember(key) { mutableIntStateOf(-1) }
+    LaunchedEffect(idx.intValue) {
+        if (idx.intValue >= 0 && idx.intValue != last) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        last = idx.intValue
+    }
+    return idx
 }
 
 /**
- * Floating card above the chart, centred on the crosshair at [xPx] (px from the chart's left edge).
- * It lives in a popup window, so it is pushed back inside the screen near the left and right edges
- * instead of being cut off, and it is drawn over whatever is above the chart. Tapping outside closes it.
+ * The chart with a readout card above it. The card follows the finger but is kept inside the
+ * chart's width, so it is never cut off at the screen edge.
  */
 @Composable
-fun ChartTooltip(xPx: Float, lines: List<TipLine>, onDismiss: () -> Unit) {
+fun ScrubbedChart(selectedX: Float?, lines: List<String>, chart: @Composable () -> Unit) {
+    var width by remember { mutableIntStateOf(0) }
+    var cardW by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    val provider = remember(xPx, density) {
-        AboveAnchor(xPx.toInt(), with(density) { 8.dp.roundToPx() }, with(density) { 6.dp.roundToPx() })
-    }
-    Popup(popupPositionProvider = provider, onDismissRequest = onDismiss, properties = PopupProperties(focusable = false)) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = HealthColors.innerSurface,
-            border = BorderStroke(1.dp, HealthColors.cardBorder),
-            modifier = Modifier.widthIn(max = 280.dp).semantics { liveRegion = LiveRegionMode.Polite }
-        ) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                lines.forEach { l ->
-                    when (l.style) {
-                        TipLine.Style.VALUE -> Text(l.text, color = l.color ?: HealthColors.titleColor,
-                            fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
-                        TipLine.Style.CAPTION -> Text(l.text, color = l.color ?: HealthColors.subtitleColor,
-                            fontSize = TypeScale.caption)
+    Column(Modifier.fillMaxWidth().onSizeChanged { width = it.width }) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            if (selectedX != null && lines.isNotEmpty()) {
+                val x = (selectedX - cardW / 2f).coerceIn(0f, (width - cardW).coerceAtLeast(0).toFloat())
+                Surface(
+                    shape = RoundedCornerShape(10.dp), color = HealthColors.innerSurface,
+                    border = BorderStroke(1.dp, HealthColors.cardBorder),
+                    modifier = Modifier.offset { IntOffset(x.roundToInt(), 0) }.onSizeChanged { cardW = it.width }
+                        .widthIn(max = with(density) { (width * 0.8f).toDp() })
+                ) {
+                    Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                        lines.forEachIndexed { i, l ->
+                            Text(l, color = if (i == 0) HealthColors.subtitleColor else HealthColors.titleColor,
+                                fontSize = TypeScale.caption, fontWeight = if (i == 1) FontWeight.SemiBold else FontWeight.Normal)
+                        }
                     }
                 }
+            } else {
+                Text("Tap or slide along the chart to see exact values.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
             }
         }
+        chart()
     }
 }
 
-/** Places the popup above the anchor, centred on [x], clamped [margin] px inside the window. */
-private data class AboveAnchor(val x: Int, val margin: Int, val gap: Int) : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-        val maxX = (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)
-        val px = (anchorBounds.left + x - popupContentSize.width / 2).coerceIn(margin, maxX)
-        // Chart scrolled out of sight: park the card off-screen rather than float over other content.
-        if (anchorBounds.bottom < 0 || anchorBounds.top > windowSize.height) return IntOffset(px, -10_000)
-        val above = anchorBounds.top - popupContentSize.height - gap
-        // No room above (chart near the top of the screen): show it below the chart instead of over the plot.
-        val py = if (above >= margin) above
-            else (anchorBounds.bottom + gap).coerceAtMost(windowSize.height - popupContentSize.height - margin)
-        return IntOffset(px, py)
+/** Y-axis labels and faint gridlines at [ticks], drawn inside the plot's left edge. */
+fun DrawScope.yGrid(ticks: List<Float>, y: (Float) -> Float, label: (Float) -> String, textPx: Float) {
+    val grid = HealthColors.divider
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = HealthColors.captionColor.toArgb(); textSize = textPx
     }
+    ticks.forEach { t ->
+        val yy = y(t)
+        drawLine(grid, androidx.compose.ui.geometry.Offset(0f, yy), androidx.compose.ui.geometry.Offset(size.width, yy), 1f)
+        drawContext.canvas.nativeCanvas.drawText(label(t), 2f, yy - 3f, paint)
+    }
+}
+
+/** Three "nice" tick values spanning lo..hi. */
+fun niceTicks(lo: Float, hi: Float): List<Float> {
+    val raw = (hi - lo) / 3f
+    val steps = listOf(1f, 2f, 5f, 10f, 20f, 25f, 50f, 100f, 200f, 250f, 500f)
+    val step = steps.firstOrNull { it >= raw } ?: raw
+    val start = kotlin.math.ceil(lo / step) * step
+    return generateSequence(start) { it + step }.takeWhile { it <= hi }.toList()
 }

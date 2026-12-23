@@ -35,7 +35,7 @@ The main user is the owner: a person who wears a Galaxy Watch, wants regular HRV
 | F12 | Watch → phone transfer of readings and live data | `PulseSensorService.kt:926-941`, `app/.../MobileWearableListenerService.kt` | FIXED on PR #8 (C1 `4e0f435`, C2 `96771dd`) |
 | F13 | "Disconnect from phone" battery saver on the watch | `PulseSensorService.kt:199-213` | PARTIAL (readings now kept until the phone has them, C1 FIXED on PR #8 `4e0f435`; still reset on app open, U3) |
 | F14 | Phone live screen and countdown during a reading | `AppChrome.kt:120+`, `MainScreen.kt`, `MobileSessionNotificationService.kt` | PARTIAL (notification hidden on Android 13+, C12) |
-| F15 | Feed: today's readings as cards, stacked; plain-language write-up | `FeedView.kt`, `StackedReadings.kt`, `RedesignCards.kt`, `ReadingInsights.kt` | OK |
+| F15 | Today: one result, last 7 mornings, readings list, day charts | `ui/today/`, `insights/TodaySummary.kt`, `ReadingInsights.kt` | OK |
 | F16 | Tachogram + "Recalculate with current filter" for a stored reading | `BeatDetail.kt`, `ReadingRecalc.kt`, `PulseDatabase.kt` (`session_ibis`) | OK |
 | F17 | Tags (coffee, alcohol, stress, …) and "what raises / lowers your HRV" | `Tags.kt`, `TelemetryRepository.kt:47-62` | OK |
 | F18 | Activity prompt for manual readings (rest, after walk, night rest, …) | `MainScreen.kt:400-430` | OK |
@@ -175,14 +175,17 @@ As the owner, I want one short reading each morning when I put the watch on (or 
 
 **D1. Latest score at a glance** (OK)
 As the owner, I want to see my latest Energy score and how it compares with my normal, so that I know how I'm doing today.
-- The home header shows one big number with a state word and a comparison with my baseline.
-- With fewer than 7 days of data, it says the baseline is still being built.
+- Today shows one word (Recovered, Balanced, Busy or Strained), one short sentence and my HRV on my normal range.
+- The result is this morning's reading, or today's latest clear reading when there is no morning one.
+- A morning reading is compared with my mornings; the text names the range used and the days behind it while it is under 30.
+- With too few readings, it says the typical adult range is used.
+- The last 7 mornings are shown under it.
+- When my latest clear reading today is below normal, one breathing exercise is suggested.
 
 **D2. Today's readings in plain language** (OK)
 As the owner, I want each reading explained in a sentence, with the numbers underneath, so that I understand it without knowing HRV jargon.
-- Each card starts with a plain sentence, then RMSSD, heart rate, stress and breathing.
-- "Read more" opens the full write-up.
-- Low-quality readings are marked and greyed out.
+- Today lists the readings newest first: time, word, signal, HRV on my range. A tap opens the full reading.
+- A low-quality reading says "Not clear" and gets no word and no number.
 - *Gap:* the card doesn't say why it is low quality (U8).
 
 **D3. Live heart rate during a reading** (PARTIAL)
@@ -222,19 +225,26 @@ As the owner, I want 7- and 30-day trends of RMSSD, heart rate and stress, with 
 - Daily medians against the baseline.
 - Low-quality and exercise readings are excluded.
 
-**E4. Read any point on a chart** (OK, device check pending)
-As the owner, I want to tap or slide my finger along the Trends chart and the beat-to-beat chart, so that I can read exact values without guessing dates or numbers.
-- Both charts have labelled side scales (ms, bpm, %) and dates / seconds along the bottom.
-- Each Trends metric card shows a green "Personal baseline" band (14-day average ± 1 SD) once 7 days have readings.
-- Touching a point shows a card with the date or beat time, the value, the difference from baseline and any tags; a light tick is felt as the finger moves to each point.
-- Sliding sideways on a chart moves the crosshair; sliding up/down still scrolls the page.
-
 **E3. Home-screen widget** (OK)
 As the owner, I want a phone widget with my latest Energy and today's RMSSD vs normal, so that I don't have to open the app.
 - The widget updates after each new reading.
 - *Depends on* C2: it only updates if the reading was saved.
 
 ---
+
+**E4. Redesigned History** (OK in tests, device check open)
+- I can switch between Day, Week, Month and Night, and the headline says in words how I did against my normal.
+- Week and Month use one morning reading a day. If I have none, all readings are used and the page says so.
+
+### Journey E2: Breathing practice
+- I can read the benefits, steps, research and cautions of every exercise, and the benefits, steps and cautions of every mudra.
+- I can do Sudarshan Kriya with my own breaths and rounds, with music and a one-word voice, and add a cycle while I practise.
+- After a practice I see my heart rate before and after, and can take a 3-minute reading.
+
+### Journey E3: Fitify workouts (from 2026-12-18)
+- I tap Import from Fitify at the end of Today and get my latest workouts with every exercise, its sets and time.
+- I tap "All workouts since 2023", leave the phone charging, and every older workout comes in with its exercises and sets. If I stop it, the next start goes on from there.
+- The number of exercises equals the number Fitify shows. A workout that was cut short is read again at the next import.
 
 ### Journey F: PDF report
 
@@ -304,7 +314,7 @@ As the owner, I want to choose how strict the beat filter is (20/25/30%, optiona
 
 **I2. Auto-reading interval and morning window** — see C4 and C5.
 
-**I3. Hourly trigger source** (DEAD)
+**I3. Hourly trigger source** (REMOVED 2026-12-19)
 As the owner, I'd expect "trigger source" to change who schedules readings. In fact it does nothing (U2). Remove it.
 
 **I4. Profile** (OK)
@@ -328,3 +338,15 @@ As the owner, I want to enter my age and sex once (weight and height come from H
 12. **Watch face options:** should bezel/dial/hand styles be implemented, or removed from the editor?
 13. **Publishing:** is this app only for you (sideloaded), or might it go on Google Play? Several items (exact-alarm permission, version codes, signing, privacy policy for Health Connect) only matter for Play.
 14. **Merge:** may PR #3 (`claude/project-thread-24ljn1`) be merged into `main`, so that `main` builds again and reviews start from one branch?
+
+## Breathing with HRV (23 December)
+As Sanjay, I want to set up a breathing practice on one screen and see my HRV while I breathe, so that I can tell what the practice does without it changing my daily figures.
+- The settings screen fits without scrolling; the mudra is chosen after Start.
+- With the watch worn, a curve appears after about a minute and is shown again after the practice.
+- The watch face shows a marker while it runs; tapping it offers Reading and Breathing.
+
+## History in cards (23 December)
+As Sanjay, I want History to show the day in short cards, most useful first, so that I see it without long scrolling.
+- Day/Week/Month, with All, Sleep, HRV, Breathing or Exercise from one drop-down.
+- The day note shows five events until "Show more".
+- Card order changes at 3 pm and 5 pm.

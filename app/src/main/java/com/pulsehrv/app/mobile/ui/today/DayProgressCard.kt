@@ -1,0 +1,159 @@
+package com.pulsehrv.app.mobile.ui.today
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pulsehrv.app.mobile.*
+import com.pulsehrv.app.mobile.ui.charts.scrub
+import com.pulsehrv.app.mobile.ui.common.SlimSlider
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private class Series(val name: String, val unit: String, val value: (MeasurementSession) -> Float, val base: (ReadingInsights.Baseline) -> Float)
+private class Pair2(val label: String, val a: Series, val b: Series)
+
+private val pairs = listOf(
+    Pair2("RMSSD, SDNN", Series("RMSSD", "ms", { it.rmssdStandard }, { it.rmssd }), Series("SDNN", "ms", { it.sdnnStandard }, { it.sdnn })),
+    Pair2("Heart, breath", Series("Heart rate", "bpm", { it.heartRateAvg.toFloat() }, { it.hr }), Series("Breathing", "per min", { it.breathingRateAvg }, { it.breathing })),
+    Pair2("Stress, stress index", Series("Stress", "%", { it.stressBaevsky.toFloat() }, { it.stress }), Series("Stress index", "", { it.baevskySi }, { it.si })),
+    Pair2("pNN50, LF/HF", Series("pNN50", "%", { it.pnn50Standard }, { it.pnn50 }), Series("LF/HF", "", { it.lfHfRatio }, { 0f })),
+    Pair2("Energy, coherence", Series("Energy", "of 100", { it.energyWelltory.toFloat() }, { 0f }), Series("Coherence", "", { it.coherenceScore.toFloat() }, { 0f }))
+)
+
+/**
+ * Two charts of today on one time axis (midnight to the last reading). Tapping or sliding marks the same
+ * moment in both. Low-quality readings are left out, as they are from every average.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DayProgressCard(readings: List<MeasurementSession>, b: ReadingInsights.Baseline, /** False inside a card of its own. */ framed: Boolean = true) {
+    val pts = remember(readings) { readings.filter { !it.isLowQuality && it.rmssdStandard > 0f }.sortedBy { it.timestamp } }
+    var pair by rememberSaveable { mutableIntStateOf(0) }
+    var mark by remember(pts.lastOrNull()?.id) { mutableIntStateOf(pts.lastIndex) }
+    val time = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+    val tab = TextStyle(fontFeatureSettings = "tnum")
+    Surface(Modifier.padding(horizontal = if (framed) Space.l else 0.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = if (framed) HealthColors.cardBackground else androidx.compose.ui.graphics.Color.Transparent) {
+        Column(Modifier.padding(if (framed) Space.l else 0.dp)) {
+            PairButtons(pair) { pair = it }
+            if (pts.size < 2) {
+                Text("The charts start after two clear readings today.", color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp,
+                    modifier = Modifier.padding(start = Space.xs, top = 20.dp, bottom = Space.s))
+                return@Column
+            }
+            val at = mark.coerceIn(0, pts.lastIndex)
+            listOf(pairs[pair].a, pairs[pair].b).forEach { s -> DayChart(s, pts, at, b) { mark = it } }
+            Text("Slide to see another time", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.m))
+            // The time rides above the knob.
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = Space.s).height(34.dp)) {
+                val frac = if (pts.size > 1) at / pts.lastIndex.toFloat() else 1f
+                val label = time.format(Date(pts[at].timestamp))
+                val bubbleW = 96.dp
+                val x = (maxWidth - 20.dp) * frac + 10.dp - bubbleW / 2
+                Box(Modifier.offset(x = x.coerceIn(0.dp, maxWidth - bubbleW)).width(bubbleW).height(34.dp).clip(RoundedCornerShape(17.dp)).background(HealthColors.teal), contentAlignment = Alignment.Center) {
+                    Text(label, color = HealthColors.onAccent, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.merge(tab))
+                }
+            }
+            SlimSlider(
+                at.toFloat(), 0f..pts.lastIndex.toFloat(), steps = (pts.size - 2).coerceAtLeast(0), onChange = { mark = it.roundToInt() },
+                modifier = Modifier.semantics { contentDescription = "Time"; stateDescription = time.format(Date(pts[at].timestamp)) }
+            )
+            Row {
+                Text(time.format(Date(pts.first().timestamp)), color = HealthColors.subtitleColor, fontSize = 14.sp, style = LocalTextStyle.current.merge(tab), modifier = Modifier.weight(1f))
+                Text(time.format(Date(pts.last().timestamp)), color = HealthColors.subtitleColor, fontSize = 14.sp, style = LocalTextStyle.current.merge(tab))
+            }
+        }
+    }
+}
+
+/** Connected buttons: the two main pairs, and More for the other three. */
+@Composable
+private fun PairButtons(selected: Int, onPick: (Int) -> Unit) {
+    var more by remember { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        listOf(pairs[0].label, pairs[1].label, if (selected >= 2) pairs[selected].label else "More").forEachIndexed { i, label ->
+            val on = if (i == 2) selected >= 2 else selected == i
+            val shape = if (on) RoundedCornerShape(24.dp) else when (i) {
+                0 -> RoundedCornerShape(24.dp, 8.dp, 8.dp, 24.dp); 2 -> RoundedCornerShape(8.dp, 24.dp, 24.dp, 8.dp); else -> RoundedCornerShape(8.dp)
+            }
+            Box(Modifier.weight(1f)) {
+                Box(
+                    Modifier.fillMaxWidth().clip(shape).background(if (on) HealthColors.teal else HealthColors.innerSurface)
+                        .clickable(role = Role.Button) { if (i == 2) more = true else onPick(i) }.semantics { this.selected = on }
+                        .heightIn(min = 48.dp).padding(horizontal = Space.xs), contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = if (on) HealthColors.onAccent else HealthColors.titleColor, fontSize = 14.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                }
+                if (i == 2) DropdownMenu(more, onDismissRequest = { more = false }, containerColor = HealthColors.cardBackground) {
+                    (2..pairs.lastIndex).forEach { k ->
+                        DropdownMenuItem(text = { Text(pairs[k].label, fontSize = TypeScale.body, color = HealthColors.titleColor) }, onClick = { more = false; onPick(k) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun num(v: Float) = if (v < 10f) "%.1f".format(v) else "${v.roundToInt()}"
+
+@Composable
+private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: ReadingInsights.Baseline, onMark: (Int) -> Unit) {
+    val v = pts.map(s.value)
+    val (lo, hi) = ReadingInsights.normalBand(s.name, s.base(b), b)
+    val hasBand = hi > 0f
+    val now = v[mark]
+    val unit = if (s.unit.isEmpty()) "" else " ${s.unit}"
+    val line = HealthColors.teal; val sub = HealthColors.subtitleColor; val bg = HealthColors.cardBackground
+    var xs by remember { mutableStateOf(emptyList<Float>()) }
+    val current by rememberUpdatedState(onMark)
+    Column(Modifier.padding(top = 14.dp)) {
+        Row {
+            Text(s.name, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(if (now > 0f) num(now) + unit else "No data", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, style = TextStyle(fontFeatureSettings = "tnum"))
+        }
+        Canvas(
+            Modifier.fillMaxWidth().padding(top = Space.xs).height(96.dp).scrub({ xs }) { i -> if (i >= 0) current(i) }
+                .semantics { contentDescription = "${s.name} today: " + v.filter { it > 0f }.joinToString { num(it) } + unit }
+        ) {
+            val have = v.filter { it > 0f }
+            if (have.isEmpty()) return@Canvas
+            val mn = minOf(have.min(), if (hasBand) lo else have.min()); val mx = maxOf(have.max(), hi)
+            val pad = 12.dp.toPx()
+            val t0 = ReadingTrends.dayStart(pts.last().timestamp); val span = (pts.last().timestamp - t0).coerceAtLeast(1L).toFloat()
+            fun x(i: Int) = pad + (pts[i].timestamp - t0) / span * (size.width - 2 * pad)
+            fun y(k: Float) = size.height - pad - (k - mn) / (mx - mn).coerceAtLeast(0.1f) * (size.height - 2 * pad)
+            xs = pts.indices.map(::x)
+            if (hasBand) drawRect(line.copy(alpha = 0.16f), Offset(0f, y(hi)), Size(size.width, y(lo) - y(hi)))
+            drawLine(sub, Offset(x(mark), 0f), Offset(x(mark), size.height), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())))
+            val path = Path(); var first = true
+            v.forEachIndexed { i, k -> if (k > 0f) { if (first) path.moveTo(x(i), y(k)) else path.lineTo(x(i), y(k)); first = false } }
+            drawPath(path, line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            v.forEachIndexed { i, k -> if (k > 0f) drawCircle(line, 4.dp.toPx(), Offset(x(i), y(k))) }
+            if (now > 0f) { drawCircle(bg, 9.5.dp.toPx(), Offset(x(mark), y(now))); drawCircle(line, 6.5.dp.toPx(), Offset(x(mark), y(now))) }
+        }
+        if (hasBand) Text("Shaded: ${if (b.isPersonal) "your daytime normal" else "typical adult range"}, ${num(lo)}–${num(hi)}$unit", color = sub, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 2.dp))
+    }
+}

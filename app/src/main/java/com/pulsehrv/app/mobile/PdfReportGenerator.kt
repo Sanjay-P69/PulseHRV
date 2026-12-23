@@ -40,48 +40,49 @@ import kotlin.math.roundToInt
  */
 object PdfReportGenerator {
 
-    private const val PAGE_W = 595
-    private const val PAGE_H = 842
-    private const val M = 36f
-    private const val CW = PAGE_W - 2 * M
-    private const val FOOTER_Y = 806f
+    internal const val PAGE_W = 595
+    internal const val PAGE_H = 842
+    internal const val M = 36f
+    internal const val CW = PAGE_W - 2 * M
+    internal const val FOOTER_Y = 806f
 
-    private val INK = Color.parseColor("#0F172A")
-    private val BODY = Color.parseColor("#334155")
-    private val MUTED = Color.parseColor("#64748B")
-    private val LINE = Color.parseColor("#E2E8F0")
-    private val PANEL = Color.parseColor("#F8FAFC")
-    private val ACCENT = Color.parseColor("#0D9488")
-    private val BAND = Color.parseColor("#D1FAE5")
-    private val GOOD = Color.parseColor("#15803D")
-    private val MID = Color.parseColor("#B45309")
-    private val LOW = Color.parseColor("#B91C1C")
-    private val BLUE = Color.parseColor("#0284C7")
+    internal val INK = Color.parseColor("#0F172A")
+    internal val BODY = Color.parseColor("#334155")
+    internal val MUTED = Color.parseColor("#64748B")
+    internal val LINE = Color.parseColor("#E2E8F0")
+    internal val PANEL = Color.parseColor("#F8FAFC")
+    internal val ACCENT = Color.parseColor("#0D9488")
+    internal val BAND = Color.parseColor("#D1FAE5")
+    internal val GOOD = Color.parseColor("#15803D")
+    internal val MID = Color.parseColor("#B45309")
+    internal val LOW = Color.parseColor("#B91C1C")
+    internal val BLUE = Color.parseColor("#0284C7")
     private val GREY_DOT = Color.parseColor("#94A3B8")
 
-    private val REG = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-    private val BOLD = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    internal val REG = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+    internal val BOLD = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
 
-    private val dayFmt = SimpleDateFormat("EEEE d MMMM yyyy", Locale.getDefault())
-    private val timeFmt = SimpleDateFormat("h:mm a", Locale.getDefault())
+    internal val dayFmt = SimpleDateFormat("EEEE d MMMM yyyy", Locale.getDefault())
+    internal val timeFmt = SimpleDateFormat("h:mm a", Locale.getDefault())
     private val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val fileTimeFmt = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
-    private val fileDayFmt = SimpleDateFormat("yyyyMMdd", Locale.getDefault())
+    internal val fileDayFmt = SimpleDateFormat("yyyyMMdd", Locale.getDefault())
 
-    private fun toneColor(t: ReadingInsights.Tone) = when (t) {
+    internal fun toneColor(t: ReadingInsights.Tone) = when (t) {
         ReadingInsights.Tone.GOOD -> GOOD
         ReadingInsights.Tone.MID -> MID
         ReadingInsights.Tone.LOW -> LOW
     }
 
-    private fun allSessions() = MeasurementHistoryRepository.sessions.value
+    internal fun allSessions() = MeasurementHistoryRepository.sessions.value
 
     // ============================================================================ Reading report
 
     fun generateAndShareReport(
         context: Context,
         session: MeasurementSession,
-        @Suppress("UNUSED_PARAMETER") todaySessions: List<MeasurementSession> = emptyList()
+        /** Open the PDF at once, without saving a copy in Downloads. */
+        viewOnly: Boolean = false
     ): File? = try {
         val doc = PdfDocument()
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
@@ -89,7 +90,8 @@ object PdfReportGenerator {
         drawReadingPage(page.canvas, session, ReadingInsights.baseline(allSessions(), session.timestamp), ibis, ReadingRecalc.currentSetting(context).first)
         doc.finishPage(page)
         val name = "PulseHRV_Reading_${fileTimeFmt.format(Date(session.timestamp))}.pdf"
-        saveAndPresentPdf(context, doc, name, "Reading report ready", "Saved to Downloads/PulseHRV/$name")
+        if (viewOnly) File(File(context.filesDir, "reports").apply { mkdirs() }, name).also { f -> FileOutputStream(f).use { doc.writeTo(it) }; doc.close(); viewPdfFile(context, f) }
+        else saveAndPresentPdf(context, doc, name, "Reading report ready", "Saved to Downloads/PulseHRV/$name")
     } catch (e: Exception) {
         e.printStackTrace()
         Toast.makeText(context, "Could not create the PDF: ${e.message}", Toast.LENGTH_LONG).show()
@@ -112,7 +114,8 @@ object PdfReportGenerator {
         p.typeface = BOLD; p.textSize = 20f; p.color = toneColor(state.tone)
         c.drawText(state.title, tx, y + 26f, p)
         p.typeface = REG; p.textSize = 11f; p.color = BODY
-        val d = ReadingInsights.pct(s.rmssdStandard, b.rmssd)
+        val ref = b.referenceFor(s)
+        val d = ReadingInsights.pct(s.rmssdStandard, ref.range.mid)
         c.drawText("RMSSD ${s.rmssdStandard.roundToInt()} ms (${signed(d)} vs ${refWord(b)}) · Heart rate ${s.heartRateAvg} bpm · Stress ${s.stressBaevsky}%", tx, y + 46f, p)
         p.textSize = 9.5f; p.color = MUTED
         c.drawText("Energy score ${s.energyWelltory}/100: 70+ ready · 40–70 moderate · under 40 take it easy", tx, y + 64f, p)
@@ -127,15 +130,18 @@ object PdfReportGenerator {
         y = sectionTitle(c, p, "Your numbers against your normal range", y)
         val rows = listOf(
             Metric("Heart rate", s.heartRateAvg.toFloat(), b.hr, "bpm", "%.0f", lowerIsBetter = true),
-            Metric("Recovery · RMSSD", s.rmssdStandard, b.rmssd, "ms", "%.0f"),
+            Metric("Recovery · RMSSD", s.rmssdStandard, ref.range.mid, "ms", "%.0f", band = ref.range.low to ref.range.high),
             Metric("Variability · SDNN", s.sdnnStandard, b.sdnn, "ms", "%.0f"),
             Metric("Rhythm · pNN50", s.pnn50Standard, b.pnn50, "%", "%.0f", zeroValid = true),
             Metric("Stress load", s.stressBaevsky.toFloat(), b.stress, "%", "%.0f", lowerIsBetter = true, bandKey = "Stress"),
             Metric("Stress index · Baevsky SI", s.baevskySi, b.si, "", "%.0f", lowerIsBetter = true, bandKey = "SI"),
             Metric("Breathing rate", s.breathingRateAvg, b.breathing, "/min", "%.1f", bandKey = "Breathing"),
-            Metric("Balance · LF/HF", s.lfHfRatio, 0f, "", "%.2f")
+            Metric("Balance · LF/HF", s.lfHfRatio, 0f, "", "%.2f"),
+            // Poincaré widths from the stored RMSSD/SDNN (Brennan 2001): SD1 = RMSSD/√2, SD2 = √(2·SDNN² − SD1²).
+            Metric("Poincaré · SD1", sd1(s.rmssdStandard), sd1(b.rmssd), "ms", "%.0f"),
+            Metric("Poincaré · SD2", sd2(s.sdnnStandard, s.rmssdStandard), sd2(b.sdnn, b.rmssd), "ms", "%.0f")
         )
-        y = metricTable(c, p, rows, y) + 14f
+        y = metricTable(c, p, rows, b, y) + 14f
 
         // Real beat-to-beat intervals (only for readings stored with their beats).
         if (ibis != null) {
@@ -353,8 +359,9 @@ object PdfReportGenerator {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val good = day.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }
         val low = day.count { it.isLowQuality }
-        val brief = ReadingInsights.dailyBriefing(day, all, b, now = dayStart + 12 * 3600_000L)
-        val sleep = HealthConnectRepository.lastNight(dayStart)
+        val night = com.pulsehrv.app.mobile.insights.nightSummary(all, b, HealthConnectRepository.sleep.value, dayStart)
+        val brief = ReadingInsights.dailyBriefing(day, night, b, now = dayStart + 12 * 3600_000L)
+        val sleep = night.sleep
         val workouts = HealthConnectRepository.workouts.value.filter { it.start in dayStart until dayStart + 24 * 3600_000L }
 
         var y = header(c, p, "Daily HRV report", dayFmt.format(Date(dayStart)),
@@ -373,7 +380,7 @@ object PdfReportGenerator {
             Tile("RMSSD", avgRm?.let { "${it.roundToInt()} ms" } ?: "–", avgRm?.let { "${signed(ReadingInsights.pct(it, b.rmssd))} vs normal" } ?: ""),
             Tile("Heart rate", avgHr?.let { "$it bpm" } ?: "–", "normal ${b.hr.roundToInt()}"),
             Tile("Stress", avgSt?.let { "$it%" } ?: "–", "normal ${b.stress.roundToInt()}%"),
-            Tile("Sleep", sleep?.let { "${it.durationMin / 60} h ${it.durationMin % 60} m" } ?: "–", if (sleep != null) "Health Connect" else "no data")
+            Tile("Asleep", sleep?.let { "${it.asleepMinutes / 60} h ${it.asleepMinutes % 60} m" } ?: "–", sleep?.let { "in bed ${it.minutes / 60} h ${it.minutes % 60} m" } ?: "no data")
         )
         y = tileRow(c, p, tiles, y) + 16f
 
@@ -384,7 +391,7 @@ object PdfReportGenerator {
             y = sectionTitle(c, p, "Sleep and exercise · Health Connect", y)
             sleep?.let { sl ->
                 val stages = listOf("Light", "REM", "Deep", "Awake").mapNotNull { k -> sl.stages[k]?.let { "$k ${fmtMin(it)}" } }.joinToString(" · ")
-                y = paragraph(c, p, "Sleep ${fmtMin(sl.durationMin)}, ${timeFmt.format(Date(sl.start))} – ${timeFmt.format(Date(sl.end))}" +
+                y = paragraph(c, p, "Asleep ${fmtMin(sl.asleepMinutes)}, in bed ${fmtMin(sl.minutes)}, ${timeFmt.format(Date(sl.start))} – ${timeFmt.format(Date(sl.end))}" +
                     if (stages.isNotEmpty()) ". $stages." else ".", M, y, CW, 10f, BODY) + 2f
                 y = sleepBar(c, p, sl.stages, y) + 6f
             }
@@ -402,7 +409,7 @@ object PdfReportGenerator {
         val chartH = (FOOTER_Y - 16f - y).coerceAtMost(200f)
         if (chartH >= 110f) {
             lineChart(c, p, RectF(M, y, M + CW, y + chartH), "Recovery (RMSSD) through the day, ms",
-                day.filter { !it.isExercise }, { it.rmssdStandard }, ReadingInsights.normalBand("RMSSD", b.rmssd), ACCENT)
+                day.filter { !it.isExercise }, { it.rmssdStandard }, ReadingInsights.normalBand("RMSSD", b.rmssd, b), ACCENT)
         }
         footer(c, p, 1, total)
     }
@@ -414,14 +421,14 @@ object PdfReportGenerator {
         val h = 128f
         val half = (CW - 14f) / 2f
         lineChart(c, p, RectF(M, y, M + half, y + h), "Heart rate, bpm", rest, { it.heartRateAvg.toFloat() },
-            ReadingInsights.normalBand("HR", b.hr), LOW)
+            ReadingInsights.normalBand("HR", b.hr, b), LOW)
         lineChart(c, p, RectF(M + half + 14f, y, M + CW, y + h), "Stress load, %", rest, { it.stressBaevsky.toFloat() },
-            ReadingInsights.normalBand("Stress", b.stress), MID)
+            ReadingInsights.normalBand("Stress", b.stress, b), MID)
         y += h + 12f
         lineChart(c, p, RectF(M, y, M + half, y + h), "Variability (SDNN), ms", rest, { it.sdnnStandard },
-            ReadingInsights.normalBand("SDNN", b.sdnn), BLUE)
+            ReadingInsights.normalBand("SDNN", b.sdnn, b), BLUE)
         lineChart(c, p, RectF(M + half + 14f, y, M + CW, y + h), "Breathing, /min", rest, { it.breathingRateAvg },
-            ReadingInsights.normalBand("Breathing", b.breathing), ACCENT)
+            ReadingInsights.normalBand("Breathing", b.breathing, b), ACCENT)
         y += h + 20f
 
         y = sectionTitle(c, p, "All readings", y)
@@ -435,19 +442,24 @@ object PdfReportGenerator {
         val name: String, val value: Float, val base: Float, val unit: String, val fmt: String,
         val lowerIsBetter: Boolean = false, val bandKey: String = "",
         /** A measured 0 is real (pNN50: no beat pair differed by >50 ms), not missing data. */
-        val zeroValid: Boolean = false
+        val zeroValid: Boolean = false,
+        /** The normal range when it isn't the measure's daytime one (a morning reading's RMSSD). */
+        val band: Pair<Float, Float>? = null
     ) {
         val hasValue get() = value > 0f || (zeroValid && value == 0f)
     }
 
-    private data class Tile(val label: String, val value: String, val sub: String)
+    internal data class Tile(val label: String, val value: String, val sub: String)
 
-    private fun signed(p: Int) = if (p >= 0) "+$p%" else "$p%"
+    private fun sd1(rmssd: Float) = if (rmssd > 0f) rmssd / kotlin.math.sqrt(2f) else 0f
+    private fun sd2(sdnn: Float, rmssd: Float) = if (sdnn > 0f) kotlin.math.sqrt((2 * sdnn * sdnn - sd1(rmssd) * sd1(rmssd)).coerceAtLeast(0f)) else 0f
+
+    internal fun signed(p: Int) = if (p >= 0) "+$p%" else "$p%"
     private fun refWord(b: ReadingInsights.Baseline) = if (b.isPersonal) "your normal" else "typical adult"
     private fun baselineNote(b: ReadingInsights.Baseline) =
-        if (b.isPersonal) "Normal ranges come from your own last 7 days of good-quality readings."
-        else "Normal ranges use typical adult values until 7 days of readings exist."
-    private fun fmtMin(min: Long) = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
+        if (b.isPersonal) "Normal ranges are the middle half of your own good-quality readings of the last 30 days."
+        else "Normal ranges use typical adult values until you have 7 good readings."
+    internal fun fmtMin(min: Long) = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
 
     private fun startOfDay(ts: Long) = Calendar.getInstance().apply {
         timeInMillis = ts
@@ -455,7 +467,7 @@ object PdfReportGenerator {
     }.timeInMillis
 
     /** Header band; returns the y where content starts. */
-    private fun header(c: Canvas, p: Paint, title: String, line1: String, line2: String): Float {
+    internal fun header(c: Canvas, p: Paint, title: String, line1: String, line2: String): Float {
         p.style = Paint.Style.FILL
         p.color = ACCENT
         c.drawRect(0f, 0f, PAGE_W.toFloat(), 5f, p)
@@ -472,7 +484,7 @@ object PdfReportGenerator {
         return 80f
     }
 
-    private fun footer(c: Canvas, p: Paint, n: Int, total: Int) {
+    internal fun footer(c: Canvas, p: Paint, n: Int, total: Int) {
         p.color = LINE; p.strokeWidth = 1f
         c.drawLine(M, FOOTER_Y, M + CW, FOOTER_Y, p)
         p.typeface = REG; p.textSize = 7.5f; p.color = MUTED
@@ -483,14 +495,14 @@ object PdfReportGenerator {
         p.textAlign = Paint.Align.LEFT
     }
 
-    private fun sectionTitle(c: Canvas, p: Paint, text: String, y: Float): Float {
+    internal fun sectionTitle(c: Canvas, p: Paint, text: String, y: Float): Float {
         p.typeface = BOLD; p.textSize = 11.5f; p.color = INK
         c.drawText(text, M, y + 11f, p)
         return y + 18f
     }
 
     /** Word-wrapped text; returns the y below the last line. */
-    private fun paragraph(c: Canvas, p: Paint, text: String, x: Float, y: Float, w: Float, size: Float, color: Int, bold: Boolean = false): Float {
+    internal fun paragraph(c: Canvas, p: Paint, text: String, x: Float, y: Float, w: Float, size: Float, color: Int, bold: Boolean = false): Float {
         p.typeface = if (bold) BOLD else REG; p.textSize = size; p.color = color
         val lineH = size * 1.38f
         var yy = y + size
@@ -509,7 +521,7 @@ object PdfReportGenerator {
         return yy + size * 0.38f
     }
 
-    private fun callout(c: Canvas, p: Paint, title: String, text: String, y: Float): Float {
+    internal fun callout(c: Canvas, p: Paint, title: String, text: String, y: Float): Float {
         // Measure first by drawing off-page height estimate: wrap to compute height.
         p.typeface = REG; p.textSize = 10.5f
         val lines = wrapCount(p, text, CW - 28f)
@@ -580,7 +592,7 @@ object PdfReportGenerator {
         p.style = Paint.Style.FILL
         return y0 + h
     }
-    private fun metricTable(c: Canvas, p: Paint, rows: List<Metric>, y0: Float): Float {
+    private fun metricTable(c: Canvas, p: Paint, rows: List<Metric>, b: ReadingInsights.Baseline, y0: Float): Float {
         val cols = floatArrayOf(M + 8f, M + 200f, M + 300f, M + 420f)
         var y = y0
         p.style = Paint.Style.FILL; p.color = PANEL
@@ -590,8 +602,9 @@ object PdfReportGenerator {
         y += 18f
         rows.forEach { r ->
             val (lo, hi) = when {
+                r.band != null -> r.band
                 r.base <= 0f -> 0f to 0f
-                else -> ReadingInsights.normalBand(r.bandKey.ifEmpty { r.name }, r.base)
+                else -> ReadingInsights.normalBand(r.bandKey.ifEmpty { r.name }, r.base, b)
             }
             val v = r.fmt.format(r.value)
             val status: Pair<String, Int> = when {
@@ -616,7 +629,7 @@ object PdfReportGenerator {
         return y
     }
 
-    private fun tileRow(c: Canvas, p: Paint, tiles: List<Tile>, y: Float): Float {
+    internal fun tileRow(c: Canvas, p: Paint, tiles: List<Tile>, y: Float): Float {
         val gap = 8f
         val w = (CW - gap * (tiles.size - 1)) / tiles.size
         val h = 56f
@@ -634,7 +647,7 @@ object PdfReportGenerator {
         return y + h
     }
 
-    private fun sleepBar(c: Canvas, p: Paint, stages: Map<String, Long>, y: Float): Float {
+    internal fun sleepBar(c: Canvas, p: Paint, stages: Map<String, Long>, y: Float): Float {
         val order = listOf("Deep" to Color.parseColor("#1E3A8A"), "REM" to Color.parseColor("#6366F1"),
             "Light" to Color.parseColor("#93C5FD"), "Awake" to Color.parseColor("#FCA5A5"))
         val total = order.sumOf { stages[it.first] ?: 0L }.toFloat()
@@ -649,7 +662,7 @@ object PdfReportGenerator {
         return y + 18f
     }
 
-    private fun lineChart(
+    internal fun lineChart(
         c: Canvas, p: Paint, box: RectF, title: String, data: List<MeasurementSession>,
         value: (MeasurementSession) -> Float, band: Pair<Float, Float>, color: Int
     ) {
@@ -700,7 +713,7 @@ object PdfReportGenerator {
         }
     }
 
-    private fun logTable(c: Canvas, p: Paint, rows: List<MeasurementSession>, b: ReadingInsights.Baseline, y0: Float, withDate: Boolean = false): Float {
+    internal fun logTable(c: Canvas, p: Paint, rows: List<MeasurementSession>, b: ReadingInsights.Baseline, y0: Float, withDate: Boolean = false): Float {
         val cols = floatArrayOf(M + 6f, M + 52f, M + 128f, M + 188f, M + 290f, M + 336f, M + 386f, M + 432f, M + 478f)
         var y = y0
         p.style = Paint.Style.FILL; p.color = PANEL
@@ -738,7 +751,7 @@ object PdfReportGenerator {
 
     // ============================================================================ Saving and sharing
 
-    private fun saveAndPresentPdf(context: Context, pdfDocument: PdfDocument, fileName: String, dialogTitle: String, dialogMessage: String): File {
+    internal fun saveAndPresentPdf(context: Context, pdfDocument: PdfDocument, fileName: String, dialogTitle: String, dialogMessage: String): File {
         val reportsDir = File(context.filesDir, "reports").apply { if (!exists()) mkdirs() }
         val file = File(reportsDir, fileName)
         FileOutputStream(file).use { pdfDocument.writeTo(it) }

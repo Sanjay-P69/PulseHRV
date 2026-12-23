@@ -2,6 +2,11 @@
 
 What changed in each version, written for the owner (plain language, what you'll notice).
 Every PR that changes something visible adds a line under `[Unreleased]`.
+- Night Insight: Data Insight → Night now explains how you recovered overnight, with charts, Samsung sleep and a downloadable Night PDF.
+- Each reading also shows Energy, an HRV score (0–100) and a rest-vs-alert balance.
+- Breathing: your Stress relief (in 9, quick out 2, rest growing 0 to 8 s) and Relaxation (in 4, out 8, rest 8) practices, a new Lung Builder, an add-cycles button during a session, background sound on by default, a smaller folding Feed card, and a clearer day view in the calendar. A long-pressed reading card now moves to the top.
+- Breathing tab: the guide keeps going with the screen off, speaks each step, shows a notification with Pause/Stop on phone and watch, dims while you rest empty, and shows a large one-line tip. Background sound, heart rate from the watch, favourites, your own saved versions, a daily reminder, a suggestion after a low reading, and minutes saved to Health Connect.
+- Breathing practices: a Feed card suggests a breathing exercise and three hand positions (mudras) for right now; 24 practices with a guided moving breath line, adjustable pace and length, and a button to take a reading afterwards.
 When a version is installed/released, rename `[Unreleased]` to the version and date
 and start a new empty `[Unreleased]`. Format adapted from Devasy/RepForge
 `docs/changelog-format.md`.
@@ -10,12 +15,138 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Fixes
+- Breathing tips no longer contradict the step on screen.
+- The reading countdown stays readable as the water rises.
+- History Month: bars stay level with large text.
+
+### Changed
+- History, Day: the calendar is one week in a row with arrows; "Pick date" opens any day. Today's graph stops at the present time. Readings are closed until tapped.
+- Sleep report: heart rate, HRV and sleep stages are in one chart.
+- Today's workout card is shorter: the body figure and muscles are in the workout report. (23 December): History
+- Day, Week and Month, with Sleep in the drop-down instead of a Night tab.
+- A day shows a short note (top 5), then cards in the order of the time of day. HRV readings are in one card. Breathing practices sit side by side.
+- Week and Month add totals, sleep hours, and "Read more" for exercise, breathing and what moves your HRV.
+- The workout report keeps its back arrow in view and names the exercise above the graph. Tabata sets are shown back to back.
+### Added (23 December)
+- Breathing: each exercise opens on its own page with Start, a settings wheel, and sections that open and close.
+- Breathing: a simpler settings screen (how long, pace, measure HRV). The mudra is now chosen after Start, then the 5-second count begins.
+- Breathing: with the watch on, HRV of the last minute shows as a curve while you breathe and is kept with that practice only. It does not change your daily HRV or trends.
+- Watch: during a practice, a screen with the breath step, heart rate, HRV and Pause; a marker on the watch face leads to Reading or Breathing.
+### Changed
+- Watch breathing screen now matches the phone: Inhale/Hold/Exhale with seconds, a moving breath line, a ring showing overall progress, heart rate and Pause.
+
+### Fixed (after 1.3.2)
+- History: Back from the sleep report returns to the day you were on.
+- After breathing with HRV (or a reading alongside), the app no longer asks to check your HRV.
+- Watch: the marker on the watch face now appears for every breathing practice, also with HRV off.
+- Watch: Pause and Stop now work during a practice, and the low watch battery warning now reaches the phone.
+- Settings, Age and sex: "Allow weight and height" no longer stays there doing nothing after you have allowed it, and PulseHRV can now ask to read a weight or height saved more than a month ago.
+- Breathing practice: the line ends with the last breath of the last set, with no flat line after it.
+
+### Added (after 1.3.2)
+- History: a drop-down to see All, HRV, Breathing or Exercise (blood pressure later). Week and Month also show your breathing and exercise minutes, with a day-by-day list.
+- Four heart-rate cards, all read the same way: Day, Sleep (line coloured by sleep stage), Workout (line coloured by zone, exercise names and rounds) and Breathing. One slider under each moves along the graph, and wider graphs swipe sideways.
+- Breathing practices now keep the heart line from the watch, so new practices show it on the Breathing card.
+- Workout report: the heart rate graph now shows a numbered band for each exercise, repeated round by round when you have several sets; slide to see which exercise and which round. Exercise times are estimated.
+- Fitify: a line under the Import buttons says how far back "All workouts since 2023" has read, and "Show past imports" lists each run: when it started and ended, why it stopped, and what it read. A run cut off by the phone says so.
+
+### Added (1.3.2)
+- Fitness (VO2 max) in the workout report and its PDF. It shows a value that a watch or app has measured and shared through Health Connect; otherwise a rough estimate from your morning pulse and age, marked "about".
+
+### Changed (1.3.2)
+- "What research shows" now appears only for exercises that were studied themselves. It is gone from 11 exercises (for example Stress Relief, Deep Calm, Lung Builder, Bright Morning). Mudras already had none.
+- The workout PDF has a new look: totals with symbols, the body front and back shaded by how hard each muscle worked, heart-rate zones as a coloured bar, and a symbol for each exercise (push, legs, hips, core, back, cardio, stretch).
+
+### Changed
+- The workout card on Today (and in History): totals with symbols, a time bar of the workouts, a small body with the three muscles worked most.
+
+### Fixed
+- Automatic readings no longer come out empty when the watch's own beat list is missing; the phone no longer wakes the watch every 16 seconds; the watch app no longer stops when a reading starts as it closes.
+
 ### Features added
-- Trends charts (Data Insight → Trends) and the beat-to-beat chart (open a reading → Read more) now have labelled scales and dates or seconds along the bottom. Tap or slide your finger along a chart to read the exact value, the date or time, how far it is from your normal (in words), and any tags; you feel a light tick at each point. Trends charts also show a green "Personal baseline" band once you have 7 days of readings.
+- First start: a short note and three questions (your watch, your workouts, your age). PulseHRV then shows only what fits: no watch screens without a supported watch, no workout cards without workouts.
+- Today: the date with a watch symbol beside Settings; the latest clear reading on top, "This morning" in its own line (when the 7 am reading was missed, the next clear one stands in and says why); last 7 mornings above last night; "Readings not taken" with the time and reason of each (0 ms and poor-signal readings are never in a graph); "Soon after your workout"; the time rides on the slider; only today's workouts.
+- Workout report: Fitify totals, muscles worked 1 to 5 on a body picture, heart rate and its zones from Samsung Health, every exercise with its sets, and a PDF.
+- Breathe: Recent practices on top with Start that begins at once, your own length everywhere, last done and times this month.
+- Practice: 5 seconds to get ready with the hand position; a new live screen (the word and seconds still, the moving cue, time done and time left, a beating heart, a tip that fills as you breathe out, one row of buttons); a soft bell and two light taps when it ends (both can be turned off).
+- Adjust breath: Easy, Standard and Deep keep the proportion; Advanced sets each part on its own. Practices with sets: change any step, any number of sets, "+ 1 set" during the practice. Stress Relief: the pause grows 0, 1, 2 … 8 s, then stays at 8, 25 breaths; you set where it starts, grows and stops.
+- Settings: My watch (choose your model), Watch battery (a 9 pm reminder below 40 %, both can be changed), Workout apps (Fitify, and any app that shares with Health Connect, added by its Play Store link), Background sound closed until tapped with 6 water sounds and 3 music, Send feedback.
+- History: swipe between Day, Week, Month and Night; Day has a calendar where each date shows HRV, sleep, breathing and exercise, and the day told in order; earlier workouts live here.
+- The reading shape fills with water as the reading goes on. Light taps on tabs, choices, steppers and Start.
+- Watch: a reading and a practice running together show side by side; tap to pick one. The evening battery message, and the two taps when a practice ends.
+- Mudras: only the line figure, no background, in both themes; on the mudra page and before a practice the hand turns slowly.
+- "All workouts since 2023" at the end of Today reads your whole Fitify record, week by week. It starts with a 5-minute test, can be stopped at any time and goes on from there. It also notes which muscles each exercise uses (shown later).
+- Swipe left or right to move between Today, Breathe and History, and between the 31 mudras.
+- Today shows last night from Samsung Health: sleep and wake time, hours slept, time awake, and deep, REM and light sleep.
+- Import from Fitify is at the end of Today. It now reads every exercise; workouts that were cut short are read again.
+- The backup now also holds your sleep nights and Fitify workouts.
+- "Show heart rate" in a practice shows only the number from the watch. No reading starts and nothing is saved.
+
+### Changes
+- Morning Wake-Up is now 2 sets of 35 breaths: 8 of 2 s, 2 boxes of 7 s, 10 of 1.5 s, 3 boxes of 9 s, 10 of 1 s, 2 boxes of 11 s.
+- "All hand positions" opens the mudras, on the Breathe tab and on the practice setup screen (was "All mudras" and "All 31").
+- The 31 mudra pictures are on white in the light theme and on black in the dark theme.
+- Today shows your latest 5 readings; "Show more" opens the rest.
+- A breathing group, such as Calm, shows only its own exercises.
+- Back returns to the place you left, in every tab, list and in Settings.
+- A changed length, pace, rounds or mudra is kept for next time even if you did not start the practice.
+
+### Fixes
+- Today no longer says "Watch not connected" after the app opens while the watch is connected.
+- The automatic hourly reading no longer covers the phone screen. The full measuring screen opens only when you tap Measure; otherwise the time left shows on Today and in the bar.
+- Month: the dates under the chart no longer run into each other.
+- History charts: a number at a low point sits under its dot, so the line does not cross it.
+- A reading that was not clear no longer shows words for recovery, stress, balance or Energy. The raw numbers are still under Advanced.
+
+### Features added
+- Sudarshan Kriya in Breathe: slow 15, medium 14, fast 14 breaths, two rounds, then 10 slow. You can change the breaths and rounds, and add a 5-minute rest with music.
+- A page for each of the 27 breathing exercises: benefits, how to do it, what research shows with links, and who should be careful.
+- All 31 mudras with their pictures, benefits, steps and cautions.
+- Calm music during a practice: Ocean waves (default), Soft chords, Tanpura or Singing bowls. Listen and choose in Settings.
+- The voice says one clear word: Inhale, Hold in, Exhale, Hold out. "Add cycle" beside Pause makes the practice longer.
+- Silent night: automatic readings between 10 PM and 6 AM do not vibrate or light the watch, and the phone stays quiet. On by default.
+- Each reading has a ⋮ menu: View PDF, Download PDF, Recalculate, Delete.
+
+### Changes
+- During a practice the line moves from right to left, and the cue moves up and down with it.
+- History has four views: Day, Week, Month and Night. Week and Month use your morning readings; you can change this in Settings.
+- The reading page shows Recovery, Stress and Balance first. Everything technical is under Advanced.
+- Settings is one short list in groups. Details open on their own page.
+- The morning reading is now 3 minutes, the same as your other readings. The charts mark the day it changed.
+
+### Removed
+- The 90-day view, the 0 to 100 summary scores and the setting for who starts automatic readings (it had no effect).
+
+### Changes
+- New Today screen: one result for the day with one short sentence, your HRV on your normal range, the last 7 mornings, today's readings as a plain list, the day's charts, and your sleep and walk. It replaces the long Feed.
+- One answer everywhere: the app uses only four words (Recovered, Balanced, Busy, Strained), from one rule, on Today, in History, in the PDF and on the home-screen widget.
+- Morning readings are compared with your mornings, daytime readings with your daytime and night readings with your nights. Before there are enough of one kind, all your readings are used.
+- A breathing exercise is suggested on Today only after a reading below your normal. It goes away once you tap it or scroll past it.
+- Three tabs in a floating bar (Today, Breathe, History) with a Measure button beside it. Settings is now the gear at the top of Today.
+- Sleep shows the time you slept, not the time in bed.
+- Softer colours in light and dark.
+
+### Removed
+- The exercise block and the PDF of the whole day are no longer on Today. The day PDF is still in History.
+
+### Changes
+- App icon updated to your newest design (textured red heart with "HRV"), on the phone and the watch.
+
+### Improvements
+- The Take reading button hides on Settings and slides out of the way while you scroll down.
+- Times in the daily summary now read "1:03 PM", the same as everywhere else.
+- The phone screen stays on during a reading.
+- No more cut-off labels in Settings, Compare methods, the 7/30/90 days buttons and reading cards.
+- Trend bar charts show dates underneath; the About card shows the app version.
+
+### Features added
+- Camera reading: tap the small camera button, rest a fingertip on the phone's back camera and flash, and get an HRV reading in 2 minutes. "Camera and watch together" takes both at once (3 min) and shows them side by side. Camera readings are labelled "Phone camera" and are not used for your personal normal yet.
 - New "300-beat reading" on the watch (swipe down for actions). It stops when 300 clean beats are counted, and the watch and phone show the beat count as it climbs.
 
 ### Changes
 - New app icon: a flat red heart with a pulse line, on a dark background. It also follows your wallpaper colours when themed icons are turned on.
+- New app icon from your design: a shiny red heart with "HRV" and a pulse line. The phone shows it with the rings, and the watch shows the heart alone.
 
 ### Features added
 - The watch tile now shows your last 7 days of Energy as small bars, and its button matches the app ("Take reading"). The bars fill in from your next reading.

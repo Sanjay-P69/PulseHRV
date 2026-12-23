@@ -120,7 +120,35 @@ object TelemetryRepository {
         }
     }
 
-    fun onPacketReceived(packet: TelemetryPacket) {
+    /** When the last finished reading arrived; a "measuring" packet sent before this is out of date. */
+    @Volatile private var readingFinishedAtMs = 0L
+
+    /**
+     * A finished reading arrived from the watch: its 3-minute countdown is over. Without this the last
+     * "measuring" packet the watch sent before it went quiet stayed current, and opening the app
+     * showed the reading screen for a reading that had already ended.
+     */
+    fun onReadingFinished() {
+        readingFinishedAtMs = System.currentTimeMillis()
+        clearMeasuring()
+    }
+
+    private fun clearMeasuring() {
+        val cur = _currentPacket.value
+        if (cur.isMeasuring180s || cur.remainingSeconds180s != 0) {
+            _currentPacket.value = cur.copy(isMeasuring180s = false, remainingSeconds180s = 0)
+        }
+        if (wasSessionNotificationActive) {
+            appContext?.let { MobileSessionNotificationService.stop(it) }
+            wasSessionNotificationActive = false
+        }
+    }
+
+    fun onPacketReceived(incoming: TelemetryPacket) {
+        // "Measuring" with no time left, or sent before the reading's result came in, is not a reading.
+        val packet = if (incoming.isMeasuring180s &&
+            (incoming.remainingSeconds180s <= 0 || incoming.timestamp in 1..readingFinishedAtMs)
+        ) incoming.copy(isMeasuring180s = false, remainingSeconds180s = 0) else incoming
         if (!packet.isMobileConnected) {
             onWatchDisconnectedByBatterySaver()
             return
@@ -206,14 +234,49 @@ object TelemetryRepository {
         }
     }
 
+    /**
+     * After the app starts nothing has come from the watch yet, so the link must be looked up: without this Today said
+     * "Watch not connected" until the next reading, with the watch on the wrist. Only looks; it does not wake the watch app.
+     */
+    internal fun shouldLookForWatch(connected: Boolean, switchedOff: Boolean, now: Long, lastLookMs: Long) =
+        !connected && !switchedOff && now - lastLookMs >= 12_000L
+
+    private fun lookForWatch(context: Context) {
+        try {
+            com.google.android.gms.wearable.Wearable.getNodeClient(context).connectedNodes.addOnSuccessListener { nodes ->
+                if (nodes.isNotEmpty() && !isBatterySaverDisconnected && !_isConnected.value) {
+                    _isConnected.value = true
+                    _connectionStatus.value = "Connected • ${nodes.first().displayName}"
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(tag, "Could not look for the watch: ${e.message}")
+        }
+    }
+
+    /** Waking the watch's reading service is costly: at most once every 10 minutes (it used to be every 16 s, all day). */
+    internal fun shouldPingWatch(now: Long, lastPingMs: Long) = now - lastPingMs >= PING_EVERY_MS
+    private var lastPingMs = 0L
+    private const val PING_EVERY_MS = 10 * 60_000L
+
     private fun startConnectionWatchdog(context: Context) {
         scope.launch {
+            var lastLookMs = 0L
             while (isActive) {
+                val t = System.currentTimeMillis()
+                if (shouldLookForWatch(_isConnected.value, isBatterySaverDisconnected, t, lastLookMs)) { lastLookMs = t; lookForWatch(context) }
                 delay(4000L)
                 if (isBatterySaverDisconnected) {
                     continue
                 }
                 val now = System.currentTimeMillis()
+                // The watch went quiet mid-"reading" (it finished or slept): no reading is running.
+                if (_currentPacket.value.isMeasuring180s && now - lastPacketTimeMs > 10_000L) clearMeasuring()
+                if (lastPacketTimeMs == 0L && _isConnected.value) {
+                    com.google.android.gms.wearable.Wearable.getNodeClient(context).connectedNodes.addOnSuccessListener { nodes ->
+                        if (nodes.isEmpty() && lastPacketTimeMs == 0L) { _isConnected.value = false; _connectionStatus.value = "Watch Disconnected" }
+                    }
+                }
                 if (lastPacketTimeMs > 0 && (now - lastPacketTimeMs > 15000L)) {
                     // Check if bluetooth wearable nodes are still available before declaring disconnected
                     try {
@@ -222,8 +285,9 @@ object TelemetryRepository {
                             if (nodes.isEmpty()) {
                                 _isConnected.value = false
                                 _connectionStatus.value = "Watch Disconnected"
-                            } else {
-                                // Nodes are connected, ping for telemetry
+                            } else if (shouldPingWatch(System.currentTimeMillis(), lastPingMs)) {
+                                // The watch is there and simply quiet between readings: ask for one fresh status, rarely.
+                                lastPingMs = System.currentTimeMillis()
                                 val messageClient = com.google.android.gms.wearable.Wearable.getMessageClient(context)
                                 for (node in nodes) {
                                     messageClient.sendMessage(node.id, "/pulse_command_connect", byteArrayOf())
@@ -270,6 +334,7 @@ object TelemetryRepository {
                                     MeasurementHistoryRepository.saveIbis(received.id, received.ibiRaw, received.ibiTotalBeats, received.ibiSensorHr)
                                 }
                                 MeasurementHistoryRepository.addFromWatch(applyPending(received.copy(ibiRaw = "")), hasBeats = received.ibiRaw.isNotEmpty())
+                                onReadingFinished()
                             }
                         } else {
                             TelemetryPacket.fromJson(trimmed)?.let { packet ->

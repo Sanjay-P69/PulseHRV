@@ -1,22 +1,27 @@
 package com.pulsehrv.app.mobile
 
-import java.util.Calendar
+import com.pulsehrv.app.mobile.insights.NightInsight
 import kotlin.math.roundToInt
 
 /**
  * Plain-language interpretation of HRV readings.
  *
- * Everything here is wellness guidance built from the user's own 7-day baseline (median of the
- * last 7 days of good-quality readings). Before 7 days of data exist, typical adult ranges are used.
+ * Everything here is wellness guidance built from the user's own last 30 days of good-quality readings
+ * ([PersonalNormal]). Until there are enough of them, typical adult ranges are used.
  */
 object ReadingInsights {
 
-    enum class State(val title: String, val tone: Tone) {
-        CALM("Calm and recovered", Tone.GOOD),
-        BALANCED("Balanced", Tone.GOOD),
-        BUSY("Mildly busy", Tone.MID),
-        STRAINED("Strained", Tone.LOW),
-        LOW_RECOVERY("Low recovery", Tone.LOW)
+    /**
+     * The only four words used for a reading, on every screen, report and widget. The rule is in [state].
+     * [meaning] + [advice] is the one sentence shown with it, so two screens can never say different things.
+     */
+    enum class State(val title: String, val tone: Tone, val meaning: String, val advice: String) {
+        RECOVERED("Recovered", Tone.GOOD, "Your body is in rest-and-repair mode.", "A good day for normal effort."),
+        BALANCED("Balanced", Tone.GOOD, "Your calm and alert sides are in step.", "A normal day is fine."),
+        BUSY("Busy", Tone.MID, "You are a little more alert than usual.", "Keep today moderate and take short breaks."),
+        STRAINED("Strained", Tone.LOW, "Your body is working hard to keep up.", "Take it easy today and rest early.");
+
+        val sentence: String get() = "$meaning $advice"
     }
 
     enum class Tone { GOOD, MID, LOW }
@@ -30,78 +35,94 @@ object ReadingInsights {
         val breathing: Float,
         val si: Float,
         val days: Int,
-        val fromMorning: Boolean = false,
         /** Your 30-day middle-half ranges ("your normal"), null until 7 clean readings exist. */
-        val normal: PersonalNormal.Ranges? = null
+        val normal: PersonalNormal.Ranges? = null,
+        /** The same middle-half range for the other measures, by [bandKey]; used for every chart's shaded band. */
+        val bands: Map<String, PersonalNormal.Range> = emptyMap()
     ) {
-        val isPersonal: Boolean get() = days >= 7 || fromMorning
+        val isPersonal: Boolean get() = normal != null
+
+        /** The range this reading is judged by: morning with morning, daytime with daytime, night with night. */
+        fun referenceFor(s: MeasurementSession) = PersonalNormal.reference(PersonalNormal.kindOf(s), normal)
     }
 
-    /** Typical healthy-adult resting values, used until 7 days of personal data exist. */
+    /** Typical healthy-adult resting values, used until there are enough personal readings. */
     private val populationBaseline = Baseline(
         rmssd = 42f, sdnn = 50f, pnn50 = 18f, hr = 66f, stress = 40f, breathing = 14f, si = 120f, days = 0
     )
 
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
+    /**
+     * Your usual values: the middle value of your clean daytime readings over the last 30 days (all clean
+     * readings until there are 7 daytime ones). RMSSD of one reading is judged by [Baseline.referenceFor].
+     */
     fun baseline(all: List<MeasurementSession>, now: Long = System.currentTimeMillis()): Baseline {
-        val clean = all.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f && it.timestamp <= now }
-        // Morning readings are the most comparable (same time, same state): use them once 3 exist (last 14 days).
-        val morning = clean.filter { it.isMorning && it.timestamp >= now - 14 * DAY_MS }
-        val window = if (morning.size >= 3) morning else clean.filter { it.timestamp >= now - 7 * DAY_MS }
-        val normal = PersonalNormal.ranges(all, now)
-        if (window.size < (if (morning.size >= 3) 3 else 5)) return populationBaseline.copy(normal = normal)
-        val spanDays = ((now - window.minOf { it.timestamp }) / DAY_MS).toInt() + 1
+        val normal = PersonalNormal.ranges(all, now) ?: return populationBaseline
+        val clean = PersonalNormal.clean(all, now)
+        val window = clean.filter { PersonalNormal.kindOf(it) == PersonalNormal.Kind.DAYTIME }
+            .takeIf { it.size >= PersonalNormal.MIN_READINGS } ?: clean
         // pNN50 of 0 is a real measurement (no beat pair differed by >50 ms); for the others 0 means missing.
-        fun med(zeroValid: Boolean = false, sel: (MeasurementSession) -> Float): Float {
-            val v = window.map(sel).filter { if (zeroValid) it >= 0f else it > 0f }.sorted()
-            return if (v.isEmpty()) 0f else v[v.size / 2]
-        }
+        fun values(zeroValid: Boolean, sel: (MeasurementSession) -> Float) = window.map(sel).filter { if (zeroValid) it >= 0f else it > 0f }
+        fun med(v: List<Float>): Float = if (v.isEmpty()) 0f else v.sorted()[v.size / 2]
+        val v = mapOf(
+            "RMSSD" to values(false) { it.rmssdStandard }, "SDNN" to values(false) { it.sdnnStandard },
+            "pNN50" to values(true) { it.pnn50Standard }, "Heart rate" to values(false) { it.heartRateAvg.toFloat() },
+            "Stress" to values(false) { it.stressBaevsky.toFloat() }, "Breathing" to values(false) { it.breathingRateAvg },
+            "SI" to values(false) { it.baevskySi }, "LF/HF" to values(false) { it.lfHfRatio },
+            "Energy" to values(false) { it.energyWelltory.toFloat() }, "Coherence" to values(false) { it.coherenceScore.toFloat() }
+        )
         return Baseline(
-            rmssd = med { it.rmssdStandard },
-            sdnn = med { it.sdnnStandard },
-            pnn50 = med(zeroValid = true) { it.pnn50Standard },
-            hr = med { it.heartRateAvg.toFloat() },
-            stress = med { it.stressBaevsky.toFloat() },
-            breathing = med { it.breathingRateAvg },
-            si = med { it.baevskySi },
-            days = spanDays,
-            fromMorning = morning.size >= 3,
-            normal = normal
+            rmssd = med(v.getValue("RMSSD")), sdnn = med(v.getValue("SDNN")), pnn50 = med(v.getValue("pNN50")),
+            hr = med(v.getValue("Heart rate")), stress = med(v.getValue("Stress")), breathing = med(v.getValue("Breathing")),
+            si = med(v.getValue("SI")), days = normal.rmssd.days, normal = normal,
+            bands = v.mapNotNull { (k, list) -> PersonalNormal.range(list)?.let { k to it } }.toMap()
         )
     }
 
     /** Percent change of [value] against [ref]; 0 when there is no reference. */
     fun pct(value: Float, ref: Float): Int = if (ref <= 0f) 0 else ((value - ref) / ref * 100f).roundToInt()
 
-    /** Label that matches the Energy score shown in the hero ring. */
-    fun scoreState(score: Int): State = when {
-        score >= 80 -> State.CALM
-        score >= 65 -> State.BALANCED
-        score >= 45 -> State.BUSY
-        else -> State.STRAINED
-    }
-
+    /**
+     * The one rule for the word on a reading, from HRV (RMSSD) against your own normal range for that time
+     * of day, with stress as a second check:
+     *  - Strained: HRV a quarter or more below the bottom of your range, or below it with high stress (65 %+)
+     *  - Busy: HRV below your range, or high stress
+     *  - Recovered: HRV above your range
+     *  - Balanced: HRV inside your range
+     */
     fun state(s: MeasurementSession, b: Baseline): State {
-        val d = pct(s.rmssdStandard, b.rmssd)
-        val stress = s.stressBaevsky
+        val range = b.referenceFor(s).range
+        val below = range.place(s.rmssdStandard) == PersonalNormal.Place.BELOW
+        val highStress = s.stressBaevsky >= HIGH_STRESS
         return when {
-            d <= -25 && stress >= 50 -> State.LOW_RECOVERY
-            stress >= 65 || d <= -25 -> State.STRAINED
-            stress >= 45 || d <= -10 -> State.BUSY
-            d >= 5 && stress < 35 -> State.CALM
+            s.rmssdStandard <= range.low * 0.75f || (below && highStress) -> State.STRAINED
+            below || highStress -> State.BUSY
+            range.place(s.rmssdStandard) == PersonalNormal.Place.ABOVE -> State.RECOVERED
             else -> State.BALANCED
         }
     }
 
+    const val HIGH_STRESS = 65
+
+    /** "Above your 30-day morning normal, 38–46 ms" */
+    fun placeText(s: MeasurementSession, b: Baseline): String {
+        val ref = b.referenceFor(s)
+        val where = when (ref.range.place(s.rmssdStandard)) {
+            PersonalNormal.Place.ABOVE -> "Above"; PersonalNormal.Place.BELOW -> "Below"; PersonalNormal.Place.WITHIN -> "Within"
+        }
+        return "$where ${ref.name}, ${ref.range.low.roundToInt()}–${ref.range.high.roundToInt()}\u00A0ms"
+    }
+
     private fun signed(p: Int) = if (p >= 0) "+$p%" else "$p%"
 
-    private fun refWord(b: Baseline) = if (b.isPersonal) "your 7‑day normal" else "typical adult values"
+    private fun refWord(b: Baseline) = if (b.isPersonal) "your normal" else "typical adult values"
 
     /** Executive summary: one paragraph covering every captured parameter. */
     fun executiveSummary(s: MeasurementSession, b: Baseline): String {
         val rm = s.rmssdStandard.roundToInt()
-        val d = pct(s.rmssdStandard, b.rmssd)
+        val ref = b.referenceFor(s)
+        val d = pct(s.rmssdStandard, ref.range.mid)
         val hrDiff = (s.heartRateAvg - b.hr).roundToInt()
         val hrText = when {
             hrDiff >= 6 -> "${s.heartRateAvg} bpm, $hrDiff above ${refWord(b)}"
@@ -109,9 +130,9 @@ object ReadingInsights {
             else -> "${s.heartRateAvg} bpm, normal for you"
         }
         val hrvText = when {
-            d >= 5 -> "healthy beat-to-beat variation (RMSSD $rm ms, ${signed(d)} vs ${refWord(b)})"
-            d > -10 -> "steady beat-to-beat variation (RMSSD $rm ms, close to ${refWord(b)})"
-            else -> "reduced beat-to-beat variation (RMSSD $rm ms, ${signed(d)} vs ${refWord(b)})"
+            d >= 5 -> "healthy beat-to-beat variation (RMSSD $rm ms, ${signed(d)} vs ${ref.name})"
+            d > -10 -> "steady beat-to-beat variation (RMSSD $rm ms, close to ${ref.name})"
+            else -> "reduced beat-to-beat variation (RMSSD $rm ms, ${signed(d)} vs ${ref.name})"
         }
         val balance = when {
             s.stressBaevsky < 35 -> "The calming branch of your nervous system (the vagus nerve) is in charge and stress load is low (${s.stressBaevsky}%)."
@@ -125,25 +146,17 @@ object ReadingInsights {
             br <= 16f -> " Breathing is calm at ${"%.0f".format(br)} per minute."
             else -> " Breathing is quick at ${"%.0f".format(br)} per minute, often a sign of stress or effort."
         }
-        val verdict = when (state(s, b)) {
-            State.CALM -> "Overall: well recovered, with good capacity for effort or focus."
-            State.BALANCED -> "Overall: balanced and ready for a normal day."
-            State.BUSY -> "Overall: a little more alert than usual; a short reset will help."
-            State.STRAINED -> "Overall: under strain right now; ease off and recover."
-            State.LOW_RECOVERY -> "Overall: recovery is low; plan a lighter day."
-        }
+        val st = state(s, b)
+        val verdict = "${st.title}: ${st.sentence}"
         return "Your heart is beating at $hrText with $hrvText. $balance$breath $verdict"
     }
 
-    fun recommendation(state: State): String = when (state) {
-        State.CALM, State.BALANCED ->
-            "No action needed. Use this window for demanding work or training, keep fluids up, and re-measure after any hard effort."
-        State.BUSY ->
-            "Take 5 minutes of slow breathing (in 4 s, out 6 s), drink water and take a short walk."
-        State.STRAINED ->
-            "Pause demanding tasks, breathe slowly for 5 to 10 minutes and take another reading in 30 minutes."
-        State.LOW_RECOVERY ->
-            "Keep today light, go to bed earlier, and limit alcohol and late caffeine. If it stays low for 3 or more days with symptoms, check with a doctor."
+    /** What to do now; always starts with the state's own advice. */
+    fun recommendation(state: State): String = state.advice + when (state) {
+        State.RECOVERED, State.BALANCED -> " Keep fluids up, and measure again after any hard effort."
+        State.BUSY -> " Try 5 minutes of slow breathing (in 4 s, out 8 s), drink water and take a short walk."
+        State.STRAINED -> " Pause demanding tasks, breathe slowly for 5 to 10 minutes and take another reading in 30 minutes. " +
+            "If it stays low for 3 or more days with symptoms, check with a doctor."
     }
 
     data class ParamNote(val name: String, val value: String, val whatItIs: String, val physiology: String, val objective: String, val ifOff: String)
@@ -157,7 +170,7 @@ object ReadingInsights {
             "5+ bpm above normal at rest often follows poor sleep, dehydration, alcohol, stress or oncoming illness. Rest, hydrate, re-measure."
         ),
         ParamNote(
-            "Recovery · RMSSD", "${s.rmssdStandard.roundToInt()} ms (${signed(pct(s.rmssdStandard, b.rmssd))})",
+            "Recovery · RMSSD", "${s.rmssdStandard.roundToInt()} ms (${signed(pct(s.rmssdStandard, b.referenceFor(s).range.mid))})",
             "Root mean square of successive differences between beats. The main HRV number.",
             "Tracks fast beat-to-beat changes driven almost entirely by the vagus nerve. Higher means rest-and-recover mode.",
             "At or above your baseline (${b.rmssd.roundToInt()} ms). Your own trend matters more than population figures.",
@@ -238,76 +251,28 @@ object ReadingInsights {
 
     // ---------------------------------------------------------------- Night recovery and daily briefing
 
-    data class NightRecovery(
-        val count: Int,
-        val firstTs: Long,
-        val lastTs: Long,
-        val avgRmssd: Float,
-        val rmssdVsBaseline: Int,
-        val lowestHr: Int,
-        val lowestHrTs: Long,
-        val peakRmssdTs: Long,
-        val avgSi: Float
-    )
-
-    /** Readings from 10 PM yesterday to 6 AM today. */
-    fun nightRecovery(all: List<MeasurementSession>, b: Baseline, now: Long = System.currentTimeMillis()): NightRecovery? {
-        val cal = Calendar.getInstance().apply {
-            timeInMillis = now
-            set(Calendar.HOUR_OF_DAY, 6); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }
-        // Use the real sleep window from Health Connect when available, else 22:00–06:00.
-        val sleep = HealthConnectRepository.lastNight(cal.timeInMillis - 6 * 60 * 60 * 1000L)
-        val end = sleep?.end ?: cal.timeInMillis
-        val start = sleep?.start ?: (end - 8 * 60 * 60 * 1000L)
-        val night = all.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f && it.timestamp in start..end }.sortedBy { it.timestamp }
-        if (night.isEmpty()) return null
-        val avg = night.map { it.rmssdStandard }.average().toFloat()
-        val minHr = night.filter { it.heartRateAvg > 0 }.minByOrNull { it.heartRateAvg } ?: night.first()
-        val peak = night.maxBy { it.rmssdStandard }
-        return NightRecovery(
-            count = night.size,
-            firstTs = night.first().timestamp,
-            lastTs = night.last().timestamp,
-            avgRmssd = avg,
-            rmssdVsBaseline = pct(avg, b.rmssd),
-            lowestHr = minHr.heartRateAvg,
-            lowestHrTs = minHr.timestamp,
-            peakRmssdTs = peak.timestamp,
-            avgSi = night.map { it.baevskySi }.average().toFloat()
-        )
+    /**
+     * The reading that stands for a day: its latest clean morning reading, else its latest clean reading.
+     * Every "how is today" word and advice comes from this one reading.
+     */
+    fun mainReading(day: List<MeasurementSession>): MeasurementSession? {
+        val good = day.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }
+        return good.maxByOrNull { it.timestamp } // the latest clear one, as on top of Today
     }
 
     data class Briefing(val headline: String, val night: String, val day: String, val recommended: String)
 
-    fun dailyBriefing(today: List<MeasurementSession>, all: List<MeasurementSession>, b: Baseline, now: Long = System.currentTimeMillis()): Briefing {
-        val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-        val n = nightRecovery(all, b, now)
+    /** [night] is the same [NightInsight.Summary] the Night view shows, so the two can't disagree. */
+    fun dailyBriefing(today: List<MeasurementSession>, night: NightInsight.Summary, b: Baseline, now: Long = System.currentTimeMillis()): Briefing {
+        val fmt = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
         val day = today.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }.sortedBy { it.timestamp }
-
-        val nightText = if (n == null) {
-            "No readings during the night. Turn on night auto-readings to see overnight recovery."
-        } else {
-            val quality = when {
-                n.rmssdVsBaseline >= 5 -> "the pattern of deep, restorative rest"
-                n.rmssdVsBaseline > -10 -> "a normal night of recovery"
-                else -> "recovery that fell short of your usual"
-            }
-            (if (n.count == 1) "1 reading at ${fmt.format(Date(n.firstTs))}. "
-            else "${n.count} readings from ${fmt.format(Date(n.firstTs))} to ${fmt.format(Date(n.lastTs))}. ") +
-                "Night RMSSD averaged ${n.avgRmssd.roundToInt()} ms, ${signed(n.rmssdVsBaseline)} vs ${refWord(b)}. " +
-                "Heart rate bottomed at ${n.lowestHr} bpm at ${fmt.format(Date(n.lowestHrTs))} and HRV peaked around ${fmt.format(Date(n.peakRmssdTs))}: $quality. " +
-                "Night stress index averaged ${n.avgSi.roundToInt()}."
-        }
+        val nightText = "${night.title}. ${night.text}"
 
         val dayStartMs = java.util.Calendar.getInstance().apply {
             timeInMillis = now; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
         }.timeInMillis
-        val sleep = HealthConnectRepository.lastNight(dayStartMs)
-        val sleepText = sleep?.let { sl ->
-            val h = sl.durationMin / 60; val m = sl.durationMin % 60
-            val stages = listOf("Deep", "REM", "Light", "Awake").mapNotNull { k -> sl.stages[k]?.let { "$k ${it} min" } }.joinToString(", ")
-            " Sleep from Samsung Health: ${fmt.format(Date(sl.start))}–${fmt.format(Date(sl.end))} (${h} h ${m} min${if (stages.isNotEmpty()) "; $stages" else ""})."
+        val sleepText = night.sleep?.let { sl ->
+            " Asleep ${NightInsight.hm(sl.asleepMinutes)}, in bed ${NightInsight.hm(sl.minutes)} (${fmt.format(Date(sl.start))}–${fmt.format(Date(sl.end))})."
         } ?: ""
         val workouts = HealthConnectRepository.workouts.value.filter { it.start in dayStartMs until dayStartMs + 24 * 3600_000L }
         val workoutText = if (workouts.isEmpty()) "" else
@@ -326,33 +291,36 @@ object ReadingInsights {
                 (if (!avgBr.isNaN()) " Breathing averaged ${"%.0f".format(avgBr)} per minute." else "")
         }
 
-        val nightGood = n != null && n.rmssdVsBaseline > -10
-        val dayStrained = day.isNotEmpty() && day.map { it.stressBaevsky }.average() >= 55
-        val headline = when {
-            n == null && day.isEmpty() -> "No readings recorded for this day yet."
-            n != null && n.rmssdVsBaseline <= -15 -> "Overnight recovery was low. Plan a lighter day."
-            nightGood && !dayStrained -> "You recovered well overnight and are ready for a normal-to-hard day."
-            nightGood && dayStrained -> "Good night, but today is running hot. Build in recovery breaks."
-            dayStrained -> "Today is running hot. Build in recovery breaks."
-            else -> "A steady day so far."
-        }
-        val rec = when {
-            n != null && n.rmssdVsBaseline <= -15 -> "Keep training easy, go to bed 30 minutes earlier, and skip alcohol and late caffeine tonight."
-            dayStrained -> "Add two 5‑minute slow-breathing sessions (6 breaths per minute) before your busiest hours, and drink water."
-            else -> "Keep tonight's bedtime the same and add one 5‑minute slow-breathing session before your busiest hour."
-        }
+        val st = mainReading(today)?.let { state(it, b) }
+        val headline = st?.let { "${it.title}. ${it.sentence}" } ?: "No clean reading for this day yet."
+        val rec = st?.let(::recommendation) ?: "Take a 3-minute reading to see how you are today."
         return Briefing(headline, nightText + sleepText, dayText + workoutText, rec)
     }
 
     private fun Date(ts: Long) = java.util.Date(ts)
 
-    /** Normal band around a personal baseline. Percent bands suit ms/bpm values; stress and
-     *  breathing need absolute widths or nearly every reading falls outside. */
-    fun normalBand(name: String, base: Float): Pair<Float, Float> = when {
-        base <= 0f -> 0f to 0f
-        name.startsWith("Stress") -> (base - 15f).coerceAtLeast(0f) to (base + 15f).coerceAtMost(100f)
-        name.startsWith("Breathing") -> (base - 2f).coerceAtLeast(0f) to base + 2f
-        name.contains("SI") -> base * 0.7f to base * 1.3f
-        else -> base * 0.85f to base * 1.15f
+    /** Which measure a chart or table name is about. */
+    private fun bandKey(name: String): String? = when {
+        name.contains("RMSSD") -> "RMSSD"; name.contains("SDNN") -> "SDNN"; name.contains("pNN50") -> "pNN50"
+        name.contains("SI") || name.contains("index", ignoreCase = true) -> "SI"
+        name.startsWith("Stress") -> "Stress"; name.startsWith("Breathing") -> "Breathing"
+        name.startsWith("HR") || name.startsWith("Heart rate") -> "Heart rate"
+        name.contains("LF/HF") -> "LF/HF"; name.startsWith("Energy") -> "Energy"; name.startsWith("Coherence") -> "Coherence"
+        else -> null
+    }
+
+    /**
+     * Shaded "normal" band of a chart: your own 30-day range from [b]. Only without enough readings is a
+     * band around a typical value used (percent bands suit ms/bpm; stress and breathing need fixed widths).
+     */
+    fun normalBand(name: String, base: Float, b: Baseline): Pair<Float, Float> {
+        b.bands[bandKey(name)]?.let { return it.low to it.high }
+        return when {
+            base <= 0f -> 0f to 0f
+            name.startsWith("Stress") && bandKey(name) == "Stress" -> (base - 15f).coerceAtLeast(0f) to (base + 15f).coerceAtMost(100f)
+            name.startsWith("Breathing") -> (base - 2f).coerceAtLeast(0f) to base + 2f
+            bandKey(name) == "SI" -> base * 0.7f to base * 1.3f
+            else -> base * 0.85f to base * 1.15f
+        }
     }
 }

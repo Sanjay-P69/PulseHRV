@@ -18,15 +18,14 @@ import android.os.*
 import android.util.Log
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
-import kotlinx.coroutines.*
 import java.io.PrintWriter
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import kotlinx.coroutines.*
 
 class PulseSensorService : Service(), SensorEventListener {
 
@@ -78,7 +77,7 @@ class PulseSensorService : Service(), SensorEventListener {
         @Volatile var exerciseCoolDown = false
         /** Live hint for the watch screen: too many rejected beats in the current reading. */
         @Volatile var signalWeak = false
-        /** Length of the running reading: 180 s, or 120 s for the morning reading. */
+        /** Length of the running reading: 180 s, or longer for a 300-beat reading. */
         @Volatile var measurementTotalSec = 180
         /** Kind of the running reading for the watch screen: MANUAL_180S, HOURLY_SCHEDULED or MORNING. */
         @Volatile var activeTrigger = "MANUAL_180S"
@@ -102,6 +101,8 @@ class PulseSensorService : Service(), SensorEventListener {
         const val ACTION_TOGGLE_HOURLY_SYNC = "com.pulsehrv.app.TOGGLE_HOURLY_SYNC"
         const val ACTION_TOGGLE_MOBILE_CONNECTION = "com.pulsehrv.app.TOGGLE_MOBILE_CONNECTION"
         const val ACTION_CONNECT = "com.pulsehrv.app.CONNECT"
+        /** Fewer beats than this in 3 minutes is no reading. */
+        private const val MIN_BEATS = 100
         const val ACTION_BRING_TO_FRONT = "com.pulsehrv.app.BRING_TO_FRONT"
         const val ACTION_START_EXERCISE = "com.pulsehrv.app.START_EXERCISE"
         const val ACTION_STOP_EXERCISE = "com.pulsehrv.app.STOP_EXERCISE"
@@ -153,15 +154,7 @@ class PulseSensorService : Service(), SensorEventListener {
         }
 
         createNotificationChannel()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                notificationId,
-                createNotification("PulseHRV Continuous Monitoring Active"),
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH
-            )
-        } else {
-            startForeground(notificationId, createNotification("PulseHRV Continuous Monitoring Active"))
-        }
+        goForeground()
 
         isRunning = true
 
@@ -172,6 +165,9 @@ class PulseSensorService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Android requires startForeground() after every startForegroundService(), not only the first: a start that
+        // arrived while the service was closing used to stop the whole app (21 Dec, 1:31 pm).
+        goForeground()
         val action = intent?.action ?: ACTION_INIT
         Log.i(tag, "onStartCommand with action: $action")
 
@@ -193,7 +189,7 @@ class PulseSensorService : Service(), SensorEventListener {
                 runPointInTimeCheckAndMeasure(bringToFront = true, trigger = "MANUAL_180S")
             }
             ACTION_START_HOURLY_180S, ACTION_START_HOURLY_PRECHECK -> {
-                // The first auto reading inside the morning window becomes the 2-minute morning reading.
+                // The first auto reading inside the morning window becomes the morning reading.
                 runPointInTimeCheckAndMeasure(bringToFront = false,
                     trigger = if (MorningReading.isDue(this)) MorningReading.TRIGGER else "HOURLY_SCHEDULED")
             }
@@ -246,6 +242,18 @@ class PulseSensorService : Service(), SensorEventListener {
         }
 
         return START_NOT_STICKY
+    }
+
+    private fun goForeground() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(notificationId, createNotification("PulseHRV Continuous Monitoring Active"), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
+            } else {
+                startForeground(notificationId, createNotification("PulseHRV Continuous Monitoring Active"))
+            }
+        } catch (e: Exception) {
+            Log.w(tag, "Could not go to the foreground: ${e.message}")
+        }
     }
 
     private fun stopServiceCleanly() {
@@ -650,10 +658,13 @@ class PulseSensorService : Service(), SensorEventListener {
         val ppg = ibiTracker.ppgBeats()
         val tol = IbiArtifactFilter.medianTolerance
         val noisy = HrvMethods.pulseNoisy(ppg, hrvEngine.rawBeats(), samsungExport.second, samsungExport.third, tol)
-        val usePulse = BeatFilterSettings.usePulseSignal(this) &&
-            HrvMethods.pulseUsable(ppg, samsungExport.third, tol) && !noisy
+        // Samsung's own beats can be missing for a whole reading (21 Dec, 6 pm: none, while our finder had 203).
+        // Then our beats are used rather than saving an empty 0 ms reading; its quality check still applies.
+        val samsungEmpty = hrvEngine.getAcceptedRawIbis().size < MIN_BEATS && ppg.size >= MIN_BEATS
+        val usePulse = samsungEmpty || (BeatFilterSettings.usePulseSignal(this) &&
+            HrvMethods.pulseUsable(ppg, samsungExport.third, tol) && !noisy)
         val engine = if (usePulse) HrvEngine().also { it.loadBeats(ppg, samsungExport.third) } else hrvEngine
-        Log.i(tag, "Beat source: ${if (usePulse) "our beat finder" else "Samsung"} (pulse beats=${ppg.size}, noisy=$noisy)")
+        Log.i(tag, "Beat source: ${if (usePulse) "our beat finder" else "Samsung"} (pulse beats=${ppg.size}, noisy=$noisy, samsungEmpty=$samsungEmpty)")
         ibiTracker.saveRawSignal(filesDir)
 
         val filtered = engine.getFilteredResult()
@@ -758,8 +769,8 @@ class PulseSensorService : Service(), SensorEventListener {
             broadcastToTcpClients("SESSION_RECORD:$sessionJson")
         }
 
-        // 3. Haptic vibration alert (2 pulses)
-        try {
+        // 3. Haptic vibration alert (2 pulses), not for automatic readings in a silent night
+        if (!SilentNight.quietNow(this, currentTriggerType)) try {
             vibrator?.let {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     val timings = longArrayOf(0, 250, 150, 250)
@@ -884,6 +895,7 @@ class PulseSensorService : Service(), SensorEventListener {
         }
 
         // IBIs come only from the Samsung Health Sensor SDK, and only with ibiStatus == 0
+        LiveHrv.readingTakes(LiveHrv.Source(ibiTracker, hrvEngine))
         ibiTracker.start()
 
         val accelSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -905,6 +917,7 @@ class PulseSensorService : Service(), SensorEventListener {
     }
 
     private fun unregisterSensors() {
+        LiveHrv.readingLetsGo()
         ibiTracker.stop()
         try {
             sensorManager.unregisterListener(this)
@@ -1082,12 +1095,15 @@ class PulseSensorService : Service(), SensorEventListener {
             // tapping it returns to the app. It goes away with this notification when the session ends.
             try {
                 val now = android.os.SystemClock.elapsedRealtime()
+                // A practice running on the phone at the same time shows beside the reading on the watch face.
+                val practice = PracticeMirror.now.value?.takeIf { !isExercising }
                 val status = androidx.wear.ongoing.Status.Builder()
-                    .addTemplate(if (isExercising) "Exercise #t#" else "HRV #t#")
+                    .addTemplate(if (isExercising) "Exercise #t#" else if (practice != null) "HRV #t# · Breathe #b#" else "HRV #t#")
                     .addPart("t", if (isExercising)
                         androidx.wear.ongoing.Status.StopwatchPart(now - (System.currentTimeMillis() - exerciseStartMs))
                     else
                         androidx.wear.ongoing.Status.TimerPart(now + remainingSeconds * 1000L))
+                    .apply { if (practice != null) addPart("b", androidx.wear.ongoing.Status.TimerPart(now + PracticeMirror.leftSec(practice) * 1000L)) }
                     .build()
                 androidx.wear.ongoing.OngoingActivity.Builder(applicationContext, notificationId, builder)
                     .setStaticIcon(R.drawable.ic_ongoing_heart)

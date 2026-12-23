@@ -17,6 +17,8 @@ import com.pulsehrv.app.mobile.data.AppReadingsRepository
 import com.pulsehrv.app.mobile.data.PdfReportExporter
 import com.pulsehrv.app.mobile.data.ReadingsRepository
 import com.pulsehrv.app.mobile.data.ReportExporter
+import com.pulsehrv.app.mobile.insights.NightInsight
+import com.pulsehrv.app.mobile.insights.nightSummary
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -73,10 +75,12 @@ fun insightDay(state: InsightUiState, day: Long, night: Boolean): InsightDay {
         heartRateAvg = avg { it.heartRateAvg.toDouble() },
         stressAvg = avg { it.stressBaevsky.toDouble() },
         dayAll = dayAll,
-        briefing = ReadingInsights.dailyBriefing(dayAll, state.sessions, state.baseline, now = day + 12 * HOUR_MS),
+        briefing = ReadingInsights.dailyBriefing(dayAll, nightSummary(state, day), state.baseline, now = day + 12 * HOUR_MS),
         skips = SkippedReadings.inRange(state.skips, start, end)
     )
 }
+
+fun nightSummary(state: InsightUiState, day: Long): NightInsight.Summary = nightSummary(state.sessions, state.baseline, state.sleep, day)
 
 /** Dates (midnights, newest first) that have any reading, plus [today]. A reading after 22:00 belongs to the next day's night. */
 fun insightDates(sessions: List<MeasurementSession>, today: Long): List<Long> =
@@ -111,7 +115,9 @@ class InsightViewModel(
         state.value.sessions.filter { it.id in ids }.forEach { readings.delete(it.id) }
 
     fun shareDayPdf(screen: Context, day: InsightDay, packet: TelemetryPacket) = reports.shareDay(screen, day.dayAll, packet)
+    fun shareNightPdf(screen: Context, night: NightInsight.Summary) = reports.shareNight(screen, night, state.value.sessions.filter { it.timestamp in night.windowStart until night.windowEnd })
     fun shareReadingPdf(screen: Context, session: MeasurementSession) = reports.shareReading(screen, session)
+    fun viewReadingPdf(screen: Context, session: MeasurementSession) = reports.viewReading(screen, session)
     fun sharePeriodPdf(screen: Context, days: Int) = reports.sharePeriod(screen, state.value.sessions, days)
 
     companion object {

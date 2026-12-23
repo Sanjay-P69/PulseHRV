@@ -38,6 +38,12 @@
             android:exported="true"
             android:foregroundServiceType="health" />
 
+        <!-- Heart rate only, while a breathing practice runs on the phone -->
+        <service
+            android:name=".LiveHeartService"
+            android:exported="false"
+            android:foregroundServiceType="health" />
+
         <service
             android:name=".WatchWearableListenerService"
             android:exported="true">
@@ -51,11 +57,20 @@
         </service>
 
         <receiver
+            android:name=".BatteryReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".HourlyMeasurementReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="com.pulsehrv.app.ACTION_HOURLY_ALARM" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

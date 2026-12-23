@@ -15,9 +15,12 @@ data class WatchSettings(
     val morningEnabled: Boolean = false,
     val morningStartHour: Int = 6,
     val morningEndHour: Int = 9,
-    val triggerSource: String = "MOBILE",
     /** Where a reading's beats come from: "PULSE" = our beat finder (default), "SAMSUNG" = Samsung's beats. */
-    val beatSource: String = "PULSE"
+    val beatSource: String = "PULSE",
+    /** Automatic readings from 10 PM to 6 AM make no sound, vibration or screen light. */
+    val silentNight: Boolean = true,
+    /** Week and Month in History use one morning reading a day. Phone only. */
+    val chartsMorningOnly: Boolean = true
 ) {
     // Morning window rules: start ≥ 00:00, end ≤ 24:00, and the window is at least one hour long.
     // Each returns null when the step isn't allowed.
@@ -82,10 +85,15 @@ class SettingsRepository(
         watch.send(PATH_MORNING, "${if (enabled) 1 else 0}|$startHour|$endHour".toByteArray())
     }
 
-    fun setTriggerSource(source: String) {
-        _watchSettings.value = _watchSettings.value.copy(triggerSource = source)
-        prefs.edit().putString(KEY_TRIGGER, source).apply()
-        watch.send(PATH_TRIGGER, source.toByteArray())
+    fun setSilentNight(on: Boolean) {
+        _watchSettings.value = _watchSettings.value.copy(silentNight = on)
+        prefs.edit().putBoolean(KEY_SILENT_NIGHT, on).apply()
+        watch.send(PATH_SILENT_NIGHT, (if (on) "1" else "0").toByteArray())
+    }
+
+    fun setChartsMorningOnly(on: Boolean) {
+        _watchSettings.value = _watchSettings.value.copy(chartsMorningOnly = on)
+        prefs.edit().putBoolean(KEY_CHARTS_MORNING, on).apply()
     }
 
     fun setAge(age: Int) {
@@ -105,8 +113,9 @@ class SettingsRepository(
         morningEnabled = prefs.getBoolean(KEY_MORNING_ON, false),
         morningStartHour = prefs.getInt(KEY_MORNING_START, 6),
         morningEndHour = prefs.getInt(KEY_MORNING_END, 9),
-        triggerSource = prefs.getString(KEY_TRIGGER, "MOBILE") ?: "MOBILE",
-        beatSource = prefs.getString(KEY_BEAT_SOURCE, "PULSE") ?: "PULSE"
+        beatSource = prefs.getString(KEY_BEAT_SOURCE, "PULSE") ?: "PULSE",
+        silentNight = prefs.getBoolean(KEY_SILENT_NIGHT, true),
+        chartsMorningOnly = prefs.getBoolean(KEY_CHARTS_MORNING, true)
     )
 
     private fun readProfile() = ProfileSettings(
@@ -122,12 +131,13 @@ class SettingsRepository(
         const val KEY_MORNING_ON = "morning_enabled"
         const val KEY_MORNING_START = "morning_start_hour"
         const val KEY_MORNING_END = "morning_end_hour"
-        const val KEY_TRIGGER = "hourly_trigger_source"
+        const val KEY_SILENT_NIGHT = "silent_night"
+        const val KEY_CHARTS_MORNING = "charts_morning_only"
 
         const val PATH_INTERVAL = "/set_auto_interval"
         const val PATH_BEAT_FILTER = "/set_beat_filter"
         const val PATH_MORNING = "/set_morning"
-        const val PATH_TRIGGER = "/set_hourly_trigger_source"
+        const val PATH_SILENT_NIGHT = "/set_silent_night"
         const val KEY_BEAT_SOURCE = "beat_source"
         const val PATH_BEAT_SOURCE = "/set_beat_source"
 

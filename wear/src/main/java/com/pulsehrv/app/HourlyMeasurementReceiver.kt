@@ -30,6 +30,7 @@ class HourlyMeasurementReceiver : BroadcastReceiver() {
         // takes a reading. (Before, a BOOT_COMPLETED sent when the app restarted started a reading.)
         if (intent.action != ACTION_HOURLY_ALARM) {
             scheduleNextHourlyAlarm(context)
+            BatteryReminder.schedule(context)
             return
         }
 

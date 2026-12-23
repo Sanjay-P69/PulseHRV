@@ -3,4 +3,8 @@
     <string name="app_name">PulseHRV</string>
     <string name="widget_description">Latest Energy score and today\'s HRV trend</string>
     <string name="default_web_client_id" translatable="false">411098214442-rhjb5vgsfg2qfnro9fv9i3umloj618jq.apps.googleusercontent.com</string>
+    <string name="fitify_service_label">PulseHRV: import from Fitify</string>
+    <string name="fitify_service_description">Lets PulseHRV read your finished workouts from the Fitify app: exercise names, sets and durations. It reads only Fitify\'s screens, and the data stays on this phone and in your own backup.</string>
+    <string name="fitify_reading">Reading Fitify. %1$s</string>
+    <string name="fitify_stop">Stop</string>
 </resources>

@@ -30,11 +30,17 @@ class MobileWearableListenerService : WearableListenerService() {
                 val state = String(messageEvent.data, Charsets.UTF_8)
                 Log.i(tag, "Received /pulse_hardware_state: $state")
                 TelemetryRepository.onHardwareStateReceived(state)
+                if (state.contains("CHARGING")) com.pulsehrv.app.mobile.data.AppSetup.batteryFine(this)
             }
             "/pulse_session_record" -> {
                 Log.i(tag, "Received /pulse_session_record from watch!")
                 receiveSession(String(messageEvent.data, Charsets.UTF_8))
             }
+            "/pulse_live_hr" -> LiveHeart.received(String(messageEvent.data, Charsets.UTF_8))
+            "/pulse_live_hrv" -> LiveHeart.receivedHrv(String(messageEvent.data, Charsets.UTF_8))
+            "/pulse_battery_low" -> String(messageEvent.data, Charsets.UTF_8).toIntOrNull()?.let { com.pulsehrv.app.mobile.data.AppSetup.batteryLow(this, it) }
+            "/pulse_practice_pause" -> BreathingSession.togglePause(this)
+            "/pulse_practice_stop" -> BreathingSession.stop(this)
             "/pulse_start_rejected" -> {
                 TelemetryRepository.onStartRejected(String(messageEvent.data, Charsets.UTF_8))
             }
@@ -51,6 +57,7 @@ class MobileWearableListenerService : WearableListenerService() {
     /** A reading from the watch (live message or the stored copy). The same reading twice is stored once. */
     private fun receiveSession(json: String) {
         MeasurementSession.fromJson(json)?.let { received ->
+            TelemetryRepository.onReadingFinished()
             if (MeasurementHistoryRepository.sessions.value.any { it.id == received.id }) return
             // Beat intervals go to their own table; the reading row stays small.
             if (received.ibiRaw.isNotEmpty()) {

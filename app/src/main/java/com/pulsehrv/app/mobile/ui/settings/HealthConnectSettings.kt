@@ -64,6 +64,7 @@ internal fun ProfileCard(
     weightKg: Float?,
     heightCm: Float?,
     connected: Boolean,
+    allowed: Boolean,
     ageText: String,
     sex: String,
     onAgeTextChange: (String) -> Unit,
@@ -79,7 +80,11 @@ internal fun ProfileCard(
                 color = HealthColors.bodyColor, fontSize = TypeScale.body
             )
             if (connected && (weightKg == null || heightCm == null)) {
-                OutlinedButton(onClick = onRequestPermissions, modifier = Modifier.heightIn(min = 48.dp)) {
+                if (allowed) Text(
+                    "You have allowed this, but Health Connect has no record of what says \"not available\". " +
+                        "In Samsung Health, check that sharing with Health Connect is on for body measurements, then save it there again.",
+                    color = HealthColors.subtitleColor, fontSize = TypeScale.caption
+                ) else OutlinedButton(onClick = onRequestPermissions, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Allow weight and height", color = HealthColors.teal)
                 }
             }

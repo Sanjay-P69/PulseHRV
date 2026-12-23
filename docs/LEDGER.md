@@ -6,6 +6,95 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-23 — Issues 33, 34, 35
+- Type: fix. Live tips never name a breath step; countdown has a solid backing; month bars and dates are separate rows.
+- Verified: 423 phone tests, phone and watch-face debug builds, screenshots. Owner to check on the phone.
+- Follow-up: issues 36, 37, 39, 40 are layout suggestions awaiting the owner; 38 is largely done.
+
+## 2026-12-23 — Review fixes before merge
+- Type: fix. Sleep report keeps its own scroll; watch reading shows "Weak signal" during a practice and keeps Breathe clear of Stop.
+- Verified: 420 phone and 56 watch tests, all debug builds. Lint (not run by CI) still reports 4 MissingPermission errors in notification calls and 1 watch-face manifest error. Owner merged on request; on-device checks still open for watch Pause/Resume, the new watch breathing screen, the end-of-practice screen and History Day.
+
+## 2026-12-23 — History Day: week row, one night card (owner-approved drawing)
+- Type: ui. Month grid became a 7-day row with arrows and "Pick date"; today's heart graph ends at now; recent and night readings closed; "Heart rate yesterday"; night heart rate, HRV and stages in one chart (`NightHeartCard`). Tests and pictures checked; not yet seen on the phone.
+
+## 2026-12-23 — Back from the sleep report returns to Day
+- Type: fix. The report opened from the Day sleep card had no way back, so phone Back left History. Added Back handling and a "Back to the day" line.
+
+## 2026-12-23 — Today workout card without body figure
+- Type: ui. Owner: body figure and "Worked most" only after opening the report. History keeps them behind "Read more".
+
+## 2026-12-23 — No HRV prompt when HRV was already taken
+- Type: fix. `PracticeEffects.hrvTaken` (HRV on, curve saved, or a reading alongside) hides "Did it help?" and "Check my HRV now". Unit-tested; not yet seen on the phone.
+
+## 2026-12-23 — Watch breathing screen matches the phone
+- Type: ui. Owner picked drawing A plus a progress ring. The phone now sends line shape and total time (`WatchBreath`, unit-tested). Pictures checked; not yet seen in a live practice on the watch.
+
+## 2026-12-23 — Watch-face marker for practices without HRV
+- Type: fix. The marker came only from the heart-rate service, which runs with HRV on. `PracticeMarker` (WatchExtras) now shows one for any practice. Owner confirmed on the watch that the marker shows.
+
+## 2026-12-23 — Watch Pause/Stop and low-battery warning never reached the phone
+- Type: fix. `MobileWearableListenerService` handled `/pulse_practice_pause`, `/pulse_practice_stop` and `/pulse_battery_low`, but the manifest listed none, so Android dropped them silently. Registered, with `WatchMessagePathsTest` to keep code and manifest in step.
+- With "Also measure HRV" off, the watch now shows the practice with Pause (before: only Home). No watch-face heart in that case.
+- Automated: 418 phone, 56 watch tests, 0 failed. Installed on both; Pause, Stop, the HRV-off screen and the battery warning are not yet tried on the devices.
+## 2026-12-23 — Breathing with live HRV checked on both devices; watch marker fix
+- Type: fix + device check. Seen on Pixel 8 and Watch with one practice: live curve and HRV, watch HRV and breathing screens, watch-face marker, saved summary with the curve.
+- Fixed: the marker reopened the last picked screen, because `LiveHeartService`'s tap intent had no single-top flag. Rebuilt and installed on the watch after the practice; the fix itself is not yet seen on the watch.
+- Not checked: reading and practice running together, sensor hand-over, battery.
+## 2026-12-23 — History rebuilt from the approved drawings
+- Type: ui. Day/Week/Month only; Sleep is in the drop-down (Night tab and "Blood pressure (later)" gone). Day cards follow the hour (`insights/DayCards.kt`), HRV is one card, practices sit side by side, Tabata counts as back-to-back sets.
+- Automated: phone tests and debug build pass; ui-reviewer run, its bar, count, wording and card-state findings fixed.
+- On device (Pixel 8): Day, Week, Month, Sleep, Exercise, Breathing and the report seen with real data, no crash lines. Tabata order in the graph is proven by a unit test only. Watch: build installed, home screen seen; no practice run, so its breathing screens and watch-face marker are unchecked.
+- Left from review: calendar date targets are under 48 dp; ring meaning is by colour only; exercise totals may wrap at large font.
+- Not committed or pushed.
+## 2026-12-23 — Breathing: new practice page and settings, mudra after Start, live HRV, watch screens
+- Type: feat. Owner chose setup B and watch screen A from drawings; watch-face marker with two parts (Reading, Breathing).
+- Live HRV is RMSSD of the last minute, saved in `PracticeRecord.hrvLine` only (never in readings, baseline or trends). Watch: `LiveHeartService` uses its own Samsung beat tracker, and lets go when a reading starts (`LiveHrv`); the phase word comes from the phone (`/pulse_practice_phase`).
+- Evidence for one-minute RMSSD at the wrist is weak (smartphone PPG agrees with 5 min: https://mhealth.jmir.org/2020/7/e18761/PDF); paced breathing raises it, so the screen says it is not resting HRV.
+- Automated: 411 phone and 56 watch tests, 0 failed; both debug builds; ui-reviewer's 8 findings fixed. On device: not yet checked (HRV values, sensor hand-over, watch-face marker, battery).
+## 2026-12-22 — Heart cards, History drop-down and Fitify run log uploaded to GitHub
+- Type: chore
+- Verified (automated): 453 phone and watch tests, 0 failed; phone, watch and watch face debug builds. ui-reviewer on Fitify card, weight/height note and breathing screen: no must-fix. On device: nothing new checked.
+- Follow-ups from that review: "Everything is in" shows even when weeks failed; Import dialog has no Cancel; weight/height note wording and permission check; pacer shows "..." with no watch.
+- PR: not opened for this branch; open PR 31 is already contained in it.
+
+## 2026-12-22 — The four agreed heart cards built (Day, Sleep, Workout, Breathing)
+- Owner's video showed the old graphs: the drawings had been approved in their mind, not built. One shared `ui/common/HeartCard.kt` (fixed bpm scale, sideways graph, one slider in step with it, legend, totals) replaces `HeartGraph.kt`.
+- Sleep keeps stage times now (`Sleep.timeline`); nights stored earlier draw in one colour. Practices keep `hrLine` (newest 100); older ones fall back to Health Connect samples.
+- ui-reviewer findings fixed (light-theme contrast, text overlap, zone word and minutes, "Awake" without data, drag on graphs that fit). Left: in/out-breath colours look alike (kept as drawn), TalkBack detail, long-workout name width.
+- Automated: 405 tests, 0 failed, debug build OK. On-device: installed 23 Dec 11:52 and opens without a crash; the cards themselves are not yet checked by the owner.
+- 23 Dec: owner asked for live RMSSD during breathing, a new practice page and setup, mudra after Start, and watch screens. Drawn on the design canvas ("Breathing changes, 23 Dec"); nothing built until chosen.
+
+## 2026-12-22 — Weight/height permission dead end; breathing line stops with the last set
+- Type: fix
+- Owner's video: "Allow weight and height" stayed after allowing, and tapping did nothing. Added `READ_HEALTH_DATA_HISTORY` (Health Connect hides data older than 30 days before first grant) and `bodyAllowed`, which swaps the button for a note when all is allowed. Whether Samsung Health shares weight and height at all is unknown.
+- `BreathWave` no longer draws the flat tail past the last phase.
+- Verified (automated): 401 phone tests, debug build, breath picture looked at; the profile card was not pictured; no ui-reviewer run. On device: installed 18:52 (with the rounds change), app opens without a crash; the owner has not yet tried the fixes.
+- PR: none yet | PDF branding: sample picture only (`app/build/samples/`), waiting for approval.
+
+## 2026-12-22 — History drop-down, day heart rate with HRV, exercise bands on workout heart rate
+- Type: feat
+- What changed: `HeartTimeline`, `HistoryActivity` (pure, unit-tested), `HeartGraph` shared by `DayHeartCard` and `WorkoutHeartGraph`, `HistoryActivityViews`; `HealthConnectRepository.heartRate` now reads every page.
+- Why: owner approved drawings 3, 6 and 7 on the design canvas.
+- Exercise times are estimated (sets fill the workout's length; 3 s a rep): Fitify gives only start and length.
+- Verified (automated): 399 phone tests and debug build; screen pictures looked at; ui-reviewer findings fixed (all three pictures looked at again). On device: installed 16:13, new screens not yet checked by the owner.
+- Same day: owner does sets as rounds (every exercise once, then again), so `HeartTimeline.exercises` now repeats bands round by round (single-set exercises such as warm-up stay in place). 400 tests, debug build, workout picture looked at. This change is not installed yet (phone not connected); no ui-reviewer run for it.
+- PR: none yet | Follow-ups: check how dense Samsung's heart rate is on the phone; drawings 4 (numbers on graphs) and 5 (mudra) still to approve.
+
+## 2026-12-22 — Fitify long import: run log and progress line (point 1), installed on the phone 15:07, not yet tried
+- Type: feat
+- What changed: `FitifyRuns` (new: `fitify_runs.json`, newest 30 runs, written at start and after each week), importer counts weeks, service records why a run ended, Fitify card shows the progress line and past runs. One-line fix in `ApprovedScreensTest.n_workout_pdf` (made no folder on a fresh checkout).
+- Why: after ~5-6 h on 21 Dec the owner could not tell what had been read.
+- Read off the phone 22 Dec: the history read has gaps and an unexplained older block; no log of why it stopped.
+- Verified (automated): 387 phone and 48 watch tests, phone, watch and watch face debug builds; card picture looked at. Self-reviewed only (no ui-reviewer run). On device: nothing yet. Open-PR check failed (api.github.com unreachable).
+- PR: none yet | Follow-ups: owner to install and run the 5-minute test; look into the 2025 block; points 3-6 drawings; car readings.
+
+## 2026-12-21 — 1.3.2: research only where studied; new workout PDF
+- Owner: remove "research" where no paper exists; PDF clearer, with muscle figure and exercise symbols.
+- `ExerciseInfo.studiedItself`: evidence not NONE, references listed, and the text does not say this exact exercise was not studied. 16 of 27 keep the section.
+- `WorkoutPdf.draw()` split from `make()` so the page can be drawn to a picture in tests (Robolectric cannot open PdfDocument). Body parts shared from BodyMap. `ExerciseKind.of(name)` picks a symbol by words in the name (unit test).
+- VO2 max (owner chose C): `Vo2Max.pick(measured, estimate)`. Measured = newest Vo2MaxRecord in Health Connect (READ_VO2_MAX added). Note: a CareClinic help page says Samsung keeps VO2 max out of Health Connect, so the estimate is likely what shows. Estimate = Uth 2004, 15.3 × HRmax/HRrest, HRmax Tanaka; HRrest = middle of clean morning readings' average pulse, 30 days, at least 3. Unit tests in Vo2MaxTest.
+
 ## YYYY-MM-DD — <outcome in plain words>
 - Type: feat | fix | ui | refactor | decision | attempt-failed | chore
 - What changed: <files/modules, 1-3 lines>
@@ -15,33 +104,230 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2026-12-21 — 1.3.1: automatic readings came out empty; the watch was woken every 16 s
+- Type: fix
+- Found on the watch (log read by a read-only .bat): the hourly alarm did fire (6 pm), but Samsung's beats were 0 for the whole
+  reading and our beat finder's 203 beats were judged not usable, so it saved 0 ms and showed as "not taken". The phone's
+  connection watchdog sent /pulse_command_connect every ~16 s all day (since the first commit), restarting the watch service
+  ~225 times an hour; a start arriving while it was closing stopped the app (ForegroundServiceDidNotStartInTime, 1:31 pm).
+- What changed: phone pings at most every 10 min (`shouldPingWatch`); watch calls startForeground on every start; when
+  Samsung's beats are under 100 and ours are 100+, ours are used; the hourly timer and battery check are set again after
+  an app update (MY_PACKAGE_REPLACED).
+- Also: workout card on Today/History = option B (owner, 21 Dec 6:56 pm): totals with symbols, time bar, body + top 3 muscles.
+- Verified: 369 phone tests, watch tests and build against stand-ins. On device: not yet; whether Samsung's beats return is unknown.
+
 ---
 
-## 2026-12-14 — Interactive Trends and beat-to-beat charts (axes, baseline band, touch readout)
+## 2026-12-21 — 1.3.0: the agreed list (24 items) plus the owner's 7 additions, not yet on the devices
 - Type: feat
-- What changed: Data Insight → Trends metric cards (`ReportSection.kt`): the old `TrendBars` is replaced by
-  `ui/trends/MetricTrendChart.kt` (Y gridlines with unit, date marks first/middle/"Today", green personal
-  baseline band + "Personal baseline" legend, tap/drag crosshair with tooltip: time, value, delta in words,
-  best/worst, tags). Reading detail: `ui/reading/Tachogram.kt` split out of `BeatDetail.kt` (RR ms scale fitted
-  to clean beats, removed outliers pinned to the edge, 0s/60s/120s/180s marks, same touch readout incl. beat
-  bpm and delta vs the reading's mean). Shared `ui/charts/` (`ChartScrub.kt`: gestures, haptic tick,
-  Popup tooltip, TalkBack Next/Previous actions + live region; `ChartAxes.kt`). Pure `ChartMath.kt`;
-  `PeriodReport.Point.tags` and `MetricStats.band` added. 6 new tests (148 total).
-- Decision: band = 14-day mean ± 1 SD of daily medians (owner's spec), needs 7 days with readings.
-  Tooltip delta says "within / above / below your normal (better/worse)" in words, not colour alone.
-- Decision: tooltip in a `Popup` with a custom PopupPositionProvider: above the chart, below it if no room,
-  clamped inside the screen, hidden when the chart scrolls away. Horizontal drag via
-  `detectHorizontalDragGestures` (starts only after sideways slop, consumes it) so list scrolling still
-  works; neither chart sits in a HorizontalPager (tachogram is in the reading dialog).
-- Found: `ui/trends/TrendsSection.kt` is not used by any screen (only a screenshot test). Left unchanged;
-  candidate for deletion in a cleanup PR.
-- Verified (automated): `:app:testDebugUnitTest :app:assembleDebug :watchface:assembleDebug` BUILD SUCCESSFUL
-  locally (SDK installed in-session; Maven Central via Google's mirror, repo.maven.apache.org gave 429).
-  Screenshots `phone_trend_chart*`, `phone_tachogram*` incl. touch states and 130% text. ui-reviewer run;
-  must-fixes addressed. Watch not built (no Samsung SDK here; no watch code changed).
-- Owner to check on phone: haptic tick while sliding, drag vs page scroll, card position near screen edges.
-- Sources: developer.android.com/develop/ui/compose/touch-input/pointer-input (drag, tap, nested gestures);
-  Compose `Popup`/`PopupPositionProvider` API docs; Compose accessibility custom actions docs.
+- What changed: phone: `TodaySummary` (latest on top, morning stand-in, not-taken list, after-workout), `TodayParts`, workout report (`workout/WorkoutDay`, `ui/workout/*`, HC heart rate),
+  Breathe (`PracticeStats`, Recent, `GetReady`, new `LivePractice`, `SetupBreath`: levels/Advanced parts/sets/ramp; `BreathTimeline` parts, `Ramp`, `addSet`), `PracticeEndFeedback`,
+  `data/AppSetup` (first start, watch model, workout apps, battery), Settings pages (`SetupPages`), `FirstStart`, History pager + `HistoryCalendar`/`DayStory`, water fill, `Haptics`, 5 water sounds.
+  Watch: `WatchExtras` (battery check at the set time, taps, practice mirror), `WatchBoth` (reading + practice chooser), ongoing status shows both.
+  Mudra pictures: transparent, lines only (owner, 21 Dec), slow turn (owner chose B).
+- Decisions: other workout apps only through Health Connect (Play policy limits screen reading; per-app readers break when an app changes); unsupported watches = camera only (owner's rule).
+  History opens at Day so a swipe right returns to Breathe. Old saved "Advanced" level opens as Deep.
+- Verified: 366 phone tests (new: sets/parts/ramp, Today summary, workout day, screens); `:wear` compiled against local Samsung stand-ins. Nothing run on phone or watch yet.
+- PR: none yet (branch claude/today-redesign) | Follow-ups: device check of everything; the Fitify 5-minute test is still waiting.
+
+---
+
+## 2026-12-20 — Whole Fitify record since 2023 (1.2.2), not yet tried on the phone
+- Type: feat
+- What changed: `FitifyHistoryImporter` (new) walks Fitify's Stats chart back week by week (`olderWeek` = a drawn swipe) and reads each exercise's whole
+  history once, so older workouts need no further visit; progress in `fitify_histories.json`. Shared steps moved to `FitifyWalk`. `MuscleReader` reads Fitify's
+  body picture (screenshot API, Android 11+; picture not kept). The history parser now accepts names such as "Total Body". Service: gestures + screenshot.
+- Why: owner wants every workout since 2023; Fitify has no export that we found.
+- Verified: unit tests against a pretend year (break and resume, chart that jumps back, failed week, start of the record); muscles match two real pictures.
+- Check on device: the 5-minute test first. Unknown: the chart's title for older weeks, whether the chart jumps back after Back, speed.
+- PR: none yet (branch claude/today-redesign) | Follow-ups: rest of 1.3.0 waits for the owner's "build".
+
+---
+
+## 2026-12-19 — Mudra pictures on white for the light theme (1.2.1)
+- Type: ui
+- What changed: owner's 31 white pictures in `res/drawable-nodpi`, the black ones moved to `res/drawable-night-nodpi`; `HealthColors.mudraCard` / `mudraRing`.
+- Verified: each white picture matches its black one in place (so the fingertip rings fit); screenshots in both themes.
+  1.2.0 on device: installed on phone and watch, sleep block, five readings, mudra swipe seen. Open: Fitify import, live heart rate.
+- PR: none yet (branch claude/today-redesign).
+
+---
+
+## 2026-12-19 — 1.2.0: swipe, Back keeps the place, last night on Today, Fitify back and fixed, heart-rate-only
+- Type: feat + fix
+- What changed: tabs in a `HorizontalPager` and saved places (`MainScreen`, `PranayamaPages`, Settings); Today: 5 readings then "Show more",
+  `LastNight` block; Breathe: a group shows only its own exercises, `MudraInfoScreen` swipes; setup kept on leaving (`rememberIfChanged`);
+  `SleepStore` + `fitify` + `sleep` in the backup; `fitify/` restored from the owner's PC (branch feat/fitify-import there, never pushed) and fixed;
+  `LiveHeart` (phone) + `LiveHeartService` (watch): heart rate only, nothing saved.
+- Why: Sanjay's list of 19 Dec. "show heart rate" had started and saved a 3-minute reading in the middle of slow breathing.
+- Fitify root cause: the exercise's own page shows its name under the same view id as the list, so `backTo` ended before the list was back and the
+  workout stopped early (2 of 7, 1 of 4). Reproduced in `FitifyImporterTest` with a slow Back. Cut-short workouts are read again, up to 3 times.
+- Lesson: 1.1.0 replaced an installed app that held unpushed work. Before installing over the owner's app, compare it with the branch (manifest, packages).
+- Verified: phone unit tests and screenshots, `WalkThroughTest` (the whole app: swipes, Back). `:wear` tests against local stand-ins for the Samsung classes.
+- Follow-ups: on device: Fitify import, heart rate during a practice, sleep block.
+
+---
+
+## 2026-12-19 — "Watch not connected" after opening the app, fixed (1.1.2)
+- Type: fix
+- What changed: `TelemetryRepository` looks up the connected watch at start and every 12 s while not connected (look only, no message to the watch);
+  before, `lastPacketTimeMs == 0` meant it never looked. `WeekChart` on Today puts the number under the dot at a dip.
+- Why: the owner's phone showed it 16 s after 1.1.1 was installed, with the watch connected minutes before.
+- Verified: unit tests; 1.1.1 on device: installed, Month dates correct. 1.1.2 needs the phone check.
+
+---
+
+## 2026-12-19 — 1.1.0 installed on the Pixel 8 and the watch; small display fixes (1.1.1)
+- Type: fix
+- What changed: `HistoryCharts` (dates on two lines, numbers under dips), `HistoryPeriod.headline` ("Both weeks"), `NightInsight` wording,
+  `ReadingDetailDialog` (an unclear reading gets no recovery / stress / balance words or Energy).
+  `MeasureState.askedHere`: the measuring screen opens only for a reading asked for on the phone (an hourly one covered Today at 5:01 PM).
+- Why: seen in the owner's phone pictures of 1.1.0, at his larger text size.
+- Verified: phone unit tests and screenshots for 1.1.1. On device, 1.1.0: updated in place with the owner's debug key on phone and watch (SM-L310);
+  owner confirms old readings, Google Drive sign-in, music, voice, a watch-started 3-minute reading and its result on the phone; no phone crash logged.
+- Open: silent night (overnight), 1.1.1 not on the devices yet.
+
+---
+
+## 2026-12-19 — Full approved redesign: Reading, Measuring, History, Breathe, Settings, silent night (steps 2 to 7)
+- Type: feat + ui
+- What changed: phone `ui/reading/` (one page, ⋮ menu, Advanced), `ui/main/MeasuringScreen`, `ui/insight/` (Day, Week, Month, Night;
+  `insights/HistoryPeriod` is the pure part), `ui/pranayama/` (Breathe, setup, live wave, exercises, mudras), `ui/settings/SettingsList`,
+  `ui/common/Rows` + `AppIcons` (shared look), `BreathingMusic` (4 pieces, ocean waves default), Sudarshan Kriya in the catalogue.
+  Watch: `SilentNight` (no end vibration 22:00 to 06:00 for automatic readings, `/set_silent_night`), morning reading 3 minutes. Version 1.1.0 (2).
+- Why: the 18 screens Sanjay approved on 2026-12-18.
+- Decisions: practice length keeps 1 to 30 min; Month = 4 weekly points; the 90-day view and the 0 to 100 summary scores are gone;
+  the "who starts automatic readings" setting is gone because nothing read it; live tips never say nose or mouth;
+  mudra pages show no research; Kriya and advanced practices are never suggested by the app; silent night also holds back the phone's suggestion.
+- Verified: phone unit tests and light / dark / large-text pictures of every screen, compared with the approved ones; debug phone APK builds.
+  `:wear` compiled and its tests passed against local stand-ins for the Samsung classes, NOT the real AAR. Nothing run on a phone or watch yet.
+- Follow-ups: build phone + watch on the machine that has the Samsung AAR and the present signing key, install both, check over adb.
+
+---
+
+## 2026-12-18 — New Today screen and one rule for every verdict (redesign steps 1 and 3)
+- Type: feat + ui
+- What changed: `PersonalNormal` (morning / daytime / night ranges, last 30 days), `ReadingInsights.state` (the only rule,
+  4 words), `insights/TodaySummary` + `NightSummary` (pure), `ui/today/`, `ui/main/FloatingNav`, `NextStepStore`, palette tokens.
+  Removed `ui/feed/`, `BottomNav`, `PranayamaFeedCard`, the 0–100 morning readiness word. Built on top of PR #31's branch.
+- Why: Devasy's design review; Sanjay accepted the changes and approved the screens on 2026-12-18.
+- Decisions: Strained = RMSSD at or under 75 % of the range's bottom, or below range with stress 65+; Busy = below range or stress 65+;
+  Recovered = above range; else Balanced. The next step shows only for today's latest clean reading when below range.
+- Verified: unit tests, light / dark / large-text screenshots, debug APK build. Not run on a phone or watch yet. `:wear` not changed and not built.
+- Follow-ups: phone check, then Reading page, Breathe, History, Settings, music, Sudarshan Kriya.
+
+---
+
+## 2026-12-17 — Breathing guide runs with screen off, speaks, shows on the watch
+- Type: feat
+- What changed: BreathingService (mediaPlayback foreground service, TTS, tones, wake lock, phone + bridged watch notification), AmbientSound, BreathingNotices (low-reading suggestion, daily reminder, Health Connect MindfulnessSessionRecord), pacer tips/dimming, setup guide/favourite/my versions/advanced consent.
+- Why: Sanjay's stage-3 list: nothing left out.
+- Verified: 15 pure tests pass locally; CI builds. Screen-off, voice, watch notification, reminder and HC minutes need the devices.
+- Sources: Android docs on foreground service types (mediaPlayback), Wear "bridged notifications" (ongoing ones are not bridged), Health Connect mindfulness (experimental API, opt-in).
+- PR: #31 | Follow-ups: device test, then Sanjay's OK to merge.
+
+---
+
+## 2026-12-16 — Pranayama & Mudra: 24 breathing practices, 30 mudras, guided breath line
+- Type: feat
+- What changed: pure `pranayama/` (models, `PranayamaCatalog` 24, `MudraCatalog` 30, `BreathTimeline` ratio-lock /
+  cycles⇄duration / L1–L4 / warm-up ramp / +0.5 s per 3 completions, `PranayamaRecommender`, `RecommendInput`),
+  `PracticeStore` (prefs JSON, no Room migration). UI `ui/pranayama/`: Feed card, browse (context chips), setup,
+  live pacer (`VLineGroovePacerCanvas`), summary → "Check post-practice HRV" starts the watch reading tagged `pranayam`.
+- Decisions vs the Gemini spec: uses the app's 30-day "your normal" (not a new 14-day baseline); high stress = stress ≥ 65 %
+  (same as the reading card's "High"); "near bedtime" = from 19:00 (assumed 22:00 bedtime, no bedtime setting yet);
+  Bright Morning's stated stage times add up to 7m24s (2 × 222 s), not 10m13s — kept the stage times; 3-Speed split
+  20/20/40 cycles; dropped "Estimated RMSSD boost +12 %" (invented number) and emoji icons; mudra drawings are simple schematics.
+- Verified: `PranayamaTest` (10) passes with standalone kotlinc; app compile + screenshots via CI.
+  On device: owner runs a session, feels buzz on phase change, takes the post-practice reading.
+
+## 2026-12-16 — App icon: owner's textured square HRV heart (phone + watch)
+- Type: ui
+- What changed: all launcher PNGs in `:app`/`:wear` from `docs/brand/hrv-icon-source.png` (owner's
+  2026-12-16 Gemini image made full-bleed square, label removed; 1024 px = visible 72 dp, navy
+  #1A233A fill outside). Watch no longer uses the cut-out heart; same square, masked round.
+- Why: owner chose today's icon over the one merged in #25.
+- Verified: CI; owner checks on phone + watch.
+
+## 2026-12-16 — Gemini follow-ups: pillars, night extras, interactive charts, HRV Lab, spectrum
+- Type: feat
+- What changed: reading card 3 pillars (Recovery/Stress/Balance) with 7-reading sparklines; Night Insight adds overnight HR
+  vs normal + early/late dip, 7-night dot grid (length/schedule/recovery/stability), wake-ups (Health Connect stage order),
+  sleep debt (target 7h30 default) and tonight's bedtime window; Feed "This morning" readiness card (until 2 PM);
+  `ui/charts/ChartScrub.kt` tap/slide readout + haptic + Y grid on Trends, tachogram (time axis), HRV Lab
+  (`insights/HrvGeometry.kt`: 50 ms histogram, Poincaré SD1/SD2) and spectrum card (reuses `HrvSpectrum`, new `curve()`);
+  Trends "Compare with" second metric; reading PDF adds SD1/SD2.
+- Decisions: kept 30-day middle-half "your normal" (not Gemini's 14-day mean±1SD); 50 ms histogram bins (match AMo50/SI,
+  not 20 ms); no Night Score %, no Health/Focus; no bedtime countdown; no second spectrum calculator; LF/HF explained as a
+  rough hint; breathing overlay skipped (daily breathing not in trends data yet); LF/HF ms² not in PDF (not stored).
+- Verified: CI unit tests (InsightsMathTest, HrvGeometryTest). Device: owner checks charts by touch and Night with real data.
+
+## 2026-12-16 — Welltory-style additions: Energy on card, HRV score, rest/alert, Night Insight + PDF
+- Type: feat
+- What changed: reading card line adds Energy; Advanced measures add HRV score (ln RMSSD on 0–100),
+  rest vs alert split and "x of 5 measures in your normal" (pure `insights/ReadingScores.kt`).
+  Data Insight → Night now shows `NightInsightSection` (verdict, asleep/night HRV/lowest HR, HRV-through-the-night
+  chart vs normal night, Samsung sleep stages, rest/alert bar, last 7 nights) from `insights/NightInsight.kt`,
+  plus a one-page Night PDF (`NightPdfReport.kt`; PdfReportGenerator helpers made internal, not grown).
+- Why: owner compared with Welltory (videos 16 Dec). Decision: no Health/Focus/sleep "%" scores — Welltory's formulas
+  are unpublished, so we would be inventing numbers. Rest/alert uses Kubios' PNS/SNS idea but against the user's own
+  normal (population norm tables not verified). Night uses existing auto readings + Health Connect sleep: no extra battery.
+- Verified: local Gradle cannot run here (JDK 25 toolchain download blocked, no Android SDK); CI runs unit tests
+  (`InsightsMathTest`) and screenshots. On device: owner opens Data Insight → Night and taps the PDF icon.
+- Sources: Kubios HRV user guide (PNS/SNS index); Elite HRV / M. Altini ln(RMSSD) 0–100 scale.
+## 2026-12-16 — Camera reading (fingertip on phone camera + flash), paired with the watch
+- Type: feat
+- What changed: `:app` `camera/CameraPulse.kt` (pure: finger-on-lens check from frame Y/V means, red level,
+  faint-pulse check, builds the reading), `ui/camera/` (CameraX ImageAnalysis 30 fps + torch, screen, VM,
+  comparison cards). Beats found by the existing shared `PpgBeatDetector`; metrics by `ReadingRecalc.recalc`, so
+  same maths as the watch. triggerType `CAMERA`, label "Phone camera". Small camera FAB above the reading FAB.
+  "Camera and watch together" starts the watch's 3-min reading at the same moment; pairing = closest watch reading
+  within 4 min (no schema change). Camera readings excluded from PersonalNormal and not written to Health Connect
+  until the owner compares 3 paired readings and decides.
+- Why: owner wants Welltory-style camera readings; decision on personal normal after 3 paired comparisons.
+- Decision: CameraX 1.4.2 (official, handles torch + per-device quirks) over raw Camera2. 10 s warm-up dropped.
+- Verified: unit tests in `CameraPulseTest` (synthetic 30 fps signal → intervals ±12 ms, RMSSD ±10). Built by CI only
+  (no Android SDK in the session). On-device: NOT verified (finger detection thresholds, torch, frame rate).
+- Sources: CameraX analyze guide (developer.android.com/media/camera/camerax/analyze); Elgendi 2013 (already used);
+  smartphone PPG validation e.g. Plews et al. 2017 (camera vs ECG RMSSD agreement at rest).
+
+## 2026-12-14 — Polish list: FAB, times, screen-on, clipping fixes, chart dates, version
+- Type: ui / fix
+- What changed: Take-reading button hidden on Settings and slides away while scrolling down
+  (back on scroll up, always shown while measuring); list bottom padding 88 dp. All phone times use
+  12-hour "1:03 PM" (Daytime/Night summary, charts, skipped list, trend tap) instead of a mix with 24-hour.
+  Screen kept on during a reading (`View.keepScreenOn` tied to isMeasuring = FLAG_KEEP_SCREEN_ON).
+  Interval chips equal width (3 + Night only), Compare-methods headers no wrap, 7/30/90 chips equal width,
+  wallet cards wrap instead of "…", "Readings" stat auto-shrinks instead of clipping, trend bars get
+  first/middle/last date labels, "Data Insights" title, version in About. Stacked on PR 24 (icon).
+- Verified: no Android SDK in the cloud session; CI builds. Owner checks on phone.
+- Follow-ups: optional 5-min breathing pacer not done.
+
+## 2026-12-14 — Icon final: phone = owner's design with rings; watch = heart only, no background
+- Type: ui
+- What changed: `:app` icons cropped wider (centre 1030,990; 1360 px visible) so the rings show.
+  `:wear` icons = heart cut out of the source (colour mask + hole fill + mirror for symmetry),
+  transparent background (`ic_launcher_background` #00000000 in wear).
+- Why: owner switched to option 1 and asked for a watch icon with no black background.
+- Verified: preview `logo/hrv_final_icon_preview_v2.png`; CI; owner checks on devices.
+
+## 2026-12-14 — App icon replaced with owner's 3D "HRV" heart (option 2, zoomed)
+- Type: ui
+- What changed: launcher PNGs in `:app`/`:wear` now come from the owner's Gemini image
+  (`docs/brand/hrv-icon-source.png`, 1024 px copy). Crop: centre (1030,1000) of 2048 px source,
+  1080 px = visible 72 dp; foreground = 1620 px crop (108 dp). Monochrome layer removed (a raster 3D
+  picture can't make a one-colour themed icon), so Android 13 themed icons show it unthemed.
+  Replaces the badge version below before it merged.
+- Verified: preview `logo/hrv_final_icon_preview.png`; CI build; owner checks phone + watch.
+
+## 2026-12-14 — "HRV" badge added to the app icon (owner chose option C)
+- Type: ui
+- What changed: white "HRV" pill (dark outline) on the lower right of the heart, composited onto all
+  launcher PNGs in `:app` and `:wear` (foreground, legacy square/round; monochrome gets a cut-out pill).
+  Kept inside the adaptive-icon safe zone. Script was one-off (PIL, DejaVu Sans Bold).
+- Why: owner asked for HRV in the icon; options sheet `logo/hrv_icon_options.png` in project files.
+  Warned that text is unreadable at watch size; owner still chose C.
+- Verified: preview `logo/hrv_badge_icon_preview.png`; build via CI; owner checks phone + watch.
 
 ## 2026-12-11 — Owner's new app icon (ChatGPT design) on phone and watch
 - Type: ui

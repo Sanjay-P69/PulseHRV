@@ -1,7 +1,5 @@
 package com.pulsehrv.app.mobile.ui.settings
 
-import com.pulsehrv.app.mobile.TypeScale
-
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -10,18 +8,24 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pulsehrv.app.mobile.DriveBackupFile
 import com.pulsehrv.app.mobile.HealthColors
+import com.pulsehrv.app.mobile.TypeScale
+import com.pulsehrv.app.mobile.ui.common.BackBar
+import com.pulsehrv.app.mobile.ui.common.BigTitle
 import kotlinx.coroutines.launch
 
+
+private enum class Page(val title: String) { MORNING("Morning reading"), WATCH("Galaxy Watch"), HEALTH("Sleep and workouts"), DRIVE("Google Drive"), COPY("A copy on this phone"), PROFILE("Age and sex"), NUMBERS("How the numbers are calculated"), ABOUT("PulseHRV"),
+    MY_WATCH("My watch"), BATTERY("Watch battery"), WORKOUTS("Workout apps") }
+
 /**
- * The Settings tab: Measurement, Health Connect, Sync and backup, About. Each section lives in its own file.
+ * Settings: one grouped list in plain words; details open on their own page. The cards of each page live in their own files.
  * This screen only draws [SettingsViewModel]'s state and passes taps to it; it also owns the snackbar
  * wording and the Android pickers/permission prompts, which need a screen to launch from.
  */
@@ -29,7 +33,10 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     modifier: Modifier = Modifier,
     sessionsCount: Int,
+    isConnected: Boolean = false,
+    onReconnect: () -> Unit = {},
     onShowMessage: (String) -> Unit,
+    onPageOpen: (Boolean) -> Unit = {},
     viewModel: SettingsViewModel = viewModel()
 ) {
     val scope = rememberCoroutineScope()
@@ -39,6 +46,7 @@ fun SettingsScreen(
     val hcConnected by viewModel.healthConnectConnected.collectAsState()
     val hrvWrite by viewModel.hrvWriteAllowed.collectAsState()
     val hcProfile by viewModel.healthProfile.collectAsState()
+    val bodyAllowed by viewModel.bodyAllowed.collectAsState()
 
     val user by viewModel.signedInUser.collectAsState()
     val avatar by viewModel.avatar.collectAsState()
@@ -105,64 +113,40 @@ fun SettingsScreen(
 
     val syncTimeStr = remember(lastSyncedAtMs) { formatLastSynced(lastSyncedAtMs) }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 160.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Column {
-                Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = TypeScale.headline,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = HealthColors.titleColor,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Measurement, sync and backup, about",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = HealthColors.subtitleColor,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        item { SectionLabel("Measurement") }
-        item { AutoReadingIntervalCard(watchSettings.intervalMode, viewModel::setIntervalMode) }
-        item { BeatSourceCard(watchSettings.beatSource, viewModel::setBeatSource) }
-        item { BeatFilterCard(watchSettings.beatFilterTolerancePct, watchSettings.beatFilterCapMs, viewModel::setBeatFilter) }
-        item {
-            MorningReadingCard(
-                enabled = watchSettings.morningEnabled,
-                start = watchSettings.morningStartHour,
-                end = watchSettings.morningEndHour,
-                onEnabledChange = viewModel::setMorningEnabled,
-                onStartEarlier = viewModel::morningStartEarlier,
-                onStartLater = viewModel::morningStartLater,
-                onEndEarlier = viewModel::morningEndEarlier,
-                onEndLater = viewModel::morningEndLater
-            )
-        }
-        item { AutoReadingTriggerCard(watchSettings.triggerSource, viewModel::setTriggerSource) }
-
-        item { SectionLabel("Health Connect") }
-        item {
+    var page by rememberSaveable { mutableStateOf<Page?>(null) }
+    LaunchedEffect(page) { onPageOpen(page != null) }
+    val open = page
+    val place = androidx.compose.foundation.lazy.rememberLazyListState() // back from a page returns to the same row
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val setup by remember { com.pulsehrv.app.mobile.data.AppSetup.state(context) }.collectAsState()
+    if (open == null) SettingsList(
+        setup, watchSettings, isConnected, hcConnected, if (user == null) "Not signed in" else if (lastSyncedAtMs > 0L) "Last backup: $syncTimeStr" else "No backup yet", modifier,
+        onInterval = viewModel::setIntervalMode, onSilentNight = viewModel::setSilentNight, onMorningCharts = viewModel::setChartsMorningOnly, onOpen = { page = Page.entries[it] }, place = place
+    ) else Column(modifier.fillMaxSize()) {
+        androidx.activity.compose.BackHandler { page = null }
+        BackBar("Settings", { page = null })
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { BigTitle(open.title, Modifier.padding(start = 4.dp, bottom = 4.dp)) }
+            when (open) {
+                Page.MORNING -> item { MorningReadingCard(
+                    enabled = watchSettings.morningEnabled, start = watchSettings.morningStartHour, end = watchSettings.morningEndHour,
+                    onEnabledChange = viewModel::setMorningEnabled, onStartEarlier = viewModel::morningStartEarlier, onStartLater = viewModel::morningStartLater,
+                    onEndEarlier = viewModel::morningEndEarlier, onEndLater = viewModel::morningEndLater) }
+                Page.WATCH -> item { WatchPage(isConnected, onReconnect) }
+                Page.HEALTH -> item {
             HealthConnectCard(
                 available = viewModel.healthConnectAvailable,
                 connected = hcConnected,
                 hrvWriteAllowed = hrvWrite,
                 onRequestPermissions = { healthPermissionLauncher.launch(viewModel.healthPermissions) }
             )
-        }
-        item {
+                }
+                Page.PROFILE -> item {
             ProfileCard(
                 weightKg = hcProfile.weightKg,
                 heightCm = hcProfile.heightCm,
                 connected = hcConnected,
+                allowed = bodyAllowed,
                 ageText = ageText,
                 sex = profile.sex,
                 onAgeTextChange = { typed ->
@@ -172,18 +156,17 @@ fun SettingsScreen(
                 onSexChange = viewModel::setSex,
                 onRequestPermissions = { healthPermissionLauncher.launch(viewModel.healthPermissions) }
             )
-        }
-
-        item { SectionLabel("Sync and backup") }
-        item {
+                }
+                Page.DRIVE -> {
+                    item {
             GoogleAccountCard(
                 user = user,
                 avatar = avatar,
                 onSignIn = { signInLauncher.launch(viewModel.signInIntent()) },
                 onSignOut = { viewModel.signOut { onShowMessage("Signed out of Google") } }
             )
-        }
-        item {
+                    }
+                    item {
             DriveSyncCard(
                 syncTimeText = syncTimeStr,
                 hasSynced = lastSyncedAtMs > 0L,
@@ -205,9 +188,8 @@ fun SettingsScreen(
                     }
                 }
             )
-        }
-        item {
-            RestoreCard(
+                    }
+                    item { RestoreFromDriveButton(
                 onRestoreFromDrive = {
                     if (user == null) {
                         onShowMessage("Sign in with Google first to browse Drive backups.")
@@ -221,7 +203,10 @@ fun SettingsScreen(
                                 .onFailure { err -> onShowMessage(err.message ?: "Could not load Drive backups") }
                         }
                     }
-                },
+                }
+                    ) }
+                }
+                Page.COPY -> item { LocalCopyCard(
                 onExportLocal = {
                     val fileName = viewModel.exportLocalBackup()
                     onShowMessage(if (fileName != null) "Saved to Documents/PulseHRV/$fileName" else "Local JSON export failed")
@@ -236,11 +221,18 @@ fun SettingsScreen(
                         openJsonLauncher.launch(arrayOf("application/json", "*/*"))
                     }
                 }
-            )
+            ) }
+                Page.NUMBERS -> {
+                    item { Text("These change your numbers. The standard choices suit most people.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = 4.dp)) }
+                    item { BeatSourceCard(watchSettings.beatSource, viewModel::setBeatSource) }
+                    item { BeatFilterCard(watchSettings.beatFilterTolerancePct, watchSettings.beatFilterCapMs, viewModel::setBeatFilter) }
+                }
+                Page.ABOUT -> item { AboutCard() }
+                Page.MY_WATCH -> item { MyWatchPage(setup, isConnected) }
+                Page.BATTERY -> item { BatteryPage(setup) }
+                Page.WORKOUTS -> item { WorkoutAppsPage(setup, onAllowHealth = { healthPermissionLauncher.launch(viewModel.healthPermissions) }) }
+            }
         }
-
-        item { SectionLabel("About") }
-        item { AboutCard() }
     }
 
     if (showDriveRestoreDialog) {
@@ -297,17 +289,20 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(text, color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-}
-
-@Composable
 private fun AboutCard() {
     Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("PulseHRV", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body)
-            Text("Heart rate variability from your Galaxy Watch, compared with your own 7‑day normal.", color = HealthColors.bodyColor, fontSize = TypeScale.body)
+            Text("Heart rate variability from your Galaxy Watch, compared with your own normal of the last 30 days.", color = HealthColors.bodyColor, fontSize = TypeScale.body)
             Text("Wellness guidance, not a medical device. See a doctor about symptoms.", color = HealthColors.captionColor, fontSize = TypeScale.caption)
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val version = androidx.compose.runtime.remember {
+                runCatching {
+                    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+                    "Version ${info.versionName} (build ${androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info)})"
+                }.getOrDefault("Version unknown")
+            }
+            Text(version, color = HealthColors.captionColor, fontSize = TypeScale.caption)
         }
     }
 }

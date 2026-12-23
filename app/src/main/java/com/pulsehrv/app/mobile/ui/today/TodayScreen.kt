@@ -1,0 +1,144 @@
+package com.pulsehrv.app.mobile.ui.today
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pulsehrv.app.mobile.*
+import com.pulsehrv.app.mobile.data.isWatchCharging
+import com.pulsehrv.app.mobile.ui.reading.ReadingDetailDialog
+
+/** What the line under the date says about the watch. */
+data class WatchStatus(val connected: Boolean, val charging: Boolean, val onWrist: Boolean, val measuringSecondsLeft: Int?)
+
+/** The Today tab. Draws [TodayViewModel]'s state; the watch and the measuring countdown come from the main screen. */
+@Composable
+fun TodayScreen(
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+    packet: TelemetryPacket,
+    isConnected: Boolean,
+    isMeasuring: Boolean,
+    remainingSeconds: Int,
+    onStopMeasuring: () -> Unit,
+    onDeleteSession: (MeasurementSession) -> Unit,
+    onReconnect: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onStartPractice: (String) -> Unit,
+    onOpenNight: () -> Unit = {},
+    /** A reading to open now ("See the reading" after measuring). */
+    openReading: String? = null, onReadingOpened: () -> Unit = {},
+    setup: com.pulsehrv.app.mobile.data.Setup = com.pulsehrv.app.mobile.data.Setup(firstStartDone = true),
+    viewModel: TodayViewModel = viewModel(factory = TodayViewModel.Factory)
+) {
+    val state by viewModel.state.collectAsState()
+    val context = LocalContext.current // the PDF's Open / Share dialog needs the screen
+    LaunchedEffect(Unit) { viewModel.onShown() }
+    var openId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(openReading) { if (openReading != null) { openId = openReading; onReadingOpened() } }
+    TodayContent(
+        state = state,
+        watch = WatchStatus(isConnected, packet.isWatchCharging, packet.isOnBody, remainingSeconds.takeIf { isMeasuring }),
+        modifier = modifier, listState = listState,
+        onOpenReading = { openId = it.id },
+        onStopMeasuring = onStopMeasuring, onReconnect = onReconnect, onOpenSettings = onOpenSettings, onOpenHistory = onOpenHistory, onOpenNight = onOpenNight,
+        onStartPractice = onStartPractice, onNextStepHandled = viewModel::nextStepHandled,
+        foot = { if (setup.workouts) com.pulsehrv.app.mobile.ui.fitify.TodayWorkouts() },
+        showWatch = setup.hasWatch,
+        battery = setup.lowBattery?.takeIf { setup.hasWatch && System.currentTimeMillis() - setup.lowBatteryAt < 12 * 3_600_000L && !packet.isWatchCharging }
+    )
+    // Looked up by id, so a deleted or recalculated reading is never shown stale.
+    state.allSessions.firstOrNull { it.id == openId }?.let { s ->
+        ReadingDetailDialog(s, state.baseline, backTo = "Today", onViewPdf = { viewModel.viewReadingPdf(context, s) }, onDownloadPdf = { viewModel.shareReadingPdf(context, s) },
+            onDelete = { openId = null; onDeleteSession(s) }, onClose = { openId = null })
+    }
+}
+
+/** The screen without its ViewModel, so it can be drawn with sample readings in the screenshot tests. */
+@Composable
+fun TodayContent(
+    state: TodayUiState,
+    watch: WatchStatus,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+    now: Long = System.currentTimeMillis(),
+    onOpenReading: (MeasurementSession) -> Unit = {},
+    onStopMeasuring: () -> Unit = {},
+    onReconnect: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onStartPractice: (String) -> Unit = {},
+    onNextStepHandled: (readingId: String) -> Unit = {},
+    onOpenNight: () -> Unit = {},
+    /** The last thing on the page (Fitify workouts in the app). */
+    foot: @Composable () -> Unit = {},
+    /** False when no watch is set up: no watch symbol. */
+    showWatch: Boolean = true,
+    /** The watch's battery when the evening check found it low; a card until it charges. */
+    battery: Int? = null
+) {
+    val t = state.summary
+    val low = t.lowReading
+    // Seen, then scrolled past the top without a tap: hide it until a new reading is below normal.
+    if (low != null) {
+        val nextKey = "next-${low.id}"
+        LaunchedEffect(nextKey) {
+            var seen = false
+            snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.key } }.collect { keys ->
+                if (nextKey in keys) seen = true
+                else if (seen && "readings" in keys) onNextStepHandled(low.id)
+            }
+        }
+    }
+    LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
+        item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch) }
+        if (battery != null) item(key = "battery") { BatteryCard(battery) }
+        item(key = "main") { MainResultCard(state, now, onOpenReading, onOpenNight) }
+        if (low != null) item(key = "next-${low.id}") {
+            NextStepCard(state.allSessions, now) { id -> onNextStepHandled(low.id); onStartPractice(id) }
+        }
+        item(key = "readings") {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                Heading("Today's readings", Modifier.weight(1f))
+                TextButton(onClick = onOpenHistory) { Text("History", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
+            }
+            ReadingRows(t.readings, state.baseline, onOpenReading, t.afterWorkout)
+            NotTakenRow(t.notTaken)
+        }
+        item(key = "progress") {
+            Heading("Progress of the day", Modifier.padding(start = 20.dp, top = Space.xl, bottom = Space.s))
+            DayProgressCard(t.readings, state.baseline)
+        }
+        // Sleep is in the main card once there is one.
+        val line = sleepAndWalk(t.asleepMin.takeIf { t.main == null }, t.walkedMin)
+        if (line != null) item(key = "sleep") {
+            RowSurface(Modifier.padding(start = Space.l, end = Space.l, top = Space.m)) {
+                Text(line, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = Space.l, vertical = 14.dp))
+            }
+        }
+        item(key = "foot") { foot() }
+    }
+}
+
+/** "Slept 7 h 05 m, walked 32 min"; null when neither is known. */
+internal fun sleepAndWalk(asleepMin: Long?, walkedMin: Long?): String? {
+    val sleep = asleepMin?.let { "slept ${it / 60} h ${"%02d".format(it % 60)} m" }
+    val walk = walkedMin?.let { "walked $it min" }
+    return listOfNotNull(sleep, walk).takeIf { it.isNotEmpty() }?.joinToString(", ")?.replaceFirstChar { it.uppercase() }
+}
+
+@Composable
+internal fun Heading(text: String, modifier: Modifier = Modifier) =
+    Text(text, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = modifier.semantics { heading() })

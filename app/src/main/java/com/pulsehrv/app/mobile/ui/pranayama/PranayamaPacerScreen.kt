@@ -1,0 +1,172 @@
+package com.pulsehrv.app.mobile.ui.pranayama
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import com.pulsehrv.app.mobile.BreathingNotices
+import com.pulsehrv.app.mobile.BreathingSession
+import com.pulsehrv.app.mobile.BreathingTune
+import com.pulsehrv.app.mobile.LiveHeart
+import com.pulsehrv.app.mobile.MeasurementHistoryRepository
+import com.pulsehrv.app.mobile.TelemetryRepository
+import com.pulsehrv.app.mobile.pranayama.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.max
+
+/**
+ * The live guide. The session itself runs in BreathingService, so it goes on with the screen off; this
+ * screen draws it. Back and Pause do the same: pause and ask. The screen stays on until the end.
+ */
+@Composable
+fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra: Int, onClose: () -> Unit, onCheckHrv: () -> Unit, onBack: () -> Unit = onClose) {
+    val context = LocalContext.current
+    val store = remember { PracticeStore(context) }
+    // Five seconds to settle first, unless this practice is already running (coming back to the screen).
+    var ready by remember(config) { mutableStateOf(BreathingSession.run.value?.config == config) }
+    LaunchedEffect(config, ready) {
+        val r = BreathingSession.run.value
+        if (ready && (r == null || r.config != config)) BreathingSession.start(context, config)
+    }
+    val live by BreathingSession.run.collectAsState()
+    var finished by remember { mutableStateOf<PracticeRecord?>(null) }
+    // The mudra is chosen after Start; the one used last time is kept when coming back to a running practice.
+    var picked by rememberSaveable(config.practice.id) { mutableStateOf(if (ready) mudras.getOrNull(startMudra.coerceIn(0, max(0, mudras.size - 1)))?.id else null) }
+    var pickedYet by rememberSaveable(config.practice.id) { mutableStateOf(ready) }
+    val mudra = picked?.let { MudraCatalog.byId(it) }
+    var showMudra by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
+
+    // Heart rate from the watch: the newest within 10 s, and the first and last of this session for the summary.
+    val packet by TelemetryRepository.currentPacket.collectAsState()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+    val beat by LiveHeart.beat.collectAsState()
+    var askHeart by remember { mutableStateOf(config.measureHrv) }
+    // Heart rate only, never a reading: breathing on purpose changes HRV, so a reading now would mislead.
+    val ended = live?.finished == true
+    if (askHeart && !ended) DisposableEffect(Unit) { onDispose { LiveHeart.stop(context) } }
+    LaunchedEffect(askHeart, ended, ready) { while (askHeart && !ended && ready) { LiveHeart.ask(context, config.measureHrv); delay(LiveHeart.ASK_EVERY_MS) } }
+    // HRV through the practice, a point for each value from the watch.
+    val hrvNow by LiveHeart.hrv.collectAsState()
+    val hrvLine = remember { mutableStateListOf<Pair<Int, Int>>() }
+    LaunchedEffect(hrvNow) {
+        val v = hrvNow ?: return@LaunchedEffect
+        val run = BreathingSession.run.value ?: return@LaunchedEffect
+        if (!run.paused && !run.finished && run.elapsedSec >= 30 && (hrvLine.isEmpty() || run.elapsedSec - hrvLine.last().first >= 4)) hrvLine += run.elapsedSec.toInt() to v.bpm
+    }
+    // An old number must not look live: after 20 s without one (or 90 s with none at all) say so.
+    val hrvLost = hrvNow?.let { now - it.at > 20_000 } ?: ((live?.elapsedSec ?: 0.0) > 90)
+    val heartRate = LiveHeart.fresh(beat, now) ?: packet.heartRate.takeIf { it > 0 && now - packet.timestamp < 10_000 }
+    var firstHr by remember { mutableStateOf<Int?>(null) }
+    var lastHr by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(heartRate) { heartRate?.let { if (firstHr == null) firstHr = it; lastHr = it } }
+    // The heart line for the breathing card: a point at most every 3 seconds.
+    val hrLine = remember { mutableListOf<List<Int>>() }
+    LaunchedEffect(beat) {
+        val b = beat ?: return@LaunchedEffect
+        val run = BreathingSession.run.value ?: return@LaunchedEffect
+        if (run.paused || run.finished || run.elapsedSec < 0 || (hrLine.isNotEmpty() && run.elapsedSec - hrLine.last()[0] < 3)) return@LaunchedEffect
+        hrLine += listOf(run.elapsedSec.toInt(), b.bpm, if (run.phase?.type == BreathPhaseType.INHALE) 1 else 0)
+    }
+
+    // The service ticks 20 times a second; every frame in between is worked out here, so the line moves smoothly.
+    val served = live?.elapsedSec ?: -BreathingSession.LEAD_IN_SEC
+    var elapsed by remember { mutableDoubleStateOf(served) }
+    val paused = live?.paused == true
+    LaunchedEffect(served, paused) {
+        elapsed = served
+        if (paused) return@LaunchedEffect
+        val t0 = withFrameNanos { it }
+        while (true) withFrameNanos { f -> elapsed = served + minOf(0.1, (f - t0) / 1e9) }
+    }
+
+    LaunchedEffect(live?.finished) {
+        val r = live ?: return@LaunchedEffect
+        if (!r.finished || finished != null) return@LaunchedEffect
+        if (r.discarded) { BreathingSession.clear(); onClose(); return@LaunchedEffect }
+        val t = r.elapsedSec.coerceIn(0.0, r.totalSec)
+        val whole = r.elapsedSec >= r.totalSec
+        val cycles = if (whole) r.cycles else (r.phase?.let { if (it.type == BreathPhaseType.REST) it.cycle else it.cycle - 1 } ?: 0)
+        val start = System.currentTimeMillis() - (t * 1000).toLong()
+        val rec = PracticeRecord(config.practice.id, cycles, t.toInt(), config.baseInhaleSec, mudra?.name, start, whole, config.practice.name, firstHr, lastHr.takeIf { firstHr != null },
+            hrLine.toList().takeIf { it.size >= 2 },
+            r.phases.filter { it.type == BreathPhaseType.INHALE && it.startSec < t }.sumOf { minOf(it.endSec, t) - it.startSec }.toInt(),
+            r.phases.filter { it.type == BreathPhaseType.EXHALE && it.startSec < t }.sumOf { minOf(it.endSec, t) - it.startSec }.toInt(),
+            hrvLine.map { listOf(it.first, it.second) }.takeIf { it.size >= 2 })
+        // Breaths or sets added in a finished practice become its length next time.
+        if (whole && r.added > 0) store.settings(config.practice.id)?.let { saved ->
+            val p = config.practice
+            val n = if (p.isMultiStage) (r.phases.filter { it.stageName != p.finish?.name && it.type != BreathPhaseType.REST }.maxOfOrNull { it.round } ?: 1) * p.cyclesPerPass else r.cycles
+            store.remember(p.id, saved.copy(cycles = n))
+        }
+        if (rec.durationSec >= 10) {
+            store.save(rec)
+            val app = context.applicationContext
+            CoroutineScope(Dispatchers.IO).launch { BreathingNotices.writeMindfulness(app, rec) }
+        }
+        finished = rec
+    }
+
+    val view = LocalView.current
+    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+
+    finished?.let { rec ->
+        val sessions by MeasurementHistoryRepository.sessions.collectAsState()
+        BackHandler { BreathingSession.clear(); onClose() }
+        PracticeSummary(rec, mudra, sessions, config.measureHrv, onCheckHrv = { BreathingSession.clear(); onCheckHrv() }, onDone = { BreathingSession.clear(); onClose() })
+        return
+    }
+    if (!ready) {
+        if (!pickedYet) {
+            BackHandler { onBack() }
+            MudraStep(config.practice.name, mudras, onBack = onBack) { m ->
+                picked = m?.id; pickedYet = true
+                m?.let { store.settings(config.practice.id)?.let { saved -> store.remember(config.practice.id, saved.copy(mudraId = it.id)) } }
+            }
+        } else {
+            BackHandler { pickedYet = false }
+            GetReady(config, mudra, onBack = { pickedYet = false }) { ready = true }
+        }
+        return
+    }
+    val run = live ?: return
+
+    val haptics = LocalHapticFeedback.current
+    val step = BreathTimeline.indexAt(run.phases, elapsed.coerceAtLeast(0.0))
+    LaunchedEffect(step, elapsed >= 0) { if (elapsed >= 0 && !paused) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+
+    fun pause() { if (!paused) BreathingSession.togglePause(context) }
+    BackHandler { pause() }
+    LivePractice(run, elapsed, mudra, heartRate, askingHeart = askHeart, hrv = if (config.measureHrv) hrvLine else null, hrvLost = hrvLost, go = LiveActions(
+        onPause = ::pause, onAddCycle = BreathingSession::addCycle, onMusic = { BreathingSession.toggleMusic(context) }, onVoice = BreathingSession::toggleMute,
+        onStage = BreathingSession::goTo, onHeart = { if (!config.measureHrv) askHeart = !askHeart }, onMudra = { showMudra = true }, onAddSet = BreathingSession::addSet
+    ))
+    if (paused && !run.finished) PauseSheet(run, BreathingTune.chosen(context).label,
+        onResume = { if (BreathingSession.run.value?.paused == true) BreathingSession.togglePause(context) },
+        onEnd = { BreathingSession.stop(context) }, onDiscard = { BreathingSession.discard(context) },
+        onMusic = { BreathingSession.toggleMusic(context) }, onVoice = BreathingSession::toggleMute,
+        onAdd = { repeat(2) { BreathingSession.addCycle() } }, onAbout = { showAbout = true })
+
+    if (showMudra && mudra != null) Info(mudra.name, MudraInfos.of(mudra.id)?.howTo ?: mudra.steps) { showMudra = false }
+    if (showAbout) Info(config.practice.name, (ExerciseInfos.of(config.practice.id)?.let { it.howTo + it.restrictions }) ?: listOf(config.practice.subtitle)) { showAbout = false }
+}
+
+@Composable
+private fun Info(title: String, lines: List<String>, onClose: () -> Unit) = AlertDialog(
+    onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("OK") } }, title = { Text(title) },
+    text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { lines.forEach { Text(it) } } }
+)
