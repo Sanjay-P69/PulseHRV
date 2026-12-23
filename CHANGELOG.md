@@ -16,11 +16,15 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 ### Fixes
+- Fitify import says "Everything is in" only when every week was read.
+- Workout heart graph: exercise times now fit the length the watch recorded.
 - Breathing tips no longer contradict the step on screen.
 - The reading countdown stays readable as the water rises.
 - History Month: bars stay level with large text.
 
 ### Changed
+- Graphs show their numbers on the points: every point on short graphs, the highest and lowest on long ones.
+- Breathing: the hand position stays small in a corner during the practice and turns further to show the hand from both sides.
 - History, Day: the calendar is one week in a row with arrows; "Pick date" opens any day. Today's graph stops at the present time. Readings are closed until tapped.
 - Sleep report: heart rate, HRV and sleep stages are in one chart.
 - Today's workout card is shorter: the body figure and muscles are in the workout report. (23 December): History

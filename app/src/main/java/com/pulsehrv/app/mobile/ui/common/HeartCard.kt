@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.common
 
+import com.pulsehrv.app.mobile.insights.GraphNumbers
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -196,6 +197,23 @@ fun HeartCard(
                     if (line.size == 1) drawCircle(colorAt(line[0].first, line[0].second), 2.5.dp.toPx(), Offset(x(line[0].first), y(line[0].second)))
                     line.zipWithNext().forEach { (a, b) -> drawLine(colorAt(b.first, b.second), Offset(x(a.first), y(a.second)), Offset(x(b.first), y(b.second)), 2.5.dp.toPx(), cap = StrokeCap.Round,
                         pathEffect = if (dashed) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 6.dp.toPx())) else null) }
+                }
+                // Numbers on the line: every point when up to 14 are in view, else the highest and lowest in view
+                // (a wide graph scrolls, so the day's own extremes may be off screen; the row under the card has them).
+                val viewL = if (width != null) scroll.value.toFloat() else 0f
+                val viewR = if (width != null) viewL + maxWidth.toPx() else size.width
+                val all = lines.flatten().filter { x(it.first) in viewL..viewR }
+                var freeNum = -1f
+                GraphNumbers.which(all.map { it.second.toFloat() }).sortedBy { all[it].first }.forEach { i ->
+                    val (t, v) = all[i]
+                    val near = listOfNotNull(all.getOrNull(i - 1)?.second, all.getOrNull(i + 1)?.second)
+                    val below = if (all.size > GraphNumbers.ALL_UP_TO) v == all.minOf { it.second } else near.isNotEmpty() && near.all { it > v }
+                    val n = text.measure("$v", small.copy(color = ink, fontWeight = FontWeight.SemiBold))
+                    val nx = (x(t) - n.size.width / 2).coerceIn(viewL, (viewR - n.size.width).coerceAtLeast(viewL))
+                    if (nx < freeNum) return@forEach
+                    val ny = if (below) y(v) + 5.dp.toPx() else y(v) - 5.dp.toPx() - n.size.height
+                    drawText(n, topLeft = Offset(nx, ny.coerceIn(top - n.size.height, bottom - n.size.height)))
+                    freeNum = nx + n.size.width + 4.dp.toPx()
                 }
                 var taken = -1f
                 marks.sortedBy { it.time }.forEach { m ->

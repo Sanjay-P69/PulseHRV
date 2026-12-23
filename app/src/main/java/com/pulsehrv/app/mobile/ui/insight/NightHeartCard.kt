@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -121,11 +122,27 @@ internal fun NightHeartCard(
                 val dots = hrv.map { Offset(x(it.time), yh(it.rmssd)) to it.rmssd }
                 dots.zipWithNext().forEach { (a, b) -> drawLine(teal, a.first, b.first, 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))) }
                 var taken = 0f
+                val used = dots.map { (at, _) -> Rect(at, 6.dp.toPx()) }.toMutableList()
                 dots.forEach { (at, v) ->
                     drawCircle(card, 5.dp.toPx(), at); drawCircle(teal, 5.dp.toPx(), at, style = Stroke(2.5.dp.toPx()))
                     val t = text.measure("${v.roundToInt()}", small.copy(color = teal, fontWeight = FontWeight.SemiBold))
                     val tx = (at.x - t.size.width / 2).coerceIn(left, right - t.size.width)
-                    if (tx >= taken) { drawText(t, topLeft = Offset(tx, (at.y - 8.dp.toPx() - t.size.height).coerceAtLeast(0f))); taken = tx + t.size.width + 4.dp.toPx() }
+                    if (tx >= taken) {
+                        val ty = (at.y - 8.dp.toPx() - t.size.height).coerceAtLeast(0f)
+                        drawText(t, topLeft = Offset(tx, ty)); taken = tx + t.size.width + 4.dp.toPx()
+                        used += Rect(tx, ty, tx + t.size.width, ty + t.size.height)
+                    }
+                }
+                // Highest and lowest heart rate of the night on the line, unless an HRV number or dot is already there.
+                if (heart.size >= 2) {
+                    val hiP = heart.maxBy { it.second }; val loP = heart.minBy { it.second }
+                    listOf(hiP to false, loP to true).forEach { (p, below) ->
+                        val n = text.measure("${p.second}", small.copy(color = ink, fontWeight = FontWeight.SemiBold))
+                        val nx = (x(p.first) - n.size.width / 2).coerceIn(left, right - n.size.width)
+                        val ny = (if (below) y(p.second) + 4.dp.toPx() else y(p.second) - 4.dp.toPx() - n.size.height).coerceIn(0f, bottom - n.size.height)
+                        val box = Rect(nx, ny, nx + n.size.width, ny + n.size.height).inflate(2.dp.toPx())
+                        if (used.none { it.overlaps(box) }) drawText(n, topLeft = Offset(nx, ny))
+                    }
                 }
                 val lanesTop = bottom + gap.toPx()
                 night.timeline?.let { stages ->

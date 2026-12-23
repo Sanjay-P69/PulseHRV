@@ -25,7 +25,7 @@ import com.pulsehrv.app.mobile.pranayama.MudraInfos
 /**
  * A mudra's picture: the line figure only, nothing behind it; strong teal in the light theme (res/drawable-nodpi/mudra_<id>.webp),
  * light teal in the dark one (res/drawable-night-nodpi); both have the hand in exactly the same place. With [turn], it turns slowly
- * a few degrees left and right, so the hand is seen from more than one side. With [ring], a ring marks
+ * about 30 degrees left and right, so the hand is seen from more than one side. With [ring], a ring marks
  * where the fingertips meet, growing a little with the breath ([lift], 0 = empty to 1 = full).
  */
 @Composable
@@ -48,5 +48,5 @@ fun MudraPicture(mudra: Mudra, modifier: Modifier = Modifier, corner: Dp = 24.dp
 }
 
 /** How far the hand turns each way, and how long one way takes. */
-private const val TURN_DEG = 18f
+private const val TURN_DEG = 30f
 private const val TURN_MS = 3_500

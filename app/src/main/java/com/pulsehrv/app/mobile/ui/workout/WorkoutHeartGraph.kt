@@ -5,6 +5,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pulsehrv.app.mobile.HealthColors
+import com.pulsehrv.app.mobile.HealthConnectRepository
 import com.pulsehrv.app.mobile.fitify.FitifyWorkout
 import com.pulsehrv.app.mobile.insights.HeartTimeline
 import com.pulsehrv.app.mobile.ui.common.*
@@ -27,7 +28,9 @@ private fun BlockCard(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, alone:
     val start = workouts.minOf { it.start }; val end = workouts.maxOf { it.start + it.minutes * 60_000L }
     val samples = remember(h, workouts) { if (alone) h.samples else h.samples.filter { it.first in (start - 60_000L)..(end + 120_000L) } }
     if (samples.size < 2) return
-    val spans = remember(workouts) { HeartTimeline.exercises(workouts) }
+    // The watch's own record of the session (start and end through Health Connect) sets the real length.
+    val recorded by HealthConnectRepository.workouts.collectAsState()
+    val spans = remember(workouts, recorded) { HeartTimeline.exercises(workouts, recorded.map { it.start..it.end }) }
     val first = samples.first().first
     val from = minOf(first, spans.firstOrNull()?.from ?: first)
     val to = maxOf(samples.last().first, spans.lastOrNull()?.to ?: from).coerceAtLeast(from + 60_000L)

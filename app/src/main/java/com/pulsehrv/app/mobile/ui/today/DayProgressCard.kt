@@ -1,5 +1,8 @@
 package com.pulsehrv.app.mobile.ui.today
 
+import com.pulsehrv.app.mobile.insights.GraphNumbers
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -128,6 +131,8 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
     val unit = if (s.unit.isEmpty()) "" else " ${s.unit}"
     val line = HealthColors.teal; val sub = HealthColors.subtitleColor; val bg = HealthColors.cardBackground
     var xs by remember { mutableStateOf(emptyList<Float>()) }
+    val measurer = rememberTextMeasurer(); val ink = HealthColors.titleColor
+    val numbered = remember(v) { GraphNumbers.which(v.map { it.takeIf { k -> k > 0f } }) }
     val current by rememberUpdatedState(onMark)
     Column(Modifier.padding(top = 14.dp)) {
         Row {
@@ -135,16 +140,16 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
             Text(if (now > 0f) num(now) + unit else "No data", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, style = TextStyle(fontFeatureSettings = "tnum"))
         }
         Canvas(
-            Modifier.fillMaxWidth().padding(top = Space.xs).height(96.dp).scrub({ xs }) { i -> if (i >= 0) current(i) }
+            Modifier.fillMaxWidth().padding(top = Space.xs).height(120.dp).scrub({ xs }) { i -> if (i >= 0) current(i) }
                 .semantics { contentDescription = "${s.name} today: " + v.filter { it > 0f }.joinToString { num(it) } + unit }
         ) {
             val have = v.filter { it > 0f }
             if (have.isEmpty()) return@Canvas
             val mn = minOf(have.min(), if (hasBand) lo else have.min()); val mx = maxOf(have.max(), hi)
-            val pad = 12.dp.toPx()
+            val pad = 12.dp.toPx(); val padTop = 26.dp.toPx(); val padBottom = 26.dp.toPx()
             val t0 = ReadingTrends.dayStart(pts.last().timestamp); val span = (pts.last().timestamp - t0).coerceAtLeast(1L).toFloat()
             fun x(i: Int) = pad + (pts[i].timestamp - t0) / span * (size.width - 2 * pad)
-            fun y(k: Float) = size.height - pad - (k - mn) / (mx - mn).coerceAtLeast(0.1f) * (size.height - 2 * pad)
+            fun y(k: Float) = size.height - padBottom - (k - mn) / (mx - mn).coerceAtLeast(0.1f) * (size.height - padTop - padBottom)
             xs = pts.indices.map(::x)
             if (hasBand) drawRect(line.copy(alpha = 0.16f), Offset(0f, y(hi)), Size(size.width, y(lo) - y(hi)))
             drawLine(sub, Offset(x(mark), 0f), Offset(x(mark), size.height), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())))
@@ -153,6 +158,20 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
             drawPath(path, line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             v.forEachIndexed { i, k -> if (k > 0f) drawCircle(line, 4.dp.toPx(), Offset(x(i), y(k))) }
             if (now > 0f) { drawCircle(bg, 9.5.dp.toPx(), Offset(x(mark), y(now))); drawCircle(line, 6.5.dp.toPx(), Offset(x(mark), y(now))) }
+            // Numbers on the dots (every one up to 14, else highest and lowest); under the dot at the bottom of a dip.
+            var free = 0f
+            // The chosen reading's number is in the header already, so its dot stays clear.
+            numbered.sorted().filter { it != mark }.forEach { i ->
+                val k = v[i]
+                val near = listOfNotNull(v.getOrNull(i - 1)?.takeIf { it > 0f }, v.getOrNull(i + 1)?.takeIf { it > 0f })
+                val dip = near.isNotEmpty() && near.all { it > k }
+                val t = measurer.measure(num(k), TextStyle(color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+                val left = (x(i) - t.size.width / 2).coerceIn(0f, size.width - t.size.width)
+                if (left < free) return@forEach
+                val off = 7.dp.toPx()
+                drawText(t, topLeft = Offset(left, (if (dip) y(k) + off else y(k) - off - t.size.height).coerceIn(0f, size.height - t.size.height)))
+                free = left + t.size.width + 4.dp.toPx()
+            }
         }
         if (hasBand) Text("Shaded: ${if (b.isPersonal) "your daytime normal" else "typical adult range"}, ${num(lo)}–${num(hi)}$unit", color = sub, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 2.dp))
     }
