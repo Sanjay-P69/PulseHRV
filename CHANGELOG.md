@@ -29,14 +29,20 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Breathing screen: the line now stays level until the first breath begins.
 
 ### Fixes
+- The chosen hand position (mudra) now shows top left while you breathe, turning slowly; tap it to see how to hold it.
+- Graphs show numbers on their points, including the night's highest and lowest heart rate.
 - Breathing times now match on every screen, and your own seconds are saved as you change them (no name needed).
 - New breathing setup: In, Hold, Out and Hold out on one screen, and "Get slower as you go".
 - Breathing suggestions on Today and in notifications now follow the same blood pressure and no-breath-hold rules as "For you".
+- Fitify import says "Everything is in" only when every week was read.
+- Workout heart graph: exercise times now fit the length the watch recorded.
 - Breathing tips no longer contradict the step on screen.
 - The reading countdown stays readable as the water rises.
 - History Month: bars stay level with large text.
 
 ### Changed
+- Graphs show their numbers on the points: every point on short graphs, the highest and lowest on long ones.
+- Breathing: the hand position stays small in a corner during the practice and turns further to show the hand from both sides.
 - History, Day: the calendar is one week in a row with arrows; "Pick date" opens any day. Today's graph stops at the present time. Readings are closed until tapped.
 - Sleep report: heart rate, HRV and sleep stages are in one chart.
 - Today's workout card is shorter: the body figure and muscles are in the workout report. (23 December): History

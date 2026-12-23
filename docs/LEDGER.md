@@ -6,6 +6,12 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — Brought in the 23 Dec leftovers that never reached main
+- Type: fix. Cherry-picked a786eee (mudra top-left while breathing, graph numbers, workout exercise timing, Fitify message);
+  graph numbers ported into ui/insight/NightChart.kt. Mudra enlarged from 56 to 92 dp: the fine lines were unreadable.
+- Missed earlier because "all agreed corrections" was not checked against unmerged session branches. Check them.
+- Verified: 455 phone tests, debug builds, screens checked by eye (no separate UI review this time). Owner to check on the phone.
+
 ## 2026-12-24 — Breathing setup Card A, one timing everywhere, "Get slower as you go" (cloud session)
 - Type: feat. Design: docs/superpowers/specs/2026-12-24-breathing-setup-design.md. Every change saves at once; naming box and
   Advanced tab removed (named versions kept). PracticeStats.configFor feeds every screen. Recent from the start of breathing;
@@ -45,6 +51,14 @@ Template:
 - Type: feat. Design: docs/superpowers/specs/2026-12-24-today-breathe-watch-design.md (stages 2 and 3 pending).
 - Readings taken during a practice are left out of Today's HRV and baseline (PracticeReadings); History unchanged.
 - Verified: phone tests, debug build, screenshots. Owner to check on the phone.
+## 2026-12-23 — Agreed leftovers: hand picture, numbers on graphs, exercise timing, Fitify message
+- Type: ui + fix. On session branch `claude/affectionate-faraday-5sjbsq` (no version bump, no merge, so a PC session can keep working on main).
+- Hand picture (mudra) now turns ±30° and stays small top-left on the live practice screen; tap opens how to hold it (drawing 5).
+- Numbers on graph points (drawing 4): pure rule `insights/GraphNumbers` (every point up to 14, else highest and lowest; unit-tested) used by History dot charts, Today day chart, heart-rate graphs (highest/lowest of the part on screen) and the night chart.
+- Exercise bands fill the watch's recorded session (Health Connect start/end) when one overlaps the Fitify workout by half or more; rep sets count 3 s a rep + 20 s rest (`HeartTimeline.sessionFor`, unit-tested). Issue #39 point 3.
+- Fitify import says "Everything is in" only when no week failed; otherwise "Those weeks are tried again next time" (the resume point stops at a failed week, so that is true).
+- Verified: 432 phone tests, phone and watch-face debug builds, screenshots, ui-reviewer (kept the turning hand: owner-approved drawing). Watch not built here (no Samsung SDK). Not yet seen on the phone.
+- Not done here (needs the phone via a PC session): Fitify speed-ups from real run logs; car-reading artifact check.
 
 ## 2026-12-23 — Issues 33, 34, 35
 - Type: fix. Live tips never name a breath step; countdown has a solid backing; month bars and dates are separate rows.

@@ -1,8 +1,10 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +65,10 @@ internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, hea
             }, color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular, modifier = Modifier.padding(end = 8.dp))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The chosen hand position stays in view, small and slowly turning; a tap shows how to hold it.
+            if (mudra != null) MudraPicture(mudra, Modifier.padding(end = 10.dp).size(92.dp).border(1.dp, HealthColors.divider, RoundedCornerShape(18.dp))
+                .clickable(onClickLabel = "How to hold ${mudra.name}", role = Role.Button, onClick = go.onMudra)
+                .semantics { contentDescription = "Hand position: ${mudra.name}" }, corner = 18.dp, turn = true)
             Text(if (sets && phase != null && !resting) "${phase.stageName}, breath ${phase.breath} of ${phase.stageBreaths}" else "", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular, modifier = Modifier.weight(1f))
             HeartChip(heartRate, askingHeart, go.onHeart)
         }

@@ -22,13 +22,15 @@ import androidx.compose.ui.unit.dp
 import com.pulsehrv.app.mobile.HealthColors
 import com.pulsehrv.app.mobile.PersonalNormal
 import com.pulsehrv.app.mobile.TypeScale
+import com.pulsehrv.app.mobile.insights.GraphNumbers
 import kotlin.math.roundToInt
 
 /** One dot: where it stands across (0..1), its value, and the words under it. */
 internal data class Dot(val at: Float, val value: Float?, val label: String)
 
 /**
- * A line with dots over the shaded normal range. [big] adds the number on every dot and dashed range edges.
+ * A line with dots over the shaded normal range, with numbers on the dots ([GraphNumbers]: every dot up to 14, else the highest
+ * and lowest). [big] makes it taller with dashed range edges.
  * [mark] is a place across (0..1) for a dashed upright line (a change in how readings are taken).
  */
 @Composable
@@ -37,7 +39,8 @@ internal fun DotChart(dots: List<Dot>, band: PersonalNormal.Range?, name: String
     val text = rememberTextMeasurer()
     val have = dots.filter { it.value != null }
     val words = name + ": " + have.joinToString { "${it.label} ${it.value!!.roundToInt()}" } + (band?.let { ". Normal ${it.low.roundToInt()} to ${it.high.roundToInt()}" } ?: "")
-    Canvas(modifier.fillMaxWidth().height(if (big) 212.dp else 132.dp).semantics { contentDescription = words }) {
+    val numbered = GraphNumbers.which(have.map { it.value })
+    Canvas(modifier.fillMaxWidth().height(if (big) 212.dp else 150.dp).semantics { contentDescription = words }) {
         if (have.isEmpty()) return@Canvas
         val v = have.map { it.value!! }
         val lo = minOf(v.min(), band?.low ?: v.min()); val hi = maxOf(v.max(), band?.high ?: v.max())
@@ -46,7 +49,7 @@ internal fun DotChart(dots: List<Dot>, band: PersonalNormal.Range?, name: String
         // Week dates ("6–12 Dec") go on two lines when there is no room for them side by side.
         val twoLines = dots.size in 2..4 && dots.any { ' ' in it.label } && dots.sumOf { wide(it.label).toDouble() } > size.width * 0.8f
         val axis = size.height - (if (twoLines) 54.dp else 34.dp).toPx()
-        val top = (if (big) 30.dp else 14.dp).toPx(); val bottom = axis - (if (big) 18.dp else 0.dp).toPx()
+        val top = (if (big || numbered.isNotEmpty()) 30.dp else 14.dp).toPx(); val bottom = axis - (if (big) 18.dp else 0.dp).toPx()
         fun x(d: Dot) = pad + d.at * (size.width - 2 * pad)
         fun y(k: Float) = bottom - (k - lo) / (hi - lo).coerceAtLeast(1f) * (bottom - top)
         band?.let { b ->
@@ -70,13 +73,17 @@ internal fun DotChart(dots: List<Dot>, band: PersonalNormal.Range?, name: String
             val words2 = if (twoLines) (if (d.label.count { it == ' ' } > 1) d.label.replace("–", "–\n") else d.label.replace(' ', '\n')) else d.label
             if (twoLines || i == dots.lastIndex || i == 0 || x(d) + wide(d.label) / 2 < lastLeft) free = write(words2, x(d), axis + 12.dp.toPx(), false, if (i == dots.lastIndex) 0f else free)
         }
-        if (big) { 
+        run {
             // A number sits above its dot, or under it at the bottom of a dip, so the line never crosses it.
             var above = 0f; var below = 0f
             have.forEachIndexed { i, d ->
+                if (i !in numbered) return@forEachIndexed
                 val k = d.value!!; val near = listOfNotNull(have.getOrNull(i - 1)?.value, have.getOrNull(i + 1)?.value)
                 val dip = near.isNotEmpty() && near.all { it > k }; val strong = i == have.lastIndex
-                if (dip) below = write("${k.roundToInt()}", x(d), y(k) + 7.dp.toPx(), strong, below) else above = write("${k.roundToInt()}", x(d), y(k) - 28.dp.toPx(), strong, above)
+                val numH = text.measure("0", TextStyle(fontSize = TypeScale.caption)).size.height
+                val under = y(k) + 7.dp.toPx()
+                val crosses = big && band != null && listOf(band.low, band.high).any { e -> y(e) in (under - 4.dp.toPx())..(under + numH + 4.dp.toPx()) }
+                if (dip && !crosses) below = write("${k.roundToInt()}", x(d), y(k) + 7.dp.toPx(), strong, below) else above = write("${k.roundToInt()}", x(d), y(k) - 28.dp.toPx(), strong, above)
             }
         }
     }

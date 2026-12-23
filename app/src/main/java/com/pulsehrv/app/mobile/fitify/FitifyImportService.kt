@@ -76,7 +76,11 @@ class FitifyImportService : AccessibilityService(), FitifyScreen {
                 if (result.finished) logEnd(FitifyRun.FINISHED, "Finished.") else logEnd(FitifyRun.TIME_UP, "The test time was over.")
                 val minutes = ((SystemClock.elapsedRealtime() - began) / 60_000.0).let { "%.1f".format(it) }
                 end("$minutes min: ${result.workouts} workouts and ${result.exercises} exercises read" + (result.reached?.let { ", back to $it" } ?: "") +
-                    (if (result.weeksFailed > 0) ". ${result.weeksFailed} weeks could not be read" else "") + if (result.finished) ". Everything is in." else ". It goes on from here next time.", problem = false)
+                    (if (result.weeksFailed > 0) ". ${result.weeksFailed} weeks could not be read" else "") + when {
+                        !result.finished -> ". It goes on from here next time."
+                        result.weeksFailed > 0 -> ". Those weeks are tried again next time."
+                        else -> ". Everything is in."
+                    }, problem = false)
             } catch (e: CancellationException) {
                 logEnd(FitifyRun.STOPPED, if (stoppedByOwner) "You tapped Stop." else "Android turned the import off (its permission was switched off, or the app closed).")
                 end("Stopped. $count workouts are saved; it goes on from here next time.", problem = false)
