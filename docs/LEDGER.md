@@ -6,6 +6,10 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-23 — Moving 3D line-drawing mudras: Gyan sample (waiting for owner)
+- Type: docs/tooling. Owner did not want shaded 3D figures; wants the current line drawing animated in 3D, fingers closing then the hand turning (choice C). `tools/mudra3d/` draws it from its own jointed hand model (numpy + Pillow, no downloaded model or artwork; capsule distance formula after Inigo Quilez, iquilezles.org). App unchanged.
+- Verified: phone tests, phone and watch-face debug builds (watch app not built: no Samsung SDK here). Not tried inside the app; playing animated pictures there still needs code. Next: owner approves Gyan, then Vayu, Shunya, Prithvi, Jal (poses already solve), then sets of 5.
+
 ## 2026-12-23 — Review fixes before merge
 - Type: fix. Sleep report keeps its own scroll; watch reading shows "Weak signal" during a practice and keeps Breathe clear of Stop.
 - Verified: 420 phone and 56 watch tests, all debug builds. Lint (not run by CI) still reports 4 MissingPermission errors in notification calls and 1 watch-face manifest error. Owner merged on request; on-device checks still open for watch Pause/Resume, the new watch breathing screen, the end-of-practice screen and History Day.
