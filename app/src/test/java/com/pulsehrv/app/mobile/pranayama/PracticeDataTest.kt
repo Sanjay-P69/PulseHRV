@@ -44,6 +44,14 @@ class PracticeEffectsTest {
         assertTrue(PracticeEffects.effects(recs.take(2), readings).isEmpty())
     }
 
+    @Test fun asksForAReadingOnlyAfterBreathingAlone() {
+        val r = PracticeRecord("calm_six", 60, 600, 5.0, null, 100 * min, true)
+        assertTrue(!PracticeEffects.hrvTaken(r, false, listOf(reading(r.timestamp - min, 30f))))
+        assertTrue(PracticeEffects.hrvTaken(r, true, emptyList()))
+        assertTrue(PracticeEffects.hrvTaken(r.copy(hrvLine = listOf(listOf(30, 20))), false, emptyList()))
+        assertTrue(PracticeEffects.hrvTaken(r, false, listOf(reading(r.endTs + 2 * min, 30f))))
+    }
+
     @Test fun streakCountsBackFromTodayOrYesterday() {
         val t = java.time.LocalDate.of(2026, 12, 17)
         assertEquals(3, PracticeEffects.streak(setOf(t, t.minusDays(1), t.minusDays(2), t.minusDays(4)), t))

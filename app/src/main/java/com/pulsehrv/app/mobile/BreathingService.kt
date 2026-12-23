@@ -20,6 +20,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.pulsehrv.app.mobile.pranayama.BreathPhase
+import com.pulsehrv.app.mobile.pranayama.BreathPhaseType
 import com.pulsehrv.app.mobile.pranayama.BreathTimeline
 import com.pulsehrv.app.mobile.pranayama.SessionConfig
 import com.pulsehrv.app.mobile.pranayama.SessionCues
@@ -181,7 +182,7 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
                     if (t >= r.totalSec) { PracticeEndFeedback.play(this@BreathingService); finish(); break }
                     if (t >= 0) {
                         val idx = BreathTimeline.indexAt(r.phases, t)
-                        if (idx != lastIdx) { lastIdx = idx; onPhase(r.phases[idx], r) }
+                        if (idx != lastIdx) { lastIdx = idx; onPhase(r.phases[idx], r); sayPhase(r.phases, t) }
                     }
                 }
                 delay(50)
@@ -199,12 +200,23 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
         notifyBoth(run)
     }
 
+    /** This part of the breath for the watch screen: its word, the seconds left and the shape of the line. */
+    private fun sayPhase(phases: List<BreathPhase>, atSec: Double) {
+        val i = BreathTimeline.indexAt(phases, atSec.coerceAtLeast(0.0))
+        val phase = phases.getOrNull(i) ?: return
+        val say = com.pulsehrv.app.mobile.pranayama.WatchBreath.message(phases, i, (phase.endSec - atSec).coerceIn(0.0, phase.durationSec.toDouble()))?.toByteArray() ?: return
+        val app = applicationContext
+        runCatching { com.google.android.gms.wearable.Wearable.getNodeClient(app).connectedNodes.addOnSuccessListener { ns -> ns.forEach { com.google.android.gms.wearable.Wearable.getMessageClient(app).sendMessage(it.id, "/pulse_practice_phase", say) } } }
+    }
+
     private fun togglePause() {
         val r = BreathingSession.state.value ?: return
         if (r.paused) baseRealtime += SystemClock.elapsedRealtime() - pausedAt else pausedAt = SystemClock.elapsedRealtime()
         BreathingSession.state.value = r.copy(paused = !r.paused)
         tts?.stop()
         notifyBoth(BreathingSession.state.value!!)
+        // The watch counts from the phone's clock; tell it where this breath is after the pause.
+        if (r.paused) sayPhase(r.phases, r.elapsedSec)
     }
 
     private fun finish() {
@@ -236,7 +248,7 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
     private fun tellWatch(run: BreathingRun?) {
         val say = if (run == null || run.finished) "" else {
             val left = (run.totalSec - run.elapsedSec.coerceAtLeast(0.0)).toInt()
-            "${run.config.practice.name}|${System.currentTimeMillis() + left * 1000L}|${if (run.paused) 1 else 0}|$left"
+            "${run.config.practice.name}|${System.currentTimeMillis() + left * 1000L}|${if (run.paused) 1 else 0}|$left|${run.totalSec.toInt()}"
         }
         // Small drift of the end time is not worth a message.
         if (say.isNotEmpty() && watchSaid.isNotEmpty() && say.substringBefore('|') == watchSaid.substringBefore('|') && say.split('|')[2] == watchSaid.split('|')[2] &&

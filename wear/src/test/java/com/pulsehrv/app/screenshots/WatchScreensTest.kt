@@ -71,6 +71,20 @@ class WatchScreensTest {
             onOpenRecentSheet = {},
         )
 
+    private val practice = com.pulsehrv.app.PracticeMirror.Practice("Long Out-breath", 0L, true, 220)
+
+    @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
+    fun bothChooser() = shot("both_chooser") { com.pulsehrv.app.RunningChooser("2:40 left · 72 bpm", practice) {} }
+    @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
+    fun bothBreathing() = shot("both_breathing") { com.pulsehrv.app.PracticeMirror.phaseReceived("Exhale|3.0|8.0|1|1|0|0"); com.pulsehrv.app.PracticeMirrorScreen(practice.copy(paused = false, endMs = System.currentTimeMillis() + 220_000, totalSec = 600), com.pulsehrv.app.LiveHrv.Values(72, 49), {}, {}) }
+    @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
+    fun bothPaused() = shot("both_paused") { com.pulsehrv.app.PracticeMirrorScreen(practice, com.pulsehrv.app.LiveHrv.Values(72, 49), {}, {}) }
+    @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
+    fun bothReadingHrv() = shot("both_reading_hrv") { com.pulsehrv.app.PracticeReadingScreen(com.pulsehrv.app.LiveHrv.Values(72, 49)) {} }
+    @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
+    fun bothReading() = shot("both_reading") {
+        ActiveMeasurementScreen(bpm = 72, remainingSec = 160, onStop = {}, other = { com.pulsehrv.app.SwitchChip(com.pulsehrv.app.Both.PRACTICE, practice, 160) {} })
+    }
     @Test fun home() = shot("home") { home(LatestScore.Score(energy = 68, rmssd = 47, timestamp = todayAt(9, 40))) }
     @Test fun home_noReadings() = shot("home_empty") { home(null) }
     @Test fun home_charging() = shot("home_charging") { home(LatestScore.Score(52, 33, todayAt(7, 15)), hardwareState = "CHARGING") }

@@ -70,11 +70,12 @@ private fun BlockCard(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, alone:
         },
         description = "Heart rate from ${samples.minOf { it.second }} to ${samples.maxOf { it.second }} bpm, with each exercise marked",
         modifier = Modifier.padding(top = 16.dp),
-        bands = spans.map { CardBand(it.from, it.to, if (it.number % 2 == 0) teal else plain, it.name, if (it.rounds > 1) "Round ${it.round}" else "") },
+        bands = spans.map { CardBand(it.from, it.to, if (it.number % 2 == 0) teal else plain, it.name, if (it.rounds > 1) "${it.repeat} ${it.round}" else "") },
         legend = h.zones.indices.reversed().map { i -> CardLegend("${h.zones[i].name} ${h.zones[i].fromBpm}–${h.zones[i].toBpm}", zones[i], "${minutes[i]} min") },
         totals = listOf("Total time" to "${workouts.sumOf { it.minutes }} min", "Burned" to "${workouts.sumOf { it.calories }} cal",
             "Average" to "${samples.map { it.second }.average().roundToInt()} bpm"),
         note = "Swipe the graph sideways. Exercise times are estimated, as Fitify gives only the start and length of a workout.",
-        width = width
+        width = width,
+        topReadout = true
     )
 }

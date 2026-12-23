@@ -57,6 +57,16 @@ class HeartTimelineTest {
         assertEquals(16 * min, spans.last().to)
     }
 
+    @Test fun tabataDoesAllSetsOfOneExerciseBackToBack() {
+        fun reps(n: Int) = List(n) { FitifySet(20, true) }
+        val w = FitifyWorkout(0L, "Tabata", 10, 0, listOf(
+            FitifyExercise("Climbers", reps(4)), FitifyExercise("Push-Ups", reps(4))
+        ), 2)
+        val spans = HeartTimeline.exercises(listOf(w))
+        assertEquals(List(4) { "Climbers" } + List(4) { "Push-Ups" }, spans.map { it.name })
+        assertEquals("Climbers · Set 2 of 4", spans[1].title)
+    }
+
     @Test fun anExerciseWithoutSetsStillGetsTime() {
         val w = FitifyWorkout(0L, "A", 4, 0, listOf(FitifyExercise("X", setsRead = false), FitifyExercise("Y", listOf(FitifySet(45, true)))), 2)
         val spans = HeartTimeline.exercises(listOf(w))

@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -31,7 +32,7 @@ import kotlin.math.max
  * screen draws it. Back and Pause do the same: pause and ask. The screen stays on until the end.
  */
 @Composable
-fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra: Int, onClose: () -> Unit, onCheckHrv: () -> Unit) {
+fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra: Int, onClose: () -> Unit, onCheckHrv: () -> Unit, onBack: () -> Unit = onClose) {
     val context = LocalContext.current
     val store = remember { PracticeStore(context) }
     // Five seconds to settle first, unless this practice is already running (coming back to the screen).
@@ -42,7 +43,10 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     }
     val live by BreathingSession.run.collectAsState()
     var finished by remember { mutableStateOf<PracticeRecord?>(null) }
-    val mudra = mudras.getOrNull(startMudra.coerceIn(0, max(0, mudras.size - 1)))
+    // The mudra is chosen after Start; the one used last time is kept when coming back to a running practice.
+    var picked by rememberSaveable(config.practice.id) { mutableStateOf(if (ready) mudras.getOrNull(startMudra.coerceIn(0, max(0, mudras.size - 1)))?.id else null) }
+    var pickedYet by rememberSaveable(config.practice.id) { mutableStateOf(ready) }
+    val mudra = picked?.let { MudraCatalog.byId(it) }
     var showMudra by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
 
@@ -51,11 +55,21 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
     val beat by LiveHeart.beat.collectAsState()
-    var askHeart by remember { mutableStateOf(false) }
+    var askHeart by remember { mutableStateOf(config.measureHrv) }
     // Heart rate only, never a reading: breathing on purpose changes HRV, so a reading now would mislead.
     val ended = live?.finished == true
     if (askHeart && !ended) DisposableEffect(Unit) { onDispose { LiveHeart.stop(context) } }
-    LaunchedEffect(askHeart, ended) { while (askHeart && !ended) { LiveHeart.ask(context); delay(LiveHeart.ASK_EVERY_MS) } }
+    LaunchedEffect(askHeart, ended, ready) { while (askHeart && !ended && ready) { LiveHeart.ask(context, config.measureHrv); delay(LiveHeart.ASK_EVERY_MS) } }
+    // HRV through the practice, a point for each value from the watch.
+    val hrvNow by LiveHeart.hrv.collectAsState()
+    val hrvLine = remember { mutableStateListOf<Pair<Int, Int>>() }
+    LaunchedEffect(hrvNow) {
+        val v = hrvNow ?: return@LaunchedEffect
+        val run = BreathingSession.run.value ?: return@LaunchedEffect
+        if (!run.paused && !run.finished && run.elapsedSec >= 30 && (hrvLine.isEmpty() || run.elapsedSec - hrvLine.last().first >= 4)) hrvLine += run.elapsedSec.toInt() to v.bpm
+    }
+    // An old number must not look live: after 20 s without one (or 90 s with none at all) say so.
+    val hrvLost = hrvNow?.let { now - it.at > 20_000 } ?: ((live?.elapsedSec ?: 0.0) > 90)
     val heartRate = LiveHeart.fresh(beat, now) ?: packet.heartRate.takeIf { it > 0 && now - packet.timestamp < 10_000 }
     var firstHr by remember { mutableStateOf<Int?>(null) }
     var lastHr by remember { mutableStateOf<Int?>(null) }
@@ -91,7 +105,8 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
         val rec = PracticeRecord(config.practice.id, cycles, t.toInt(), config.baseInhaleSec, mudra?.name, start, whole, config.practice.name, firstHr, lastHr.takeIf { firstHr != null },
             hrLine.toList().takeIf { it.size >= 2 },
             r.phases.filter { it.type == BreathPhaseType.INHALE && it.startSec < t }.sumOf { minOf(it.endSec, t) - it.startSec }.toInt(),
-            r.phases.filter { it.type == BreathPhaseType.EXHALE && it.startSec < t }.sumOf { minOf(it.endSec, t) - it.startSec }.toInt())
+            r.phases.filter { it.type == BreathPhaseType.EXHALE && it.startSec < t }.sumOf { minOf(it.endSec, t) - it.startSec }.toInt(),
+            hrvLine.map { listOf(it.first, it.second) }.takeIf { it.size >= 2 })
         // Breaths or sets added in a finished practice become its length next time.
         if (whole && r.added > 0) store.settings(config.practice.id)?.let { saved ->
             val p = config.practice
@@ -112,13 +127,20 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     finished?.let { rec ->
         val sessions by MeasurementHistoryRepository.sessions.collectAsState()
         BackHandler { BreathingSession.clear(); onClose() }
-        PracticeSummary(rec, mudra, sessions, onCheckHrv = { BreathingSession.clear(); onCheckHrv() }, onDone = { BreathingSession.clear(); onClose() })
+        PracticeSummary(rec, mudra, sessions, config.measureHrv, onCheckHrv = { BreathingSession.clear(); onCheckHrv() }, onDone = { BreathingSession.clear(); onClose() })
         return
     }
     if (!ready) {
-        val m = mudras.getOrNull(startMudra.coerceIn(0, max(0, mudras.size - 1)))
-        BackHandler { onClose() }
-        GetReady(config, m, onBack = onClose) { ready = true }
+        if (!pickedYet) {
+            BackHandler { onBack() }
+            MudraStep(config.practice.name, mudras, onBack = onBack) { m ->
+                picked = m?.id; pickedYet = true
+                m?.let { store.settings(config.practice.id)?.let { saved -> store.remember(config.practice.id, saved.copy(mudraId = it.id)) } }
+            }
+        } else {
+            BackHandler { pickedYet = false }
+            GetReady(config, mudra, onBack = { pickedYet = false }) { ready = true }
+        }
         return
     }
     val run = live ?: return
@@ -129,9 +151,9 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
 
     fun pause() { if (!paused) BreathingSession.togglePause(context) }
     BackHandler { pause() }
-    LivePractice(run, elapsed, mudra, heartRate, askingHeart = askHeart, go = LiveActions(
+    LivePractice(run, elapsed, mudra, heartRate, askingHeart = askHeart, hrv = if (config.measureHrv) hrvLine else null, hrvLost = hrvLost, go = LiveActions(
         onPause = ::pause, onAddCycle = BreathingSession::addCycle, onMusic = { BreathingSession.toggleMusic(context) }, onVoice = BreathingSession::toggleMute,
-        onStage = BreathingSession::goTo, onHeart = { askHeart = !askHeart }, onMudra = { showMudra = true }, onAddSet = BreathingSession::addSet
+        onStage = BreathingSession::goTo, onHeart = { if (!config.measureHrv) askHeart = !askHeart }, onMudra = { showMudra = true }, onAddSet = BreathingSession::addSet
     ))
     if (paused && !run.finished) PauseSheet(run, BreathingTune.chosen(context).label,
         onResume = { if (BreathingSession.run.value?.paused == true) BreathingSession.togglePause(context) },

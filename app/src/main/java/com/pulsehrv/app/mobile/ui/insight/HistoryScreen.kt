@@ -15,18 +15,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.data.SettingsRepository
 import com.pulsehrv.app.mobile.insights.HistoryMetric
-import com.pulsehrv.app.mobile.insights.HistoryPeriod
-import com.pulsehrv.app.mobile.insights.PeriodStats
 import com.pulsehrv.app.mobile.ui.common.*
 import com.pulsehrv.app.mobile.ui.reading.ReadingDetailDialog
-import com.pulsehrv.app.mobile.ui.today.stateColor
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
-enum class HistoryView(val label: String) { DAY("Day"), WEEK("Week"), MONTH("Month"), NIGHT("Night") }
+enum class HistoryView(val label: String) { DAY("Day"), WEEK("Week"), MONTH("Month") }
 
-/** The History tab: Day, Week, Month and Night, one PDF button, HRV open at the top and every other chart one tap away. */
+/** The History tab: Day, Week and Month, a drop-down for what to see (sleep among them), and one PDF button. */
 @Composable
 fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDeleteSession: (MeasurementSession) -> Unit,
     /** Open at last night (from Today). */ openNight: Boolean = false, onNightOpened: () -> Unit = {}, viewModel: InsightViewModel = viewModel(factory = InsightViewModel.Factory)) {
@@ -40,17 +34,17 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
     var view by rememberSaveable { mutableStateOf(HistoryView.DAY) } // first in the row, so a swipe right goes back to Breathe
     var day by rememberSaveable { mutableLongStateOf(today) }
     var kind by rememberSaveable { mutableStateOf(HistoryKind.ALL) }
-    LaunchedEffect(openNight) { if (openNight) { view = HistoryView.NIGHT; kind = HistoryKind.ALL; day = today; onNightOpened() } }
+    LaunchedEffect(openNight) { if (openNight) { view = HistoryView.DAY; kind = HistoryKind.SLEEP; day = today; onNightOpened() } }
     var openId by remember { mutableStateOf<String?>(null) }
     HistoryContent(
         state, view, day, chartSettings.chartsMorningOnly, now, modifier, onView = { view = it }, onDay = { day = it }, onOpen = { openId = it.id },
         onDelete = viewModel::deleteReadings, kind = kind, onKind = { kind = it },
         onPdf = {
-            when (view) {
+            if (kind == HistoryKind.SLEEP) viewModel.shareNightPdf(context, nightSummary(state, day))
+            else when (view) {
                 HistoryView.DAY -> viewModel.shareDayPdf(context, insightDay(state, day, night = false), packet)
                 HistoryView.WEEK -> viewModel.sharePeriodPdf(context, 7)
                 HistoryView.MONTH -> viewModel.sharePeriodPdf(context, 30)
-                HistoryView.NIGHT -> viewModel.shareNightPdf(context, nightSummary(state, day))
             }
         }
     )
@@ -67,36 +61,41 @@ internal fun HistoryContent(
     startOpen: HistoryMetric? = null, kind: HistoryKind = HistoryKind.ALL, onKind: (HistoryKind) -> Unit = {}
 ) {
     val has = state.sessions.isNotEmpty()
-    // Day, Week, Month and Night lie side by side: a swipe moves between them; from Day a swipe right goes back to Breathe.
+    // Day, Week and Month lie side by side: a swipe moves between them; from Day a swipe right goes back to Breathe.
     val pager = androidx.compose.foundation.pager.rememberPagerState(view.ordinal) { HistoryView.entries.size }
     LaunchedEffect(view) { if (pager.currentPage != view.ordinal) pager.animateScrollToPage(view.ordinal) }
     val hv = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(pager.settledPage) { if (pager.settledPage != view.ordinal) { Haptics.tick(hv); onView(HistoryView.entries[pager.settledPage]) } }
+    // The sleep report opened from a card on Day is a step inside History: Back returns to that day.
+    var sleepFrom by rememberSaveable { mutableStateOf<HistoryKind?>(null) }
+    val inSleepFromCard = kind == HistoryKind.SLEEP && sleepFrom != null
+    val backToDay = { onKind(sleepFrom ?: HistoryKind.ALL); sleepFrom = null; onView(HistoryView.DAY) }
+    androidx.activity.compose.BackHandler(enabled = inSleepFromCard, onBack = backToDay)
     Column(modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BigTitle("History", Modifier.weight(1f).padding(start = 4.dp))
-                if (kind.showsHrv) FilledTonalButton(onClick = onPdf, enabled = has, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(start = 16.dp, end = 18.dp),
+                if (kind.showsHrv || kind == HistoryKind.SLEEP && view == HistoryView.DAY) FilledTonalButton(onClick = onPdf, enabled = has, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(start = 16.dp, end = 18.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.titleColor)) {
                     Icon(AppIcons.pdf, null, Modifier.size(20.dp)); Text("PDF report", fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp))
                 }
             }
-            HistoryKindPicker(kind, onKind, Modifier.padding(top = 12.dp))
+            if (inSleepFromCard) TextButton(onClick = backToDay, modifier = Modifier.heightIn(min = 48.dp)) { Text("‹ Back to the day", color = HealthColors.teal, fontSize = TypeScale.body) }
+            HistoryKindPicker(kind, { sleepFrom = null; onKind(it) }, Modifier.padding(top = 12.dp))
             Segments(HistoryView.entries.map { it to it.label }, HistoryView.entries[pager.targetPage], Modifier.padding(top = 12.dp, bottom = 16.dp), onView)
         }
         androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top, key = { it }) { page ->
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 128.dp)) {
+            // The sleep report has its own scroll position: it opens at its top, and Back finds the day where it was left.
+            val dayList = androidx.compose.foundation.lazy.rememberLazyListState()
+            val sleepList = remember(kind == HistoryKind.SLEEP) { androidx.compose.foundation.lazy.LazyListState() }
+            LazyColumn(Modifier.fillMaxSize(), state = if (kind == HistoryKind.SLEEP) sleepList else dayList, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 128.dp)) {
                 val v = HistoryView.entries[page]
                 when {
-                    kind == HistoryKind.PRESSURE -> item { HistoryNote("Blood pressure will appear here after you add a monitor.") }
-                    v == HistoryView.NIGHT && !kind.showsHrv -> item { HistoryNote("Night is about your sleep. Choose Day, Week or Month to see your ${kind.label.lowercase()}.") }
-                    v == HistoryView.NIGHT -> item { DayPicker(state, day, now, onDay, night = true); NightView(state, day, onOpen) }
+                    kind == HistoryKind.SLEEP && v == HistoryView.DAY -> item { DayPicker(state, day, now, onDay, night = true); NightView(state, day, onOpen) }
+                    kind == HistoryKind.SLEEP -> item { SleepPeriodView(state, v == HistoryView.MONTH, now) }
                     v == HistoryView.DAY -> item {
                         HistoryCalendar(state, day, now, onDay, onOpen, kind)
-                        if (kind == HistoryKind.ALL || kind == HistoryKind.EXERCISE) DayWorkouts(day)
-                        if (kind == HistoryKind.ALL || kind == HistoryKind.BREATHING) BreathingHeart(day, alone = kind == HistoryKind.BREATHING)
-                        if (kind != HistoryKind.BREATHING) Box(Modifier.padding(top = 12.dp)) { DayHeart(state, day, now) }
-                        if (kind.showsHrv) DayView(state, day, now, onOpen, onDelete)
+                        DayCardList(state, day, now, kind, onOpen, onDelete) { sleepFrom = kind; onKind(HistoryKind.SLEEP) }
                     }
                     !kind.showsHrv -> item { ActivityView(state, kind, v == HistoryView.MONTH, now) }
                     else -> item { PeriodView(state, v == HistoryView.MONTH, morningsOnly, now, onOpen, startOpen, all = kind == HistoryKind.ALL) }
@@ -105,19 +104,6 @@ internal fun HistoryContent(
         }
     }
 }
-/** That day's workouts (earlier days live here, not on Today); a tap opens the workout report. */
-@Composable
-private fun DayWorkouts(day: Long) {
-    val context = LocalContext.current
-    val setup by remember { com.pulsehrv.app.mobile.data.AppSetup.state(context) }.collectAsState()
-    val data by remember { com.pulsehrv.app.mobile.fitify.FitifyStore(context).data }.collectAsState()
-    val list = remember(data, day) { data.workouts.filter { ReadingTrends.dayStart(it.start) == day } }
-    var open by remember { mutableStateOf(false) }
-    if (!setup.workouts || list.isEmpty()) return
-    Box(Modifier.layoutWide(16.dp)) { Column { com.pulsehrv.app.mobile.ui.fitify.WorkoutsCard("Workouts", list, data.muscles, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) { open = true } } }
-    if (open) com.pulsehrv.app.mobile.ui.workout.WorkoutReportDialog(list, data.muscles, backTo = "History") { open = false }
-}
-
 @Composable
 internal fun ChartCard(headline: String, content: @Composable ColumnScope.() -> Unit) =
     Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
@@ -126,76 +112,6 @@ internal fun ChartCard(headline: String, content: @Composable ColumnScope.() -> 
             content()
         }
     }
-
-private fun dots(s: PeriodStats, month: Boolean): List<Dot> {
-    val f = SimpleDateFormat("EEE", Locale.getDefault())
-    return s.points.mapIndexed { i, p -> Dot(i / (s.points.size - 1f), p.value, if (month) HistoryPeriod.weekLabel(p) else f.format(Date(p.from))) }
-}
-
-@Composable
-private fun PeriodView(state: InsightUiState, month: Boolean, morningsOnly: Boolean, now: Long, onOpen: (MeasurementSession) -> Unit, startOpen: HistoryMetric?, all: Boolean) = Column {
-    val b = state.baseline
-    val hrv = remember(state, month, morningsOnly) { HistoryPeriod.stats(state.sessions, HistoryMetric.HRV, month, morningsOnly, b, now) }
-    ChartCard(HistoryPeriod.headline(hrv, month)) {
-        if (hrv.average != null) {
-            DotChart(dots(hrv, month), hrv.band, "HRV in ms", Modifier.padding(top = 8.dp), big = true)
-            BandNote(hrv.band, b.isPersonal)
-        } else Text("Take a reading, or keep automatic readings on, and your HRV is drawn here.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(4.dp))
-        if (morningsOnly && !hrv.mornings && hrv.average != null) Text("No morning readings here, so each ${if (month) "week" else "day"} is the middle of all its readings.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 4.dp))
-    }
-    // A morning row is that reading: its word, and a tap opens it.
-    fun morning(from: Long, to: Long) = if (month || !hrv.mornings) null else state.sessions.filter { it.timestamp in from until to && !it.isLowQuality && it.isMorning }.maxByOrNull { it.timestamp }
-    if (all) AllActivityView(state, hrv, month, now) { p ->
-        val s = morning(p.from, p.to)
-        val st = s?.let { ReadingInsights.state(it, b) } ?: p.value?.let { HistoryPeriod.wordFor(it, hrv.band ?: PersonalNormal.TYPICAL) }
-        st?.let { "${toneSymbol(it.tone)} ${it.title}" to stateColor(it) } to s?.let { { onOpen(it) } }
-    }
-    // Under All the day-by-day list takes the place of the mornings or weeks list.
-    val rows = if (all) emptyList() else hrv.points.filter { it.value != null }.reversed()
-    if (rows.isNotEmpty()) SectionHead(if (month) "Weeks" else if (hrv.mornings) "Mornings this week" else "Days this week")
-    val dayName = SimpleDateFormat("EEE d MMM", Locale.getDefault())
-    rows.forEachIndexed { i, p ->
-        val s = if (month) null else state.sessions.filter { it.timestamp in p.from until p.to && !it.isLowQuality && it.isMorning }.maxByOrNull { it.timestamp }.takeIf { hrv.mornings }
-        // A morning row is that reading, so it shows the reading's own word; an average is placed on the range.
-        val st = s?.let { ReadingInsights.state(it, b) } ?: HistoryPeriod.wordFor(p.value!!, hrv.band ?: PersonalNormal.TYPICAL)
-        HistoryRow(if (month) HistoryPeriod.weekLabel(p) else dayName.format(Date(p.from)), "${toneSymbol(st.tone)} ${st.title}", stateColor(st), HistoryMetric.HRV.show(p.value!!), i, rows.size, s?.let { { onOpen(it) } })
-    }
-    SectionHead("All charts")
-    var open by rememberSaveable(month) { mutableStateOf(startOpen) }
-    var effects by rememberSaveable { mutableStateOf(false) }
-    val list = HistoryMetric.entries - HistoryMetric.HRV
-    list.forEachIndexed { i, m ->
-        val st = remember(state, month, morningsOnly, m) { HistoryPeriod.stats(state.sessions, m, month, morningsOnly, b, now) }
-        val on = open == m
-        ListRow(m.label, st.change, i, list.size + 1, onClick = { open = if (on) null else m }, value = st.average?.let(m::show) ?: "–", arrow = if (on) AppIcons.up else AppIcons.down,
-            below = if (!on) null else ({
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-                    if (st.average == null) Text("No clear readings in this time.", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
-                    else {
-                        val from = st.points.first().from; val to = st.points.last().to
-                        val since = if (m == HistoryMetric.SDNN && st.mornings) HistoryPeriod.longerSince(state.sessions, from, to) else null
-                        DotChart(dots(st, month), st.band, m.label, mark = since?.let { s -> if (month) ((s - from).toFloat() / (to - from)) else (st.points.indexOfFirst { it.from == s } / (st.points.size - 1f)) })
-                        Text(m.what + if (st.band != null) " Shaded: ${if (b.isPersonal) "your normal" else "typical adult range"}." else "", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
-                        since?.let { Text("From ${SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(it))} (dashed line) the morning reading is 3 minutes long instead of 2. A longer reading can give a slightly higher SDNN.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 4.dp)) }
-                    }
-                }
-            }))
-    }
-    ListRow("What raises or lowers your HRV", "From your tags", list.size, list.size + 1, onClick = { effects = !effects }, arrow = if (effects) AppIcons.up else AppIcons.down,
-        below = if (!effects) null else ({ Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) { WhatMovesHrv(state) } }))
-}
-
-/** Effects of the user's tags, then what the app has learned from sleep, workouts and time of day. */
-@Composable
-private fun WhatMovesHrv(state: InsightUiState) {
-    TagEffects(state.sessions)
-    val learned = remember(state) { PersonalLearning.learn(state.sessions, state.sleep, state.workouts) }
-    if (!learned.ready) { Text("Learning: ${learned.daysCollected} of ${PersonalLearning.MIN_DAYS} days collected.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 8.dp)); return }
-    (listOfNotNull(learned.outlook) + learned.insights).forEach { i ->
-        Text(i.title, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
-        Text(i.text, color = HealthColors.subtitleColor, fontSize = TypeScale.body)
-    }
-}
 
 /** When, the word, the number. A row without [onClick] is only information. */
 @Composable

@@ -82,7 +82,8 @@ class HistoryGraphScreensTest {
         val names = listOf("Awake", "Light", "Deep", "REM", "Light", "Deep", "REM", "Light", "Awake")
         val stages = names.mapIndexed { i, n -> com.pulsehrv.app.mobile.HealthConnectRepository.Stage(start + i * 50 * min, start + (i + 1) * 50 * min, n) }
         val night = com.pulsehrv.app.mobile.HealthConnectRepository.Sleep(start, start + 450 * min, mapOf("REM" to 100L, "Light" to 150L, "Deep" to 100L, "Awake" to 100L), 2, stages)
-        NightHeartCard(night, (0..225).map { start + it * 2 * min to (64 + 8 * sin(it / 9.0)).toInt() })
+        NightHeartCard(night, (0..225).map { start + it * 2 * min to (64 + 8 * sin(it / 9.0)).toInt() }, SampleSessions.todayState(upToHour = 14).let { com.pulsehrv.app.mobile.insights.nightSummary(it.allSessions, it.baseline, emptyList(), com.pulsehrv.app.mobile.ReadingTrends.dayStart(SampleSessions.at(9))) }.copy(title = "Good recovery", text = "Sample night for the picture.", avgRmssd = 52f),
+            listOf(38f, 55f, 60f, 57f, 46f).mapIndexed { i, v -> com.pulsehrv.app.mobile.insights.NightInsight.Point(start + (40 + i * 90) * min, v, 58, 100f, 30, false) }, com.pulsehrv.app.mobile.PersonalNormal.TYPICAL)
     }
 
     @Test @Config(qualifiers = "w390dp-h1000dp-night-xxhdpi") fun breathingHeartCard() = shot("breathing_heart") {
@@ -90,6 +91,20 @@ class HistoryGraphScreensTest {
         val line = (0..119).map { listOf(it * 3, 70 + listOf(1, 6, 2, -3)[it % 4], if (it % 4 < 2) 1 else 0) }
         val r = com.pulsehrv.app.mobile.pranayama.PracticeRecord("before_sleep", 30, 360, 4.0, null, at, true, "Long Out-breath", 74, 66, line, 120, 240)
         BreathingHeartCard(r, line.map { at + it[0] * 1000L to it[1] })
+    }
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-night-xxhdpi") fun breathingSideBySide() = shot("history_breathing_strip") {
+        val at = SampleSessions.at(7)
+        val line = (0..119).map { listOf(it * 3, 70 + listOf(1, 6, 2, -3)[it % 4], if (it % 4 < 2) 1 else 0) }
+        fun record(t: Long, name: String, own: Boolean) = com.pulsehrv.app.mobile.pranayama.PracticeRecord("before_sleep", 30, 360, 4.0, null, t, true, name, 74, 66, if (own) line else null, 120, 240)
+        val own = record(at, "Long Out-breath", true); val samsung = record(at + 12 * 60 * min, "Box Breathing", false)
+        BreathingStrip(listOf(own, samsung), listOf(own to line.map { at + it[0] * 1000L to it[1] }, samsung to (0..4).map { samsung.timestamp + it * 80_000L to 72 - it }))
+    }
+
+    @Test fun compactWorkoutCard() = shot("history_exercise_card") {
+        val names = listOf("Warm-up march", "Bridges", "Superman", "Chair Squats")
+        val w = FitifyWorkout(SampleSessions.at(9), "Strength", 20, 120, names.map { FitifyExercise(it, List(3) { FitifySet(12, false) }) }, names.size)
+        com.pulsehrv.app.mobile.ui.fitify.WorkoutsCard("Exercise", listOf(w), emptyMap(), Modifier, compact = true) {}
     }
 
     @Test fun graphAndSliderShowTheSameMoment() {
@@ -117,7 +132,8 @@ class HistoryGraphScreensTest {
         val names = listOf("Awake", "Light", "Deep", "REM", "Light", "Deep", "REM", "Light", "Awake")
         val stages = names.mapIndexed { i, n -> com.pulsehrv.app.mobile.HealthConnectRepository.Stage(start + i * 50 * min, start + (i + 1) * 50 * min, n) }
         val night = com.pulsehrv.app.mobile.HealthConnectRepository.Sleep(start, start + 450 * min, mapOf("REM" to 100L, "Light" to 150L, "Deep" to 100L, "Awake" to 100L), 2, stages)
-        NightHeartCard(night, (0..225).map { start + it * 2 * min to (64 + 8 * sin(it / 9.0)).toInt() })
+        NightHeartCard(night, (0..225).map { start + it * 2 * min to (64 + 8 * sin(it / 9.0)).toInt() }, SampleSessions.todayState(upToHour = 14).let { com.pulsehrv.app.mobile.insights.nightSummary(it.allSessions, it.baseline, emptyList(), com.pulsehrv.app.mobile.ReadingTrends.dayStart(SampleSessions.at(9))) }.copy(title = "Good recovery", text = "Sample night for the picture.", avgRmssd = 52f),
+            listOf(38f, 55f, 60f, 57f, 46f).mapIndexed { i, v -> com.pulsehrv.app.mobile.insights.NightInsight.Point(start + (40 + i * 90) * min, v, 58, 100f, 30, false) }, com.pulsehrv.app.mobile.PersonalNormal.TYPICAL)
     }
 
     @Test fun breathLineStopsWithTheLastSet() = shot("breath_end") {

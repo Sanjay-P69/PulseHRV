@@ -20,7 +20,9 @@ data class PracticeRecord(
     val hrLine: List<List<Int>>? = null,
     /** Seconds spent breathing in and out. */
     val inSec: Int? = null,
-    val outSec: Int? = null
+    val outSec: Int? = null,
+    /** HRV while breathing: seconds from the start and RMSSD of the last minute, in ms. Kept apart from readings. */
+    val hrvLine: List<List<Int>>? = null
 ) {
     val endTs: Long get() = timestamp + durationSec * 1000L
 }
@@ -38,7 +40,9 @@ data class SavedSettings(
     /** Advanced: each part's seconds per stage. */
     val parts: List<List<Double>>? = null,
     /** Growing pause: start, step and top in seconds. */
-    val ramp: List<Double>? = null
+    val ramp: List<Double>? = null,
+    /** "Also measure HRV"; null (kept before this existed) means on. */
+    val hrv: Boolean? = null
 )
 
 /** "Save my version": a practice with the user's own settings and name. */
@@ -61,7 +65,7 @@ data class PracticeData(
     val activePlan: ActivePlan? = null
 ) {
     fun withRecord(r: PracticeRecord): PracticeData = copy(
-        history = (history + r).takeLast(MAX_HISTORY).let { all -> all.mapIndexed { i, x -> if (i < all.size - MAX_LINES && x.hrLine != null) x.copy(hrLine = null) else x } },
+        history = (history + r).takeLast(MAX_HISTORY).let { all -> all.mapIndexed { i, x -> if (i < all.size - MAX_LINES && (x.hrLine != null || x.hrvLine != null)) x.copy(hrLine = null, hrvLine = null) else x } },
         completions = if (r.completed) completions + (r.practiceId to (completions[r.practiceId] ?: 0) + 1) else completions
     )
 

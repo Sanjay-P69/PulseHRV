@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Heart rate from the watch while a breathing practice runs. Only the number is sent: no reading starts, nothing is saved.
+ * Heart rate, and HRV when asked for, from the watch while a breathing practice runs. No reading starts on either side.
  * The watch stops by itself when it has not been asked again for [WATCH_STOPS_AFTER_MS] (see LiveHeartService in :wear).
  */
 object LiveHeart {
@@ -21,18 +21,23 @@ object LiveHeart {
     private val _beat = MutableStateFlow<Beat?>(null)
     val beat: StateFlow<Beat?> = _beat.asStateFlow()
 
+    private val _hrv = MutableStateFlow<Beat?>(null)
+    /** RMSSD of the last minute in ms (held in [Beat.bpm]). */
+    val hrv: StateFlow<Beat?> = _hrv.asStateFlow()
+    fun receivedHrv(text: String, now: Long = System.currentTimeMillis()) { text.toIntOrNull()?.takeIf { it in 1..300 }?.let { _hrv.value = Beat(it, now) } }
+
     fun received(text: String, now: Long = System.currentTimeMillis()) { text.toIntOrNull()?.takeIf { it in 30..230 }?.let { _beat.value = Beat(it, now) } }
 
     /** The number to show: the newest one, for ten seconds. */
     fun fresh(b: Beat?, now: Long): Int? = b?.takeIf { now - it.at < FRESH_MS }?.bpm
 
-    fun ask(context: Context) = send(context, "/pulse_command_live_hr_start")
-    fun stop(context: Context) { _beat.value = null; send(context, "/pulse_command_live_hr_stop") }
+    fun ask(context: Context, withHrv: Boolean = false) = send(context, "/pulse_command_live_hr_start", if (withHrv) "hrv".toByteArray() else byteArrayOf())
+    fun stop(context: Context) { _beat.value = null; _hrv.value = null; send(context, "/pulse_command_live_hr_stop") }
 
-    private fun send(context: Context, path: String) {
+    private fun send(context: Context, path: String, data: ByteArray = byteArrayOf()) {
         val app = context.applicationContext
         try {
-            Wearable.getNodeClient(app).connectedNodes.addOnSuccessListener { nodes -> nodes.forEach { Wearable.getMessageClient(app).sendMessage(it.id, path, byteArrayOf()) } }
+            Wearable.getNodeClient(app).connectedNodes.addOnSuccessListener { nodes -> nodes.forEach { Wearable.getMessageClient(app).sendMessage(it.id, path, data) } }
         } catch (e: Exception) {
             Log.w("LiveHeart", "Could not reach the watch: ${e.message}")
         }

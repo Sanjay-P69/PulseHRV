@@ -895,6 +895,7 @@ class PulseSensorService : Service(), SensorEventListener {
         }
 
         // IBIs come only from the Samsung Health Sensor SDK, and only with ibiStatus == 0
+        LiveHrv.readingTakes(LiveHrv.Source(ibiTracker, hrvEngine))
         ibiTracker.start()
 
         val accelSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -916,6 +917,7 @@ class PulseSensorService : Service(), SensorEventListener {
     }
 
     private fun unregisterSensors() {
+        LiveHrv.readingLetsGo()
         ibiTracker.stop()
         try {
             sensorManager.unregisterListener(this)

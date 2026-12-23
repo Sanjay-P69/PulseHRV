@@ -117,59 +117,6 @@ internal fun BreathLine(p: PranayamaPractice, modifier: Modifier) {
     }
 }
 
-@Composable
-fun ExerciseInfoScreen(modifier: Modifier, practiceId: String, onBack: () -> Unit, onStart: () -> Unit) {
-    val p = PranayamaCatalog.byId(practiceId) ?: return
-    val info = ExerciseInfos.of(practiceId) ?: return
-    val links = LocalUriHandler.current
-    Column(modifier) {
-        BackBar("Breathing exercises", onBack)
-        LazyColumn(contentPadding = edges) {
-            item { PageHead(p.name, "${info.otherName} · ${p.section.label}") }
-            item {
-                Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
-                    Column(Modifier.padding(16.dp)) {
-                        BreathLine(p, Modifier.fillMaxWidth().height(84.dp))
-                        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(practiceTime(p), color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
-                                Text(timing(p), color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp)
-                                doneLine(p.id)?.let { Text(it, color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp) }
-                            }
-                            Button(onClick = onStart, modifier = Modifier.padding(start = 12.dp).heightIn(min = 52.dp), colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) {
-                                Text("Start", fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-                            }
-                        }
-                    }
-                }
-            }
-            item {
-                H2("Benefits")
-                Text("Good for: ${info.goodFor}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 24.sp, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-                Ticks(info.benefits)
-            }
-            item { H2("How to do it"); Steps(info.howTo) }
-            // Only where a study of this exercise is listed; without one the section is left out (owner, 21 Dec).
-            if (info.studiedItself) item {
-                H2("What research shows")
-                Column(Modifier.padding(horizontal = 4.dp)) {
-                    Text(info.evidence.text, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
-                    if (info.evidence != Evidence.NONE) Text(info.research, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 24.sp)
-                    if (info.references.isNotEmpty()) {
-                        Text("References", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-                        info.references.forEach { r ->
-                            Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { runCatching { links.openUri(r.url) } }, contentAlignment = Alignment.CenterStart) {
-                                Text(r.title, color = HealthColors.teal, fontSize = TypeScale.body, lineHeight = 21.sp, textDecoration = TextDecoration.Underline)
-                            }
-                        }
-                    }
-                }
-            }
-            item { H2("Restrictions"); Restrictions(info.restrictions) }
-        }
-    }
-}
-
 /** The 31 mudras in their six groups. */
 @Composable
 fun MudrasScreen(modifier: Modifier, onBack: () -> Unit, onOpen: (String) -> Unit) = Column(modifier) {

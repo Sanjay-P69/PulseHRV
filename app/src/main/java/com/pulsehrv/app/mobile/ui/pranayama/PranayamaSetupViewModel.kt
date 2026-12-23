@@ -82,7 +82,8 @@ class PranayamaSetupViewModel(
         val config = SessionConfig(practice, baseInhaleSec = base, cycles = saved?.cycles ?: practice.defaultCycles,
             difficulty = difficulty, warmUp = auto, stageCycles = saved?.stageCycles, restSec = saved?.restSec ?: 0,
             parts = saved?.parts?.takeIf { practice.id != PranayamaCatalog.SUDARSHAN_KRIYA },
-            ramp = saved?.ramp?.takeIf { it.size == 3 }?.let { com.pulsehrv.app.mobile.pranayama.Ramp(it[0], it[1], it[2]) } ?: practice.defaultRamp())
+            ramp = saved?.ramp?.takeIf { it.size == 3 }?.let { com.pulsehrv.app.mobile.pranayama.Ramp(it[0], it[1], it[2]) } ?: practice.defaultRamp(),
+            measureHrv = saved?.hrv ?: true)
         val caution = when {
             !PranayamaRecommender.allowed(practice, input) && input.highStress ->
                 "Your stress is high. Long holds and fast breathing are better left for a calmer moment."
@@ -130,6 +131,8 @@ class PranayamaSetupViewModel(
         update(s.config.copy(cycles = BreathTimeline.cyclesForDuration(s.config, targetSec)))
     }
 
+    fun setMeasureHrv(on: Boolean) { _state.value?.let { update(it.config.copy(measureHrv = on)) } }
+
     fun setDifficulty(d: Difficulty) { _state.value?.let { update(it.config.copy(difficulty = d)) } }
 
     /** Sudarshan Kriya and Morning Wake-Up: breaths of stage [i] (the slow finish is the last one). */
@@ -166,7 +169,7 @@ class PranayamaSetupViewModel(
 
     private fun current(s: PranayamaSetupUiState) = SavedSettings(s.config.baseInhaleSec, s.config.cycles, s.config.difficulty.name,
         s.autoIncrease, s.mudras.getOrNull(s.selectedMudra)?.id, s.config.stageCycles, s.config.restSec,
-        s.config.parts, s.config.ramp?.let { listOf(it.startSec, it.stepSec, it.stopSec) })
+        s.config.parts, s.config.ramp?.let { listOf(it.startSec, it.stepSec, it.stopSec) }, s.config.measureHrv)
 
     /** Easy, Standard or Deep: the breath in proportion, as the exercise is made. Advanced: each part on its own, starting from the present seconds. */
     fun setLevel(d: Difficulty) {

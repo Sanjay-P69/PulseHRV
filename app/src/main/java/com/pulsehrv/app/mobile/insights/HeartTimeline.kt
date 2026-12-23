@@ -13,8 +13,10 @@ object HeartTimeline {
     private const val UNKNOWN_SEC = 45
 
     /** [number] is the exercise's place in the workout, the same in every round. */
-    data class Span(val name: String, val summary: String, val from: Long, val to: Long, val number: Int = 0, val round: Int = 1, val rounds: Int = 1) {
-        val title: String get() = if (rounds > 1) "$name · Round $round of $rounds" else name
+    data class Span(val name: String, val summary: String, val from: Long, val to: Long, val number: Int = 0, val round: Int = 1, val rounds: Int = 1, val backToBack: Boolean = false) {
+        /** What a repeat is called: Tabata does an exercise's sets together, other workouts repeat the whole round. */
+        val repeat: String get() = if (backToBack) "Set" else "Round"
+        val title: String get() = if (rounds > 1) "$name · $repeat $round of $rounds" else name
     }
 
     /**
@@ -50,13 +52,15 @@ object HeartTimeline {
     /**
      * When each exercise was done. Fitify gives only the start and length of a workout, so this is an
      * estimate: the sets fill the workout's time in proportion to their length, done round by round
-     * (every exercise once, then the whole round again). Exercises with a single set, such as a warm-up
-     * or a stretch, stay where they are in the list, before or after the rounds.
+     * (every exercise once, then the whole round again), except in a Tabata, where all sets of one exercise
+     * come together (owner, 23 Dec). Exercises with a single set, such as a warm-up or a stretch, stay where
+     * they are in the list, before or after the rounds.
      */
     fun exercises(workouts: List<FitifyWorkout>): List<Span> {
         var before = 0
         return workouts.sortedBy { it.start }.flatMap { w ->
-            val turns = turns(w.exercises)
+            val backToBack = w.name.contains("tabata", ignoreCase = true)
+            val turns = turns(w.exercises).let { t -> if (backToBack) t.sortedWith(compareBy({ it.index }, { it.round })) else t }
             val seconds = turns.map { (i, round) ->
                 val set = w.exercises[i].takeIf { it.setsRead }?.sets?.getOrNull(round - 1)
                 if (set == null) UNKNOWN_SEC else (if (set.seconds) set.amount else set.amount * REP_SEC).coerceAtLeast(1)
@@ -71,7 +75,7 @@ object HeartTimeline {
                 val from = w.start + (length * (done / total)).toLong()
                 done += seconds[n]
                 val summary = if (rounds == 1) e.summary else e.takeIf { it.setsRead }?.sets?.getOrNull(round - 1)?.text ?: e.summary
-                Span(e.name, summary, from, w.start + (length * (done / total)).toLong(), first + i + 1, round, rounds)
+                Span(e.name, summary, from, w.start + (length * (done / total)).toLong(), first + i + 1, round, rounds, backToBack)
             }
         }
     }

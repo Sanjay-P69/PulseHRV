@@ -49,26 +49,33 @@ fun PranayamaPages(pages: List<PranayamaRoute>, onPages: (List<PranayamaRoute>) 
             is PranayamaRoute.Extra -> Box(page) { BreathingExtraScreen(route.kind, onBack = ::back, onStartPractice = { open(PranayamaRoute.Setup(it)) }) }
             is PranayamaRoute.Setup -> PranayamaSetupScreen(route.practiceId, route.mudraId, onBack = ::back,
                 onInfo = { open(PranayamaRoute.Exercise(route.practiceId)) },
-                onAllMudras = { open(PranayamaRoute.Mudras(route.practiceId)) },
                 onStart = { c, m, i -> open(PranayamaRoute.Pacer(c, m, i)) })
             // Leaving a finished practice goes back to the tab, not to its setup page.
             is PranayamaRoute.Pacer -> PranayamaPacerScreen(route.config, route.mudras, route.startMudra,
-                onClose = { onPages(emptyList()) }, onCheckHrv = { onPages(emptyList()); onCheckHrv() })
+                onClose = { onPages(emptyList()) }, onCheckHrv = { onPages(emptyList()); onCheckHrv() }, onBack = ::back)
             is PranayamaRoute.Exercises -> ExercisesScreen(page, route.section, ::back) { open(PranayamaRoute.Exercise(it)) }
-            is PranayamaRoute.Exercise -> ExerciseInfoScreen(page, route.practiceId, ::back) {
-                // Opened from the setup page: Start goes back to it instead of piling up a second one.
-                val below = pages.getOrNull(pages.size - 2)
-                if (below is PranayamaRoute.Setup && below.practiceId == route.practiceId) back() else open(PranayamaRoute.Setup(route.practiceId))
-            }
+            is PranayamaRoute.Exercise -> PracticeRoute(page, route.practiceId, ::back, ::open)
             is PranayamaRoute.Mudras -> MudrasScreen(page, ::back) { open(PranayamaRoute.MudraPage(it, route.forPractice)) }
             is PranayamaRoute.MudraPage -> MudraInfoScreen(page, route.mudraId, ::back) { mudra ->
                 val target = PranayamaRoute.Setup(route.forPractice ?: practiceFor(mudra), mudra)
                 // Drop the mudra pages and the setup they came from.
                 onPages(pages.dropLastWhile { it is PranayamaRoute.MudraPage || it is PranayamaRoute.Mudras || it is PranayamaRoute.Setup } + target)
             }
-            PranayamaRoute.MyPractice -> MyPracticeScreen(page, ::back, onOpen = { open(PranayamaRoute.Setup(it)) }, onExtra = { open(PranayamaRoute.Extra(it)) })
+            PranayamaRoute.MyPractice -> MyPracticeScreen(page, ::back, onOpen = { open(PranayamaRoute.Exercise(it)) }, onExtra = { open(PranayamaRoute.Extra(it)) })
         }
     } }
+}
+
+/** Start begins with the saved settings; a practice with a caution or a consent goes through the setup page. */
+@Composable
+private fun PracticeRoute(modifier: Modifier, practiceId: String, onBack: () -> Unit, open: (PranayamaRoute) -> Unit) {
+    val setup: PranayamaSetupViewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = PranayamaSetupViewModel.Factory)
+    LaunchedEffect(practiceId) { setup.load(practiceId) }
+    ExerciseInfoScreen(modifier, practiceId, onBack, onSettings = { open(PranayamaRoute.Setup(practiceId)) }, onStart = {
+        val s = setup.state.value?.takeIf { it.practice.id == practiceId }
+        if (s == null || s.practice.advanced || s.caution != null) open(PranayamaRoute.Setup(practiceId))
+        else { setup.rememberCurrent(); open(PranayamaRoute.Pacer(s.config, s.mudras, s.selectedMudra)) }
+    })
 }
 
 /** The gentle practice that suits a mudra best, for "Use in a practice". */

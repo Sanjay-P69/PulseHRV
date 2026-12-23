@@ -47,7 +47,7 @@ internal class LiveActions(
  * fills as you breathe out, and one row of buttons: music, voice, a large Pause, and + 1 breath (or + 1 set).
  */
 @Composable
-internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, heartRate: Int?, go: LiveActions, askingHeart: Boolean = false) {
+internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, heartRate: Int?, go: LiveActions, askingHeart: Boolean = false, hrv: List<Pair<Int, Int>>? = null, hrvLost: Boolean = false) {
     val phases = run.phases
     val phase = phases.getOrNull(BreathTimeline.indexAt(phases, elapsed.coerceAtLeast(0.0)))
     val p = run.config.practice
@@ -75,11 +75,13 @@ internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, hea
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         if (resting) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Text("Lie down, close your eyes and breathe normally.", color = HealthColors.titleColor, fontSize = TypeScale.section, lineHeight = 28.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
-        } else BreathWave(phases, elapsed, run.paused, Modifier.weight(1f).heightIn(min = 160.dp), showWord = false)
+        } else BreathWave(phases, elapsed, run.paused, Modifier.weight(1f).heightIn(min = if (hrv != null) 110.dp else 160.dp), showWord = false)
         DoneLine(elapsed.coerceAtLeast(0.0), run.totalSec)
         val tip = remember(p.id) { SessionCues.tips(p) }
         val outFill = if (phase?.type == BreathPhaseType.EXHALE) ((elapsed - phase.startSec) / phase.durationSec).toFloat().coerceIn(0f, 1f) else if (phase?.type == BreathPhaseType.HOLD_OUT) 1f else 0f
-        if (!resting) TipCard(SessionCues.tipAt(tip, phase?.cycle ?: 1) ?: "", outFill)
+        // While HRV is measured its curve takes the tip's place.
+        if (hrv != null) HrvCurve(hrv, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), height = 48, lost = hrvLost)
+        else if (!resting) TipCard(SessionCues.tipAt(tip, phase?.cycle ?: 1) ?: "", outFill)
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ToggleSquare(AppIcons.note, "Music", run.music, go.onMusic)
             ToggleSquare(AppIcons.voice, "Voice", !run.muted, go.onVoice)
@@ -87,7 +89,9 @@ internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, hea
                 colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) { Icon(AppIcons.pause, "Pause", Modifier.size(36.dp)) }
             FilledTonalButton(onClick = if (sets) go.onAddSet else go.onAddCycle, enabled = !resting, modifier = Modifier.weight(1.2f).heightIn(min = 56.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(containerColor = HealthColors.tile, contentColor = HealthColors.onTile), contentPadding = PaddingValues(horizontal = 6.dp)) {
-                Icon(AppIcons.plus, null, Modifier.size(20.dp)); Text(if (sets) " 1 set" else " 1 breath", fontSize = TypeScale.body, maxLines = 1)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(AppIcons.plus, null, Modifier.size(20.dp)); Text(if (sets) "1 set" else "1 breath", fontSize = TypeScale.body, maxLines = 1)
+                }
             }
         }
     }

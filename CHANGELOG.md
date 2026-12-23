@@ -15,7 +15,27 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Changed
+- History, Day: the calendar is one week in a row with arrows; "Pick date" opens any day. Today's graph stops at the present time. Readings are closed until tapped.
+- Sleep report: heart rate, HRV and sleep stages are in one chart.
+- Today's workout card is shorter: the body figure and muscles are in the workout report. (23 December): History
+- Day, Week and Month, with Sleep in the drop-down instead of a Night tab.
+- A day shows a short note (top 5), then cards in the order of the time of day. HRV readings are in one card. Breathing practices sit side by side.
+- Week and Month add totals, sleep hours, and "Read more" for exercise, breathing and what moves your HRV.
+- The workout report keeps its back arrow in view and names the exercise above the graph. Tabata sets are shown back to back.
+### Added (23 December)
+- Breathing: each exercise opens on its own page with Start, a settings wheel, and sections that open and close.
+- Breathing: a simpler settings screen (how long, pace, measure HRV). The mudra is now chosen after Start, then the 5-second count begins.
+- Breathing: with the watch on, HRV of the last minute shows as a curve while you breathe and is kept with that practice only. It does not change your daily HRV or trends.
+- Watch: during a practice, a screen with the breath step, heart rate, HRV and Pause; a marker on the watch face leads to Reading or Breathing.
+### Changed
+- Watch breathing screen now matches the phone: Inhale/Hold/Exhale with seconds, a moving breath line, a ring showing overall progress, heart rate and Pause.
+
 ### Fixed (after 1.3.2)
+- History: Back from the sleep report returns to the day you were on.
+- After breathing with HRV (or a reading alongside), the app no longer asks to check your HRV.
+- Watch: the marker on the watch face now appears for every breathing practice, also with HRV off.
+- Watch: Pause and Stop now work during a practice, and the low watch battery warning now reaches the phone.
 - Settings, Age and sex: "Allow weight and height" no longer stays there doing nothing after you have allowed it, and PulseHRV can now ask to read a weight or height saved more than a month ago.
 - Breathing practice: the line ends with the last breath of the last set, with no flat line after it.
 

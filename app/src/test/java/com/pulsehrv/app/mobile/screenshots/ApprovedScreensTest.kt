@@ -61,15 +61,15 @@ abstract class ApprovedScreens(private val suffix: String) {
     @Test @Config(qualifiers = "+h844dp") fun s04_measured() = draw("04_measured") { MeasuringContent(Measuring.Done(morning, day.baseline)) }
 
     // 5 History
-    private fun history(name: String, view: HistoryView, scale: Float = 1f, open: HistoryMetric? = null) = tab(name, MainTab.HISTORY, scale) {
+    private fun history(name: String, view: HistoryView, scale: Float = 1f, open: HistoryMetric? = null, kind: com.pulsehrv.app.mobile.ui.insight.HistoryKind = com.pulsehrv.app.mobile.ui.insight.HistoryKind.ALL) = tab(name, MainTab.HISTORY, scale) {
         val s = InsightUiState(day.allSessions, day.baseline, SampleSessions.skips, sleep = listOf(com.pulsehrv.app.mobile.HealthConnectRepository.Sleep(SampleSessions.today - 3_600_000L,
             SampleSessions.today + 6 * 3_600_000L + 40 * 60_000L, mapOf("Deep" to 70L, "REM" to 95L, "Light" to 260L, "Awake" to 35L))))
-        HistoryContent(s, view, SampleSessions.today, true, now, startOpen = open)
+        HistoryContent(s, view, SampleSessions.today, true, now, startOpen = open, kind = kind)
     }
     @Test @Config(qualifiers = "+h1640dp") fun s05_week() = history("05_week", HistoryView.WEEK, open = HistoryMetric.SDNN)
     @Test @Config(qualifiers = "+h1300dp") fun s05_month() = history("05_month", HistoryView.MONTH)
     @Test @Config(qualifiers = "+h1700dp") fun s05_day() = history("05_day", HistoryView.DAY)
-    @Test @Config(qualifiers = "+h1300dp") fun s05_night() = history("05_night", HistoryView.NIGHT)
+    @Test @Config(qualifiers = "+h1300dp") fun s05_night() = history("05_sleep", HistoryView.DAY, kind = com.pulsehrv.app.mobile.ui.insight.HistoryKind.SLEEP)
     @Test @Config(qualifiers = "+h1300dp") fun s05_month_large() = history("05_month_font130", HistoryView.MONTH, 1.3f)
     @Test @Config(qualifiers = "+h1800dp") fun s05_week_large() = history("05_week_font130", HistoryView.WEEK, 1.3f)
     @Test @Config(qualifiers = "+h1000dp") fun s05_empty() = tab("05_empty", MainTab.HISTORY) {
@@ -95,7 +95,13 @@ abstract class ApprovedScreens(private val suffix: String) {
     @Test @Config(qualifiers = "+h1200dp") fun s12_setup_kriya() = draw("12_setup_kriya") { SetupContent(setup("sudarshan_kriya"), SetupActions()) }
 
     @Test @Config(qualifiers = "+h1200dp") fun s08_setup_morning() = draw("08_setup_morning") { SetupContent(setup("bright_morning"), SetupActions()) }
-    @Test @Config(qualifiers = "+h1300dp") fun s08_setup_full() = draw("08_setup_full") { PranayamaSetupScreen("long_out", null, {}, {}, {}, { _, _, _ -> }) }
+    @Test @Config(qualifiers = "+h1300dp") fun s08_setup_full() = draw("08_setup_full") { PranayamaSetupScreen("long_out", null, {}, {}, { _, _, _ -> }) }
+    @Test @Config(qualifiers = "+h844dp") fun s14_practice_page() = draw("14_practice_page") { com.pulsehrv.app.mobile.ui.pranayama.ExerciseInfoScreen(androidx.compose.ui.Modifier, "long_out", {}, {}) }
+    @Test @Config(qualifiers = "+h844dp") fun s14_mudra_step() = draw("14_mudra_step") { com.pulsehrv.app.mobile.ui.pranayama.MudraStep("Long Out-breath", listOf("gyan", "vayu", "shunya").map { MudraCatalog.byId(it)!! }, {}, {}) }
+    @Test @Config(qualifiers = "+h740dp") fun s14_live_hrv() = draw("14_live_hrv") {
+        val c = SessionConfig(practice("long_out"))
+        LivePractice(BreathingRun(c, BreathTimeline.build(c), 125.4, music = true), 125.4, MudraCatalog.byId("gyan"), 72, LiveActions(), hrv = (0..12).map { 40 + it * 6 to 38 + it })
+    }
     @Test @Config(qualifiers = "+h844dp") fun s07_pace() = draw("07_tool_pace") { BreathingExtraScreen(BreathingExtra.BEST_PACE, {}, {}) }
     @Test @Config(qualifiers = "+h700dp") fun s07_plans() = draw("07_tool_plans") { BreathingExtraScreen(BreathingExtra.PLANS, {}, {}) }
     @Test @Config(qualifiers = "+h700dp") fun s07_hold() = draw("07_tool_hold") { BreathingExtraScreen(BreathingExtra.HOLD_CHECK, {}, {}) }
@@ -118,7 +124,7 @@ abstract class ApprovedScreens(private val suffix: String) {
     }
     @Test @Config(qualifiers = "+h844dp") fun s11_summary() = draw("11_summary") {
         val rec = PracticeRecord("long_out", 25, 300, 4.0, "Gyan Mudra", now + 20 * 60_000L, true, "Long Out-breath", 68, 61)
-        PracticeSummary(rec, MudraCatalog.byId("gyan"), day.allSessions.map { if (it.id == "t4") it.copy(timestamp = now) else it }, {}, {})
+        PracticeSummary(rec, MudraCatalog.byId("gyan"), day.allSessions.map { if (it.id == "t4") it.copy(timestamp = now) else it }, false, {}, {})
     }
 
     // Changes of 19 Dec: last night in the main card, five readings, one group only

@@ -25,7 +25,9 @@ data class SessionConfig(
     /** Advanced: each part's seconds (in, hold, out, hold) for each stage, the finish last; null = in proportion. */
     val parts: List<List<Double>>? = null,
     /** Practices whose pause after the out-breath grows: start, step per breath and top, in seconds. */
-    val ramp: Ramp? = practice.defaultRamp()
+    val ramp: Ramp? = practice.defaultRamp(),
+    /** Ask the watch for HRV while breathing. */
+    val measureHrv: Boolean = true
 ) {
     /** "Box 9" follows its seconds when the parts were changed: a 10-second box is called Box 10. */
     val stages: List<BreathStage> get() = practice.stages.mapIndexed { i, s -> named(s.copy(cycles = stageCycles?.getOrNull(i) ?: s.cycles), parts?.getOrNull(i)) }

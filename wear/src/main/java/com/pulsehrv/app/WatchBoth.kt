@@ -3,6 +3,8 @@ package com.pulsehrv.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -11,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material.Text
@@ -19,6 +22,8 @@ import kotlinx.coroutines.delay
 /** Which of the two to show when a reading and a practice run together. */
 enum class Both { READING, PRACTICE }
 
+private val small = TextStyle(fontSize = 14.sp, lineHeight = 17.sp)
+private val count = TextStyle(fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
 private val readingBg = Color(0xFF3B1F1D)
 private val readingInk = Color(0xFFFF8A80)
 
@@ -31,14 +36,15 @@ private fun ticking(): Long {
 
 /** "Running now": the reading and the practice, each a large button. */
 @Composable
-internal fun RunningChooser(readingLeft: Int, bpm: Int, p: PracticeMirror.Practice, onPick: (Both) -> Unit) {
+internal fun RunningChooser(readingSub: String, p: PracticeMirror.Practice, onPick: (Both) -> Unit) {
     val now = ticking()
     WatchScaffold {
-        CenterContent(top = 34.dp) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Body("Running now")
-            Spacer(Modifier.height(8.dp))
-            Big("Reading", "${mmss(readingLeft)} left" + if (bpm > 0) " · $bpm bpm" else "", readingBg, readingInk) { onPick(Both.READING) }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
+            Big("Reading", readingSub, readingBg, readingInk) { onPick(Both.READING) }
+            Spacer(Modifier.height(6.dp))
             Big(p.name, "${mmss(PracticeMirror.leftSec(p, now))} left" + if (p.paused) " · paused" else "", WatchTheme.primaryContainer, WatchTheme.primary) { onPick(Both.PRACTICE) }
         }
     }
@@ -52,30 +58,23 @@ private fun Big(title: String, sub: String, bg: Color, ink: Color, onClick: () -
     Text(sub, style = WatchTheme.bodyMedium, color = WatchTheme.onSurfaceVariant, maxLines = 1)
 }
 
-/** The practice on the phone, seen on the watch: time left, Pause and Stop, and a button back to the reading. */
+/** The reading part when HRV is measured by the practice itself: the HRV of the last minute and the heart rate. */
 @Composable
-internal fun PracticeMirrorScreen(p: PracticeMirror.Practice, readingLeft: Int, onReading: () -> Unit, onPause: () -> Unit, onStop: () -> Unit) {
-    val now = ticking()
-    WatchScaffold(edgeButton = { EdgeButton(if (p.paused) "Resume" else "Pause", onPause, style = EdgeStyle.TONAL) }) {
-        CenterContent(top = 30.dp) {
-            Text(p.name, style = WatchTheme.titleMedium, color = WatchTheme.primary, maxLines = 1)
-            Text(mmss(PracticeMirror.leftSec(p, now)), style = WatchTheme.numeralLarge, color = WatchTheme.onSurface)
-            Body(if (p.paused) "Paused on the phone" else "left · on the phone")
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SwitchChip(Both.READING, p, readingLeft, Modifier, onReading)
-                Text("Stop", style = TextStyle(fontSize = 15.sp), color = WatchTheme.onSurfaceVariant, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(WatchTheme.surfaceContainer)
-                    .clickable(role = Role.Button, onClick = onStop).heightIn(min = 40.dp).padding(horizontal = 14.dp, vertical = 10.dp))
-            }
+internal fun PracticeReadingScreen(live: LiveHrv.Values?, onBreathe: () -> Unit) =
+    WatchScaffold(edgeButton = { EdgeButton("Breathing", onBreathe, style = EdgeStyle.TONAL) }) {
+        CenterContent(top = 24.dp) {
+            Text("HRV, last minute", style = small, color = WatchTheme.onSurfaceVariant)
+            Text(live?.rmssd?.toString() ?: "…", style = count, color = WatchTheme.onSurface)
+            Text(if (live?.rmssd != null) "ms" else "keep arm still", style = small, color = WatchTheme.onSurfaceVariant)
+            live?.bpm?.takeIf { it > 0 }?.let { Text("$it bpm", style = small, color = readingInk) }
         }
     }
-}
-
 /** A small button to the other one: "Reading 0:38" or "Breathe 6:10". */
 @Composable
 internal fun SwitchChip(to: Both, p: PracticeMirror.Practice, readingLeft: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val now = ticking()
     val (label, bg, ink) = if (to == Both.READING) Triple("Reading ${mmss(readingLeft)}", readingBg, readingInk) else Triple("Breathe ${mmss(PracticeMirror.leftSec(p, now))}", WatchTheme.primaryContainer, WatchTheme.primary)
-    Box(modifier.clip(RoundedCornerShape(20.dp)).background(bg).clickable(role = Role.Button, onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(RoundedCornerShape(20.dp)).background(bg).clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
         Text(label, style = WatchTheme.labelMedium, color = ink)
     }
 }

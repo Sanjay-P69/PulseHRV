@@ -127,7 +127,7 @@ private fun Choice(icon: ImageVector, label: String, blocker: String?, onClick: 
 /** Screen text fades out behind the bar, so the two never mix. */
 @Composable
 private fun Fade(modifier: Modifier) = Box(
-    modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(0f to HealthColors.background.copy(alpha = 0f), 0.6f to HealthColors.background.copy(alpha = 0.94f)))
+    modifier.fillMaxWidth().height(136.dp).background(Brush.verticalGradient(0f to HealthColors.background.copy(alpha = 0f), 0.5f to HealthColors.background.copy(alpha = 0.96f)))
 )
 
 /** Settings and a reading's page aren't one of the three places, so they show the way back instead of the bar. */

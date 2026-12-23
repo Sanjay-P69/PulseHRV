@@ -33,16 +33,30 @@ object WatchTaps {
  * pauses or grows; cleared when it ends. Lets the watch show a reading and a practice side by side.
  */
 object PracticeMirror {
-    data class Practice(val name: String, val endMs: Long, val paused: Boolean, val pausedLeftSec: Int)
+    data class Practice(val name: String, val endMs: Long, val paused: Boolean, val pausedLeftSec: Int, val totalSec: Int = 0)
     private val _now = MutableStateFlow<Practice?>(null)
     val now: StateFlow<Practice?> = _now
 
-    /** "Name|endEpochMs|paused|leftSec"; an empty payload ends it. */
+    /** "Name|endEpochMs|paused|leftSec|totalSec"; an empty payload ends it. */
     fun received(payload: String) {
         val p = payload.split('|')
-        _now.value = if (p.size < 4) null else Practice(p[0], p[1].toLongOrNull() ?: 0L, p[2] == "1", p[3].toIntOrNull() ?: 0)
+        _now.value = if (p.size < 4) null else Practice(p[0], p[1].toLongOrNull() ?: 0L, p[2] == "1", p[3].toIntOrNull() ?: 0, p.getOrNull(4)?.toIntOrNull() ?: 0)
     }
-    fun ended() { _now.value = null }
+    fun ended() { _now.value = null; _phase.value = null }
+
+    /** The part of the breath going on: its word, when it ends, and the line's height (0 empty, 1 full) before, during and after. */
+    data class Phase(val word: String, val endMs: Long, val durationMs: Long, val before: Float, val from: Float, val to: Float, val after: Float)
+    private val _phase = MutableStateFlow<Phase?>(null)
+    val phase: StateFlow<Phase?> = _phase
+
+    /** "Exhale|secondsLeft|seconds|before|from|to|after" */
+    fun phaseReceived(payload: String, nowMs: Long = System.currentTimeMillis()) {
+        val p = payload.split('|')
+        val left = p.getOrNull(1)?.toDoubleOrNull() ?: return
+        fun level(i: Int) = p.getOrNull(i)?.toFloatOrNull() ?: 0f
+        val whole = p.getOrNull(2)?.toDoubleOrNull() ?: left
+        _phase.value = Phase(p[0], nowMs + (left * 1000).toLong(), (whole * 1000).toLong(), level(3), level(4), level(5), level(6))
+    }
 
     fun leftSec(p: Practice, nowMs: Long = System.currentTimeMillis()): Int = if (p.paused) p.pausedLeftSec else ((p.endMs - nowMs) / 1000).toInt().coerceAtLeast(0)
 
@@ -51,8 +65,42 @@ object PracticeMirror {
         runCatching { Wearable.getNodeClient(app).connectedNodes.addOnSuccessListener { ns -> ns.forEach { Wearable.getMessageClient(app).sendMessage(it.id, path, byteArrayOf()) } } }
     }
     const val PATH_STATE = "/pulse_practice_state"
+    const val PATH_PHASE = "/pulse_practice_phase"
     const val PATH_PAUSE = "/pulse_practice_pause"
     const val PATH_STOP = "/pulse_practice_stop"
+}
+
+/**
+ * The mark on the watch face, like a call, for a practice that measures no HRV (one that does has the heart-rate
+ * service's, and a running reading has its own). Tapping it opens the practice with Pause.
+ */
+object PracticeMarker {
+    private const val ID = 7332
+    private const val CHANNEL = "live_heart"
+
+    fun show(context: Context, p: PracticeMirror.Practice) {
+        if (LiveHrv.now.value != null || PulseSensorService.isMeasuring180s) return cancel(context)
+        runCatching {
+            val app = context.applicationContext
+            val manager = app.getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Heart rate during a practice", NotificationManager.IMPORTANCE_LOW))
+            val tapped = Intent(app, WearMainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val open = PendingIntent.getActivity(app, ID, tapped, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val left = PracticeMirror.leftSec(p)
+            val builder = NotificationCompat.Builder(app, CHANNEL).setContentTitle(p.name).setContentText(if (p.paused) "Paused" else "Breathing practice")
+                .setSmallIcon(R.drawable.ic_ongoing_heart).setContentIntent(open).setOnlyAlertOnce(true).setOngoing(true)
+                // Goes away by itself if the phone's "ended" message is lost.
+                .setTimeoutAfter(if (p.paused) 30 * 60_000L else (left + 60) * 1000L)
+            val status = androidx.wear.ongoing.Status.Builder()
+            if (p.paused) status.addTemplate("Paused") else status.addTemplate("Breathe #b#")
+                .addPart("b", androidx.wear.ongoing.Status.TimerPart(android.os.SystemClock.elapsedRealtime() + left * 1000L))
+            androidx.wear.ongoing.OngoingActivity.Builder(app, ID, builder)
+                .setStaticIcon(R.drawable.ic_ongoing_heart).setTouchIntent(open).setStatus(status.build()).build().apply(app)
+            manager.notify(ID, builder.build())
+        }.onFailure { Log.w("PracticeMarker", "Could not show the marker: ${it.message}") }
+    }
+
+    fun cancel(context: Context) { context.getSystemService(NotificationManager::class.java)?.cancel(ID) }
 }
 
 /**

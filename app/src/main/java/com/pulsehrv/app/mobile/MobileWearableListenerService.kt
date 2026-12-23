@@ -37,6 +37,7 @@ class MobileWearableListenerService : WearableListenerService() {
                 receiveSession(String(messageEvent.data, Charsets.UTF_8))
             }
             "/pulse_live_hr" -> LiveHeart.received(String(messageEvent.data, Charsets.UTF_8))
+            "/pulse_live_hrv" -> LiveHeart.receivedHrv(String(messageEvent.data, Charsets.UTF_8))
             "/pulse_battery_low" -> String(messageEvent.data, Charsets.UTF_8).toIntOrNull()?.let { com.pulsehrv.app.mobile.data.AppSetup.batteryLow(this, it) }
             "/pulse_practice_pause" -> BreathingSession.togglePause(this)
             "/pulse_practice_stop" -> BreathingSession.stop(this)

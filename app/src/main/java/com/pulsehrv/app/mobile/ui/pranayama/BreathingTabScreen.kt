@@ -66,11 +66,11 @@ internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit
             item { Text(if (s.results.isEmpty()) "Nothing found. Try a word like stress, sleep, cold or focus." else "${s.results.size} found", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)) }
             items(s.results.size, key = { s.results[it].id }) { i ->
                 val p = s.results[i]
-                ListRow(p.name, ExerciseInfos.of(p.id)?.goodFor, i, s.results.size, onClick = { onOpen(PranayamaRoute.Setup(p.id)) }, value = practiceTime(p), valueColor = HealthColors.subtitleColor)
+                ListRow(p.name, ExerciseInfos.of(p.id)?.goodFor, i, s.results.size, onClick = { onOpen(PranayamaRoute.Exercise(p.id)) }, value = practiceTime(p), valueColor = HealthColors.subtitleColor)
             }
             return@LazyColumn
         }
-        if (s.recent.isNotEmpty()) item { RecentRow(s.recent, onStartNow) { onOpen(PranayamaRoute.Setup(it)) } }
+        if (s.recent.isNotEmpty()) item { RecentRow(s.recent, onStartNow) { onOpen(PranayamaRoute.Exercise(it)) } }
         s.suggestion?.let { g ->
             item {
                 if (s.recent.isNotEmpty()) Text("For you now", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp))

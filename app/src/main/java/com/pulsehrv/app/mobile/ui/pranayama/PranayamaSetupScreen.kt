@@ -1,20 +1,17 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,15 +23,15 @@ import kotlin.math.roundToInt
 
 /** Everything a tap on the setup page can do. */
 internal class SetupActions(
-    val onBack: () -> Unit = {}, val onInfo: () -> Unit = {}, val onAllMudras: () -> Unit = {}, val onStart: () -> Unit = {}, val onFavourite: () -> Unit = {},
-    val onDuration: (Double) -> Unit = {}, val onMudra: (Int) -> Unit = {}, val onStage: (Int, Int) -> Unit = { _, _ -> }, val onRounds: (Int) -> Unit = {}, val onRest: (Boolean) -> Unit = {},
-    val onSets: (Int) -> Unit = {}, val onRamp: (Int, Double) -> Unit = { _, _ -> }
+    val onBack: () -> Unit = {}, val onInfo: () -> Unit = {}, val onStart: () -> Unit = {}, val onFavourite: () -> Unit = {},
+    val onDuration: (Double) -> Unit = {}, val onStage: (Int, Int) -> Unit = { _, _ -> }, val onRounds: (Int) -> Unit = {}, val onRest: (Boolean) -> Unit = {},
+    val onSets: (Int) -> Unit = {}, val onRamp: (Int, Double) -> Unit = { _, _ -> }, val onPace: (Difficulty) -> Unit = {}, val onMeasureHrv: (Boolean) -> Unit = {}
 )
 
-/** Practice setup: how long, which mudra, and the breath itself for those who want to adjust it. */
+/** Practice setup: how long, how fast, and whether to measure HRV. The mudra is chosen after Start. */
 @Composable
 fun PranayamaSetupScreen(
-    practiceId: String, mudraId: String?, onBack: () -> Unit, onInfo: () -> Unit, onAllMudras: () -> Unit, onStart: (SessionConfig, List<Mudra>, Int) -> Unit,
+    practiceId: String, mudraId: String?, onBack: () -> Unit, onInfo: () -> Unit, onStart: (SessionConfig, List<Mudra>, Int) -> Unit,
     viewModel: PranayamaSetupViewModel = viewModel(factory = PranayamaSetupViewModel.Factory)
 ) {
     LaunchedEffect(practiceId, mudraId) { viewModel.load(practiceId, mudraId) }
@@ -42,70 +39,88 @@ fun PranayamaSetupScreen(
     val state by viewModel.state.collectAsState()
     val s = state?.takeIf { it.practice.id == practiceId } ?: return
     val go = SetupActions(
-        onBack, onInfo, onAllMudras, { viewModel.rememberCurrent(); onStart(s.config, s.mudras, s.selectedMudra) }, viewModel::toggleFavourite,
-        viewModel::setDurationSec, viewModel::selectMudra, viewModel::stepStage, viewModel::setRounds, viewModel::setRest, viewModel::stepSets, viewModel::stepRamp
+        onBack, onInfo, { viewModel.rememberCurrent(); onStart(s.config, s.mudras, s.selectedMudra) }, viewModel::toggleFavourite,
+        viewModel::setDurationSec, viewModel::stepStage, viewModel::setRounds, viewModel::setRest, viewModel::stepSets, viewModel::stepRamp,
+        viewModel::setDifficulty, viewModel::setMeasureHrv
     )
-    SetupContent(s, go) { AdjustBreathBlock(s, viewModel) }
+    SetupContent(s, go) {
+        if (s.practice.isMultiStage) {
+            SetsBlock(s, go, go.onSets)
+            if (s.practice.finish != null) KriyaExtras(s, go)
+        }
+        s.config.ramp?.let { RampBlock(it, go.onRamp) }
+        AdjustBreathBlock(s, viewModel)
+    }
 }
 
+/** One screen without scrolling at normal text size; [more] holds everything seldom changed. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SetupContent(s: PranayamaSetupUiState, go: SetupActions, adjust: @Composable () -> Unit = {}) {
+internal fun SetupContent(s: PranayamaSetupUiState, go: SetupActions, more: @Composable () -> Unit = {}) {
     val p = s.practice
     var consent by remember(p.id) { mutableStateOf(false) }
+    var open by remember(p.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         BackBar(p.name, go.onBack, strong = true) {
             IconButton(onClick = go.onFavourite, modifier = Modifier.size(48.dp)) {
                 Icon(if (s.isFavourite) AppIcons.starFull else AppIcons.star, if (s.isFavourite) "Remove from favourites" else "Add to favourites", tint = HealthColors.teal)
             }
         }
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-            item {
-                Column(Modifier.padding(start = 44.dp)) {
-                    Text(p.subtitle, color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp)
-                    TextButton(onClick = go.onInfo, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Benefits and how to do it", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+        // Scrolls only when very large text or a caution leaves no room.
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            s.caution?.let { Restrictions(listOf(it)) }
+            val count = if (p.isMultiStage) s.config.passes.let { "$it ${if (it == 1) "set" else "sets"}" } else "${s.config.cycles} breaths"
+            if (p.isMultiStage) BigStepper("Sets", "${s.config.passes}", BreathTimeline.durationText(s.totalSec), "sets", { go.onSets(-1) }, { go.onSets(1) })
+            else BigStepper("How long", BreathTimeline.durationText(s.totalSec), count, "how long",
+                { go.onDuration(((s.totalSec / 60).roundToInt() - 1).coerceAtLeast(1) * 60.0) },
+                { go.onDuration(((s.totalSec / 60).roundToInt() + 1).coerceAtMost(30) * 60.0) })
+            // Sudarshan Kriya and own seconds keep their timing; they are changed under More.
+            if (p.id != PranayamaCatalog.SUDARSHAN_KRIYA && !s.config.isAdvanced) {
+                val paces = listOf(Difficulty.L1, Difficulty.L2, Difficulty.L3)
+                val i = paces.indexOf(s.config.difficulty).coerceAtLeast(0)
+                val sec = s.config.secondsOf(0)
+                BigStepper("Pace", listOf("Easy", "Standard", "Deep")[i], "in ${BreathTimeline.fmt(sec[0])} s, out ${BreathTimeline.fmt(sec[2])} s", "pace",
+                    { go.onPace(paces[(i - 1).coerceAtLeast(0)]) }, { go.onPace(paces[(i + 1).coerceAtMost(2)]) })
+            }
+            Surface(shape = RoundedCornerShape(22.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.toggleable(s.config.measureHrv, role = Role.Switch, onValueChange = go.onMeasureHrv).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Also measure HRV", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
+                        Text("Wear the watch and keep that arm still", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
                     }
+                    Switch(checked = s.config.measureHrv, onCheckedChange = null)
                 }
             }
-            s.caution?.let { msg -> item { Restrictions(listOf(msg)); Spacer(Modifier.height(12.dp)) } }
-            when {
-                p.isMultiStage -> item {
-                    SetsBlock(s, go, go.onSets)
-                    if (p.finish != null) KriyaExtras(s, go)
-                }
-                else -> item {
-                    HowLong(s, go.onDuration)
-                    s.config.ramp?.let { RampBlock(it, go.onRamp) }
-                }
+            Surface(onClick = { open = true }, shape = RoundedCornerShape(18.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+                Text("More: own seconds, saved versions", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(16.dp))
             }
-            item { MudraPicker(s, go) }
-            item { adjust() }
         }
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (p.advanced) AdvancedConsent(consent) { consent = it }
-            MainButton("Start practice · ${BreathTimeline.durationText(s.totalSec)}", icon = AppIcons.play, enabled = !p.advanced || consent, onClick = go.onStart)
+            MainButton("Start · ${BreathTimeline.durationText(s.totalSec)}", icon = AppIcons.play, enabled = !p.advanced || consent, onClick = go.onStart)
         }
     }
+    if (open) ModalBottomSheet(onDismissRequest = { open = false }, containerColor = HealthColors.background) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) { more() }
+    }
 }
 
+/** A name, then a large − value + row. */
 @Composable
-private fun HowLong(s: PranayamaSetupUiState, onDuration: (Double) -> Unit) = Column(Modifier.padding(horizontal = 4.dp)) {
-    val p = s.practice
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("How long?", color = HealthColors.titleColor, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-        Text(BreathTimeline.durationText(s.totalSec), color = HealthColors.teal, fontSize = TypeScale.headline, fontWeight = FontWeight.Medium)
+private fun BigStepper(name: String, value: String, hint: String, what: String, onLess: () -> Unit, onMore: () -> Unit) =
+    Surface(shape = RoundedCornerShape(26.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text(name, color = HealthColors.subtitleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RoundButton(AppIcons.minus, "Less: $what", onLess, Modifier.size(64.dp))
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(value, color = HealthColors.titleColor, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(hint, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, textAlign = TextAlign.Center)
+                }
+                RoundButton(AppIcons.plus, "More: $what", onMore, Modifier.size(64.dp))
+            }
+        }
     }
-    val count = if (p.isMultiStage) s.config.passes.let { "$it ${if (it == 1) "round" else "rounds"}" } else "${s.config.cycles} breaths"
-    SlimSlider((s.totalSec / 60).toFloat().coerceIn(1f, MAX_MIN), 1f..MAX_MIN, onChange = { onDuration(it.roundToInt() * 60.0) },
-        modifier = Modifier.semantics { contentDescription = "How long"; stateDescription = "${BreathTimeline.durationText(s.totalSec)}, $count" })
-    Row {
-        Text("1 min", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.weight(1f))
-        Text(count, color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
-        Text("${MAX_MIN.toInt()} min", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
-    }
-}
-
-private const val MAX_MIN = 30f
 
 /** Sudarshan Kriya: the rest at the end and its care note. */
 @Composable
@@ -114,30 +129,4 @@ private fun KriyaExtras(s: PranayamaSetupUiState, go: SetupActions) = Column(Mod
     Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.row, modifier = Modifier.padding(top = 12.dp).fillMaxWidth()) {
         Text(PranayamaCatalog.KRIYA_CARE, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 20.sp, modifier = Modifier.padding(16.dp))
     }
-}
-
-/** Three mudras that suit the practice, the chosen one large; "All hand positions" opens the rest. */
-@Composable
-private fun MudraPicker(s: PranayamaSetupUiState, go: SetupActions) = Column(Modifier.padding(top = 8.dp)) {
-    SectionHead("Mudras", action = "All hand positions", onAction = go.onAllMudras)
-    Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        s.mudras.forEachIndexed { i, m ->
-            val on = i == s.selectedMudra
-            val shape = RoundedCornerShape(28.dp)
-            MudraPicture(m, Modifier.weight(if (on) 1.45f else 1f).aspectRatio(1f).then(if (on) Modifier.border(2.dp, HealthColors.teal, shape).padding(4.dp) else Modifier)
-                .clip(shape).clickable { go.onMudra(i) }.semantics { contentDescription = m.name; selected = on }, ring = true)
-        }
-    }
-    s.mudras.getOrNull(s.selectedMudra)?.let { m ->
-        Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp)) {
-            Text(m.name, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium)
-            Text(m.steps.first(), color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp)
-            MudraInfos.of(m.id)?.let { Text(it.use, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp) }
-        }
-    }
-}
-
-@Composable
-private fun Line(label: String, control: @Composable () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(label, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)); control()
 }

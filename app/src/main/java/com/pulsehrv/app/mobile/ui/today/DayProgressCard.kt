@@ -49,14 +49,14 @@ private val pairs = listOf(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DayProgressCard(readings: List<MeasurementSession>, b: ReadingInsights.Baseline) {
+fun DayProgressCard(readings: List<MeasurementSession>, b: ReadingInsights.Baseline, /** False inside a card of its own. */ framed: Boolean = true) {
     val pts = remember(readings) { readings.filter { !it.isLowQuality && it.rmssdStandard > 0f }.sortedBy { it.timestamp } }
     var pair by rememberSaveable { mutableIntStateOf(0) }
     var mark by remember(pts.lastOrNull()?.id) { mutableIntStateOf(pts.lastIndex) }
     val time = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val tab = TextStyle(fontFeatureSettings = "tnum")
-    Surface(Modifier.padding(horizontal = Space.l).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground) {
-        Column(Modifier.padding(Space.l)) {
+    Surface(Modifier.padding(horizontal = if (framed) Space.l else 0.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = if (framed) HealthColors.cardBackground else androidx.compose.ui.graphics.Color.Transparent) {
+        Column(Modifier.padding(if (framed) Space.l else 0.dp)) {
             PairButtons(pair) { pair = it }
             if (pts.size < 2) {
                 Text("The charts start after two clear readings today.", color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp,

@@ -29,8 +29,12 @@ class WearMainActivity : ComponentActivity() {
         }
     }
 
+    /** Counts taps that bring the app back (the watch-face marker), so both parts are offered again. */
+    private var opened by mutableIntStateOf(0)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        opened++
         handleStartExtra(intent)
     }
 
@@ -41,7 +45,7 @@ class WearMainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                WearAppScreen(viewModel)
+                WearAppScreen(viewModel, opened)
             }
         }
     }
@@ -49,7 +53,7 @@ class WearMainActivity : ComponentActivity() {
 
 /** Picks the watch screen from [WearMainViewModel]'s state and draws it. */
 @Composable
-fun WearAppScreen(viewModel: WearMainViewModel) {
+fun WearAppScreen(viewModel: WearMainViewModel, opened: Int = 0) {
     val state by viewModel.state.collectAsState()
     var showRecentSheet by remember { mutableStateOf(false) }
 
@@ -85,23 +89,40 @@ fun WearAppScreen(viewModel: WearMainViewModel) {
     }
 
     val canMeasure = service.packet.hardwareState != "CHARGING" && service.packet.hardwareState != "OFF_BODY"
-    // A reading on the watch and a practice on the phone at once: pick which to see; each has a button to the other.
+    // A reading and a practice at once, or a practice that measures HRV: two parts, each with its own screen.
     val practice by PracticeMirror.now.collectAsState()
+    val live by LiveHrv.now.collectAsState()
     var pick by remember { mutableStateOf<Both?>(null) }
-    val both = state.screen == WearScreen.MEASURING && practice != null
-    if (!both) pick = null
+    val reading = state.screen == WearScreen.MEASURING
+    val both = practice != null && (reading || (state.screen == WearScreen.HOME && live != null))
+    LaunchedEffect(opened, both) { pick = null }
     if (both) {
         val p = practice!!
+        BackHandler(enabled = pick != null) { pick = null }
+        val onBreathe = { pick = Both.PRACTICE }
         when (pick) {
-            null -> RunningChooser(service.remainingSec, service.packet.heartRate, p, onPick = { pick = it })
-            Both.PRACTICE -> PracticeMirrorScreen(p, readingLeft = service.remainingSec, onReading = { pick = Both.READING },
-                onPause = { PracticeMirror.send(context, PracticeMirror.PATH_PAUSE) }, onStop = { PracticeMirror.send(context, PracticeMirror.PATH_STOP) })
-            Both.READING -> androidx.compose.foundation.layout.Box {
-                ActiveMeasurementScreen(bpm = service.packet.heartRate, remainingSec = service.remainingSec, onStop = viewModel::cancelReading, totalSec = service.measurementTotalSec,
-                    signalWeak = service.packet.signalWeak, kind = WatchState.triggerLabel(service.activeTrigger), beatTarget = service.beatTarget, beats = service.beatsCounted)
-                SwitchChip(Both.PRACTICE, p, service.remainingSec, androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.Center).padding(top = 112.dp)) { pick = Both.PRACTICE }
+            null -> {
+                val sub = if (reading) "${mmss(service.remainingSec)} left" + (if (service.packet.heartRate > 0) " · ${service.packet.heartRate} bpm" else "")
+                else live?.rmssd?.let { "HRV $it ms" } ?: "Measuring HRV"
+                RunningChooser(sub, p, onPick = { pick = it })
             }
+            Both.PRACTICE -> PracticeMirrorScreen(p, live,
+                onPause = { PracticeMirror.send(context, PracticeMirror.PATH_PAUSE) }, onStop = { PracticeMirror.send(context, PracticeMirror.PATH_STOP) })
+            Both.READING -> if (reading) {
+                ActiveMeasurementScreen(bpm = service.packet.heartRate, remainingSec = service.remainingSec, onStop = viewModel::cancelReading, totalSec = service.measurementTotalSec,
+                    signalWeak = service.packet.signalWeak, kind = WatchState.triggerLabel(service.activeTrigger), beatTarget = service.beatTarget, beats = service.beatsCounted,
+                    other = { SwitchChip(Both.PRACTICE, p, service.remainingSec, onClick = onBreathe) })
+            } else PracticeReadingScreen(live, onBreathe)
         }
+        return
+    }
+    // Breathing only (no HRV asked, no reading): the watch still shows the practice, with Pause. Back leaves it.
+    var left by remember(opened, practice?.name) { mutableStateOf(false) }
+    val running = practice
+    if (running != null && state.screen == WearScreen.HOME && !left) {
+        BackHandler { left = true }
+        PracticeMirrorScreen(running, live,
+            onPause = { PracticeMirror.send(context, PracticeMirror.PATH_PAUSE) }, onStop = { PracticeMirror.send(context, PracticeMirror.PATH_STOP) })
         return
     }
     when (state.screen) {

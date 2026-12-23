@@ -27,10 +27,11 @@ import kotlin.math.roundToInt
 internal fun heartRates(r: PracticeRecord, readings: List<MeasurementSession>): Pair<Int?, Int?> =
     (r.hrBefore ?: PracticeEffects.readingBefore(r, readings)?.heartRateAvg?.takeIf { it > 0 }) to r.hrAfter
 
-/** End of a practice: what was done, and a reading to see whether it helped. */
+/** End of a practice: what was done, and, for breathing alone, a reading to see whether it helped. */
 @Composable
-fun PracticeSummary(record: PracticeRecord, mudra: Mudra?, readings: List<MeasurementSession>, onCheckHrv: () -> Unit, onDone: () -> Unit) {
+fun PracticeSummary(record: PracticeRecord, mudra: Mudra?, readings: List<MeasurementSession>, measuredHrv: Boolean, onCheckHrv: () -> Unit, onDone: () -> Unit) {
     val time = SimpleDateFormat("h:mm a", Locale.getDefault())
+    val ask = !PracticeEffects.hrvTaken(record, measuredHrv, readings)
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 48.dp)) {
             val saved = record.durationSec >= 10
@@ -41,13 +42,17 @@ fun PracticeSummary(record: PracticeRecord, mudra: Mudra?, readings: List<Measur
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 facts.forEachIndexed { i, (label, value) ->
                     val r = 24.dp; val k = 4.dp
-                    Surface(shape = if (i == 0) RoundedCornerShape(r, k, k, r) else if (i == 2) RoundedCornerShape(k, r, r, k) else RoundedCornerShape(k), color = HealthColors.cardBackground, modifier = Modifier.weight(1f)) {
-                        Column(Modifier.padding(16.dp)) {
+                    Surface(shape = if (i == 0) RoundedCornerShape(r, k, k, r) else if (i == 2) RoundedCornerShape(k, r, r, k) else RoundedCornerShape(k), color = HealthColors.cardBackground, modifier = Modifier.weight(if (i == 2) 1.5f else 1f)) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 16.dp)) {
                             Text(label, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, maxLines = 1)
                             Text(value, color = HealthColors.titleColor, fontSize = TypeScale.headline, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
                         }
                     }
                 }
+            }
+            record.hrvLine?.takeIf { it.size >= 2 }?.let { line ->
+                HrvCurve(line.map { it[0] to it[1] }, Modifier.padding(top = 16.dp), height = 96)
+                Text("Kept with this practice only. It does not change your daily HRV, baseline or trends.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 8.dp))
             }
             mudra?.let { m ->
                 Row(Modifier.padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -58,7 +63,7 @@ fun PracticeSummary(record: PracticeRecord, mudra: Mudra?, readings: List<Measur
                     }
                 }
             }
-            Surface(shape = RoundedCornerShape(24.dp), color = HealthColors.row, modifier = Modifier.padding(top = 28.dp, bottom = 16.dp).fillMaxWidth()) {
+            if (ask) Surface(shape = RoundedCornerShape(24.dp), color = HealthColors.row, modifier = Modifier.padding(top = 28.dp, bottom = 16.dp).fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
                     Text("Did it help?", color = HealthColors.titleColor, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                     val last = PracticeEffects.readingBefore(record, readings)
@@ -68,8 +73,9 @@ fun PracticeSummary(record: PracticeRecord, mudra: Mudra?, readings: List<Measur
             }
         }
         Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 20.dp)) {
-            MainButton("Check my HRV now", onClick = onCheckHrv)
-            TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Done", color = HealthColors.teal, fontSize = TypeScale.title, fontWeight = FontWeight.Medium) }
+            if (!ask) MainButton("Done", onClick = onDone)
+            else MainButton("Check my HRV now", onClick = onCheckHrv)
+            if (ask) TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Done", color = HealthColors.teal, fontSize = TypeScale.title, fontWeight = FontWeight.Medium) }
         }
     }
 }

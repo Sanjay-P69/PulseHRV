@@ -66,10 +66,15 @@ class WatchWearableListenerService : WearableListenerService() {
             }
             "/set_silent_night" -> SilentNight.save(this, String(messageEvent.data ?: ByteArray(0)))
             BatteryReminder.PATH_SET -> BatteryReminder.save(this, String(messageEvent.data ?: ByteArray(0)))
-            "/pulse_practice_done" -> { PracticeMirror.ended(); WatchTaps.play(this) }
-            PracticeMirror.PATH_STATE -> String(messageEvent.data ?: ByteArray(0)).let { if (it.isEmpty()) PracticeMirror.ended() else PracticeMirror.received(it) }
+            "/pulse_practice_done" -> { PracticeMirror.ended(); PracticeMarker.cancel(this); WatchTaps.play(this) }
+            PracticeMirror.PATH_STATE -> {
+                String(messageEvent.data ?: ByteArray(0)).let { if (it.isEmpty()) PracticeMirror.ended() else PracticeMirror.received(it) }
+                PracticeMirror.now.value?.let { PracticeMarker.show(this, it) } ?: PracticeMarker.cancel(this)
+            }
+            PracticeMirror.PATH_PHASE -> PracticeMirror.phaseReceived(String(messageEvent.data ?: ByteArray(0)))
             "/pulse_command_live_hr_start" -> {
                 val intent = Intent(this, LiveHeartService::class.java).setAction(LiveHeartService.ACTION_START)
+                    .putExtra(LiveHeartService.EXTRA_HRV, String(messageEvent.data ?: ByteArray(0)) == "hrv")
                 try { startForegroundService(intent) } catch (e: Exception) { Log.w(tag, "Live heart rate not started: ${e.message}") }
             }
             "/pulse_command_live_hr_stop" -> stopService(Intent(this, LiveHeartService::class.java))

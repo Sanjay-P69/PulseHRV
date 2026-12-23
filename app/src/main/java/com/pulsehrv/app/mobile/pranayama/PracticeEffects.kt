@@ -23,6 +23,13 @@ object PracticeEffects {
     fun readingBefore(r: PracticeRecord, readings: List<MeasurementSession>): MeasurementSession? =
         readings.filter { clean(it) && it.timestamp in (r.timestamp - BEFORE_WINDOW_MS)..r.timestamp }.maxByOrNull { it.timestamp }
 
+    /** A reading that began during the practice can finish this long after it. */
+    private const val READING_TAIL_MS = 4 * 60 * 1000L
+
+    /** HRV was already taken with this practice, so there is nothing to ask for: measured while breathing, or a reading alongside. */
+    fun hrvTaken(r: PracticeRecord, measuredDuring: Boolean, readings: List<MeasurementSession>): Boolean =
+        measuredDuring || r.hrvLine != null || readings.any { it.timestamp in r.timestamp..(r.endTs + READING_TAIL_MS) }
+
     fun pairFor(r: PracticeRecord, readings: List<MeasurementSession>): Pair? {
         val ok = readings.filter(::clean)
         val before = readingBefore(r, ok) ?: return null

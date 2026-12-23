@@ -176,6 +176,9 @@ class SamsungIbiTracker(
         }
     }
 
+    /** Asks for what is batched, without waiting. */
+    fun flush() { runCatching { tracker?.flush() } }
+
     /**
      * With the watch screen off, the SDK batches HEART_RATE_CONTINUOUS data instead of delivering it
      * live. Without a flush, a 180 s reading that starts with the screen on only received the first

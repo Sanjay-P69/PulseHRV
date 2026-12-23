@@ -6,6 +6,47 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-23 — Review fixes before merge
+- Type: fix. Sleep report keeps its own scroll; watch reading shows "Weak signal" during a practice and keeps Breathe clear of Stop.
+- Verified: 420 phone and 56 watch tests, all debug builds. Lint (not run by CI) still reports 4 MissingPermission errors in notification calls and 1 watch-face manifest error. Owner merged on request; on-device checks still open for watch Pause/Resume, the new watch breathing screen, the end-of-practice screen and History Day.
+
+## 2026-12-23 — History Day: week row, one night card (owner-approved drawing)
+- Type: ui. Month grid became a 7-day row with arrows and "Pick date"; today's heart graph ends at now; recent and night readings closed; "Heart rate yesterday"; night heart rate, HRV and stages in one chart (`NightHeartCard`). Tests and pictures checked; not yet seen on the phone.
+
+## 2026-12-23 — Back from the sleep report returns to Day
+- Type: fix. The report opened from the Day sleep card had no way back, so phone Back left History. Added Back handling and a "Back to the day" line.
+
+## 2026-12-23 — Today workout card without body figure
+- Type: ui. Owner: body figure and "Worked most" only after opening the report. History keeps them behind "Read more".
+
+## 2026-12-23 — No HRV prompt when HRV was already taken
+- Type: fix. `PracticeEffects.hrvTaken` (HRV on, curve saved, or a reading alongside) hides "Did it help?" and "Check my HRV now". Unit-tested; not yet seen on the phone.
+
+## 2026-12-23 — Watch breathing screen matches the phone
+- Type: ui. Owner picked drawing A plus a progress ring. The phone now sends line shape and total time (`WatchBreath`, unit-tested). Pictures checked; not yet seen in a live practice on the watch.
+
+## 2026-12-23 — Watch-face marker for practices without HRV
+- Type: fix. The marker came only from the heart-rate service, which runs with HRV on. `PracticeMarker` (WatchExtras) now shows one for any practice. Owner confirmed on the watch that the marker shows.
+
+## 2026-12-23 — Watch Pause/Stop and low-battery warning never reached the phone
+- Type: fix. `MobileWearableListenerService` handled `/pulse_practice_pause`, `/pulse_practice_stop` and `/pulse_battery_low`, but the manifest listed none, so Android dropped them silently. Registered, with `WatchMessagePathsTest` to keep code and manifest in step.
+- With "Also measure HRV" off, the watch now shows the practice with Pause (before: only Home). No watch-face heart in that case.
+- Automated: 418 phone, 56 watch tests, 0 failed. Installed on both; Pause, Stop, the HRV-off screen and the battery warning are not yet tried on the devices.
+## 2026-12-23 — Breathing with live HRV checked on both devices; watch marker fix
+- Type: fix + device check. Seen on Pixel 8 and Watch with one practice: live curve and HRV, watch HRV and breathing screens, watch-face marker, saved summary with the curve.
+- Fixed: the marker reopened the last picked screen, because `LiveHeartService`'s tap intent had no single-top flag. Rebuilt and installed on the watch after the practice; the fix itself is not yet seen on the watch.
+- Not checked: reading and practice running together, sensor hand-over, battery.
+## 2026-12-23 — History rebuilt from the approved drawings
+- Type: ui. Day/Week/Month only; Sleep is in the drop-down (Night tab and "Blood pressure (later)" gone). Day cards follow the hour (`insights/DayCards.kt`), HRV is one card, practices sit side by side, Tabata counts as back-to-back sets.
+- Automated: phone tests and debug build pass; ui-reviewer run, its bar, count, wording and card-state findings fixed.
+- On device (Pixel 8): Day, Week, Month, Sleep, Exercise, Breathing and the report seen with real data, no crash lines. Tabata order in the graph is proven by a unit test only. Watch: build installed, home screen seen; no practice run, so its breathing screens and watch-face marker are unchecked.
+- Left from review: calendar date targets are under 48 dp; ring meaning is by colour only; exercise totals may wrap at large font.
+- Not committed or pushed.
+## 2026-12-23 — Breathing: new practice page and settings, mudra after Start, live HRV, watch screens
+- Type: feat. Owner chose setup B and watch screen A from drawings; watch-face marker with two parts (Reading, Breathing).
+- Live HRV is RMSSD of the last minute, saved in `PracticeRecord.hrvLine` only (never in readings, baseline or trends). Watch: `LiveHeartService` uses its own Samsung beat tracker, and lets go when a reading starts (`LiveHrv`); the phase word comes from the phone (`/pulse_practice_phase`).
+- Evidence for one-minute RMSSD at the wrist is weak (smartphone PPG agrees with 5 min: https://mhealth.jmir.org/2020/7/e18761/PDF); paced breathing raises it, so the screen says it is not resting HRV.
+- Automated: 411 phone and 56 watch tests, 0 failed; both debug builds; ui-reviewer's 8 findings fixed. On device: not yet checked (HRV values, sensor hand-over, watch-face marker, battery).
 ## 2026-12-22 — Heart cards, History drop-down and Fitify run log uploaded to GitHub
 - Type: chore
 - Verified (automated): 453 phone and watch tests, 0 failed; phone, watch and watch face debug builds. ui-reviewer on Fitify card, weight/height note and breathing screen: no must-fix. On device: nothing new checked.
@@ -16,7 +57,8 @@ Template:
 - Owner's video showed the old graphs: the drawings had been approved in their mind, not built. One shared `ui/common/HeartCard.kt` (fixed bpm scale, sideways graph, one slider in step with it, legend, totals) replaces `HeartGraph.kt`.
 - Sleep keeps stage times now (`Sleep.timeline`); nights stored earlier draw in one colour. Practices keep `hrLine` (newest 100); older ones fall back to Health Connect samples.
 - ui-reviewer findings fixed (light-theme contrast, text overlap, zone word and minutes, "Awake" without data, drag on graphs that fit). Left: in/out-breath colours look alike (kept as drawn), TalkBack detail, long-workout name width.
-- Automated: 405 tests, 0 failed, debug build OK. On-device: NOT installed yet (phone unplugged), so nothing here is verified on the phone.
+- Automated: 405 tests, 0 failed, debug build OK. On-device: installed 23 Dec 11:52 and opens without a crash; the cards themselves are not yet checked by the owner.
+- 23 Dec: owner asked for live RMSSD during breathing, a new practice page and setup, mudra after Start, and watch screens. Drawn on the design canvas ("Breathing changes, 23 Dec"); nothing built until chosen.
 
 ## 2026-12-22 — Weight/height permission dead end; breathing line stops with the last set
 - Type: fix

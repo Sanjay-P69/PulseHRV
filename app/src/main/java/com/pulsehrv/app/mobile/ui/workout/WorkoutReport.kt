@@ -64,12 +64,14 @@ fun WorkoutReportDialog(workouts: List<FitifyWorkout>, muscles: Map<String, Musc
 
 @Composable
 fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String, onBack: () -> Unit, onPdf: () -> Unit, ageKnown: Boolean = true, vo2: Vo2Max? = null) {
-    LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(bottom = 32.dp)) {
+    // The way back stays put while the report scrolls.
+    Column(Modifier.fillMaxSize().systemBarsPadding()) {
+    TextButton(onClick = onBack, modifier = Modifier.padding(start = Space.s, top = Space.s).heightIn(min = 48.dp)) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = HealthColors.titleColor)
+        Text("  $backTo", color = HealthColors.titleColor, fontSize = TypeScale.body)
+    }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item {
-            TextButton(onClick = onBack, modifier = Modifier.padding(start = Space.s, top = Space.s).heightIn(min = 48.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = HealthColors.titleColor)
-                Text("  $backTo", color = HealthColors.titleColor, fontSize = TypeScale.body)
-            }
             Text("Workout report", color = HealthColors.titleColor, fontSize = 30.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
             Text("${fmt("EEEE, d MMM", day.workouts.first().start)}, from ${fmt("h:mm a", day.workouts.first().start)}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
             Row(Modifier.padding(start = Space.l, end = Space.l, top = Space.l).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -118,6 +120,7 @@ fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String
         }
     }
 }
+    }
 
 @Composable
 private fun FitnessPart(v: Vo2Max?) {

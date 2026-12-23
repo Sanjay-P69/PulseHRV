@@ -219,7 +219,9 @@ internal fun ActiveMeasurementScreen(
     signalWeak: Boolean = false,
     kind: String = "Manual reading",
     beatTarget: Int = 0,
-    beats: Int = 0
+    beats: Int = 0,
+    /** A button to the practice; it takes the place of the title and the heart-rate line so Stop stays clear. */
+    other: (@Composable () -> Unit)? = null
 ) {
     // A beat reading fills the ring by beats and shows the beat count as the big number.
     val progress = if (beatTarget > 0) (beats.coerceIn(0, beatTarget) / beatTarget.toFloat())
@@ -230,18 +232,20 @@ internal fun ActiveMeasurementScreen(
         edgeButton = { EdgeButton("Stop", onStop, style = EdgeStyle.TONAL) }
     ) {
         CenterContent {
+            // A weak signal is said even during a practice: the reading is being spoiled.
             if (signalWeak) {
                 IconLine(Icons.Rounded.SignalCellularAlt, WatchTheme.stateBusy, "Weak signal", color = WatchTheme.stateBusy)
-            } else {
+            } else if (other == null) {
                 Text(if (kind == "Manual reading") "Sit still" else kind, style = WatchTheme.titleMedium, color = WatchTheme.onSurface)
             }
             if (beatTarget > 0) {
                 Text("$beats", style = WatchTheme.numeralLarge, color = WatchTheme.onSurface)
                 Body("of $beatTarget beats", color = WatchTheme.onSurfaceVariant)
             } else {
-                Text(mmss(remainingSec), style = WatchTheme.numeralLarge, color = WatchTheme.onSurface)
+                Text(mmss(remainingSec), style = if (other != null) WatchTheme.numeralMedium else WatchTheme.numeralLarge, color = WatchTheme.onSurface)
             }
-            if (signalWeak) Body("Tighten the strap a little", color = WatchTheme.onSurface, modifier = Modifier.padding(top = 4.dp))
+            if (other != null) Box(Modifier.padding(bottom = 10.dp)) { other() } // clear of Stop
+            else if (signalWeak) Body("Tighten the strap a little", color = WatchTheme.onSurface, modifier = Modifier.padding(top = 4.dp))
             else HeartRateLine(bpm, Modifier.padding(top = 4.dp))
         }
     }

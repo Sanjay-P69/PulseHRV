@@ -95,11 +95,17 @@ fun HeartCard(
     note: String = "",
     /** The graph's width when it should be wider than the card; null fits it to the card. */
     width: Dp? = null,
-    startAt: Long = from
+    startAt: Long = from,
+    /** False when the card around it has its own heading. */
+    head: Boolean = true,
+    /** The chosen moment also in words above the graph. */
+    topReadout: Boolean = false,
+    /** Few readings: dots joined by a dashed line. */
+    dashed: Boolean = false
 ) = Column(modifier.fillMaxWidth()) {
-    Text(pill, color = HealthColors.background, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+    if (head) Text(pill, color = HealthColors.background, fontSize = 14.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.background(readable(pillColor), CircleShape).padding(horizontal = 14.dp, vertical = 4.dp))
-    Text(title, color = HealthColors.titleColor, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, bottom = 10.dp))
+    if (head) Text(title, color = HealthColors.titleColor, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, bottom = 10.dp))
 
     val span = (to - from).coerceAtLeast(1L)
     var cursor by remember(from, to) { mutableLongStateOf(startAt.coerceIn(from, to)) }
@@ -143,6 +149,12 @@ fun HeartCard(
     val height = 176.dp + head + axisRow
     val bandName = 72.dp * density.fontScale
 
+    if (topReadout) {
+        val top = reading(cursor)
+        Text(listOfNotNull(top.label, top.bpm?.let { "$it bpm" }).joinToString(" · "), color = ink, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.heightIn(min = 44.dp).padding(bottom = 4.dp), maxLines = 2)
+    }
+
     Row(Modifier.fillMaxWidth()) {
         Canvas(Modifier.width(gutter).height(height)) {
             val top = head.toPx(); val bottom = size.height - axisRow.toPx()
@@ -180,8 +192,10 @@ fun HeartCard(
                 }
                 grid.forEach { v -> drawLine(rule, Offset(0f, y(v)), Offset(size.width, y(v)), 1f) }
                 lines.forEach { line ->
+                    if (dashed) line.forEach { p -> drawCircle(colorAt(p.first, p.second), 3.5.dp.toPx(), Offset(x(p.first), y(p.second))) }
                     if (line.size == 1) drawCircle(colorAt(line[0].first, line[0].second), 2.5.dp.toPx(), Offset(x(line[0].first), y(line[0].second)))
-                    line.zipWithNext().forEach { (a, b) -> drawLine(colorAt(b.first, b.second), Offset(x(a.first), y(a.second)), Offset(x(b.first), y(b.second)), 2.5.dp.toPx(), cap = StrokeCap.Round) }
+                    line.zipWithNext().forEach { (a, b) -> drawLine(colorAt(b.first, b.second), Offset(x(a.first), y(a.second)), Offset(x(b.first), y(b.second)), 2.5.dp.toPx(), cap = StrokeCap.Round,
+                        pathEffect = if (dashed) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 6.dp.toPx())) else null) }
                 }
                 var taken = -1f
                 marks.sortedBy { it.time }.forEach { m ->
@@ -213,8 +227,11 @@ fun HeartCard(
     val now = reading(cursor)
     Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.innerSurface, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)) {
-            Text(now.label, color = ink, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
-            Text(now.bpm?.let { "$it bpm" } ?: "No heart rate", color = if (now.bpm == null) sub else readable(now.color), fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
+            // With the words already above the graph, the box only holds the slider.
+            if (!topReadout) {
+                Text(now.label, color = ink, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
+                Text(now.bpm?.let { "$it bpm" } ?: "No heart rate", color = if (now.bpm == null) sub else readable(now.color), fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
+            }
             if (now.extra.isNotEmpty()) Text(now.extra, color = sub, fontSize = 14.sp)
             val spoken = listOfNotNull(now.label, now.bpm?.let { "$it bpm" } ?: "no heart rate", now.extra.takeIf { it.isNotEmpty() }).joinToString()
             SlimSlider(share(cursor), 0f..1f, Modifier.semantics { contentDescription = "Slide along the graph"; stateDescription = spoken }) { choose(from + (span * it.toDouble()).toLong()) }

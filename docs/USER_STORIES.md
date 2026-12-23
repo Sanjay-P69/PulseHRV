@@ -338,3 +338,15 @@ As the owner, I want to enter my age and sex once (weight and height come from H
 12. **Watch face options:** should bezel/dial/hand styles be implemented, or removed from the editor?
 13. **Publishing:** is this app only for you (sideloaded), or might it go on Google Play? Several items (exact-alarm permission, version codes, signing, privacy policy for Health Connect) only matter for Play.
 14. **Merge:** may PR #3 (`claude/project-thread-24ljn1`) be merged into `main`, so that `main` builds again and reviews start from one branch?
+
+## Breathing with HRV (23 December)
+As Sanjay, I want to set up a breathing practice on one screen and see my HRV while I breathe, so that I can tell what the practice does without it changing my daily figures.
+- The settings screen fits without scrolling; the mudra is chosen after Start.
+- With the watch worn, a curve appears after about a minute and is shown again after the practice.
+- The watch face shows a marker while it runs; tapping it offers Reading and Breathing.
+
+## History in cards (23 December)
+As Sanjay, I want History to show the day in short cards, most useful first, so that I see it without long scrolling.
+- Day/Week/Month, with All, Sleep, HRV, Breathing or Exercise from one drop-down.
+- The day note shows five events until "Show more".
+- Card order changes at 3 pm and 5 pm.

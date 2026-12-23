@@ -1,0 +1,136 @@
+package com.pulsehrv.app.mobile.ui.insight
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pulsehrv.app.mobile.*
+import com.pulsehrv.app.mobile.data.AppSetup
+import com.pulsehrv.app.mobile.fitify.FitifyStore
+import com.pulsehrv.app.mobile.insights.DayCards
+import com.pulsehrv.app.mobile.insights.HistoryMetric
+import com.pulsehrv.app.mobile.insights.SleepTrend
+import com.pulsehrv.app.mobile.ui.common.*
+import com.pulsehrv.app.mobile.ui.fitify.WorkoutsCard
+import com.pulsehrv.app.mobile.ui.today.DayProgressCard
+import com.pulsehrv.app.mobile.ui.workout.WorkoutReportDialog
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+/** The cards under the chosen day's note: all of them in the order of the hour, or the one the drop-down asks for. */
+@Composable
+internal fun DayCardList(
+    state: InsightUiState, day: Long, now: Long, kind: HistoryKind,
+    onOpen: (MeasurementSession) -> Unit, onDelete: (Set<String>) -> Unit, onSleep: () -> Unit
+) = Column {
+    val isToday = day == ReadingTrends.dayStart(now)
+    val cards = when (kind) {
+        HistoryKind.HRV -> listOf(DayCards.Card.HRV)
+        HistoryKind.BREATHING -> listOf(DayCards.Card.BREATHING)
+        HistoryKind.EXERCISE -> listOf(DayCards.Card.EXERCISE)
+        else -> DayCards.order(isToday, Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY))
+    }
+    cards.forEach { card ->
+        key(card) {
+            when (card) {
+                DayCards.Card.SLEEP -> SleepCard(state, day, onSleep)
+                DayCards.Card.EXERCISE -> ExerciseCard(day, alone = kind == HistoryKind.EXERCISE)
+                DayCards.Card.PREVIOUS_HEART -> {
+                    val before = ReadingTrends.dayStart(day - 12 * 3_600_000L)
+                    Box(Modifier.padding(top = 12.dp)) {
+                        DayHeart(state, before, now, compact = true, title = (if (isToday) "Heart rate yesterday, " else "Heart rate, ") + SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(before)))
+                    }
+                }
+                DayCards.Card.HRV -> HrvDayCard(state, day, now, onOpen, onDelete)
+                DayCards.Card.BREATHING -> BreathingDay(day, alone = kind == HistoryKind.BREATHING)
+            }
+        }
+    }
+}
+
+/** The day's HRV in one card: on the heart line or as RMSSD and SDNN, then the latest readings. */
+@Composable
+private fun HrvDayCard(state: InsightUiState, day: Long, now: Long, onOpen: (MeasurementSession) -> Unit, onDelete: (Set<String>) -> Unit) {
+    val b = state.baseline
+    val readings = remember(state, day) { state.sessions.filter { it.timestamp in day until day + 24 * 3_600_000L && !it.isExercise }.sortedBy { it.timestamp } }
+    val latest = readings.lastOrNull { !it.isLowQuality && it.rmssdStandard > 0f }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (day == ReadingTrends.dayStart(now)) "HRV today" else "HRV that day", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                latest?.let { Text("${HistoryMetric.HRV.show(it.rmssdStandard)} · ${ReadingInsights.state(it, b).title}", color = HealthColors.titleColor, fontSize = TypeScale.body) }
+            }
+            Segments(listOf(0 to "On heart rate", 1 to "RMSSD, SDNN"), tab, Modifier.padding(top = 10.dp, bottom = 10.dp)) { tab = it }
+            if (tab == 0) DayHeart(state, day, now, compact = true, bare = true)
+            else DayProgressCard(readings, b, framed = false)
+            HorizontalDivider(Modifier.padding(top = 12.dp), color = HealthColors.divider)
+            ClosedReadings("Recent readings", readings, SkippedReadings.inRange(state.skips, day, day + 24 * 3_600_000L), b, onOpen, onDelete, limit = 5)
+        }
+    }
+}
+
+/** Last night in brief; a tap opens Sleep. */
+@Composable
+private fun SleepCard(state: InsightUiState, day: Long, onOpen: () -> Unit) {
+    val night = remember(state, day) { SleepTrend.nightFor(state.sleep, day) } ?: return
+    val context = LocalContext.current
+    val samples by produceState<List<Pair<Long, Int>>>(emptyList(), night.start, night.end) { value = HealthConnectRepository.heartRate(context, night.start, night.end) }
+    val time = SimpleDateFormat("h:mm a", Locale.getDefault())
+    val asleep = SleepTrend.asleepMinutes(night)
+    val colour = HealthColors.zones[0]
+    Surface(onClick = onOpen, shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, border = BorderStroke(1.dp, colour), modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Sleep", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Text("${time.format(Date(night.start))} – ${time.format(Date(night.end))}", color = HealthColors.subtitleColor, fontSize = 14.sp)
+            }
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${asleep / 60} h ${"%02d".format(asleep % 60)} m", color = HealthColors.titleColor, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (samples.size > 2) Canvas(Modifier.width(120.dp).height(36.dp)) {
+                    val lo = samples.minOf { it.second }; val span = (samples.maxOf { it.second } - lo).coerceAtLeast(1)
+                    val t0 = samples.first().first; val length = (samples.last().first - t0).coerceAtLeast(1L).toFloat()
+                    val path = Path()
+                    samples.forEachIndexed { i, (t, v) ->
+                        val p = Offset((t - t0) / length * size.width, size.height - (v - lo).toFloat() / span * size.height)
+                        if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
+                    }
+                    drawPath(path, colour, style = Stroke(2.dp.toPx()))
+                }
+            }
+            val words = listOfNotNull(night.stages["Deep"]?.let { "Deep $it min" },
+                if (samples.isEmpty()) null else "heart ${samples.minOf { it.second }}–${samples.maxOf { it.second }} bpm")
+            if (words.isNotEmpty()) Text(words.joinToString(" · "), color = HealthColors.subtitleColor, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+/** That day's workouts: totals and names first, muscles and the report behind "Read more". */
+@Composable
+private fun ExerciseCard(day: Long, alone: Boolean) {
+    val context = LocalContext.current
+    val setup by remember { AppSetup.state(context) }.collectAsState()
+    val data by remember { FitifyStore(context).data }.collectAsState()
+    val list = remember(data, day) { data.workouts.filter { ReadingTrends.dayStart(it.start) == day } }
+    var open by remember { mutableStateOf(false) }
+    if (!setup.workouts || list.isEmpty()) {
+        if (alone) Box(Modifier.padding(top = 12.dp)) { HistoryNote("No workouts from Fitify on this day.") }
+        return
+    }
+    WorkoutsCard("Exercise", list, data.muscles, Modifier.padding(top = 12.dp), compact = true) { open = true }
+    if (open) WorkoutReportDialog(list, data.muscles, backTo = "History") { open = false }
+}
