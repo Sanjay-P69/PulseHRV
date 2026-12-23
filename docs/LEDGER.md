@@ -6,6 +6,11 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-23 — Issues 33, 34, 35
+- Type: fix. Live tips never name a breath step; countdown has a solid backing; month bars and dates are separate rows.
+- Verified: 423 phone tests, phone and watch-face debug builds, screenshots. Owner to check on the phone.
+- Follow-up: issues 36, 37, 39, 40 are layout suggestions awaiting the owner; 38 is largely done.
+
 ## 2026-12-23 — Review fixes before merge
 - Type: fix. Sleep report keeps its own scroll; watch reading shows "Weak signal" during a practice and keeps Breathe clear of Stop.
 - Verified: 420 phone and 56 watch tests, all debug builds. Lint (not run by CI) still reports 4 MissingPermission errors in notification calls and 1 watch-face manifest error. Owner merged on request; on-device checks still open for watch Pause/Resume, the new watch breathing screen, the end-of-practice screen and History Day.

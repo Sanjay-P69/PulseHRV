@@ -24,15 +24,17 @@ object SessionCues {
 
     private val ROUTE_WORDS = Regex("\\b(nose|nostrils?|mouth|lips|teeth|tongue)\\b", RegexOption.IGNORE_CASE)
     private val MOVE_WORDS = Regex("^(breathe|hold|sigh|close|let the air|right hand|same hand|pull)", RegexOption.IGNORE_CASE)
+    /** A tip stays up through every phase, so one that names a step would contradict the screen. */
+    private val STEP_WORDS = Regex("\\b(inhale|exhale|in-breath|out-breath|empty|lungs|hold|rest|hum)\\b|\\bbreath(?:e|es|ed|ing)? (?:in|out)\\b|^in through\\b", RegexOption.IGNORE_CASE)
 
     /**
      * Short reminders under the breath line. The wave already says when to breathe, so the steps that only repeat it are left out,
      * and so is every "through the nose / mouth" (owner's request); those are on the exercise's own page.
      */
     fun tips(practice: PranayamaPractice): List<String> {
-        val own = practice.guide?.howTo.orEmpty().flatMap(::splitSentences).filterNot { ROUTE_WORDS.containsMatchIn(it) || MOVE_WORDS.containsMatchIn(it) }
+        val own = practice.guide?.howTo.orEmpty().flatMap(::splitSentences).filterNot { ROUTE_WORDS.containsMatchIn(it) || MOVE_WORDS.containsMatchIn(it) || STEP_WORDS.containsMatchIn(it) }
         val calm = if (practice.advanced || practice.section == PracticeSection.ENERGY) listOf("Keep the face and shoulders loose.", "Stop and breathe normally if you feel dizzy.")
-            else listOf("Let the belly soften as the breath leaves.", "Keep the shoulders loose.", "Follow the line; do not strain.")
+            else listOf("Keep the belly soft.", "Keep the shoulders loose.", "Follow the line; do not strain.")
         return (own + calm).distinct()
     }
 

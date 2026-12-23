@@ -2,11 +2,14 @@ package com.pulsehrv.app.mobile.ui.main
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -66,8 +69,10 @@ internal fun MeasuringContent(state: Measuring, onBack: () -> Unit = {}, onSee: 
     Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
         val fill = when (state) { is Measuring.Running -> 1f - state.secondsLeft / state.totalSec.coerceAtLeast(1).toFloat(); else -> 1f }
         SlowShape(moving = state is Measuring.Running, color = if (done != null) HealthColors.teal else HealthColors.measure, fill = fill, water = HealthColors.teal)
-        val ink = if (done != null || fill > 0.55f) HealthColors.onAccent else HealthColors.onMeasure
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // The water passes behind the time: it keeps its own solid backing, so every digit stays readable.
+        val ink = if (done != null) HealthColors.onAccent else HealthColors.onMeasure
+        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(if (done != null) HealthColors.teal else HealthColors.measure).padding(horizontal = 20.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
             val (big, small) = when (state) {
                 is Measuring.Running -> t(state.secondsLeft) to "left of ${t(state.totalSec)}"
                 Measuring.Working -> "…" to "working it out"

@@ -42,6 +42,12 @@ class SessionCuesTest {
         }
     }
 
+    /** A tip stays up through every phase, so it must not name one ("Rest empty" during "Hold in"). */
+    @Test fun liveTipsNeverNameAStepOfTheBreath() {
+        val step = Regex("\\b(inhale|exhale|in-breath|out-breath|breath leaves|empty|lungs|hold|rest|hum)\\b|\\bbreath(?:e|es|ed|ing)? (?:in|out)\\b|^in through\\b", RegexOption.IGNORE_CASE)
+        PranayamaCatalog.all.forEach { p -> SessionCues.tips(p).forEach { assertFalse("${p.id}: $it", step.containsMatchIn(it)) } }
+    }
+
     @Test fun mudraInAFewWords() {
         fun m(id: String) = MudraCatalog.byId(id)!!.shortHow
         assertEquals("Thumb tip touches index tip", m("gyan"))

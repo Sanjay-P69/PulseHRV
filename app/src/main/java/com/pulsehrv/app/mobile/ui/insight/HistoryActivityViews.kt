@@ -77,15 +77,20 @@ internal fun MinutesCard(title: String, minutes: List<Int>, labels: List<String>
     Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Column(Modifier.padding(16.dp)) {
             Text("$title, ${minutes.sum()} min", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium)
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp).clearAndSetSemantics {
+            // Bars and dates are two rows, so a date that wraps to more lines cannot lift its bar.
+            Column(Modifier.padding(top = 8.dp).clearAndSetSemantics {
                 contentDescription = "$title: " + labels.indices.joinToString { "${labels[it]} ${minutes[it]} minutes" }
-            }, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                minutes.forEachIndexed { i, m ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$m", softWrap = false, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
-                        Box(Modifier.padding(top = 4.dp).fillMaxWidth(0.7f).height((72 * m / top).coerceAtLeast(2).dp).clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)).background(if (m > 0) color else HealthColors.track))
-                        Text(labels[i], color = HealthColors.subtitleColor, fontSize = 14.sp, textAlign = TextAlign.Center, minLines = if (labels.size <= 4) 2 else 1, modifier = Modifier.padding(top = 6.dp))
+            }) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                    minutes.forEach { m ->
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("$m", softWrap = false, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
+                            Box(Modifier.padding(top = 4.dp).fillMaxWidth(0.7f).height((72 * m / top).coerceAtLeast(2).dp).clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)).background(if (m > 0) color else HealthColors.track))
+                        }
                     }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    labels.forEach { Text(it, color = HealthColors.subtitleColor, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
                 }
             }
             if (more != null) {

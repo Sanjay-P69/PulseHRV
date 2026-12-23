@@ -192,6 +192,11 @@ abstract class ApprovedScreens(private val suffix: String) {
     @Test @Config(qualifiers = "+h1300dp") fun n_setup_stress() = draw("n_setup_stress") { SetupContent(setup("stress_relief"), SetupActions()) }
     @Test @Config(qualifiers = "+h844dp") fun n_get_ready() = draw("n_get_ready") { GetReady(SessionConfig(practice("long_out")), MudraCatalog.byId("apana_vayu"), {}, {}) }
     @Test @Config(qualifiers = "+h844dp") fun n_live_morning() = live("n_live_morning", "bright_morning", 40.0)
+    /** Dates that wrap to different line counts: equal values must still sit level. */
+    @Test @Config(qualifiers = "+h844dp") fun n_month_minutes_largeText() = draw("n_month_minutes_font130", 1.3f) {
+        com.pulsehrv.app.mobile.ui.insight.MinutesCard("Breathing", listOf(0, 0, 12, 12), listOf("25 Nov - 1 Dec", "2-8 Dec", "9-15 Dec", "16-22 Dec"), HealthColors.teal)
+    }
+
     @Test @Config(qualifiers = "+h844dp") fun n_measuring_water() = draw("n_measuring_water") { MeasuringContent(Measuring.Running(80, 180, 72, false)) }
     @Test @Config(qualifiers = "+h1700dp") fun n_history_calendar() = history("n_history_calendar", HistoryView.DAY)
     @Test @Config(qualifiers = "+h900dp") fun n_my_watch() = draw("n_my_watch") { com.pulsehrv.app.mobile.ui.settings.MyWatchPage(com.pulsehrv.app.mobile.data.Setup(firstStartDone = true), true) }

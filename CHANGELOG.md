@@ -15,6 +15,11 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Fixes
+- Breathing tips no longer contradict the step on screen.
+- The reading countdown stays readable as the water rises.
+- History Month: bars stay level with large text.
+
 ### Changed
 - History, Day: the calendar is one week in a row with arrows; "Pick date" opens any day. Today's graph stops at the present time. Readings are closed until tapped.
 - Sleep report: heart rate, HRV and sleep stages are in one chart.
