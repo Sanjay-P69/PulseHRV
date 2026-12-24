@@ -6,6 +6,10 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — First pass: 22 of 31 mudra animations
+- Type: docs/tooling. 18 one-hand and Anjali, Hakini, Padma, Pushan rendered (`allhands.py`, `twohands.py`); previews in `docs/mudra3d/` (not committed). By eye: good 1 Gyan, Prithvi, Varun, Akash, Vishnu, Anjali, Hakini; fair Vayu, Shunya, Surya, Prana, Apana, Rudra; weak Apana Vayu, Kubera, Jalodar Nashak, Vyana, Udana, Samana, Adi, Padma, Pushan.
+- Not done: Linga, Shankh animation, Surabhi, Shakti, Dhyana, Uttara Bodhi, Bhairav, Kaleshwara, Yoni.
+
 ## 2026-12-24 — Mudra animations: all at once, problem ones case by case
 - Type: docs/tooling. Owner: prepare all mudras together and discuss problem ones one by one. `tools/mudra3d/allhands.py` poses the 18 one-hand mudras; 13 two-hand ones still to do. Shankh fingers corrected (left fingers straight and together). App unchanged.
 - Note: `MudraCatalog.kt` draws Akash's diagram as a fist, but its written step is middle fingertip to thumb (animation follows the text).

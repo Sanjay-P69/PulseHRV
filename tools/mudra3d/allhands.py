@@ -43,6 +43,8 @@ def pose(spec):
     relaxed = {"index": (4, 8, 5), "middle": (4, 8, 5), "ring": (10, 12, 8), "little": (16, 16, 10)}
     fixed = {k: (CURLED if k in curl else relaxed[k]) for k in r.FINGERS if k not in moving}
     start, lo, hi = list(r.THUMB_REST), list(r.THUMB_LO), list(r.THUMB_HI)
+    if not moving and not tuck:  # the thumb has nothing to meet: it stays out to the side, straight
+        start = [50.0, 18, 0, 6, 6]
     for name in moving:  # knuckle, middle, tip bend and sideways angle
         rest = r.FINGERS[name][3]
         start += [88, 98, 45, rest] if name == fold else [50, 62, 32, rest * 0.3]
