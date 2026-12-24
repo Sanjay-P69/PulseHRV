@@ -97,18 +97,23 @@ internal fun ReadingList(title: String, readings: List<MeasurementSession>, skip
     if (limit != null && every.size > limit && picked == null) TextButton(onClick = { all = !all }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(if (all) "Show less" else "Read more (${every.size - limit})", color = HealthColors.teal, fontSize = TypeScale.body)
     }
-    picked?.let { p ->
-        Button(onClick = { sure = true }, enabled = p.isNotEmpty(), modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = HealthColors.danger, contentColor = HealthColors.onAccent)) { Text("Delete ${p.size} ${if (p.size == 1) "reading" else "readings"}", fontSize = TypeScale.body) }
-        if (sure) AlertDialog(onDismissRequest = { sure = false }, title = { Text("Delete ${p.size} ${if (p.size == 1) "reading" else "readings"}?") },
-            text = { Text("They will be removed from your charts and averages. This cannot be undone.") },
-            confirmButton = { TextButton(onClick = { sure = false; picked = null; onDelete?.invoke(p) }) { Text("Delete", color = HealthColors.danger) } },
-            dismissButton = { TextButton(onClick = { sure = false }) { Text("Keep") } })
-    }
+    picked?.let { p -> DeletePicked(p, sure, { sure = it }) { picked = null; onDelete?.invoke(p) } }
+}
+
+/** The delete button under a list with readings marked, and the question before anything is removed. Today uses it too. */
+@Composable
+internal fun DeletePicked(p: Set<String>, sure: Boolean, onSure: (Boolean) -> Unit, onDelete: () -> Unit) {
+    val words = "Delete ${p.size} ${if (p.size == 1) "reading" else "readings"}"
+    Button(onClick = { onSure(true) }, enabled = p.isNotEmpty(), modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 52.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = HealthColors.danger, contentColor = HealthColors.onAccent)) { Text(words, fontSize = TypeScale.body) }
+    if (sure) AlertDialog(onDismissRequest = { onSure(false) }, title = { Text("$words?") },
+        text = { Text("They will be removed from your charts and averages. This cannot be undone.") },
+        confirmButton = { TextButton(onClick = { onSure(false); onDelete() }) { Text("Delete", color = HealthColors.danger) } },
+        dismissButton = { TextButton(onClick = { onSure(false) }) { Text("Keep") } })
 }
 
 @Composable
-internal fun NightView(state: InsightUiState, day: Long, onOpen: (MeasurementSession) -> Unit) = Column {
+internal fun NightView(state: InsightUiState, day: Long, onOpen: (MeasurementSession) -> Unit, onDelete: ((Set<String>) -> Unit)? = null) = Column {
     val n = remember(state, day) { nightSummary(state, day) }
     val good = n.points.filter { !it.lowQuality && it.rmssd > 0f }.sortedBy { it.time }
     val b = state.baseline
@@ -129,5 +134,5 @@ internal fun NightView(state: InsightUiState, day: Long, onOpen: (MeasurementSes
     if (more) Box(Modifier.padding(top = 8.dp)) { NightDetails(n) }
     val readings = state.sessions.filter { it.timestamp in n.windowStart until n.windowEnd }.sortedBy { it.timestamp }
     Spacer(Modifier.height(8.dp))
-    ClosedReadings("Night readings", readings, SkippedReadings.inRange(state.skips, n.windowStart, n.windowEnd), b, onOpen, onDelete = null)
+    ClosedReadings("Night readings", readings, SkippedReadings.inRange(state.skips, n.windowStart, n.windowEnd), b, onOpen, onDelete)
 }

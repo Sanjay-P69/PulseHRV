@@ -59,6 +59,8 @@ class TodayViewModel(
     private val now: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
 
+    fun deleteReadings(ids: Set<String>) = ids.forEach(readings::delete)
+
     /** The calendar day, checked every minute so "today" moves on at midnight. */
     private val day = flow {
         while (true) { emit(ReadingTrends.dayStart(now())); delay(60_000L) }

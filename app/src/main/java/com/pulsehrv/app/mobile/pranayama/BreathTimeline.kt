@@ -124,7 +124,20 @@ object BreathTimeline {
     const val GROW_STEP = 0.05
     const val GROW_STEPS = 4
     /** A hold is never lengthened past this; one the owner set longer stays as set. */
-    const val GROWN_HOLD_MAX = 10.0
+    const val GROWN_HOLD_MAX = 15.0
+    /** A hold longer than this flashes a caution while it is being held. */
+    const val HOLD_WARN_SEC = 12.0
+    /** The quiet count before breathing starts again after a phone call. */
+    const val RESTART_SEC = 3.0
+
+    fun isLongHold(p: BreathPhase): Boolean =
+        (p.type == BreathPhaseType.HOLD_IN || p.type == BreathPhaseType.HOLD_OUT) && p.durationSec > HOLD_WARN_SEC
+
+    /** Where the breath being done at [t] began, so that it can be started again from the in-breath. */
+    fun breathStart(phases: List<BreathPhase>, t: Double): Double {
+        val now = phases.getOrNull(indexAt(phases, t.coerceAtLeast(0.0))) ?: return 0.0
+        return phases.firstOrNull { it.cycle == now.cycle && it.type == BreathPhaseType.INHALE }?.startSec ?: now.startSec
+    }
 
     /** Breath [i] (from 0): every [GROW_EVERY] breaths each part is [GROW_STEP] of its start longer, [GROW_STEPS] times at most. */
     fun grown(secs: List<Double>, i: Int): List<Double> {

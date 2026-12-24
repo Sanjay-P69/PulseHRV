@@ -14,9 +14,20 @@ class BreathGrowthTest {
 
     @Test fun switchedOffNothingChanges() = assertEquals(setOf(4.0), ins(SessionConfig(box, cycles = 30)).toSet())
 
-    @Test fun aHoldNeverGrowsPastTenSeconds() {
-        assertEquals(10.0, BreathTimeline.grown(listOf(4.0, 9.0, 4.0, 0.0), 20)[1], 0.0)
-        assertEquals(12.0, BreathTimeline.grown(listOf(4.0, 12.0, 4.0, 0.0), 20)[1], 0.0)
+    @Test fun aHoldNeverGrowsPastFifteenSeconds() {
+        assertEquals(15.0, BreathTimeline.grown(listOf(4.0, 14.0, 4.0, 0.0), 20)[1], 0.0)
+        assertEquals(18.0, BreathTimeline.grown(listOf(4.0, 18.0, 4.0, 0.0), 20)[1], 0.0)
+    }
+
+    @Test fun onlyAHoldOverTwelveSecondsIsCautioned() {
+        val c = SessionConfig(box, cycles = 1, parts = listOf(listOf(13.0, 12.0, 4.0, 12.5)))
+        assertEquals(listOf(false, false, false, true), BreathTimeline.build(c).map(BreathTimeline::isLongHold))
+    }
+
+    @Test fun afterACallTheSameBreathStartsAgainFromItsInBreath() {
+        val phases = BreathTimeline.build(SessionConfig(box, cycles = 3))
+        assertEquals(16.0, BreathTimeline.breathStart(phases, 27.0), 0.0)
+        assertEquals(0.0, BreathTimeline.breathStart(phases, -1.0), 0.0)
     }
 
     @Test fun howLongPicksTheNearestWholeBreaths() {

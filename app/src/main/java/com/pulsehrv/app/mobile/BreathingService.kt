@@ -48,7 +48,9 @@ data class BreathingRun(
     /** Cycles added with the Add cycle button. */
     val added: Int = 0,
     /** Stopped with Discard: nothing is saved. */
-    val discarded: Boolean = false
+    val discarded: Boolean = false,
+    /** Seconds left of the count before starting again after a phone call; 0 while breathing. */
+    val restartIn: Double = 0.0
 ) {
     val totalSec: Double get() = phases.lastOrNull()?.endSec ?: 0.0
     val cycles: Int get() = BreathTimeline.cycles(phases)
@@ -121,6 +123,10 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
     private val music by lazy { BreathingMusic(this) }
     private var baseRealtime = 0L      // realtime at which elapsed was 0 (moves forward while paused)
     private var pausedAt = 0L
+    private var inCall = false
+    private var pausedByCall = false
+    private var restartFrom: Double? = null   // the in-breath to start again from, while counting down
+    private val audio by lazy { getSystemService(AudioManager::class.java) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -170,15 +176,24 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
         ticker = scope.launch {
             var lastIdx = -1
             while (isActive) {
+                checkCall()
                 val r = BreathingSession.state.value ?: break
                 if (r.music && !r.paused) { if (!music.playing) music.start() } else if (music.playing) music.stop()
                 BreathingSession.jump.value?.let { to ->
                     BreathingSession.jump.value = null
-                    if (!r.paused) { baseRealtime = SystemClock.elapsedRealtime() - (to * 1000).toLong(); lastIdx = -1 }
+                    if (!r.paused) { baseRealtime = SystemClock.elapsedRealtime() - (to * 1000).toLong(); lastIdx = -1; restartFrom = null }
                 }
                 if (!r.paused) {
                     val t = (SystemClock.elapsedRealtime() - baseRealtime) / 1000.0
-                    BreathingSession.state.value = r.copy(elapsedSec = t)
+                    val from = restartFrom
+                    if (from != null && t < from) {
+                        // Counting down again: the clock waits at the start of the in-breath.
+                        BreathingSession.state.value = r.copy(elapsedSec = from, restartIn = from - t)
+                        lastIdx = -1
+                        delay(50); continue
+                    }
+                    restartFrom = null
+                    BreathingSession.state.value = r.copy(elapsedSec = t, restartIn = 0.0)
                     if (t >= r.totalSec) { PracticeEndFeedback.play(this@BreathingService); finish(); break }
                     if (t >= 0) {
                         val idx = BreathTimeline.indexAt(r.phases, t)
@@ -209,8 +224,33 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
         runCatching { com.google.android.gms.wearable.Wearable.getNodeClient(app).connectedNodes.addOnSuccessListener { ns -> ns.forEach { com.google.android.gms.wearable.Wearable.getMessageClient(app).sendMessage(it.id, "/pulse_practice_phase", say) } } }
     }
 
+    /**
+     * An answered call (phone, or an app such as WhatsApp) stops the practice at once; when it ends, a short count and then
+     * the in-breath of the same breath. A practice the user paused stays paused.
+     */
+    private fun checkCall() {
+        val mode = audio?.mode ?: return
+        val call = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+        if (call == inCall) return
+        inCall = call
+        val r = BreathingSession.state.value ?: return
+        if (call) { if (!r.paused) { togglePause(); pausedByCall = true } }
+        else if (pausedByCall && r.paused) restartAfterCall(r)
+    }
+
+    private fun restartAfterCall(r: BreathingRun) {
+        pausedByCall = false
+        val from = BreathTimeline.breathStart(r.phases, r.elapsedSec)
+        restartFrom = from
+        baseRealtime = SystemClock.elapsedRealtime() + ((BreathTimeline.RESTART_SEC - from) * 1000).toLong()
+        BreathingSession.state.value = r.copy(paused = false, elapsedSec = from, restartIn = BreathTimeline.RESTART_SEC)
+        if (!r.muted && ttsReady) tts?.speak("Get ready", TextToSpeech.QUEUE_FLUSH, null, "phase")
+        notifyBoth(BreathingSession.state.value!!)
+    }
+
     private fun togglePause() {
         val r = BreathingSession.state.value ?: return
+        pausedByCall = false
         if (r.paused) baseRealtime += SystemClock.elapsedRealtime() - pausedAt else pausedAt = SystemClock.elapsedRealtime()
         BreathingSession.state.value = r.copy(paused = !r.paused)
         tts?.stop()

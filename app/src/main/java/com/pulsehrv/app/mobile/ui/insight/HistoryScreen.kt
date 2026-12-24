@@ -91,7 +91,7 @@ internal fun HistoryContent(
             LazyColumn(Modifier.fillMaxSize(), state = if (kind == HistoryKind.SLEEP) sleepList else dayList, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 128.dp)) {
                 val v = HistoryView.entries[page]
                 when {
-                    kind == HistoryKind.SLEEP && v == HistoryView.DAY -> item { DayPicker(state, day, now, onDay, night = true); NightView(state, day, onOpen) }
+                    kind == HistoryKind.SLEEP && v == HistoryView.DAY -> item { DayPicker(state, day, now, onDay, night = true); NightView(state, day, onOpen, onDelete) }
                     kind == HistoryKind.SLEEP -> item { SleepPeriodView(state, v == HistoryView.MONTH, now) }
                     v == HistoryView.DAY -> item {
                         HistoryCalendar(state, day, now, onDay, onOpen, kind)

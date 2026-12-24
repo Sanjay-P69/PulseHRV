@@ -29,6 +29,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Breathing screen: the line now stays level until the first breath begins.
 
 ### Fixes
+- An answered call pauses your breathing exercise; after the call it counts 3 seconds and starts again from the in-breath.
+- Holds longer than 12 seconds show a flashing caution while you hold.
+- Today's readings and night readings can be selected and deleted.
 - The chosen hand position (mudra) now shows top left while you breathe, turning slowly; tap it to see how to hold it.
 - Graphs show numbers on their points, including the night's highest and lowest heart rate.
 - Breathing times now match on every screen, and your own seconds are saved as you change them (no name needed).

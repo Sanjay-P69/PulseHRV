@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.data.isWatchCharging
 import com.pulsehrv.app.mobile.insights.NightWindow
+import com.pulsehrv.app.mobile.ui.insight.DeletePicked
 import com.pulsehrv.app.mobile.ui.reading.ReadingDetailDialog
 
 /** What the line under the date says about the watch. */
@@ -58,6 +59,7 @@ fun TodayScreen(
         watch = WatchStatus(isConnected, packet.isWatchCharging, packet.isOnBody, remainingSeconds.takeIf { isMeasuring }),
         modifier = modifier, listState = listState,
         onOpenReading = { openId = it.id },
+        onDeleteReadings = viewModel::deleteReadings,
         onStopMeasuring = onStopMeasuring, onReconnect = onReconnect, onOpenSettings = onOpenSettings, onOpenHistory = onOpenHistory, onOpenNight = onOpenNight,
         onStartPractice = onStartPractice, onNextStepHandled = viewModel::nextStepHandled,
         foot = { if (setup.workouts) com.pulsehrv.app.mobile.ui.fitify.TodayWorkouts() },
@@ -80,6 +82,7 @@ fun TodayContent(
     listState: LazyListState = rememberLazyListState(),
     now: Long = System.currentTimeMillis(),
     onOpenReading: (MeasurementSession) -> Unit = {},
+    onDeleteReadings: (Set<String>) -> Unit = {},
     onStopMeasuring: () -> Unit = {},
     onReconnect: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -111,6 +114,9 @@ fun TodayContent(
     }
     // A practice still going (it runs on with the screen off) is listed before it is saved.
     val running = BreathingSession.run.collectAsState().value?.takeIf { !it.finished && !it.discarded }
+    // Readings marked for deleting; null when not selecting.
+    var picked by remember(t.readings.map { it.id }) { mutableStateOf<Set<String>?>(null) }
+    var sure by remember { mutableStateOf(false) }
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
         item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch) }
         if (battery != null) item(key = "battery") { BatteryCard(battery) }
@@ -121,9 +127,13 @@ fun TodayContent(
         item(key = "readings") {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = Space.s), verticalAlignment = Alignment.CenterVertically) {
                 Heading("Today's readings", Modifier.weight(1f))
+                if (t.readings.isNotEmpty()) TextButton(onClick = { picked = if (picked == null) emptySet() else null }) {
+                    Text(if (picked == null) "Select" else "Done", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+                }
                 TextButton(onClick = onOpenHistory) { Text("History", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
             }
-            ReadingRows(t.readings, state.baseline, onOpenReading, t.afterWorkout, state.during)
+            ReadingRows(t.readings, state.baseline, onOpenReading, t.afterWorkout, state.during, picked) { picked = it }
+            picked?.let { p -> Column(Modifier.padding(horizontal = Space.l)) { DeletePicked(p, sure, { sure = it }) { picked = null; onDeleteReadings(p) } } }
             NotTakenRow(t.notTaken)
         }
         if (state.practices.isNotEmpty() || running != null) item(key = "breathing") { TodayBreathing(state.practices, state.allSessions, onOpenHistory, running) }

@@ -12,7 +12,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -66,16 +69,19 @@ internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, hea
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             // The chosen hand position stays in view, small and slowly turning; a tap shows how to hold it.
-            if (mudra != null) MudraPicture(mudra, Modifier.padding(end = 10.dp).size(92.dp).border(1.dp, HealthColors.divider, RoundedCornerShape(18.dp))
-                .clickable(onClickLabel = "How to hold ${mudra.name}", role = Role.Button, onClick = go.onMudra)
-                .semantics { contentDescription = "Hand position: ${mudra.name}" }, corner = 18.dp, turn = true)
+            if (mudra != null) Column(Modifier.padding(end = 10.dp).widthIn(max = 128.dp).clickable(onClickLabel = "How to hold ${mudra.name}", role = Role.Button, onClick = go.onMudra),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                MudraPicture(mudra, Modifier.size(76.dp), turn = true)
+                Text(mudra.name, color = HealthColors.titleColor, fontSize = 14.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, maxLines = 2)
+            }
             Text(if (sets && phase != null && !resting) "${phase.stageName}, breath ${phase.breath} of ${phase.stageBreaths}" else "", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular, modifier = Modifier.weight(1f))
             HeartChip(heartRate, askingHeart, go.onHeart)
         }
         if (p.finish != null && phase != null && !resting) StageTabs(p, phases, phase, go.onStage)
         val cue = phase?.let(::cueOf)
-        val word = when { elapsed < 0 -> "Get ready"; run.paused -> "Paused"; resting -> "Rest"; else -> cue?.word ?: "" }
-        val left = if (elapsed < 0) ceil(-elapsed).toInt() else phase?.let { ceil(it.endSec - elapsed - 1e-6).toInt().coerceAtLeast(1) } ?: 0
+        val restarting = run.restartIn > 0
+        val word = when { elapsed < 0 -> "Get ready"; run.paused -> "Paused"; restarting -> "Get ready"; resting -> "Rest"; else -> cue?.word ?: "" }
+        val left = if (elapsed < 0) ceil(-elapsed).toInt() else if (restarting) ceil(run.restartIn).toInt() else phase?.let { ceil(it.endSec - elapsed - 1e-6).toInt().coerceAtLeast(1) } ?: 0
         Text(word, color = HealthColors.teal, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
         Text(if (resting) clock(phase!!.endSec - elapsed) else "$left", color = HealthColors.titleColor, fontSize = 64.sp, lineHeight = 66.sp, fontWeight = FontWeight.SemiBold, style = tabular,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -86,8 +92,15 @@ internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, hea
         val tip = remember(p.id) { SessionCues.tips(p) }
         val outFill = if (phase?.type == BreathPhaseType.EXHALE) ((elapsed - phase.startSec) / phase.durationSec).toFloat().coerceIn(0f, 1f) else if (phase?.type == BreathPhaseType.HOLD_OUT) 1f else 0f
         // While HRV is measured its curve takes the tip's place.
-        if (hrv != null) HrvCurve(hrv, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), height = 48, lost = hrvLost)
-        else if (!resting) TipCard(SessionCues.tipAt(tip, phase?.cycle ?: 1) ?: "", outFill)
+        // A long hold puts the caution in this place; what was there stays laid out, so the screen does not jump.
+        val longHold = phase != null && elapsed >= 0 && !run.paused && !restarting && BreathTimeline.isLongHold(phase)
+        Box {
+            Box(Modifier.alpha(if (longHold) 0f else 1f)) {
+                if (hrv != null) HrvCurve(hrv, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), height = 48, lost = hrvLost)
+                else if (!resting) TipCard(SessionCues.tipAt(tip, phase?.cycle ?: 1) ?: "", outFill)
+            }
+            if (longHold) HoldWarning()
+        }
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ToggleSquare(AppIcons.note, "Music", run.music, go.onMusic)
             ToggleSquare(AppIcons.voice, "Voice", !run.muted, go.onVoice)
@@ -117,6 +130,18 @@ private fun DoneLine(done: Double, total: Double) = Column(Modifier.fillMaxWidth
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
         Text(clock(total - done), color = HealthColors.titleColor, fontSize = TypeScale.headline, fontWeight = FontWeight.SemiBold, style = tabular)
         Text(" left", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
+    }
+}
+
+/** Shown for as long as a long hold lasts. It pulses slowly (under once a second), so it is noticed without alarming. */
+@Composable
+private fun HoldWarning() {
+    val pulse = rememberInfiniteTransition(label = "hold").animateFloat(0.05f, 0.4f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "warn")
+    val red = HealthColors.danger; val card = HealthColors.cardBackground
+    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).drawBehind { drawRect(card); drawRect(red, alpha = pulse.value) }
+        .border(2.dp, red, RoundedCornerShape(24.dp)).heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        contentAlignment = Alignment.CenterStart) {
+        Text("Breathless? Breathe now. You can stop and change the timing.", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
     }
 }
 

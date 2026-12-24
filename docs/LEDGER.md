@@ -6,6 +6,14 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — Call pause, long-hold caution, select and delete on Today, mudra name
+- Type: feat. A call (AudioManager mode IN_CALL or IN_COMMUNICATION, no permission) pauses; after it, 3 s count, then the
+  in-breath of the same breath. A manual pause stays. Needs checking on the phone, including WhatsApp calls.
+- Holds over 12 s flash a caution (under 1 Hz) for as long as they last; "Get slower" may now grow a hold to 15 s (was 10).
+  Owner asked; long holds are not for high blood pressure or heart trouble (told).
+- Today's readings and History's night readings can be selected and deleted (History's dialog reused).
+- Mudra picture: border removed, name under it (owner).
+
 ## 2026-12-24 — Brought in the 23 Dec leftovers that never reached main
 - Type: fix. Cherry-picked a786eee (mudra top-left while breathing, graph numbers, workout exercise timing, Fitify message);
   graph numbers ported into ui/insight/NightChart.kt. Mudra enlarged from 56 to 92 dp: the fine lines were unreadable.

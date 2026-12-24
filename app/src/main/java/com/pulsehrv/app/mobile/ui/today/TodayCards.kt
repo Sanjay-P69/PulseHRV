@@ -219,7 +219,8 @@ internal fun listShapeH(i: Int, n: Int, big: Dp = 24.dp, small: Dp = 8.dp) = Rou
 
 /** Plain list, newest first: time, word and detail, a small strip, HRV in ms. Tap opens the reading. */
 @Composable
-internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit, afterWorkout: Set<String> = emptySet(), during: Set<String> = emptySet()) {
+internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit, afterWorkout: Set<String> = emptySet(), during: Set<String> = emptySet(),
+                         picked: Set<String>? = null, onPick: (Set<String>) -> Unit = {}) {
     if (readings.isEmpty()) {
         RowSurface(Modifier.padding(horizontal = Space.l)) {
             Text("No readings yet today.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = Space.l, vertical = 18.dp))
@@ -228,18 +229,19 @@ internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.
     }
     var all by rememberSaveable { mutableStateOf(false) }
     val more = readings.size - FIRST_READINGS
-    val shown = if (all || more <= 0) readings else readings.take(FIRST_READINGS)
-    val rows = shown.size + if (more > 0) 1 else 0
+    val shown = if (all || more <= 0 || picked != null) readings else readings.take(FIRST_READINGS)
+    val rows = shown.size + if (more > 0 && picked == null) 1 else 0
     Column(Modifier.padding(horizontal = Space.l), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         shown.forEachIndexed { i, s ->
             val st = ReadingInsights.state(s, b)
             // A poor reading gets no verdict: its number can't be trusted.
             val color = if (s.isLowQuality || s.id in during) HealthColors.subtitleColor else stateColor(st)
             Row(
-                Modifier.fillMaxWidth().clip(listShape(i, rows)).background(HealthColors.row).clickable { onOpen(s) }
+                Modifier.fillMaxWidth().clip(listShape(i, rows)).background(HealthColors.row).clickable { if (picked == null) onOpen(s) else onPick(if (s.id in picked) picked - s.id else picked + s.id) }
                     .heightIn(min = 64.dp).padding(horizontal = Space.l, vertical = Space.s),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (picked != null) Checkbox(checked = s.id in picked, onCheckedChange = null)
                 Text(fmt("h:mm a", s.timestamp), color = HealthColors.titleColor, fontSize = TypeScale.body, style = tabular, maxLines = 1, modifier = Modifier.widthIn(min = 64.dp))
                 Column(Modifier.weight(1f)) {
                     Text(if (s.isLowQuality) "Not clear" else if (s.id in during) "During breathing" else "${toneSymbol(st.tone)} ${st.title}", color = color, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
@@ -250,7 +252,7 @@ internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.
                     textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 28.dp))
             }
         }
-        if (more > 0) Box(Modifier.fillMaxWidth().clip(listShape(rows - 1, rows)).background(HealthColors.row).clickable { all = !all }.heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
+        if (more > 0 && picked == null) Box(Modifier.fillMaxWidth().clip(listShape(rows - 1, rows)).background(HealthColors.row).clickable { all = !all }.heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
             Text(if (all) "Show less" else "Show $more more", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
         }
     }
