@@ -6,6 +6,11 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — Mudra animations: all at once, problem ones case by case
+- Type: docs/tooling. Owner: prepare all mudras together and discuss problem ones one by one. `tools/mudra3d/allhands.py` poses the 18 one-hand mudras; 13 two-hand ones still to do. Shankh fingers corrected (left fingers straight and together). App unchanged.
+- Note: `MudraCatalog.kt` draws Akash's diagram as a fist, but its written step is middle fingertip to thumb (animation follows the text).
+- Sources: Shankh descriptions vary for the left fingers, e.g. https://www.yogapedia.com/?p=79452 and https://habuild.in/habitology/asana-mudra/shankh-mudra/
+
 ## 2026-12-24 — Shankh: fade-into-drawing version rejected, earlier one restored
 - Type: docs/tooling. Owner: the fade version is "totally wrong", the earlier one was "little ok". `tools/mudra3d/` is back to commit 8203f9c (fade version kept in e647913). Do not retry fitting the hands to the flat drawing without asking. Next: owner says what is wrong with the earlier one.
 

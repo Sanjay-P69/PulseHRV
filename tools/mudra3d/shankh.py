@@ -12,11 +12,12 @@ RIGHT0 = np.array(((0.0, -1, 0), (1, 0, 0), (0, 0, 1)))  # fingers towards -x, t
 VIEW = (6.0, 6, 11)
 PIVOT = np.array((3.0, 9.0, 1.0))
 NAMES = list(r.FINGERS)
+TOGETHER = {"index": 3.0, "middle": 0.0, "ring": -3.0, "little": -7.0}  # sideways angle of the straight fingers
 
 # x = right turn (3), right place (3), right thumb (5), right fingers (4 x 3), left thumb (5), left fingers (3)
-START = np.array([0, 0, -20,  8.0, 6, -0.5,  20, 30, 0, 20, 20,  *[70, 90, 45] * 4,  15, 25, 0, 10, 10,  18, 22, 15], float)
+START = np.array([0, 0, -20,  8.0, 6, -0.5,  20, 30, 0, 20, 20,  *[70, 90, 45] * 4,  15, 25, 0, 10, 10,  8, 8, 5], float)
 LO = np.array([-50, -50, -65,  2, 0, -5,  *r.THUMB_LO,  *[30, 40, 15] * 4,  -30, 0, -70, 0, 0,  0, 0, 0], float)
-HI = np.array([50, 50, 20,  16, 13, 5,  *r.THUMB_HI,  *[92, 108, 75] * 4,  60, 55, 70, 60, 60,  60, 60, 45], float)
+HI = np.array([50, 50, 20,  16, 13, 5,  *r.THUMB_HI,  *[92, 108, 75] * 4,  60, 55, 70, 60, 60,  20, 22, 15], float)
 # the open hands the movement starts from
 OPEN_RIGHT_THUMB = np.array((45.0, 20, 0, 8, 8))
 
@@ -24,7 +25,7 @@ OPEN_RIGHT_THUMB = np.array((45.0, 20, 0, 8, 8))
 def parts(x):
     turn = r.rot((0, 0, 1), x[2]) @ r.rot((0, 1, 0), x[1]) @ r.rot((1, 0, 0), x[0]) @ RIGHT0
     right = (turn, x[3:6], {n: r.finger(n, x[11 + 3 * i:14 + 3 * i]) for i, n in enumerate(NAMES)}, r.thumb(x[6:11]))
-    left = (LEFT, np.zeros(3), {n: r.finger(n, x[28:31] * s) for n, s in zip(NAMES, (1.0, 1.0, 1.05, 1.1))},
+    left = (LEFT, np.zeros(3), {n: r.finger(n, x[28:31], TOGETHER[n]) for n in NAMES},  # straight and side by side
             r.thumb(x[23:28]))
     return left, right
 
@@ -78,7 +79,7 @@ def residual(x):
                 t = np.clip((point - s) @ (e - s) / ((e - s) @ (e - s)), 0, 1)
                 d = np.linalg.norm(point - s - t * (e - s)) - (rad + r.THUMB_R[i] - 0.25)
                 best = d if best is None or abs(d) < abs(best) else best
-            res.append(best * 0.7)
+            res.append(best * 1.0)
         middle_z = (axis[2][2] + axis[3][2]) / 2
         res.append(max(0, middle_z + 1.2 - world[3][2]) * 0.8)  # tip comes round to the front
         res.append(max(0, world[1][2] - middle_z + 0.3) * 0.6)  # knuckle stays behind

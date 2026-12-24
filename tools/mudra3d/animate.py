@@ -35,7 +35,7 @@ def joints(p):
     real_finger, real_thumb = r.finger, r.thumb
 
     def finger(name, flex, spread=None):
-        seen[name] = np.array(flex, float)
+        seen[name] = np.array(flex if spread is None else (*flex, spread), float)
         return real_finger(name, flex, spread)
 
     def thumb(x):
@@ -51,7 +51,11 @@ def joints(p):
 
 
 def hand(solved, t):
-    fingers = {k: r.finger(k, (1 - t) * np.array((2.0, 3, 2)) + t * solved[k]) for k in r.FINGERS}
+    fingers = {}
+    for k in r.FINGERS:
+        bent = solved[k]
+        spread = (1 - t) * r.FINGERS[k][3] + t * bent[3] if len(bent) == 4 else None
+        fingers[k] = r.finger(k, (1 - t) * np.array((2.0, 3, 2)) + t * bent[:3], spread)
     return fingers, r.thumb((1 - t) * OPEN_THUMB + t * solved["thumb"])
 
 
