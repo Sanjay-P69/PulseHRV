@@ -78,8 +78,9 @@ fun ExercisesScreen(modifier: Modifier, section: PracticeSection?, onBack: () ->
 /** "In 4 s, hold 7 s, out 8 s". */
 internal fun timing(p: PranayamaPractice): String {
     if (p.isMultiStage) return p.subtitle
-    val s = BreathTimeline.build(SessionConfig(p)).let { all -> all.filter { it.cycle == 1 } }
-    val last = BreathTimeline.build(SessionConfig(p)).let { all -> all.filter { it.cycle == all.last().cycle } }
+    val mine = PracticeStats.configFor(p, PracticeStore.loaded()?.settings?.get(p.id))
+    val s = BreathTimeline.build(mine).let { all -> all.filter { it.cycle == 1 } }
+    val last = BreathTimeline.build(mine).let { all -> all.filter { it.cycle == all.last().cycle } }
     return breathText(s.map { it.type to it.durationSec }, last.map { it.type to it.durationSec })
 }
 
@@ -95,7 +96,7 @@ internal fun breathText(first: List<Pair<BreathPhaseType, Double>>, last: List<P
 @Composable
 internal fun BreathLine(p: PranayamaPractice, modifier: Modifier) {
     val pts = remember(p.id) {
-        val all = BreathTimeline.build(SessionConfig(p))
+        val all = BreathTimeline.build(PracticeStats.configFor(p, PracticeStore.loaded()?.settings?.get(p.id)))
         // One breath of each stage (two of short ones); a single rhythm is shown twice.
         val show = if (p.isMultiStage) p.stages.flatMapIndexed { i, st ->
             val from = all.first { it.stageName == st.name }.cycle

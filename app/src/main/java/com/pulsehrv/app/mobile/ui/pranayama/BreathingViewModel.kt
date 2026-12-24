@@ -80,9 +80,11 @@ class BreathingViewModel(private val readings: ReadingsRepository, private val s
     fun search(q: String) { query.value = q }
 
     /** Start without the setup page: the user's own settings and mudra, else the best mudras for now. */
-    fun startNow(r: com.pulsehrv.app.mobile.pranayama.PracticeStats.Recent): PranayamaRoute.Pacer {
+    fun startNow(r: com.pulsehrv.app.mobile.pranayama.PracticeStats.Recent): PranayamaRoute {
         val t = System.currentTimeMillis()
         val input = RecommendInput.from(sessionsNow(), t, Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).hour)
+        // A practice with a consent or a caution goes through the setup page, as from its own page.
+        if (r.practice.advanced || !PranayamaRecommender.allowed(r.practice, input)) return PranayamaRoute.Setup(r.practice.id)
         val saved = storeRef.data.value.settings[r.practice.id]?.mudraId?.let { com.pulsehrv.app.mobile.pranayama.MudraCatalog.byId(it) }
         val mudras = (listOfNotNull(saved) + PranayamaRecommender.topMudras(r.practice, input)).distinct().take(3)
         return PranayamaRoute.Pacer(r.config, mudras, 0)

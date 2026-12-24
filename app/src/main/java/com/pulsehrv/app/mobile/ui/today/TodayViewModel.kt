@@ -59,6 +59,8 @@ class TodayViewModel(
     private val now: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
 
+    fun deleteReadings(ids: Set<String>) = ids.forEach(readings::delete)
+
     /** The calendar day, checked every minute so "today" moves on at midnight. */
     private val day = flow {
         while (true) { emit(ReadingTrends.dayStart(now())); delay(60_000L) }
@@ -78,7 +80,7 @@ class TodayViewModel(
             .copy(readings = listed.readings, notTaken = listed.notTaken, afterWorkout = listed.afterWorkout)
         val today = ReadingTrends.dayStart(now())
         return TodayUiState(baseline, summary, sessions,
-            history.filter { it.completed && ReadingTrends.dayStart(it.timestamp) == today }.sortedBy { it.timestamp },
+            history.filter { ReadingTrends.dayStart(it.timestamp) == today }.sortedBy { it.timestamp },
             summary.night?.let { n -> sleep.firstOrNull { it.start == n.start && it.end == n.end } },
             during)
     }

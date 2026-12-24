@@ -6,6 +6,36 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — Review fixes and merge of the day's work
+- Type: fix + build. Selection survives a new reading; a call in the closing rest no longer repeats a breath; mudra name 16 sp.
+- CI: an exact Java patch version failed to resolve (HTTP 403), so phone and release jobs use "17" from the runner. The
+  bundle is still built twice and compared; the patch version is no longer pinned (docs/RELEASE.md).
+- Left from review: screen readers do not announce ticks on selection rows; Back does not leave select mode.
+- Owner asked for everything agreed to be merged and, when asking his consent, a table to choose or write in.
+
+## 2026-12-24 — Call pause, long-hold caution, select and delete on Today, mudra name
+- Type: feat. A call (AudioManager mode IN_CALL or IN_COMMUNICATION, no permission) pauses; after it, 3 s count, then the
+  in-breath of the same breath. A manual pause stays. Needs checking on the phone, including WhatsApp calls.
+- Holds over 12 s flash a caution (under 1 Hz) for as long as they last; "Get slower" may now grow a hold to 15 s (was 10).
+  Owner asked; long holds are not for high blood pressure or heart trouble (told).
+- Today's readings and History's night readings can be selected and deleted (History's dialog reused).
+- Mudra picture: border removed, name under it (owner).
+
+## 2026-12-24 — Brought in the 23 Dec leftovers that never reached main
+- Type: fix. Cherry-picked a786eee (mudra top-left while breathing, graph numbers, workout exercise timing, Fitify message);
+  graph numbers ported into ui/insight/NightChart.kt. Mudra enlarged from 56 to 92 dp: the fine lines were unreadable.
+- Missed earlier because "all agreed corrections" was not checked against unmerged session branches. Check them.
+- Verified: 455 phone tests, debug builds, screens checked by eye (no separate UI review this time). Owner to check on the phone.
+
+## 2026-12-24 — Breathing setup Card A, one timing everywhere, "Get slower as you go" (cloud session)
+- Type: feat. Design: docs/superpowers/specs/2026-12-24-breathing-setup-design.md. Every change saves at once; naming box and
+  Advanced tab removed (named versions kept). PracticeStats.configFor feeds every screen. Recent from the start of breathing;
+  Today's breathing lists running and stopped-early sessions.
+- "Get slower" (+5% each 5 breaths, max 20%, holds to 10 s) replaces the across-session "Increase slowly"; a stored "on" carries over.
+  Figures are a judgement call; the search found no published in-session protocol.
+- Verified: 446 phone tests, phone and watch-face debug builds, drawn screens, ui-reviewer findings fixed. Owner to check on the phone.
+- Follow-up (older): choosing "Deep" can take a long hold past 10 s without the warning.
+
 ## 2026-12-24 — One safety rule for every breathing suggestion (cloud session)
 - Type: fix. Today's low-reading card and both notifications now use ForYouNow (blood pressure and no-hold rules). Card treats its reading
   as low however old; the daily reminder offers no-hold only when blood pressure is not loaded (memory only, so a cold alarm has none).
@@ -36,6 +66,14 @@ Template:
 - Type: feat. Design: docs/superpowers/specs/2026-12-24-today-breathe-watch-design.md (stages 2 and 3 pending).
 - Readings taken during a practice are left out of Today's HRV and baseline (PracticeReadings); History unchanged.
 - Verified: phone tests, debug build, screenshots. Owner to check on the phone.
+## 2026-12-23 — Agreed leftovers: hand picture, numbers on graphs, exercise timing, Fitify message
+- Type: ui + fix. On session branch `claude/affectionate-faraday-5sjbsq` (no version bump, no merge, so a PC session can keep working on main).
+- Hand picture (mudra) now turns ±30° and stays small top-left on the live practice screen; tap opens how to hold it (drawing 5).
+- Numbers on graph points (drawing 4): pure rule `insights/GraphNumbers` (every point up to 14, else highest and lowest; unit-tested) used by History dot charts, Today day chart, heart-rate graphs (highest/lowest of the part on screen) and the night chart.
+- Exercise bands fill the watch's recorded session (Health Connect start/end) when one overlaps the Fitify workout by half or more; rep sets count 3 s a rep + 20 s rest (`HeartTimeline.sessionFor`, unit-tested). Issue #39 point 3.
+- Fitify import says "Everything is in" only when no week failed; otherwise "Those weeks are tried again next time" (the resume point stops at a failed week, so that is true).
+- Verified: 432 phone tests, phone and watch-face debug builds, screenshots, ui-reviewer (kept the turning hand: owner-approved drawing). Watch not built here (no Samsung SDK). Not yet seen on the phone.
+- Not done here (needs the phone via a PC session): Fitify speed-ups from real run logs; car-reading artifact check.
 
 ## 2026-12-23 — Issues 33, 34, 35
 - Type: fix. Live tips never name a breath step; countdown has a solid backing; month bars and dates are separate rows.

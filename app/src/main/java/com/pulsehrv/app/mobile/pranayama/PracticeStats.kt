@@ -12,7 +12,8 @@ object PracticeStats {
         val d = Difficulty.entries.firstOrNull { it.name == saved.difficulty }?.let { if (it == Difficulty.L4) Difficulty.L3 else it } ?: Difficulty.L2
         return SessionConfig(p, baseInhaleSec = saved.baseInhaleSec, cycles = saved.cycles, difficulty = d, stageCycles = saved.stageCycles, restSec = saved.restSec,
             parts = saved.parts?.takeIf { p.id != PranayamaCatalog.SUDARSHAN_KRIYA },
-            ramp = saved.ramp?.takeIf { it.size == 3 }?.let { Ramp(it[0], it[1], it[2]) } ?: p.defaultRamp())
+            ramp = saved.ramp?.takeIf { it.size == 3 }?.let { Ramp(it[0], it[1], it[2]) } ?: p.defaultRamp(),
+            grow = saved.autoIncrease, measureHrv = saved.hrv ?: true)
     }
 
     data class Recent(val practice: PranayamaPractice, val config: SessionConfig, val totalSec: Double, val lastDone: Long, val thisMonth: Int)
@@ -25,11 +26,13 @@ object PracticeStats {
 
     fun lastDone(id: String, history: List<PracticeRecord>): Long? = history.filter { it.practiceId == id && it.completed }.maxOfOrNull { it.timestamp }
 
-    /** The practices finished lately, newest first, each once. */
-    fun recent(data: PracticeData, today: LocalDate, max: Int = 6): List<Recent> =
-        data.history.filter { it.completed }.sortedByDescending { it.timestamp }.distinctBy { it.practiceId }.take(max).mapNotNull { r ->
-            val p = PranayamaCatalog.byId(r.practiceId) ?: return@mapNotNull null
+    /** The practices started or finished lately, newest first, each once. */
+    fun recent(data: PracticeData, today: LocalDate, max: Int = 6): List<Recent> {
+        val used = data.history.filter { it.completed }.map { it.practiceId to it.timestamp } + data.lastStarted.toList()
+        return used.sortedByDescending { it.second }.distinctBy { it.first }.take(max).mapNotNull { (id, at) ->
+            val p = PranayamaCatalog.byId(id) ?: return@mapNotNull null
             val c = configFor(p, data.settings[p.id])
-            Recent(p, c, BreathTimeline.totalSec(c), r.timestamp, timesThisMonth(p.id, data.history, today))
+            Recent(p, c, BreathTimeline.totalSec(c), at, timesThisMonth(p.id, data.history, today))
         }
+    }
 }

@@ -77,4 +77,31 @@ class HeartTimelineTest {
         fun w(start: Long) = FitifyWorkout(start, "w", 10, 0, emptyList(), 0)
         assertEquals(listOf(2, 1), HeartTimeline.blocks(listOf(w(600 * min), w(0), w(15 * min))).map { it.size })
     }
+
+    @Test fun bandsFillTheWatchSessionWhenOneMatches() {
+        val w = FitifyWorkout(10 * min, "Strength", 20, 0, listOf(FitifyExercise("Squats", listOf(FitifySet(10, false), FitifySet(10, false)))), 2)
+        // The watch saw it start 2 minutes later and last 23 minutes.
+        val spans = HeartTimeline.exercises(listOf(w), listOf(0L..1 * min, 12 * min..35 * min))
+        assertEquals(12 * min, spans.first().from)
+        assertEquals(35 * min, spans.last().to)
+    }
+
+    @Test fun withoutAMatchingSessionFitifysOwnTimeIsUsed() {
+        val w = FitifyWorkout(100 * min, "A", 10, 0, listOf(FitifyExercise("X", listOf(FitifySet(30, true)))), 1)
+        val spans = HeartTimeline.exercises(listOf(w), listOf(0L..20 * min))
+        assertEquals(100 * min, spans.first().from)
+        assertEquals(110 * min, spans.last().to)
+    }
+
+    @Test fun ofTwoOverlappingSessionsTheLargerOverlapWins() {
+        val w = FitifyWorkout(0L, "A", 20, 0, emptyList(), 0)
+        assertEquals(2 * min..21 * min, HeartTimeline.sessionFor(w, listOf(-5 * min..4 * min, 2 * min..21 * min)))
+    }
+
+    @Test fun aRepSetCountsItsRest() {
+        // 10 reps (30 s + 20 s rest) against a 50 s timed set: equal halves.
+        val w = FitifyWorkout(0L, "A", 10, 0, listOf(FitifyExercise("Squats", listOf(FitifySet(10, false))), FitifyExercise("Plank", listOf(FitifySet(50, true)))), 2)
+        val spans = HeartTimeline.exercises(listOf(w))
+        assertEquals(5 * min, spans[0].to - spans[0].from)
+    }
 }

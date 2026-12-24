@@ -84,7 +84,7 @@ abstract class ApprovedScreens(private val suffix: String) {
     private fun practice(id: String) = PranayamaCatalog.byId(id)!!
     private fun setup(id: String, change: (SessionConfig) -> SessionConfig = { it }): PranayamaSetupUiState {
         val c = change(SessionConfig(practice(id)))
-        return PranayamaSetupUiState(c, BreathTimeline.totalSec(c), false, 0, listOf("gyan", "vayu", "shunya").map { MudraCatalog.byId(it)!! })
+        return PranayamaSetupUiState(c, BreathTimeline.totalSec(c), listOf("gyan", "vayu", "shunya").map { MudraCatalog.byId(it)!! })
     }
     private val breathe = BreathingUiState(suggestion = BreathingUiState.Suggestion(practice("long_out"), "your 1:00 PM reading was strained"))
     @Test @Config(qualifiers = "+h1180dp") fun s07_breathe() = tab("07_breathe", MainTab.BREATHE) { BreathingTabContent(breathe, {}, {}) }
@@ -217,6 +217,11 @@ abstract class ApprovedScreens(private val suffix: String) {
     @Test @Config(qualifiers = "+h900dp") fun n_my_watch() = draw("n_my_watch") { com.pulsehrv.app.mobile.ui.settings.MyWatchPage(com.pulsehrv.app.mobile.data.Setup(firstStartDone = true), true) }
     @Test @Config(qualifiers = "+h600dp") fun n_battery() = draw("n_battery") { com.pulsehrv.app.mobile.ui.settings.BatteryPage(com.pulsehrv.app.mobile.data.Setup(firstStartDone = true)) }
     @Test @Config(qualifiers = "+h844dp") fun n_first_start() = draw("n_first_start") { FirstStart {} }
+
+    @Test @Config(qualifiers = "+h740dp") fun s14_live_long_hold() = draw("14_live_long_hold") {
+        val c = SessionConfig(PranayamaCatalog.byId("box")!!, cycles = 10, parts = listOf(listOf(4.0, 4.0, 4.0, 15.0)))
+        LivePractice(BreathingRun(c, BreathTimeline.build(c), 18.0), 18.0, MudraCatalog.byId("gyan"), 68, LiveActions(), hrv = (0..6).map { 30 + it * 5 to 40 + it })
+    }
 
     // 14 to 18 Exercises and mudras
     @Test @Config(qualifiers = "+h2600dp") fun s14_exercises() = draw("14_exercises") { ExercisesScreen(Modifier, null, {}, {}) }
