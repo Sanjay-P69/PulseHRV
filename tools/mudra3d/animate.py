@@ -71,7 +71,7 @@ def scene(mid, solved, t):
 
 
 def camera(mid, view, t, yaw):
-    swing = 0.0 if mid == "shankh" else OPEN_SWING
+    swing = 0.0 if mid == "shankh" else r.MUDRAS[mid].get("swing", OPEN_SWING)
     return r.camera(view[0] + yaw - swing * (1 - t), view[1], view[2])
 
 
@@ -93,8 +93,10 @@ def draw(job):
     cam = camera(mid, view, t, yaw)
     du, dv, span = box
     prims, nails, creases, hands, _, pivot = scene(mid, solved, t)
-    return r.render(prims, nails, creases, cam, SIZE, r.PALETTES["drawable-nodpi"][1], pivot, lines=True,
+    mask = r.render(prims, nails, creases, cam, SIZE, r.PALETTES["drawable-nodpi"][1], pivot, lines=True,
                     frame=(pivot @ cam[0] + du, pivot @ cam[1] + dv, span), hands=hands)
+    # a mirrored picture is the other hand, for drawings that show a left hand
+    return mask.transpose(Image.FLIP_LEFT_RIGHT) if r.MUDRAS.get(mid, {}).get("mirror") else mask
 
 
 def font(size):

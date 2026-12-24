@@ -6,6 +6,9 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — Kubera: view matched to the drawing (waiting for owner)
+- Type: docs/tooling. Kubera was weak because the curled ring and little fingers were hidden. Now seen from the little-finger side and mirrored (the drawing reads as a left hand); `mirror`/`swing` options added. Likely helps other weak ones. Still frames checked; app unchanged.
+
 ## 2026-12-24 — First pass: 22 of 31 mudra animations
 - Type: docs/tooling. 18 one-hand and Anjali, Hakini, Padma, Pushan rendered (`allhands.py`, `twohands.py`); previews in `docs/mudra3d/` (not committed). By eye: good 1 Gyan, Prithvi, Varun, Akash, Vishnu, Anjali, Hakini; fair Vayu, Shunya, Surya, Prana, Apana, Rudra; weak Apana Vayu, Kubera, Jalodar Nashak, Vyana, Udana, Samana, Adi, Padma, Pushan.
 - Not done: Linga, Shankh animation, Surabhi, Shakti, Dhyana, Uttara Bodhi, Bhairav, Kaleshwara, Yoni.
