@@ -6,6 +6,13 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — One safety rule for every breathing suggestion (cloud session)
+- Type: fix. Today's low-reading card and both notifications now use ForYouNow (blood pressure and no-hold rules). Card treats its reading
+  as low however old; the daily reminder offers no-hold only when blood pressure is not loaded (memory only, so a cold alarm has none).
+- Verified: 440 phone tests, phone and watch-face debug builds; watch not built (no Samsung SDK here). ui-reviewer findings fixed. Not tried on the phone.
+- Downloads: CI fails at the signing step since DEBUG_KEYSTORE_B64 was set on 24 Dec ("base64: invalid input"); the secret must be saved again from the PC.
+- Cloud build: Java 25 from apt, proxy truststore /root/.ccr/java-truststore.p12, Maven Central through maven-central.storage-download.googleapis.com (429).
+
 ## 2026-12-24 — Stages 2 and 3: suggestions, watch home, introduction, blood pressure
 - Type: feat. ForYouNow (pure, tested); watch home two buttons, last 20 readings kept on the watch; phone "Off" for auto readings;
   four intro cards; BloodPressureRecord read (memory only, high = 140/90 within 7 days).

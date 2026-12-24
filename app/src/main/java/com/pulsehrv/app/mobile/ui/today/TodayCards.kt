@@ -1,5 +1,9 @@
 package com.pulsehrv.app.mobile.ui.today
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
+import com.pulsehrv.app.mobile.pranayama.PracticeStore
+import com.pulsehrv.app.mobile.HealthConnectRepository
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,8 +46,7 @@ import com.pulsehrv.app.mobile.insights.nightSummary
 import com.pulsehrv.app.mobile.ReadingTrends
 import com.pulsehrv.app.mobile.PersonalNormal
 import com.pulsehrv.app.mobile.pranayama.BreathTimeline
-import com.pulsehrv.app.mobile.pranayama.PranayamaRecommender
-import com.pulsehrv.app.mobile.pranayama.RecommendInput
+import com.pulsehrv.app.mobile.pranayama.ForYouNow
 import com.pulsehrv.app.mobile.pranayama.SessionConfig
 import com.pulsehrv.app.mobile.ui.pranayama.MudraPicture
 import java.text.SimpleDateFormat
@@ -180,9 +183,10 @@ private fun WeekChart(week: TodaySummary.Week, modifier: Modifier) {
 /** Shown only while the latest clean reading is below normal: one breathing practice that fits now. */
 @Composable
 internal fun NextStepCard(sessions: List<MeasurementSession>, now: Long, onStart: (String) -> Unit) {
-    val rec = remember(sessions) {
-        val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
-        PranayamaRecommender.recommend(RecommendInput.from(sessions, now, hour))
+    val context = LocalContext.current
+    val pressure by HealthConnectRepository.bloodPressure.collectAsState()
+    val rec = remember(sessions, pressure) {
+        ForYouNow.suggest(now, sessions, PracticeStore(context).data.value.history, pressure, lowReading = true)
     }
     val minutes = remember(rec.practice.id) { (BreathTimeline.totalSec(SessionConfig(rec.practice)) / 60).roundToInt().coerceAtLeast(1) }
     Surface(Modifier.padding(start = Space.l, end = Space.l, top = Space.m).fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = HealthColors.cardBackground) {

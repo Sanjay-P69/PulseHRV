@@ -19,7 +19,9 @@ object ForYouNow {
         /** Minutes since exercise ended, or null. */
         val minutesSinceExercise: Long? = null,
         /** The last practice finished today, so it is not offered again straight away. */
-        val lastPracticeId: String? = null
+        val lastPracticeId: String? = null,
+        /** Blood pressure cannot be checked right now, so nothing with a breath hold. */
+        val noHoldOnly: Boolean = false
     )
 
     data class Pick(val practiceId: String, val why: List<String>)
@@ -38,6 +40,7 @@ object ForYouNow {
             care.isNotEmpty() -> Pick(noHold(), care + "calm breathing, no holds")
             n.minutesSinceExercise != null && n.minutesSinceExercise in 0..90 -> Pick("long_out", listOf("you exercised ${n.minutesSinceExercise} min ago", "a long out-breath helps you recover"))
             n.lowHrv || n.highHeart -> Pick(noHold(), listOfNotNull("your HRV is below your usual".takeIf { n.lowHrv }, "your heart rate is above your usual".takeIf { n.highHeart }))
+            n.noHoldOnly -> Pick(noHold(), listOf("calm breathing, no holds"))
             bed -> Pick(first("four_seven_eight", "bhramari"), listOf("it is close to bedtime"))
             n.hour < 8 -> first("bright_morning", "calm_six").let { id ->
                 Pick(id, listOfNotNull("a start to the morning", "it has long breath holds, so skip it if your blood pressure is high".takeIf { id == "bright_morning" }))
@@ -52,6 +55,26 @@ object ForYouNow {
 
     private const val MINUTE = 60_000L
     private const val DAY = 24 * 60 * MINUTE
+
+    /**
+     * The same pick, ready to show, for the Today prompt and the notifications, so every
+     * suggestion in the app follows one set of safety rules.
+     */
+    fun suggest(
+        now: Long, sessions: List<MeasurementSession>, practices: List<PracticeRecord>,
+        pressure: Triple<Long, Int, Int>? = null,
+        /** The caller already knows the reading is low, however old it is. */
+        lowReading: Boolean = false,
+        noHoldOnly: Boolean = false
+    ): PranayamaRecommender.Result {
+        val seen = at(now, sessions, practices, emptyList(), pressure)
+        val moment = seen.copy(lowHrv = seen.lowHrv || lowReading, noHoldOnly = noHoldOnly)
+        val pick = pick(moment)
+        val practice = PranayamaCatalog.byId(pick.practiceId)!!
+        val input = RecommendInput.from(sessions, now, moment.hour)
+        return PranayamaRecommender.Result(practice, PranayamaRecommender.topMudras(practice, input),
+            pick.why.joinToString(". ") { why -> why.replaceFirstChar { it.uppercase() } })
+    }
 
     /** The moment as the app knows it. */
     fun at(

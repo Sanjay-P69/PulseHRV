@@ -29,6 +29,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Breathing screen: the line now stays level until the first breath begins.
 
 ### Fixes
+- Breathing suggestions on Today and in notifications now follow the same blood pressure and no-breath-hold rules as "For you".
 - Breathing tips no longer contradict the step on screen.
 - The reading countdown stays readable as the water rises.
 - History Month: bars stay level with large text.
