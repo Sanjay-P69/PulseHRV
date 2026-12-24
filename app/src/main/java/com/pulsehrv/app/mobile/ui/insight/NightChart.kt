@@ -85,8 +85,8 @@ internal fun NightChart(
             val hrvHi = maxOf(hrv.maxOfOrNull { it.rmssd } ?: 0f, band?.high ?: 50f) + 8f
             Canvas(Modifier.fillMaxWidth().height(heartH + gap + lanesH + line + 6.dp)
                 .semantics { contentDescription = "Heart rate, HRV and sleep stages through the night" }
-                .pointerInput(night.start) { detectTapGestures { o -> val l = label + 6.dp.toPx(); val r = 24.dp.toPx(); choose((o.x - l) / (size.width - l - r)) } }
-                .pointerInput(night.start) { detectHorizontalDragGestures { c, _ -> val l = label + 6.dp.toPx(); val r = 24.dp.toPx(); choose((c.position.x - l) / (size.width - l - r)) } }) {
+                .pointerInput(night.start, heart.size) { detectTapGestures { o -> val l = label + 6.dp.toPx(); val r = 24.dp.toPx(); choose((o.x - l) / (size.width - l - r)) } }
+                .pointerInput(night.start, heart.size) { detectHorizontalDragGestures { c, _ -> val l = label + 6.dp.toPx(); val r = 24.dp.toPx(); choose((c.position.x - l) / (size.width - l - r)) } }) {
                 val left = label + 6.dp.toPx(); val right = size.width - 24.dp.toPx(); val bottom = heartH.toPx(); val top = 10.dp.toPx()
                 fun x(t: Long) = left + share(t) * (right - left)
                 fun y(v: Int) = bottom - (v - heartLo).toFloat() / (heartHi - heartLo) * (bottom - top)

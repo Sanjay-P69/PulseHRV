@@ -102,8 +102,8 @@ internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit
             androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(mudras.size, key = { mudras[it].id }) { i ->
                     val m = mudras[i]
-                    Column(Modifier.width(80.dp).clickable { onOpen(PranayamaRoute.MudraPage(m.id)) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        MudraPicture(m, Modifier.size(80.dp).clip(RoundedCornerShape(20.dp)).semantics { contentDescription = m.name }, corner = 20.dp)
+                    Column(Modifier.width(72.dp).clickable { onOpen(PranayamaRoute.MudraPage(m.id)) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        MudraPicture(m, Modifier.size(72.dp).clip(RoundedCornerShape(20.dp)).semantics { contentDescription = m.name }, corner = 20.dp)
                         Text(m.name.removeSuffix(" Mudra"), color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
