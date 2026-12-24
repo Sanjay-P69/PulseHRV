@@ -75,6 +75,11 @@ object PdfReportGenerator {
     }
 
     internal fun allSessions() = MeasurementHistoryRepository.sessions.value
+    /** Without the readings taken while breathing: what "your normal" and night figures are worked out from. */
+    internal fun countedSessions(context: Context): List<MeasurementSession> {
+        val practices = com.pulsehrv.app.mobile.pranayama.PracticeStore(context).data.value.history
+        return allSessions().filterNot { com.pulsehrv.app.mobile.insights.PracticeReadings.isDuring(it, practices) }
+    }
 
     // ============================================================================ Reading report
 
@@ -88,7 +93,7 @@ object PdfReportGenerator {
         val doc = PdfDocument()
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
         val ibis = kotlinx.coroutines.runBlocking { MeasurementHistoryRepository.loadIbis(session.id) }
-        drawReadingPage(page.canvas, session, ReadingInsights.baseline(allSessions(), session.timestamp), ibis, ReadingRecalc.currentSetting(context).first)
+        drawReadingPage(page.canvas, session, ReadingInsights.baseline(countedSessions(context), session.timestamp), ibis, ReadingRecalc.currentSetting(context).first)
         doc.finishPage(page)
         val name = "PulseHRV_Reading_${fileTimeFmt.format(Date(session.timestamp))}.pdf"
         if (viewOnly) File(File(context.filesDir, "reports").apply { mkdirs() }, name).also { f -> FileOutputStream(f).use { doc.writeTo(it) }; doc.close(); viewPdfFile(context, f) }
@@ -182,7 +187,7 @@ object PdfReportGenerator {
         todaySessions: List<MeasurementSession>,
         @Suppress("UNUSED_PARAMETER") currentPacket: TelemetryPacket? = null
     ): File? = try {
-        val all = allSessions()
+        val all = countedSessions(context)
         val dayStart = startOfDay(todaySessions.maxOfOrNull { it.timestamp } ?: System.currentTimeMillis())
         val b = ReadingInsights.baseline(all, dayStart + 24 * 3600_000L)
         val day = todaySessions.sortedBy { it.timestamp }

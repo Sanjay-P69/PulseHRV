@@ -26,7 +26,7 @@ private fun f(p: String, t: Long) = SimpleDateFormat(p, Locale.getDefault()).for
 @Composable
 internal fun DayPicker(state: InsightUiState, day: Long, now: Long, onDay: (Long) -> Unit, night: Boolean = false) {
     val today = ReadingTrends.dayStart(now)
-    val days = remember(state.sessions, today) { insightDates(state.sessions, today).sorted() }
+    val days = remember(state.listed, today) { insightDates(state.listed, today).sorted() }
     var pick by remember { mutableStateOf(false) }
     val before = days.lastOrNull { it < day }; val after = days.firstOrNull { it > day }
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -69,15 +69,15 @@ internal fun dayHeadline(good: List<MeasurementSession>): String = when {
 
 /** The readings shut to one line; a tap shows them. */
 @Composable
-internal fun ClosedReadings(title: String, readings: List<MeasurementSession>, skips: List<SkippedReadings.Skip>, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit, onDelete: ((Set<String>) -> Unit)?, limit: Int? = null) = Column {
+internal fun ClosedReadings(title: String, readings: List<MeasurementSession>, skips: List<SkippedReadings.Skip>, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit, onDelete: ((Set<String>) -> Unit)?, limit: Int? = null, during: Set<String> = emptySet()) = Column {
     var open by androidx.compose.runtime.saveable.rememberSaveable(title, readings.firstOrNull()?.timestamp?.let { ReadingTrends.dayStart(it) }) { mutableStateOf(false) }
     ListRow("$title (${readings.size})", if (open) "Tap to close" else "Tap to see them", 0, 1, onClick = { open = !open }, arrow = if (open) AppIcons.up else AppIcons.down)
-    if (open) ReadingList("", readings, skips, b, onOpen, onDelete, limit)
+    if (open) ReadingList("", readings, skips, b, onOpen, onDelete, limit, during)
 }
 
 /** Readings newest first, with the skipped automatic ones as grey rows at their time. Select marks several to delete. */
 @Composable
-internal fun ReadingList(title: String, readings: List<MeasurementSession>, skips: List<SkippedReadings.Skip>, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit, onDelete: ((Set<String>) -> Unit)?, limit: Int? = null) = Column {
+internal fun ReadingList(title: String, readings: List<MeasurementSession>, skips: List<SkippedReadings.Skip>, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit, onDelete: ((Set<String>) -> Unit)?, limit: Int? = null, during: Set<String> = emptySet()) = Column {
     var all by remember(readings.firstOrNull()?.id) { mutableStateOf(false) }
     // A new reading keeps the ticks; choosing another day starts again.
     var picked by remember(readings.lastOrNull()?.timestamp?.let { ReadingTrends.dayStart(it) }) { mutableStateOf<Set<String>?>(null) }
@@ -93,7 +93,7 @@ internal fun ReadingList(title: String, readings: List<MeasurementSession>, skip
         if (r is SkippedReadings.Skip) HistoryRow(f("h:mm a", r.timestamp), "Skipped, ${SkippedReadings.describe(r.reason)}", HealthColors.subtitleColor, "", i, rows.size, null)
         else {
             val s = r as MeasurementSession; val st = ReadingInsights.state(s, b); val p = picked
-            HistoryRow(f("h:mm a", s.timestamp), if (s.isLowQuality) "Not clear" else "${toneSymbol(st.tone)} ${st.title}", if (s.isLowQuality) HealthColors.subtitleColor else stateColor(st),
+            HistoryRow(f("h:mm a", s.timestamp), if (s.isLowQuality) "Not clear" else if (s.id in during) "During breathing" else "${toneSymbol(st.tone)} ${st.title}", if (s.isLowQuality || s.id in during) HealthColors.subtitleColor else stateColor(st),
                 if (s.isLowQuality) "–" else HistoryMetric.HRV.show(s.rmssdStandard), i, rows.size, onClick = { if (p == null) onOpen(s) else picked = if (s.id in p) p - s.id else p + s.id },
                 leading = if (p == null) null else ({ Checkbox(checked = s.id in p, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp)) }))
         }
@@ -136,7 +136,7 @@ internal fun NightView(state: InsightUiState, day: Long, onOpen: (MeasurementSes
     Spacer(Modifier.height(12.dp))
     ListRow("More about this night", "Balance, the week and tonight", 0, 1, onClick = { more = !more }, arrow = if (more) AppIcons.up else AppIcons.down)
     if (more) Box(Modifier.padding(top = 8.dp)) { NightDetails(n) }
-    val readings = state.sessions.filter { it.timestamp in n.windowStart until n.windowEnd }.sortedBy { it.timestamp }
+    val readings = state.listed.filter { it.timestamp in n.windowStart until n.windowEnd }.sortedBy { it.timestamp }
     Spacer(Modifier.height(8.dp))
-    ClosedReadings("Night readings", readings, SkippedReadings.inRange(state.skips, n.windowStart, n.windowEnd), b, onOpen, onDelete)
+    ClosedReadings("Night readings", readings, SkippedReadings.inRange(state.skips, n.windowStart, n.windowEnd), b, onOpen, onDelete, during = state.during.map { it.id }.toSet())
 }

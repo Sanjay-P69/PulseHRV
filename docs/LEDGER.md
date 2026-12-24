@@ -6,6 +6,16 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — History leaves breathing-time readings out; owner's choices
+- Type: fix. History numbers, graphs, PDFs and the weekly summary now leave out readings taken during a practice; they
+  stay listed as "During breathing" and can be opened and deleted.
+- Owner's table answers: keep the PDF branding; watch install later; drop the 3D mudra drawings for now; Fitify speed-up
+  and car-reading check in a PC session (still open); no extra hold warning on setup; check 9-14 Dec work.
+- That check: only `feat/watch-face-slots` (12 Dec: state word, HRV, blood oxygen complications) never reached main;
+  no PR was opened. Not brought in: asks for new health permissions and conflicts in 7 files. Owner to decide.
+  The other old branches are merged, superseded or only hold built APKs.
+- Left from review: a breathing reading's own page still shows a verdict; the day PDF button works on an empty day.
+
 ## 2026-12-24 — PulseHRV branding on the PDF reports
 - Type: ui. The app icon and name on every report heading (reading, day, period, night, workout). Owner asked for it in
   the build. The 22 Dec sample lived only on the PC (app/build/samples), so this is redrawn from the current icon;

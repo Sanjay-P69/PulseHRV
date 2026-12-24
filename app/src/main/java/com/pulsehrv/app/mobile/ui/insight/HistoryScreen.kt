@@ -48,7 +48,7 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
             }
         }
     )
-    state.sessions.firstOrNull { it.id == openId }?.let { s ->
+    state.listed.firstOrNull { it.id == openId }?.let { s ->
         ReadingDetailDialog(s, state.baseline, backTo = "History", onViewPdf = { viewModel.viewReadingPdf(context, s) }, onDownloadPdf = { viewModel.shareReadingPdf(context, s) },
             onDelete = { openId = null; onDeleteSession(s) }, onClose = { openId = null })
     }
@@ -60,7 +60,7 @@ internal fun HistoryContent(
     onView: (HistoryView) -> Unit = {}, onDay: (Long) -> Unit = {}, onOpen: (MeasurementSession) -> Unit = {}, onDelete: (Set<String>) -> Unit = {}, onPdf: () -> Unit = {},
     startOpen: HistoryMetric? = null, kind: HistoryKind = HistoryKind.ALL, onKind: (HistoryKind) -> Unit = {}
 ) {
-    val has = state.sessions.isNotEmpty()
+    val has = state.listed.isNotEmpty()
     // Day, Week and Month lie side by side: a swipe moves between them; from Day a swipe right goes back to Breathe.
     val pager = androidx.compose.foundation.pager.rememberPagerState(view.ordinal) { HistoryView.entries.size }
     LaunchedEffect(view) { if (pager.currentPage != view.ordinal) pager.animateScrollToPage(view.ordinal) }

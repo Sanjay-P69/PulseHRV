@@ -24,7 +24,7 @@ object WeeklyDigest {
         val last = prefs.getInt("week", 0)
         if (last == key) return
         if (last == 0) { prefs.edit().putInt("week", key).apply(); return } // first install: start next week
-        val all = MeasurementHistoryRepository.sessions.value
+        val all = PdfReportGenerator.countedSessions(context)
         val text = PeriodReport.weeklyDigest(all, ReadingInsights.baseline(all, now), now) ?: run {
             prefs.edit().putInt("week", key).apply(); return
         }
