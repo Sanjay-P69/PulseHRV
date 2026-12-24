@@ -1,3 +1,14 @@
+# Handover: 24 Dec 2026 (PC closed for about 3 days; work continues from the owner's phone)
+
+- Work is on branch `feat/today-night-breathing`: stage 1 plus fixes. Installed on the phone. NOT merged; merging needs the owner's OK.
+- Plan and what is left (stages 2 and 3): `docs/superpowers/specs/2026-12-24-today-breathe-watch-design.md`.
+- Watch app: unchanged from `main`, already installed.
+- Downloads built by GitHub will NOT install over the app on the phone until branch `build/ci-signed-reproducible`
+  is merged and the `DEBUG_KEYSTORE_B64` secret is set (see `docs/RELEASE.md` there). Never tell the owner to
+  uninstall: it erases the recorded history.
+- 3D mudra experiment: branch `claude/focused-rubin-05bc8d`, not for the app; advice was to keep the current drawings.
+
+---
 # Handover — 22 Dec 2026 (from the cloud chat to a Code session on the owner's PC)
 
 Read this, then the top of `docs/LEDGER.md`. Plain-language rules for talking to the owner are in AGENTS.md section 1.
