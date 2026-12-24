@@ -30,6 +30,8 @@ import com.pulsehrv.app.mobile.ui.common.MainButton
  */
 @Composable
 fun FirstStart(onDone: () -> Unit) {
+    var introduced by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (!introduced) return HowToUse { introduced = true }
     val context = LocalContext.current
     var step by remember { mutableIntStateOf(0) }
     var watch by remember { mutableStateOf(WatchModel.GALAXY) }

@@ -152,6 +152,7 @@ abstract class ApprovedScreens(private val suffix: String) {
         com.pulsehrv.app.mobile.ui.today.TodayContent(com.pulsehrv.app.mobile.ui.today.TodayUiState(b, com.pulsehrv.app.mobile.insights.TodaySummary.of(many, b, listOf(sleep), emptyList(), now), many, listOf(calm, box), sleep),
             com.pulsehrv.app.mobile.ui.today.WatchStatus(true, false, true, null), now = now, nightHeart = heart)
     }
+    @Test @Config(qualifiers = "+h844dp") fun intro() = draw("intro") { com.pulsehrv.app.mobile.ui.main.HowToUse {} }
     @Test @Config(qualifiers = "+h844dp") fun s14_calm_only() = draw("14_calm_only") { ExercisesScreen(Modifier, PracticeSection.CALM, {}, {}) }
 
     // Fitify workouts, at the end of Today

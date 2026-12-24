@@ -73,9 +73,14 @@ internal fun SettingsList(
     item { GroupHead("Advanced"); ListRow("How the numbers are calculated", "Beat finder, beat filter. Changes your numbers", 0, 1, icon = AppIcons.sliders, onClick = { onOpen(6) }) }
     item {
         GroupHead("About")
-        ListRow("PulseHRV", "Wellness guidance, not a medical device", 0, 2, icon = AppIcons.info, onClick = { onOpen(7) })
+        var intro by rememberSaveable { mutableStateOf(false) }
+        ListRow("How to use PulseHRV", "Four short cards", 0, 3, icon = AppIcons.info, onClick = { intro = true })
+        if (intro) androidx.compose.ui.window.Dialog(onDismissRequest = { intro = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            com.pulsehrv.app.mobile.ui.main.HowToUse { intro = false }
+        }
+        ListRow("PulseHRV", "Wellness guidance, not a medical device", 1, 3, icon = AppIcons.info, onClick = { onOpen(7) })
         val ctx = LocalContext.current
-        ListRow("Send feedback", "A short message to the people who make PulseHRV", 1, 2, icon = AppIcons.feedback, onClick = { sendFeedback(ctx) })
+        ListRow("Send feedback", "A short message to the people who make PulseHRV", 2, 3, icon = AppIcons.feedback, onClick = { sendFeedback(ctx) })
     }
 }
 
