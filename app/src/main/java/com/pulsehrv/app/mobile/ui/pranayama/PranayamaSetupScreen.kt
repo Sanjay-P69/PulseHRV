@@ -25,7 +25,8 @@ import kotlin.math.roundToInt
 internal class SetupActions(
     val onBack: () -> Unit = {}, val onInfo: () -> Unit = {}, val onStart: () -> Unit = {}, val onFavourite: () -> Unit = {},
     val onDuration: (Double) -> Unit = {}, val onStage: (Int, Int) -> Unit = { _, _ -> }, val onRounds: (Int) -> Unit = {}, val onRest: (Boolean) -> Unit = {},
-    val onSets: (Int) -> Unit = {}, val onRamp: (Int, Double) -> Unit = { _, _ -> }, val onPace: (Difficulty) -> Unit = {}, val onMeasureHrv: (Boolean) -> Unit = {}
+    val onSets: (Int) -> Unit = {}, val onRamp: (Int, Double) -> Unit = { _, _ -> }, val onPace: (Difficulty) -> Unit = {}, val onMeasureHrv: (Boolean) -> Unit = {},
+    val onPart: (Int, Int, Double) -> Unit = { _, _, _ -> }, val onGrow: (Boolean) -> Unit = {}
 )
 
 /** Practice setup: how long, how fast, and whether to measure HRV. The mudra is chosen after Start. */
@@ -35,22 +36,14 @@ fun PranayamaSetupScreen(
     viewModel: PranayamaSetupViewModel = viewModel(factory = PranayamaSetupViewModel.Factory)
 ) {
     LaunchedEffect(practiceId, mudraId) { viewModel.load(practiceId, mudraId) }
-    DisposableEffect(practiceId) { onDispose { viewModel.rememberIfChanged() } }
     val state by viewModel.state.collectAsState()
     val s = state?.takeIf { it.practice.id == practiceId } ?: return
     val go = SetupActions(
         onBack, onInfo, { viewModel.rememberCurrent(); onStart(s.config, s.mudras, s.selectedMudra) }, viewModel::toggleFavourite,
         viewModel::setDurationSec, viewModel::stepStage, viewModel::setRounds, viewModel::setRest, viewModel::stepSets, viewModel::stepRamp,
-        viewModel::setDifficulty, viewModel::setMeasureHrv
+        viewModel::setLevel, viewModel::setMeasureHrv, viewModel::stepPart, viewModel::setGrow
     )
-    SetupContent(s, go) {
-        if (s.practice.isMultiStage) {
-            SetsBlock(s, go, go.onSets)
-            if (s.practice.finish != null) KriyaExtras(s, go)
-        }
-        s.config.ramp?.let { RampBlock(it, go.onRamp) }
-        AdjustBreathBlock(s, viewModel)
-    }
+    SetupContent(s, go) { MoreSettings(s, go, viewModel) }
 }
 
 /** One screen without scrolling at normal text size; [more] holds everything seldom changed. */
@@ -69,18 +62,23 @@ internal fun SetupContent(s: PranayamaSetupUiState, go: SetupActions, more: @Com
         // Scrolls only when very large text or a caution leaves no room.
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             s.caution?.let { Restrictions(listOf(it)) }
-            val count = if (p.isMultiStage) s.config.passes.let { "$it ${if (it == 1) "set" else "sets"}" } else "${s.config.cycles} breaths"
-            if (p.isMultiStage) BigStepper("Sets", "${s.config.passes}", BreathTimeline.durationText(s.totalSec), "sets", { go.onSets(-1) }, { go.onSets(1) })
-            else BigStepper("How long", BreathTimeline.durationText(s.totalSec), count, "how long",
-                { go.onDuration(((s.totalSec / 60).roundToInt() - 1).coerceAtLeast(1) * 60.0) },
-                { go.onDuration(((s.totalSec / 60).roundToInt() + 1).coerceAtMost(30) * 60.0) })
-            // Sudarshan Kriya and own seconds keep their timing; they are changed under More.
-            if (p.id != PranayamaCatalog.SUDARSHAN_KRIYA && !s.config.isAdvanced) {
-                val paces = listOf(Difficulty.L1, Difficulty.L2, Difficulty.L3)
-                val i = paces.indexOf(s.config.difficulty).coerceAtLeast(0)
-                val sec = s.config.secondsOf(0)
-                BigStepper("Pace", listOf("Easy", "Standard", "Deep")[i], "in ${BreathTimeline.fmt(sec[0])} s, out ${BreathTimeline.fmt(sec[2])} s", "pace",
-                    { go.onPace(paces[(i - 1).coerceAtLeast(0)]) }, { go.onPace(paces[(i + 1).coerceAtMost(2)]) })
+            // Sudarshan Kriya keeps its timing as taught.
+            if (p.id != PranayamaCatalog.SUDARSHAN_KRIYA) {
+                val levels = listOf(Difficulty.L1 to "Easy", Difficulty.L2 to "Standard", Difficulty.L3 to "Deep")
+                Segments(levels, if (s.config.isAdvanced) Difficulty.L4 else s.config.difficulty, onPick = go.onPace)
+                if (s.config.isAdvanced) Text("Your own seconds. Tap a level to go back to it.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+            }
+            if (p.isMultiStage) {
+                StageRows(s, go)
+                BigStepper("Sets", "${s.config.passes}", BreathTimeline.durationText(s.totalSec), "sets", { go.onSets(-1) }, { go.onSets(1) })
+            } else {
+                PartRows(s.config, 0, go.onPart)
+                BigStepper("How long", BreathTimeline.durationText(s.totalSec), "${s.config.cycles} breaths", "how long",
+                    { go.onDuration(((s.totalSec / 60).roundToInt() - 1).coerceAtLeast(1) * 60.0) },
+                    { go.onDuration(((s.totalSec / 60).roundToInt() + 1).coerceAtMost(30) * 60.0) })
+            }
+            if (s.config.canGrow) Surface(shape = RoundedCornerShape(22.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+                SwitchRow("Get slower as you go", "Every 5 breaths a little longer, up to a fifth more", s.config.grow, 0, 1, onChange = go.onGrow)
             }
             Surface(shape = RoundedCornerShape(22.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.toggleable(s.config.measureHrv, role = Role.Switch, onValueChange = go.onMeasureHrv).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -91,9 +89,8 @@ internal fun SetupContent(s: PranayamaSetupUiState, go: SetupActions, more: @Com
                     Switch(checked = s.config.measureHrv, onCheckedChange = null)
                 }
             }
-            Surface(onClick = { open = true }, shape = RoundedCornerShape(18.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
-                Text("More: own seconds, saved versions", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(16.dp))
-            }
+            TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("More settings", fontSize = TypeScale.body, color = HealthColors.teal) }
+            if (s.isRemembered) Text("✓ Your changes are saved", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (p.advanced) AdvancedConsent(consent) { consent = it }
@@ -121,12 +118,3 @@ private fun BigStepper(name: String, value: String, hint: String, what: String, 
             }
         }
     }
-
-/** Sudarshan Kriya: the rest at the end and its care note. */
-@Composable
-private fun KriyaExtras(s: PranayamaSetupUiState, go: SetupActions) = Column(Modifier.padding(top = 12.dp)) {
-    SwitchRow("Rest at the end", "5 minutes lying down, with music only", s.config.restSec > 0, 0, 1, onChange = go.onRest)
-    Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.row, modifier = Modifier.padding(top = 12.dp).fillMaxWidth()) {
-        Text(PranayamaCatalog.KRIYA_CARE, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 20.sp, modifier = Modifier.padding(16.dp))
-    }
-}

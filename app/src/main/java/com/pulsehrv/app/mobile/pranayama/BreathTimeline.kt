@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.pranayama
 
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -16,8 +17,8 @@ data class SessionConfig(
     /** Total cycles. Multi-stage: always a whole number of passes × cycles per pass. */
     val cycles: Int = practice.defaultCycles,
     val difficulty: Difficulty = Difficulty.L2,
-    /** First 20 % of cycles ramp from 0.75× to 1.0× of the base. */
-    val warmUp: Boolean = false,
+    /** "Get slower as you go": see [BreathTimeline.grown]. */
+    val grow: Boolean = false,
     /** Breaths of each stage when the user changed them (the finish last); null = the practice's own. */
     val stageCycles: List<Int>? = null,
     /** Quiet rest after the last breath, with music only. */
@@ -44,6 +45,8 @@ data class SessionConfig(
     /** Breaths in one set, with the user's own counts. */
     val cyclesPerSet: Int get() = stages.sumOf { it.cycles }
     val isAdvanced: Boolean get() = parts != null
+    /** Not for stages (their pace is the exercise) or for pauses that already grow. */
+    val canGrow: Boolean get() = !practice.isMultiStage && ramp == null
 
     private companion object { val BOX = Regex("""Box \d+(\.\d)?""") }
 }
@@ -85,11 +88,11 @@ data class BreathPhase(
 object BreathTimeline {
     const val MIN_BASE = 1.0
     const val MAX_BASE = 10.0
+    const val MAX_BREATHS = 900
 
     fun build(c: SessionConfig): List<BreathPhase> {
         val p = c.practice
         val n = c.cycles.coerceAtLeast(1)
-        val rampCycles = if (c.warmUp) ceil(n * 0.2).toInt() else 0
         val out = ArrayList<BreathPhase>(n * 4)
         var t = 0.0
         var i = 0
@@ -100,9 +103,8 @@ object BreathTimeline {
             val own = c.parts?.getOrNull(order[k])
             val round = k / p.stages.size + 1
             repeat(stage.cycles) { b ->
-                val warm = if (i < rampCycles) 0.75 + 0.25 * i / rampCycles else 1.0
-                val unit = c.effectiveBaseSec * warm
-                val secs = (own?.map { it * warm } ?: stage.ratio.map { it * unit }).toMutableList()
+                val set = own ?: stage.ratio.map { it * c.effectiveBaseSec }
+                val secs = (if (c.grow && c.canGrow) grown(set, i) else set).toMutableList()
                 c.ramp?.let { secs[3] = it.at(i) }
                 val cues = cuesFor(p, stage, i)
                 BREATH.forEachIndexed { j, type ->
@@ -116,6 +118,21 @@ object BreathTimeline {
         }
         if (c.restSec > 0) out += BreathPhase(BreathPhaseType.REST, BreathCue(CueRoute.EMPTY), t, c.restSec.toDouble(), i, "Rest", listOf(0.0, 0.0, 0.0, 0.0))
         return out
+    }
+
+    const val GROW_EVERY = 5
+    const val GROW_STEP = 0.05
+    const val GROW_STEPS = 4
+    /** A hold is never lengthened past this; one the owner set longer stays as set. */
+    const val GROWN_HOLD_MAX = 10.0
+
+    /** Breath [i] (from 0): every [GROW_EVERY] breaths each part is [GROW_STEP] of its start longer, [GROW_STEPS] times at most. */
+    fun grown(secs: List<Double>, i: Int): List<Double> {
+        val f = 1 + GROW_STEP * (i / GROW_EVERY).coerceAtMost(GROW_STEPS)
+        return secs.mapIndexed { k, v ->
+            val longer = (v * f * 10).roundToInt() / 10.0
+            if (k == 1 || k == 3) maxOf(v, minOf(longer, GROWN_HOLD_MAX)) else longer
+        }
     }
 
     private val BREATH = listOf(BreathPhaseType.INHALE, BreathPhaseType.HOLD_IN, BreathPhaseType.EXHALE, BreathPhaseType.HOLD_OUT)
@@ -182,8 +199,9 @@ object BreathTimeline {
             val pass = totalSec(c.copy(cycles = p.cyclesPerPass * 2)) - one
             max(1, ((targetSec - (one - pass)) / pass).roundToInt()) * p.cyclesPerPass
         } else {
-            val perCycle = totalSec(c) / c.cycles.coerceAtLeast(1)
-            max(1, (targetSec / perCycle).roundToInt())
+            // Counted breath by breath, since breaths need not all be the same length.
+            // A breath's length depends only on its place, so one long timeline answers for every count.
+            build(c.copy(cycles = MAX_BREATHS, restSec = 0)).groupBy { it.cycle }.minBy { abs(it.value.last().endSec + c.restSec - targetSec) }.key
         }
     }
 
@@ -224,10 +242,4 @@ object BreathTimeline {
         val s = sec.roundToInt()
         return if (s < 60) "$s s" else if (s % 60 == 0) "${s / 60} min" else "${s / 60} min ${s % 60} s"
     }
-
-    /** Across-session progression: +0.5 s inhale base after every 3 uninterrupted completions, capped at 10 s. */
-    fun progressedBase(defaultBase: Double, completions: Int): Double =
-        (defaultBase + 0.5 * (completions / 3)).coerceAtMost(MAX_BASE)
-
-    fun progressionLevel(completions: Int): Int = completions / 3
 }

@@ -78,7 +78,7 @@ class TodayViewModel(
             .copy(readings = listed.readings, notTaken = listed.notTaken, afterWorkout = listed.afterWorkout)
         val today = ReadingTrends.dayStart(now())
         return TodayUiState(baseline, summary, sessions,
-            history.filter { it.completed && ReadingTrends.dayStart(it.timestamp) == today }.sortedBy { it.timestamp },
+            history.filter { ReadingTrends.dayStart(it.timestamp) == today }.sortedBy { it.timestamp },
             summary.night?.let { n -> sleep.firstOrNull { it.start == n.start && it.end == n.end } },
             during)
     }

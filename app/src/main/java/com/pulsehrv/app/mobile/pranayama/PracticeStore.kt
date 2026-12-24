@@ -26,6 +26,7 @@ class PracticeStore(context: Context) {
     fun settings(practiceId: String): SavedSettings? = data.value.settings[practiceId]
     fun remember(practiceId: String, s: SavedSettings) = update { it.copy(settings = it.settings + (practiceId to s)) }
     fun forget(practiceId: String) = update { it.copy(settings = it.settings - practiceId) }
+    fun started(practiceId: String, at: Long = System.currentTimeMillis()) = update { it.copy(lastStarted = it.lastStarted + (practiceId to at)) }
     fun toggleFavourite(id: String) = update { d -> d.copy(favourites = if (id in d.favourites) d.favourites - id else d.favourites + id) }
 
     fun exportJson(): String = data.value.toJson()

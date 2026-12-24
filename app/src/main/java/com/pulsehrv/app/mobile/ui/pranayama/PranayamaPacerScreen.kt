@@ -39,7 +39,10 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     var ready by remember(config) { mutableStateOf(BreathingSession.run.value?.config == config) }
     LaunchedEffect(config, ready) {
         val r = BreathingSession.run.value
-        if (ready && (r == null || r.config != config)) BreathingSession.start(context, config)
+        if (ready && (r == null || r.config != config)) {
+            BreathingSession.start(context, config)
+            store.started(config.practice.id)
+        }
     }
     val live by BreathingSession.run.collectAsState()
     var finished by remember { mutableStateOf<PracticeRecord?>(null) }

@@ -109,6 +109,8 @@ fun TodayContent(
             }
         }
     }
+    // A practice still going (it runs on with the screen off) is listed before it is saved.
+    val running = BreathingSession.run.collectAsState().value?.takeIf { !it.finished && !it.discarded }
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
         item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch) }
         if (battery != null) item(key = "battery") { BatteryCard(battery) }
@@ -124,7 +126,7 @@ fun TodayContent(
             ReadingRows(t.readings, state.baseline, onOpenReading, t.afterWorkout, state.during)
             NotTakenRow(t.notTaken)
         }
-        if (state.practices.isNotEmpty()) item(key = "breathing") { TodayBreathing(state.practices, state.allSessions, onOpenHistory) }
+        if (state.practices.isNotEmpty() || running != null) item(key = "breathing") { TodayBreathing(state.practices, state.allSessions, onOpenHistory, running) }
         // Sleep is in the main card once there is one.
         val line = sleepAndWalk(t.asleepMin.takeIf { t.main == null }, t.walkedMin)
         if (line != null) item(key = "sleep") {

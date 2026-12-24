@@ -37,7 +37,7 @@ data class SavedSettings(
     /** Sudarshan Kriya: breaths of each stage (the finish last) and the rest at the end. */
     val stageCycles: List<Int>? = null,
     val restSec: Int = 0,
-    /** Advanced: each part's seconds per stage. */
+    /** Own seconds: each part per stage. */
     val parts: List<List<Double>>? = null,
     /** Growing pause: start, step and top in seconds. */
     val ramp: List<Double>? = null,
@@ -62,7 +62,9 @@ data class PracticeData(
     val bestPaceBpm: Double? = null,
     /** Breath-hold check results: timestamp → seconds. */
     val holdChecks: List<Pair<Long, Int>> = emptyList(),
-    val activePlan: ActivePlan? = null
+    val activePlan: ActivePlan? = null,
+    /** When each practice was last started, so it shows under Recent at once. */
+    val lastStarted: Map<String, Long> = emptyMap()
 ) {
     fun withRecord(r: PracticeRecord): PracticeData = copy(
         history = (history + r).takeLast(MAX_HISTORY).let { all -> all.mapIndexed { i, x -> if (i < all.size - MAX_LINES && (x.hrLine != null || x.hrvLine != null)) x.copy(hrLine = null, hrvLine = null) else x } },
@@ -76,7 +78,8 @@ data class PracticeData(
         completions = (completions.keys + other.completions.keys).associateWith { maxOf(completions[it] ?: 0, other.completions[it] ?: 0) },
         favourites = favourites + other.favourites,
         ownVersions = (ownVersions + other.ownVersions).distinctBy { it.id },
-        holdChecks = (holdChecks + other.holdChecks).distinctBy { it.first }.sortedBy { it.first }
+        holdChecks = (holdChecks + other.holdChecks).distinctBy { it.first }.sortedBy { it.first },
+        lastStarted = (lastStarted.keys + other.lastStarted.keys).associateWith { maxOf(lastStarted[it] ?: 0L, other.lastStarted[it] ?: 0L) }
     )
 
     fun toJson(): String = gson.toJson(this)
@@ -95,7 +98,7 @@ data class PracticeData(
             history = history ?: emptyList(), settings = settings ?: emptyMap(), completions = completions ?: emptyMap(),
             favourites = favourites ?: emptySet(), ownVersions = ownVersions ?: emptyList(), reminderMinuteOfDay = reminderMinuteOfDay,
             lowReadingPrompts = lowReadingPrompts, lastPromptTs = lastPromptTs, bestPaceBpm = bestPaceBpm,
-            holdChecks = holdChecks ?: emptyList(), activePlan = activePlan
+            holdChecks = holdChecks ?: emptyList(), activePlan = activePlan, lastStarted = lastStarted ?: emptyMap()
         )
     }
 }

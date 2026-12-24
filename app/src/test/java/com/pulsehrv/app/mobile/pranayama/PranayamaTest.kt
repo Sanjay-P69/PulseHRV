@@ -49,12 +49,9 @@ class PranayamaTest {
         assertEquals(35 * 3, BreathTimeline.cyclesForDuration(m, 1002.0))
     }
 
-    @Test fun difficultyAndWarmUp() {
+    @Test fun difficulty() {
         val c = SessionConfig(p("box"), difficulty = Difficulty.L4)
         assertEquals(6.0, BreathTimeline.build(c)[0].durationSec, 1e-9)
-        val w = BreathTimeline.build(SessionConfig(p("box"), cycles = 10, warmUp = true))
-        assertEquals(3.0, w[0].durationSec, 1e-9)            // 0.75 × 4
-        assertEquals(4.0, w.first { it.cycle == 3 }.durationSec, 1e-9)
     }
 
     @Test fun progressiveEmptyPauseRamps() {
@@ -73,11 +70,6 @@ class PranayamaTest {
         assertEquals(0.5, BreathTimeline.levelAt(ph[0], 2.0), 1e-9)
     }
 
-    @Test fun progression() {
-        assertEquals(4.0, BreathTimeline.progressedBase(4.0, 2), 1e-9)
-        assertEquals(4.5, BreathTimeline.progressedBase(4.0, 3), 1e-9)
-        assertEquals(10.0, BreathTimeline.progressedBase(9.0, 30), 1e-9)
-    }
 
     @Test fun nightAndStressSafety() {
         val night = PranayamaRecommender.Input(hour = 21)

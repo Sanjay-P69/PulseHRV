@@ -14,35 +14,20 @@ import com.pulsehrv.app.mobile.Space
 import com.pulsehrv.app.mobile.TypeScale
 import com.pulsehrv.app.mobile.pranayama.OwnVersion
 
-/** Your saved versions of this practice, plus Save my version and Reset to default. */
+/** Versions saved under a name earlier, and Reset to default. */
 @Composable
 fun MyVersionsRow(
     versions: List<OwnVersion>, remembered: Boolean,
-    onApply: (OwnVersion) -> Unit, onDelete: (OwnVersion) -> Unit, onSave: (String) -> Unit, onReset: () -> Unit
-) {
-    var naming by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        versions.forEach { v ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AssistChip(onClick = { onApply(v) }, label = { Text(v.name, fontSize = TypeScale.body) },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp))
-                TextButton(onClick = { onDelete(v) }) { Text("Remove") }
-            }
-        }
+    onApply: (OwnVersion) -> Unit, onDelete: (OwnVersion) -> Unit, onReset: () -> Unit
+) = Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+    versions.forEach { v ->
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { naming = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Save my version") }
-            Spacer(Modifier.weight(1f))
-            if (remembered) TextButton(onClick = onReset, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reset to default") }
+            AssistChip(onClick = { onApply(v) }, label = { Text(v.name, fontSize = TypeScale.body) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp))
+            TextButton(onClick = { onDelete(v) }) { Text("Remove") }
         }
     }
-    if (naming) {
-        var name by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { naming = false },
-            title = { Text("Name this version") },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true, placeholder = { Text("For example: Evening, slower") }) },
-            confirmButton = { TextButton(onClick = { onSave(name.trim()); naming = false }, enabled = name.isNotBlank()) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { naming = false }) { Text("Cancel") } })
-    }
+    if (remembered) TextButton(onClick = onReset, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reset to default") }
 }
 
 /** Advanced practices need a tick before Start works. */

@@ -47,7 +47,7 @@ import com.pulsehrv.app.mobile.ReadingTrends
 import com.pulsehrv.app.mobile.PersonalNormal
 import com.pulsehrv.app.mobile.pranayama.BreathTimeline
 import com.pulsehrv.app.mobile.pranayama.ForYouNow
-import com.pulsehrv.app.mobile.pranayama.SessionConfig
+import com.pulsehrv.app.mobile.pranayama.PracticeStats
 import com.pulsehrv.app.mobile.ui.pranayama.MudraPicture
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -188,13 +188,14 @@ internal fun NextStepCard(sessions: List<MeasurementSession>, now: Long, onStart
     val rec = remember(sessions, pressure) {
         ForYouNow.suggest(now, sessions, PracticeStore(context).data.value.history, pressure, lowReading = true)
     }
-    val minutes = remember(rec.practice.id) { (BreathTimeline.totalSec(SessionConfig(rec.practice)) / 60).roundToInt().coerceAtLeast(1) }
+    val saved = PracticeStore(context).data.collectAsState().value.settings[rec.practice.id]
+    val length = remember(rec.practice.id, saved) { BreathTimeline.durationText(BreathTimeline.totalSec(PracticeStats.configFor(rec.practice, saved))) }
     Surface(Modifier.padding(start = Space.l, end = Space.l, top = Space.m).fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = HealthColors.cardBackground) {
         Row(Modifier.padding(Space.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
             rec.mudras.firstOrNull()?.let { Box(Modifier.clip(RoundedCornerShape(16.dp))) { MudraPicture(it, Modifier.size(56.dp), corner = 16.dp) } }
             Column(Modifier.weight(1f)) {
                 Text("Last reading below normal", color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 18.sp)
-                Text("${rec.practice.name}, $minutes\u00A0min", color = HealthColors.titleColor, fontSize = TypeScale.title, lineHeight = 23.sp, fontWeight = FontWeight.Medium)
+                Text("${rec.practice.name}, $length", color = HealthColors.titleColor, fontSize = TypeScale.title, lineHeight = 23.sp, fontWeight = FontWeight.Medium)
             }
             Button(onClick = { onStart(rec.practice.id) }, modifier = Modifier.heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) {

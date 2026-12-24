@@ -6,6 +6,15 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — Breathing setup Card A, one timing everywhere, "Get slower as you go" (cloud session)
+- Type: feat. Design: docs/superpowers/specs/2026-12-24-breathing-setup-design.md. Every change saves at once; naming box and
+  Advanced tab removed (named versions kept). PracticeStats.configFor feeds every screen. Recent from the start of breathing;
+  Today's breathing lists running and stopped-early sessions.
+- "Get slower" (+5% each 5 breaths, max 20%, holds to 10 s) replaces the across-session "Increase slowly"; a stored "on" carries over.
+  Figures are a judgement call; the search found no published in-session protocol.
+- Verified: 446 phone tests, phone and watch-face debug builds, drawn screens, ui-reviewer findings fixed. Owner to check on the phone.
+- Follow-up (older): choosing "Deep" can take a long hold past 10 s without the warning.
+
 ## 2026-12-24 — One safety rule for every breathing suggestion (cloud session)
 - Type: fix. Today's low-reading card and both notifications now use ForYouNow (blood pressure and no-hold rules). Card treats its reading
   as low however old; the daily reminder offers no-hold only when blood pressure is not loaded (memory only, so a cold alarm has none).

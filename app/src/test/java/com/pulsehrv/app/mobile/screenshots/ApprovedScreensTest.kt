@@ -84,7 +84,7 @@ abstract class ApprovedScreens(private val suffix: String) {
     private fun practice(id: String) = PranayamaCatalog.byId(id)!!
     private fun setup(id: String, change: (SessionConfig) -> SessionConfig = { it }): PranayamaSetupUiState {
         val c = change(SessionConfig(practice(id)))
-        return PranayamaSetupUiState(c, BreathTimeline.totalSec(c), false, 0, listOf("gyan", "vayu", "shunya").map { MudraCatalog.byId(it)!! })
+        return PranayamaSetupUiState(c, BreathTimeline.totalSec(c), listOf("gyan", "vayu", "shunya").map { MudraCatalog.byId(it)!! })
     }
     private val breathe = BreathingUiState(suggestion = BreathingUiState.Suggestion(practice("long_out"), "your 1:00 PM reading was strained"))
     @Test @Config(qualifiers = "+h1180dp") fun s07_breathe() = tab("07_breathe", MainTab.BREATHE) { BreathingTabContent(breathe, {}, {}) }
