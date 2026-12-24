@@ -10,7 +10,7 @@ Template:
 - Type: fix. Today's low-reading card and both notifications now use ForYouNow (blood pressure and no-hold rules). Card treats its reading
   as low however old; the daily reminder offers no-hold only when blood pressure is not loaded (memory only, so a cold alarm has none).
 - Verified: 440 phone tests, phone and watch-face debug builds; watch not built (no Samsung SDK here). ui-reviewer findings fixed. Not tried on the phone.
-- Downloads: the first runs after DEBUG_KEYSTORE_B64 was set failed ("base64: invalid input"); run 51625708033 (7143938) built and signed with the saved key. Install over the phone app not yet tried.
+- Downloads: the first runs after DEBUG_KEYSTORE_B64 was set failed ("base64: invalid input"); run 51625708033 (7143938) built and signed with the saved key. Owner installed it on the phone on 24 Dec: "working ok" (individual features not reported).
 - Cloud build: Java 25 from apt, proxy truststore /root/.ccr/java-truststore.p12, Maven Central through maven-central.storage-download.googleapis.com (429).
 
 ## 2026-12-24 — Stages 2 and 3: suggestions, watch home, introduction, blood pressure
