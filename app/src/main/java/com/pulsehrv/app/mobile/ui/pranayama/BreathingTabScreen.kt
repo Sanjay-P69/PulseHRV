@@ -77,10 +77,11 @@ internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit
                 Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (s.recent.isNotEmpty()) g.reason.replaceFirstChar { it.uppercase() } else "For you now · ${g.reason}", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp)
+                            if (s.recent.isEmpty()) Text("For you now", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp)
                             Text(g.practice.name, color = HealthColors.titleColor, fontSize = TypeScale.section, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
                             Text("${practiceTime(g.practice)} · ${g.practice.subtitle.replaceFirstChar { it.lowercase() }}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp)
                             Text(doneLine(g.practice.id) ?: "Not done yet", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp)
+                            if (g.why.isNotEmpty()) Text("Why: ${g.why.joinToString("; ")}.", color = HealthColors.titleColor, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp))
                         }
                         Button(onClick = { onOpen(PranayamaRoute.Setup(g.practice.id)) }, modifier = Modifier.padding(start = 12.dp).heightIn(min = 48.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) { Text("Start", fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
