@@ -115,8 +115,12 @@ fun TodayContent(
     // A practice still going (it runs on with the screen off) is listed before it is saved.
     val running = BreathingSession.run.collectAsState().value?.takeIf { !it.finished && !it.discarded }
     // Readings marked for deleting; null when not selecting.
-    var picked by remember(t.readings.map { it.id }) { mutableStateOf<Set<String>?>(null) }
+    var picked by remember { mutableStateOf<Set<String>?>(null) }
     var sure by remember { mutableStateOf(false) }
+    // A reading arriving while selecting keeps the ticks; ticks on readings that are gone drop out.
+    val ids = t.readings.map { it.id }
+    LaunchedEffect(ids) { picked = picked?.intersect(ids.toSet()) }
+    if (sure && picked.isNullOrEmpty()) sure = false
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
         item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch) }
         if (battery != null) item(key = "battery") { BatteryCard(battery) }

@@ -136,6 +136,7 @@ object BreathTimeline {
     /** Where the breath being done at [t] began, so that it can be started again from the in-breath. */
     fun breathStart(phases: List<BreathPhase>, t: Double): Double {
         val now = phases.getOrNull(indexAt(phases, t.coerceAtLeast(0.0))) ?: return 0.0
+        if (now.type == BreathPhaseType.REST) return t // the closing rest just carries on
         return phases.firstOrNull { it.cycle == now.cycle && it.type == BreathPhaseType.INHALE }?.startSec ?: now.startSec
     }
 

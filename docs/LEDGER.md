@@ -6,6 +6,13 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — Review fixes and merge of the day's work
+- Type: fix + build. Selection survives a new reading; a call in the closing rest no longer repeats a breath; mudra name 16 sp.
+- CI: an exact Java patch version failed to resolve (HTTP 403), so phone and release jobs use "17" from the runner. The
+  bundle is still built twice and compared; the patch version is no longer pinned (docs/RELEASE.md).
+- Left from review: screen readers do not announce ticks on selection rows; Back does not leave select mode.
+- Owner asked for everything agreed to be merged and, when asking his consent, a table to choose or write in.
+
 ## 2026-12-24 — Call pause, long-hold caution, select and delete on Today, mudra name
 - Type: feat. A call (AudioManager mode IN_CALL or IN_COMMUNICATION, no permission) pauses; after it, 3 s count, then the
   in-breath of the same breath. A manual pause stays. Needs checking on the phone, including WhatsApp calls.

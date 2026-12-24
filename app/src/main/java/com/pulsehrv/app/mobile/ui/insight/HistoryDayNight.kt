@@ -79,8 +79,12 @@ internal fun ClosedReadings(title: String, readings: List<MeasurementSession>, s
 @Composable
 internal fun ReadingList(title: String, readings: List<MeasurementSession>, skips: List<SkippedReadings.Skip>, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit, onDelete: ((Set<String>) -> Unit)?, limit: Int? = null) = Column {
     var all by remember(readings.firstOrNull()?.id) { mutableStateOf(false) }
-    var picked by remember(readings) { mutableStateOf<Set<String>?>(null) }
+    // A new reading keeps the ticks; choosing another day starts again.
+    var picked by remember(readings.lastOrNull()?.timestamp?.let { ReadingTrends.dayStart(it) }) { mutableStateOf<Set<String>?>(null) }
     var sure by remember { mutableStateOf(false) }
+    val ids = readings.map { it.id }
+    LaunchedEffect(ids) { picked = picked?.intersect(ids.toSet()) }
+    if (sure && picked.isNullOrEmpty()) sure = false
     SectionHead(title, action = if (readings.isEmpty() || onDelete == null) null else if (picked == null) "Select" else "Done", onAction = { picked = if (picked == null) emptySet() else null })
     val every: List<Any> = (readings + skips).sortedByDescending { if (it is MeasurementSession) it.timestamp else (it as SkippedReadings.Skip).timestamp }
     val rows = if (limit == null || all || picked != null) every else every.take(limit)

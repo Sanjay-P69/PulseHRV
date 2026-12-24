@@ -28,6 +28,8 @@ class BreathGrowthTest {
         val phases = BreathTimeline.build(SessionConfig(box, cycles = 3))
         assertEquals(16.0, BreathTimeline.breathStart(phases, 27.0), 0.0)
         assertEquals(0.0, BreathTimeline.breathStart(phases, -1.0), 0.0)
+        val rested = BreathTimeline.build(SessionConfig(box, cycles = 3, restSec = 60))
+        assertEquals(70.0, BreathTimeline.breathStart(rested, 70.0), 0.0)
     }
 
     @Test fun howLongPicksTheNearestWholeBreaths() {

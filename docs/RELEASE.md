@@ -31,7 +31,7 @@ will not install over the app on the phone, and uninstalling erases recorded his
 
 ## Reproducible builds
 
-The same source gives the same unsigned release app: pinned JDK, runner, Gradle (with
+The same source gives the same unsigned release app: the runner's Java 17, a pinned runner, Gradle (with
 checksum) and library versions, and no randomly encrypted dependency list in the APK.
 CI builds twice and fails on any difference. This compares two builds on the same kind of
 machine; Windows against Linux is not checked.

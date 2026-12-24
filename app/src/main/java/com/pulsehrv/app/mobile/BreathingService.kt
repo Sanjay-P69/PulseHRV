@@ -169,6 +169,7 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun begin(run: BreathingRun) {
+        inCall = false; pausedByCall = false; restartFrom = null
         baseRealtime = SystemClock.elapsedRealtime() + (BreathingSession.LEAD_IN_SEC * 1000).toLong()
         wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PulseHRV:breathing")
@@ -332,7 +333,7 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
 
     private fun statusText(run: BreathingRun): String {
         if (run.paused) return "Paused"
-        if (run.elapsedSec < 0) return "Get ready"
+        if (run.elapsedSec < 0 || run.restartIn > 0) return "Get ready"
         val p = run.phase ?: return ""
         val left = (run.totalSec - run.elapsedSec).coerceAtLeast(0.0).toInt()
         return "${p.type.label} · breath ${p.cycle} of ${run.cycles} · %d:%02d left".format(left / 60, left % 60)

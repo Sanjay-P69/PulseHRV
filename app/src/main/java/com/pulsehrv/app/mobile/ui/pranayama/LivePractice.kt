@@ -72,14 +72,14 @@ internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, hea
             if (mudra != null) Column(Modifier.padding(end = 10.dp).widthIn(max = 128.dp).clickable(onClickLabel = "How to hold ${mudra.name}", role = Role.Button, onClick = go.onMudra),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 MudraPicture(mudra, Modifier.size(76.dp), turn = true)
-                Text(mudra.name, color = HealthColors.titleColor, fontSize = 14.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, maxLines = 2)
+                Text(mudra.name, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 20.sp, textAlign = TextAlign.Center, maxLines = 2)
             }
             Text(if (sets && phase != null && !resting) "${phase.stageName}, breath ${phase.breath} of ${phase.stageBreaths}" else "", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular, modifier = Modifier.weight(1f))
             HeartChip(heartRate, askingHeart, go.onHeart)
         }
         if (p.finish != null && phase != null && !resting) StageTabs(p, phases, phase, go.onStage)
         val cue = phase?.let(::cueOf)
-        val restarting = run.restartIn > 0
+        val restarting = run.restartIn > 0 && !run.paused
         val word = when { elapsed < 0 -> "Get ready"; run.paused -> "Paused"; restarting -> "Get ready"; resting -> "Rest"; else -> cue?.word ?: "" }
         val left = if (elapsed < 0) ceil(-elapsed).toInt() else if (restarting) ceil(run.restartIn).toInt() else phase?.let { ceil(it.endSec - elapsed - 1e-6).toInt().coerceAtLeast(1) } ?: 0
         Text(word, color = HealthColors.teal, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
