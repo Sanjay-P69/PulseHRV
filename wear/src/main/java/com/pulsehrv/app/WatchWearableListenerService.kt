@@ -42,19 +42,18 @@ class WatchWearableListenerService : WearableListenerService() {
                     .apply()
             }
             "/set_auto_interval" -> {
-                // Auto readings are switched on and off from the phone: "OFF", or a schedule.
+                // Auto readings are switched on and off from the phone: "OFF", or a schedule. The phone says it
+                // again each time it opens, so only a change is acted on. Off keeps hourly ticks for the morning reading.
                 val sent = String(messageEvent.data ?: ByteArray(0))
                 val on = sent != "OFF"
+                val mode = sent.takeIf { it in HourlyMeasurementReceiver.VALID_MODES } ?: "1H"
                 val prefs = getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE)
-                PulseSensorService.hourlySyncEnabled = on
-                prefs.edit().putBoolean("hourly_sync_enabled", on).apply()
-                if (on) {
-                    prefs.edit().putString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, sent.takeIf { it in HourlyMeasurementReceiver.VALID_MODES } ?: "1H").apply()
-                    HourlyMeasurementReceiver.scheduleNextHourlyAlarm(this)
-                } else {
-                    HourlyMeasurementReceiver.cancelHourlyAlarm(this)
+                if (on != prefs.getBoolean("hourly_sync_enabled", true) || mode != prefs.getString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, "1H")) {
+                    PulseSensorService.hourlySyncEnabled = on
+                    prefs.edit().putBoolean("hourly_sync_enabled", on).putString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, mode).apply()
+                    HourlyMeasurementReceiver.applySchedule(this)
+                    Log.i(tag, "Auto readings set to $sent")
                 }
-                Log.i(tag, "Auto readings set to $sent")
             }
             "/set_beat_filter" -> {
                 val payload = String(messageEvent.data ?: ByteArray(0))
@@ -68,6 +67,7 @@ class WatchWearableListenerService : WearableListenerService() {
             }
             "/set_morning" -> {
                 MorningReading.save(this, String(messageEvent.data ?: ByteArray(0)))
+                HourlyMeasurementReceiver.applySchedule(this)
             }
             "/set_silent_night" -> SilentNight.save(this, String(messageEvent.data ?: ByteArray(0)))
             BatteryReminder.PATH_SET -> BatteryReminder.save(this, String(messageEvent.data ?: ByteArray(0)))

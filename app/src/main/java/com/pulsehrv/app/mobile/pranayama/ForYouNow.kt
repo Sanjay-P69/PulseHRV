@@ -31,13 +31,17 @@ object ForYouNow {
     fun pick(n: Now): Pick {
         val bed = n.hour >= 20 || n.hour < 5
         fun first(vararg ids: String) = ids.firstOrNull { it != n.lastPracticeId } ?: ids[0]
+        // No breath hold: whenever something calls for care or a reading is off.
+        fun noHold() = if (bed) first("bhramari", "long_out") else first("long_out", "calm_six")
         val care = listOfNotNull("your last blood pressure was high".takeIf { n.highPressure }, "stress is high".takeIf { n.highStress })
         return when {
-            care.isNotEmpty() -> Pick(if (bed) "before_sleep" else first("long_out", "calm_six"), care + "calm breathing, no holds")
+            care.isNotEmpty() -> Pick(noHold(), care + "calm breathing, no holds")
             n.minutesSinceExercise != null && n.minutesSinceExercise in 0..90 -> Pick("long_out", listOf("you exercised ${n.minutesSinceExercise} min ago", "a long out-breath helps you recover"))
-            !bed && (n.lowHrv || n.highHeart) -> Pick(first("long_out", "calm_six"), listOfNotNull("your HRV is below your usual".takeIf { n.lowHrv }, "your heart rate is above your usual".takeIf { n.highHeart }))
-            bed -> Pick(first("four_seven_eight", "before_sleep"), listOf("it is close to bedtime"))
-            n.hour < 8 -> Pick(first("bright_morning", "calm_six"), listOf("a start to the morning"))
+            n.lowHrv || n.highHeart -> Pick(noHold(), listOfNotNull("your HRV is below your usual".takeIf { n.lowHrv }, "your heart rate is above your usual".takeIf { n.highHeart }))
+            bed -> Pick(first("four_seven_eight", "bhramari"), listOf("it is close to bedtime"))
+            n.hour < 8 -> first("bright_morning", "calm_six").let { id ->
+                Pick(id, listOfNotNull("a start to the morning", "it has long breath holds, so skip it if your blood pressure is high".takeIf { id == "bright_morning" }))
+            }
             n.hour < 11 -> Pick(first("calm_six", "anulom_vilom"), listOf("a steady morning"))
             n.hour < 15 -> Pick(first("anulom_vilom", "calm_six"), listOf("gentle, for the middle of the day"))
             n.hour < 17 -> if (n.sunday) Pick(first("calm_six", "ujjayi"), listOf("a relaxed Sunday afternoon"))

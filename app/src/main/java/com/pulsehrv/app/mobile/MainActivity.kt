@@ -75,6 +75,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The watch takes its reading schedule from here, and may have been out of reach when it changed. */
+    override fun onResume() {
+        super.onResume()
+        com.pulsehrv.app.mobile.data.SettingsRepository.get(this).resendInterval()
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         takeBreathingExtra(intent)

@@ -30,7 +30,7 @@ private data class Card(val icon: ImageVector, val title: String, val lines: Lis
 private val cards
     get() = listOf(
         Card(AppIcons.heart, "What HRV tells you", listOf("HRV is the small change in time between heartbeats.", "Higher than your own usual often means rested. Lower often means busy or tired.", "It is a wellness guide, not a diagnosis.")),
-        Card(AppIcons.watch, "Take a reading", listOf("On the watch, tap New reading.", "Sit still for 3 minutes, with the strap snug.", "It comes to this phone by itself.")),
+        Card(AppIcons.watch, "Take a reading", listOf("On a Galaxy Watch, tap New reading, then 3 minutes.", "Sit still, with the strap snug. It comes to this phone by itself.", "No Galaxy Watch? Tap the round button at the bottom and use the phone camera.")),
         Card(AppIcons.note, "Breathe", listOf("Open Breathe for an exercise that suits this moment.", "Tap Start and follow the line: up is in, down is out.")),
         Card(AppIcons.chart, "History and report", listOf("Today shows your latest reading and last night.", "History shows days, weeks and months, and makes a PDF for your doctor."))
     )

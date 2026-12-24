@@ -3,16 +3,28 @@ package com.pulsehrv.app.mobile.pranayama
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ForYouNowTest {
     private fun id(n: ForYouNow.Now) = ForYouNow.pick(n).practiceId
 
-    @Test fun careComesFirstAndNeverHoldsTheBreath() {
-        for (hour in 0..23) for (n in listOf(ForYouNow.Now(hour, highStress = true, minutesSinceExercise = 10), ForYouNow.Now(hour, highPressure = true))) {
+    @Test fun careAndLowReadingsNeverHoldTheBreath() {
+        for (hour in 0..23) for (last in listOf(null, "long_out", "calm_six", "bhramari")) for (n in listOf(
+            ForYouNow.Now(hour, highStress = true, minutesSinceExercise = 10, lastPracticeId = last),
+            ForYouNow.Now(hour, highPressure = true, lastPracticeId = last),
+            ForYouNow.Now(hour, lowHrv = true, lastPracticeId = last),
+            ForYouNow.Now(hour, highHeart = true, lastPracticeId = last)
+        )) {
+            // Read the breath itself: a practice can hold without carrying the catalog's long-hold flag.
             val p = PranayamaCatalog.byId(id(n))!!
-            assertFalse(p.id, p.hasLongHold || p.avoidHighStress)
+            assertTrue(p.id, p.stages.all { it.ratio[1] == 0.0 && it.ratio[3] == 0.0 } && p.holdOutRampTo == null)
         }
+    }
+
+    @Test fun theLongHoldsOfTheWakeUpAreSaid() {
+        assertTrue(ForYouNow.pick(ForYouNow.Now(6)).why.any { "holds" in it })
+        assertFalse(ForYouNow.pick(ForYouNow.Now(6, lastPracticeId = "bright_morning")).why.any { "holds" in it })
     }
 
     @Test fun thenExerciseThenLowReadingThenTimeOfDay() {

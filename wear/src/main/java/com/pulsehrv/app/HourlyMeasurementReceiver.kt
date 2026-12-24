@@ -18,19 +18,18 @@ class HourlyMeasurementReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Log.i(tag, "HourlyMeasurementReceiver triggered with action: ${intent.action}")
 
-        val prefs = context.getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE)
-        val hourlyEnabled = prefs.getBoolean("hourly_sync_enabled", true)
-
-        if (!hourlyEnabled) {
-            Log.i(tag, "Hourly sync disabled in preferences. Skipping.")
-            return
-        }
-
         // Boot, app update or any other event only re-arms the schedule; only the alarm itself
         // takes a reading. (Before, a BOOT_COMPLETED sent when the app restarted started a reading.)
         if (intent.action != ACTION_HOURLY_ALARM) {
-            scheduleNextHourlyAlarm(context)
+            applySchedule(context)
             BatteryReminder.schedule(context)
+            return
+        }
+
+        // With automatic readings off, the alarm still ticks while the morning reading is on, for that one only.
+        val prefs = context.getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("hourly_sync_enabled", true) && !MorningReading.isDue(context)) {
+            applySchedule(context)
             return
         }
 
@@ -171,6 +170,12 @@ class HourlyMeasurementReceiver : BroadcastReceiver() {
                     Log.e("HourlyScheduler", "Fallback alarm error: ${e2.message}")
                 }
             }
+        }
+
+        /** Arms the alarm while automatic readings or the morning reading are on, else cancels it. */
+        fun applySchedule(context: Context) {
+            val auto = context.getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE).getBoolean("hourly_sync_enabled", true)
+            if (auto || MorningReading.isOn(context)) scheduleNextHourlyAlarm(context) else cancelHourlyAlarm(context)
         }
 
         fun cancelHourlyAlarm(context: Context) {

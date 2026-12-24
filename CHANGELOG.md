@@ -20,6 +20,12 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Today: a card for the day's breathing practices, with the HRV taken during each.
 - Workout report: exercise blocks start closed.
 - Breathe: the mudra row scrolls through all 31 hand positions, with names.
+- Breathe: 'For you now' looks at your reading, recent exercise, heart rate, blood pressure and time of day, and says why.
+- Watch: home has two buttons, New reading and Last readings; auto readings can be turned off in the phone's Settings.
+- New: four 'How to use PulseHRV' cards at first start and in Settings.
+- Blood pressure: read from Health Connect if you allow it, only to hold back unsuitable exercises.
+- Breathe: when pressure or stress is high, or a reading is off, the suggested exercise never holds the breath.
+- With automatic readings off, the morning reading still follows its own switch.
 - Breathing screen: the line now stays level until the first breath begins.
 
 ### Fixes

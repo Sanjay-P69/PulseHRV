@@ -43,8 +43,7 @@ fun FirstStart(onDone: () -> Unit) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (step) {
                     0 -> {
-                        Title("Your heart's rhythm, in plain words")
-                        Body("PulseHRV measures heart rate variability (HRV): the small changes between heartbeats. Higher than your own normal usually means rested; lower, busy or strained.")
+                        Title("Before you start")
                         Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.innerSurface) {
                             Body("PulseHRV is for your own wellbeing, not for diagnosis. See a doctor if you feel unwell. Your readings stay on this phone and in your own Google Drive backup, if you turn it on.", Modifier.padding(16.dp))
                         }

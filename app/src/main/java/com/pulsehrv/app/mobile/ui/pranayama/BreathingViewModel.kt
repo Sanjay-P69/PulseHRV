@@ -72,7 +72,7 @@ class BreathingViewModel(private val readings: ReadingsRepository, private val s
             streak = PracticeEffects.streak(days, today),
             monthMinutes = data.history.filter { it.localDate().month == today.month && it.localDate().year == today.year }.sumOf { it.durationSec } / 60,
             effects = PracticeEffects.effects(data.history, sessions),
-            suggestion = suggest(sessions, t, data.history, workouts.map { it.end }),
+            suggestion = suggest(sessions, t, data.history, workouts.map { it.end }, com.pulsehrv.app.mobile.HealthConnectRepository.bloodPressure.value),
             recent = com.pulsehrv.app.mobile.pranayama.PracticeStats.recent(data, today)
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BreathingUiState())

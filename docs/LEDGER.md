@@ -6,6 +6,17 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — Stages 2 and 3: suggestions, watch home, introduction, blood pressure
+- Type: feat. ForYouNow (pure, tested); watch home two buttons, last 20 readings kept on the watch; phone "Off" for auto readings;
+  four intro cards; BloodPressureRecord read (memory only, high = 140/90 within 7 days).
+- Watch "pause phone syncing" button removed as agreed; a pause saved by an older watch version is cleared.
+- After UI review: care/low-reading picks are no-hold only. Open: before_sleep (10.5 s hold) lacks hasLongHold, so the older
+  PranayamaRecommender (Today card, notification) can still offer it when stressed;
+  Morning Wake-Up says it has long holds. Phone re-sends the reading schedule on every open (watch has no switch now).
+  Auto "Off" keeps the alarm ticking for the morning reading only; boot re-arms the battery reminder even when Off.
+- Owner to check: morning reading with automatic readings Off; the watch "Phone not connected" note.
+- Verified: phone and watch unit tests, debug builds, drawn screens. Owner to check on the devices.
+
 ## 2026-12-24 — One night chart for Today and History
 - Type: ui. ui/insight/NightChart.kt is drawn by both; both use the 10 PM-6 AM window (NightWindow) and the same night summary.
 - Verified: 429 phone tests, debug build, screenshot of Today. Owner to check the slider on the phone.

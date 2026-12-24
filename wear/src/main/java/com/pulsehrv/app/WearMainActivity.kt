@@ -150,7 +150,7 @@ fun WearAppScreen(viewModel: WearMainViewModel, opened: Int = 0) {
         )
         WearScreen.HOME -> when {
             showRecentSheet -> LastReadingsScreen(
-                readings = remember(state.latest) { LatestScore.recent(context) },
+                readings = state.recent,
                 lastSkip = state.lastSkip,
                 onBack = { showRecentSheet = false }
             )
@@ -161,24 +161,11 @@ fun WearAppScreen(viewModel: WearMainViewModel, opened: Int = 0) {
                 onBack = { choosing = false }
             )
             else -> IdleWatchHomeScreen(
-                phoneConnected = service.phoneConnected && phoneNearby(),
+                phoneConnected = state.phoneNearby,
                 hardwareState = service.packet.hardwareState,
                 onNewReading = { choosing = true },
                 onLastReadings = { showRecentSheet = true }
             )
         }
     }
-}
-
-/** Whether a phone is in reach of the watch, looked at every few seconds while Home shows. */
-@Composable
-private fun phoneNearby(): Boolean {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val near by produceState(true) {
-        while (true) {
-            com.google.android.gms.wearable.Wearable.getNodeClient(context).connectedNodes.addOnSuccessListener { value = it.isNotEmpty() }
-            kotlinx.coroutines.delay(5_000L)
-        }
-    }
-    return near
 }

@@ -33,11 +33,11 @@ internal fun SettingsList(
     item { BigTitle("Settings", Modifier.padding(start = 4.dp)) }
     if (setup.hasWatch) item {
         GroupHead("Readings")
-        val every = when (s.intervalMode) { "30M" -> "Every 30 minutes, day and night"; "2H" -> "Every 2 hours, day and night"; "NIGHT" -> "11 PM to 6 AM only"; "OFF" -> "Off"; else -> "Every hour, day and night" }
+        val every = when (s.intervalMode) { "30M" -> "Every 30 minutes, day and night"; "2H" -> "Every 2 hours, day and night"; "NIGHT" -> "11 PM to 6 AM only"; "OFF" -> "Off. The morning reading has its own switch"; else -> "Every hour, day and night" }
         ListRow("Automatic readings", every, 0, 4, icon = AppIcons.clock, below = {
             Segments(listOf("30M" to "30 min", "1H" to "1 h", "2H" to "2 h", "NIGHT" to "Night", "OFF" to "Off"), s.intervalMode, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), onInterval)
         })
-        SwitchRow("Silent night", "Readings continue with no sound, vibration or light", s.silentNight, 1, 4, icon = AppIcons.moon, onChange = onSilentNight)
+        SwitchRow("Silent night", if (s.intervalMode == "OFF") "Applies when automatic readings are on" else "Readings continue with no sound, vibration or light", s.silentNight, 1, 4, icon = AppIcons.moon, onChange = onSilentNight)
         ListRow("Morning reading", if (s.morningEnabled) "A 3-minute reading when you first put the watch on" else "Off", 2, 4, icon = AppIcons.sun, onClick = { onOpen(0) })
         SwitchRow("Charts use morning readings only", "For Week and Month. Day shows every reading", s.chartsMorningOnly, 3, 4, icon = AppIcons.chart, onChange = onMorningCharts)
     }
