@@ -2,8 +2,7 @@ package com.pulsehrv.app.mobile.ui.pranayama
 
 import com.pulsehrv.app.mobile.pranayama.RecommendInput
 import com.pulsehrv.app.mobile.pranayama.PranayamaRecommender
-import com.pulsehrv.app.mobile.ReadingTrends
-import com.pulsehrv.app.mobile.ReadingInsights
+import com.pulsehrv.app.mobile.pranayama.ForYouNow
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -43,7 +42,7 @@ data class BreathingUiState(
     val recent: List<com.pulsehrv.app.mobile.pranayama.PracticeStats.Recent> = emptyList()
 ) {
     /** One practice for now, with the reason in a few words ("your 1:15 PM reading was busy"). */
-    data class Suggestion(val practice: PranayamaPractice, val reason: String)
+    data class Suggestion(val practice: PranayamaPractice, val reason: String, val why: List<String> = emptyList())
 
     val favourites: List<PranayamaPractice> get() = data.favourites.mapNotNull { PranayamaCatalog.byId(it) }
     fun sessionsOn(day: LocalDate): List<PracticeRecord> = data.history.filter { it.localDate() == day }
@@ -61,7 +60,7 @@ class BreathingViewModel(private val readings: ReadingsRepository, private val s
     /** The suggestion follows the time of day; called whenever the tab opens. */
     fun refreshSuggestion() { now.value = System.currentTimeMillis() }
 
-    val state: StateFlow<BreathingUiState> = combine(query, store.data, readings.sessions, now) { q, data, sessions, t ->
+    val state: StateFlow<BreathingUiState> = combine(query, store.data, readings.sessions, now, readings.workouts) { q, data, sessions, t, workouts ->
         val days = data.history.map { it.localDate() }.toSet()
         val today = LocalDate.now()
         BreathingUiState(
@@ -73,7 +72,7 @@ class BreathingViewModel(private val readings: ReadingsRepository, private val s
             streak = PracticeEffects.streak(days, today),
             monthMinutes = data.history.filter { it.localDate().month == today.month && it.localDate().year == today.year }.sumOf { it.durationSec } / 60,
             effects = PracticeEffects.effects(data.history, sessions),
-            suggestion = suggest(sessions, t),
+            suggestion = suggest(sessions, t, data.history, workouts.map { it.end }, com.pulsehrv.app.mobile.HealthConnectRepository.bloodPressure.value),
             recent = com.pulsehrv.app.mobile.pranayama.PracticeStats.recent(data, today)
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BreathingUiState())
@@ -99,15 +98,11 @@ class BreathingViewModel(private val readings: ReadingsRepository, private val s
     }
 }
 
-/** The practice for now and why: today's latest clear reading when it calls for calm, else the time of day. */
-internal fun suggest(sessions: List<MeasurementSession>, now: Long): BreathingUiState.Suggestion {
-    val hour = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).hour
-    val input = RecommendInput.from(sessions, now, hour)
-    val rec = PranayamaRecommender.recommend(input)
-    val last = sessions.filter { !it.isLowQuality && !it.isExercise && it.timestamp in ReadingTrends.dayStart(now)..now }.maxByOrNull { it.timestamp }
-    val state = last?.let { ReadingInsights.state(it, ReadingInsights.baseline(sessions, now)) }
-    val reason = if (state == ReadingInsights.State.BUSY || state == ReadingInsights.State.STRAINED)
-        "your ${java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(last!!.timestamp))} reading was ${state.title.lowercase()}"
-    else "fits the ${PranayamaRecommender.dayPart(hour).label.lowercase()}"
-    return BreathingUiState.Suggestion(rec.practice, reason)
+/** The practice for now and why (see [ForYouNow]). */
+internal fun suggest(
+    sessions: List<MeasurementSession>, now: Long,
+    practices: List<PracticeRecord> = emptyList(), exerciseEnds: List<Long> = emptyList(), pressure: Triple<Long, Int, Int>? = null
+): BreathingUiState.Suggestion {
+    val pick = ForYouNow.pick(ForYouNow.at(now, sessions, practices, exerciseEnds, pressure))
+    return BreathingUiState.Suggestion(PranayamaCatalog.byId(pick.practiceId)!!, "why this one", pick.why)
 }

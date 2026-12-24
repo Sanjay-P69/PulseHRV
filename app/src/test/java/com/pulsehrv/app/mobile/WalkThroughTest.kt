@@ -20,6 +20,7 @@ class WalkThroughTest {
 
     /** A new phone starts with the three questions: answer them as a Galaxy Watch and Fitify user. */
     @org.junit.Before fun pastFirstStart() {
+        if (rule.onAllNodesWithText("How to use PulseHRV").fetchSemanticsNodes().isNotEmpty()) { rule.onNodeWithText("Skip").performClick(); rule.waitForIdle() }
         if (rule.onAllNodesWithText("Welcome to PulseHRV").fetchSemanticsNodes().isEmpty()) return
         repeat(3) { rule.onNodeWithText("Next").performClick(); rule.waitForIdle() }
         rule.onNodeWithText("Start using PulseHRV").performClick(); rule.waitForIdle()

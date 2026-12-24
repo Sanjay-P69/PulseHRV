@@ -15,7 +15,21 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Features added
+- Today: last night's graph, the same as History's night report, with heart rate, HRV, sleep stages and a sliding line (10 PM to 6 AM).
+- Today: a card for the day's breathing practices, with the HRV taken during each.
+- Workout report: exercise blocks start closed.
+- Breathe: the mudra row scrolls through all 31 hand positions, with names.
+- Breathe: 'For you now' looks at your reading, recent exercise, heart rate, blood pressure and time of day, and says why.
+- Watch: home has two buttons, New reading and Last readings; auto readings can be turned off in the phone's Settings.
+- New: four 'How to use PulseHRV' cards at first start and in Settings.
+- Blood pressure: read from Health Connect if you allow it, only to hold back unsuitable exercises.
+- Breathe: when pressure or stress is high, or a reading is off, the suggested exercise never holds the breath.
+- With automatic readings off, the morning reading still follows its own switch.
+- Breathing screen: the line now stays level until the first breath begins.
+
 ### Fixes
+- Breathing suggestions on Today and in notifications now follow the same blood pressure and no-breath-hold rules as "For you".
 - Breathing tips no longer contradict the step on screen.
 - The reading countdown stays readable as the water rises.
 - History Month: bars stay level with large text.

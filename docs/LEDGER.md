@@ -6,6 +6,37 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — One safety rule for every breathing suggestion (cloud session)
+- Type: fix. Today's low-reading card and both notifications now use ForYouNow (blood pressure and no-hold rules). Card treats its reading
+  as low however old; the daily reminder offers no-hold only when blood pressure is not loaded (memory only, so a cold alarm has none).
+- Verified: 440 phone tests, phone and watch-face debug builds; watch not built (no Samsung SDK here). ui-reviewer findings fixed. Not tried on the phone.
+- Downloads: the first runs after DEBUG_KEYSTORE_B64 was set failed ("base64: invalid input"); run 51625708033 (7143938) built and signed with the saved key. Owner installed it on the phone on 24 Dec: "working ok" (individual features not reported).
+- Cloud build: Java 25 from apt, proxy truststore /root/.ccr/java-truststore.p12, Maven Central through maven-central.storage-download.googleapis.com (429).
+
+## 2026-12-24 — Stages 2 and 3: suggestions, watch home, introduction, blood pressure
+- Type: feat. ForYouNow (pure, tested); watch home two buttons, last 20 readings kept on the watch; phone "Off" for auto readings;
+  four intro cards; BloodPressureRecord read (memory only, high = 140/90 within 7 days).
+- Watch "pause phone syncing" button removed as agreed; a pause saved by an older watch version is cleared.
+- After UI review: care/low-reading picks are no-hold only. Open: before_sleep (10.5 s hold) lacks hasLongHold, so the older
+  PranayamaRecommender (Today card, notification) can still offer it when stressed;
+  Morning Wake-Up says it has long holds. Phone re-sends the reading schedule on every open (watch has no switch now).
+  Auto "Off" keeps the alarm ticking for the morning reading only; boot re-arms the battery reminder even when Off.
+- Owner to check: morning reading with automatic readings Off; the watch "Phone not connected" note.
+- Verified: phone and watch unit tests, debug builds, drawn screens. Owner to check on the devices.
+
+## 2026-12-24 — One night chart for Today and History
+- Type: ui. ui/insight/NightChart.kt is drawn by both; both use the 10 PM-6 AM window (NightWindow) and the same night summary.
+- Verified: 429 phone tests, debug build, screenshot of Today. Owner to check the slider on the phone.
+
+## 2026-12-24 — Mudra row scrolls; breathing line starts level
+- Type: fix. The wave path had no vertex at t=0, so it slanted from the left edge to the first peak (lineCorners).
+- Verified: 429 phone tests, debug build. Owner to check the start and the row on the phone.
+
+## 2026-12-24 — Stage 1: night graph, breathing on Today, closed workout blocks
+- Type: feat. Design: docs/superpowers/specs/2026-12-24-today-breathe-watch-design.md (stages 2 and 3 pending).
+- Readings taken during a practice are left out of Today's HRV and baseline (PracticeReadings); History unchanged.
+- Verified: phone tests, debug build, screenshots. Owner to check on the phone.
+
 ## 2026-12-23 — Issues 33, 34, 35
 - Type: fix. Live tips never name a breath step; countdown has a solid backing; month bars and dates are separate rows.
 - Verified: 423 phone tests, phone and watch-face debug builds, screenshots. Owner to check on the phone.

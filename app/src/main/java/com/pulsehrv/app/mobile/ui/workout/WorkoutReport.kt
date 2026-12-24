@@ -111,7 +111,7 @@ fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String
             Card { FitnessPart(vo2) }
         }
         item { Head("Exercises", "From Fitify") }
-        day.workouts.forEachIndexed { i, w -> item(key = w.key) { WorkoutBlock(w, muscles, startOpen = i == day.workouts.indices.maxByOrNull { day.workouts[it].exercises.size }) } }
+        day.workouts.forEach { w -> item(key = w.key) { WorkoutBlock(w, muscles) } }
         item {
             Button(onClick = onPdf, modifier = Modifier.padding(start = Space.l, end = Space.l, top = Space.xl).fillMaxWidth().heightIn(min = 56.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) {
@@ -156,8 +156,8 @@ private fun HeartPart(h: WorkoutDay.Heart, ageKnown: Boolean, workouts: List<Fit
 }
 
 @Composable
-private fun WorkoutBlock(w: FitifyWorkout, muscles: Map<String, Muscles>, startOpen: Boolean) {
-    var open by rememberSaveable(w.key) { mutableStateOf(startOpen) }
+private fun WorkoutBlock(w: FitifyWorkout, muscles: Map<String, Muscles>) {
+    var open by rememberSaveable(w.key) { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = Space.l, vertical = 1.dp)) {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (open) 20.dp else 24.dp)).background(HealthColors.cardBackground).clickable { open = !open }.heightIn(min = 64.dp).padding(horizontal = Space.l, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

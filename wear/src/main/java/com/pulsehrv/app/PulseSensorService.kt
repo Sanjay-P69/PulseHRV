@@ -143,7 +143,8 @@ class PulseSensorService : Service(), SensorEventListener {
 
         prefs = getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE)
         hourlySyncEnabled = prefs.getBoolean("hourly_sync_enabled", true)
-        isMobileConnected = prefs.getBoolean("mobile_connected_enabled", true)
+        // The watch no longer has a pause button, so a pause saved by an older version must not stick.
+        isMobileConnected = true
         BeatFilterSettings.load(this)
 
         wakeLock = powerManager.newWakeLock(
@@ -159,7 +160,7 @@ class PulseSensorService : Service(), SensorEventListener {
         isRunning = true
 
         // Ensure hourly alarm is scheduled if enabled
-        if (hourlySyncEnabled) {
+        if (hourlySyncEnabled || MorningReading.isOn(this)) {
             HourlyMeasurementReceiver.scheduleNextHourlyAlarm(this)
         }
     }
@@ -197,6 +198,8 @@ class PulseSensorService : Service(), SensorEventListener {
                 updateChargingStateFromIntent(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
                 // A precheck in its 2 s off-body wait also owns the sensors and wake lock.
                 if (isCharging || isMeasuring180s || isExercising || hourlyPrecheckJob?.isActive == true) {
+                    // The button stays open on the watch, so say why nothing started.
+                    if (isCharging) { startRejectedReason = "CHARGING"; startRejectedAtMs = System.currentTimeMillis() }
                     Log.w(tag, "Exercise mode not started: charging=$isCharging measuring=$isMeasuring180s exercising=$isExercising")
                     broadcastHardwareState(force = true)
                 } else {

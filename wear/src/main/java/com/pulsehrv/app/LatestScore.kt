@@ -11,11 +11,31 @@ object LatestScore {
     private const val PREFS = "pulse_prefs"
 
     data class Score(val energy: Int, val rmssd: Int, val timestamp: Long)
+    data class Reading(val timestamp: Long, val rmssd: Int)
+
+    /** How many past readings the watch lists. */
+    const val KEPT = 20
+
+    fun addReading(list: List<Reading>, r: Reading): List<Reading> =
+        (listOf(r) + list.filter { it.timestamp != r.timestamp }).sortedByDescending { it.timestamp }.take(KEPT)
+
+    fun encode(list: List<Reading>): String = list.joinToString(",") { "${it.timestamp}:${it.rmssd}" }
+
+    fun decode(text: String?): List<Reading> = text.orEmpty().split(",").mapNotNull {
+        val (ts, ms) = it.split(":").takeIf { p -> p.size == 2 } ?: return@mapNotNull null
+        Reading(ts.toLongOrNull() ?: return@mapNotNull null, ms.toIntOrNull() ?: return@mapNotNull null)
+    }
+
+    /** Newest first. Before the list existed only the latest was kept, so that one stands in. */
+    fun recent(context: Context): List<Reading> =
+        decode(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("recent_readings", null))
+            .ifEmpty { listOfNotNull(load(context)?.let { Reading(it.timestamp, it.rmssd) }) }
 
     fun save(context: Context, energy: Int, rmssd: Int, timestamp: Long) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val week = WeekEnergy.add(WeekEnergy.decode(prefs.getString("energy_week", null)), timestamp, energy)
-        prefs.edit()
+        val recent = addReading(recent(context), Reading(timestamp, rmssd))
+        prefs.edit().putString("recent_readings", encode(recent))
             .putInt("latest_energy", energy).putInt("latest_rmssd", rmssd).putLong("latest_ts", timestamp)
             .putString("energy_week", WeekEnergy.encode(week)).apply()
         try {

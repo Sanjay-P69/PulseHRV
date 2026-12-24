@@ -34,6 +34,13 @@ class SettingsRepositoryTest {
         assertEquals(emptyList<Pair<String, String>>(), sent)
     }
 
+    @Test fun interval_saidAgainForAWatchThatMissedIt() {
+        repo.setIntervalMode("OFF")
+        sent.clear()
+        repo.resendInterval()
+        assertEquals(listOf("/set_auto_interval" to "OFF"), sent)
+    }
+
     @Test fun interval_savedAndSent() {
         repo.setIntervalMode("2H")
         assertEquals("2H", prefs.getString("auto_interval_mode", null))

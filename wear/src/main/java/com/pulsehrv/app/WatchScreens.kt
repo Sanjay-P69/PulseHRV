@@ -1,45 +1,28 @@
 package com.pulsehrv.app
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.VerticalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.PhonelinkOff
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SignalCellularAlt
-import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.rotary.onRotaryScrollEvent
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.ExperimentalWearFoundationApi
-import androidx.wear.compose.foundation.HierarchicalFocusCoordinator
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.foundation.rememberActiveFocusRequester
-import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
-import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.SwipeToDismissBox
 import androidx.wear.compose.material.Text
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -48,100 +31,44 @@ private fun clock(ts: Long) = SimpleDateFormat("h:mm a", Locale.getDefault()).fo
 internal fun mmss(sec: Int) = String.format(Locale.US, "%d:%02d", sec.coerceAtLeast(0) / 60, sec.coerceAtLeast(0) % 60)
 
 /**
- * Home: one answer at a glance (Energy score, word and shape) and one button to take a reading.
- * Everything else is one swipe down (actions list). Turning the bezel or crown on Home also opens the list.
+ * Home: two buttons, "New reading" and "Last readings". Above them only what stops things working:
+ * the phone not being connected, the watch charging or off the wrist. A missing phone never blocks a
+ * reading: the watch sends it when the phone is back.
  */
-@OptIn(ExperimentalWearFoundationApi::class) // focus hand-over between the two pages, as in Wear's own pager
 @Composable
 internal fun IdleWatchHomeScreen(
-    isMobileConnected: Boolean,
-    hourlySyncOn: Boolean,
-    intervalMode: String,
+    phoneConnected: Boolean,
     hardwareState: String,
-    latest: LatestScore.Score?,
-    lastSkip: Pair<Long, String>?,
-    onToggleMobileConnection: () -> Unit,
-    onToggleHourlySync: () -> Unit,
-    onExercise: (Boolean) -> Unit,
-    onStartManual180s: () -> Unit,
-    onOpenRecentSheet: () -> Unit,
-    startOnActions: Boolean = false,
-    onBeatReading: () -> Unit = {}
-) {
-    val pager = rememberPagerState(initialPage = if (startOnActions) 1 else 0) { 2 }
-    val canMeasure = hardwareState != "CHARGING" && hardwareState != "OFF_BODY"
-    VerticalPager(state = pager, modifier = Modifier.fillMaxSize().background(WatchTheme.background)) { page ->
-        // Only the page in view takes the bezel/crown.
-        HierarchicalFocusCoordinator(requiresFocus = { pager.currentPage == page }) {
-            if (page == 0) {
-                HomePage(isMobileConnected, hardwareState, latest, onStartManual180s, Modifier.rotaryOpensActions(pager))
-            } else {
-                ActionsPage(
-                    isMobileConnected, hourlySyncOn, intervalMode, lastSkip, canMeasure,
-                    onExercise = { onExercise(true) },
-                    onToggleMobileConnection, onToggleHourlySync, onOpenRecentSheet,
-                    onBeatReading = onBeatReading
-                )
-            }
-        }
-    }
-}
-
-/** Turning the bezel/crown forward on Home moves to the actions page. */
-@OptIn(ExperimentalWearFoundationApi::class)
-@Composable
-private fun Modifier.rotaryOpensActions(pager: PagerState): Modifier {
-    val scope = rememberCoroutineScope()
-    return onRotaryScrollEvent {
-        if (it.verticalScrollPixels > 0f && !pager.isScrollInProgress) scope.launch { pager.animateScrollToPage(1) }
-        true
-    }.focusRequester(rememberActiveFocusRequester()).focusable()
+    onNewReading: () -> Unit,
+    onLastReadings: () -> Unit
+) = WatchList {
+    item { ClockText() }
+    if (!phoneConnected) item { Notice(Icons.Rounded.PhonelinkOff, "Phone not connected", "Keep the phone near and tap Reconnect on it") }
+    if (hardwareState == "CHARGING") item { Notice(Icons.Rounded.BatteryChargingFull, "Charging", "Take it off the charger to measure") }
+    if (hardwareState == "OFF_BODY") item { Notice(Icons.Rounded.Watch, "Not on wrist", "Put it on to measure") }
+    // Always tappable: what the watch last saw can be old, and a reading checks again before it starts.
+    item { RowButton("New reading", icon = Icons.Outlined.FavoriteBorder, onClick = onNewReading) }
+    item { RowButton("Last readings", icon = Icons.Rounded.Schedule, onClick = onLastReadings) }
 }
 
 @Composable
-private fun HomePage(
-    isMobileConnected: Boolean,
-    hardwareState: String,
-    latest: LatestScore.Score?,
-    onTakeReading: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val charging = hardwareState == "CHARGING"
-    val offBody = hardwareState == "OFF_BODY"
-    val st = latest?.let { WatchState.of(it.energy) }
-    Box(modifier.fillMaxSize()) {
-        WatchScaffold(
-            ring = { BezelRing(latest?.energy?.div(100f), st?.let { WatchTheme.stateColor(it) } ?: WatchTheme.primary) },
-            edgeButton = { EdgeButton("Take reading", onTakeReading, enabled = !charging && !offBody) }
-        ) {
-            CenterContent {
-                // Problems first, in words: shown with or without a saved reading.
-                if (!isMobileConnected) {
-                    IconLine(Icons.Rounded.PhonelinkOff, WatchTheme.onSurfaceVariant, "Phone paused",
-                        color = WatchTheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 5.dp))
-                }
-                if (latest == null || st == null) {
-                    IconCircle(Icons.Outlined.FavoriteBorder, WatchTheme.primary)
-                    Text("No reading yet", style = WatchTheme.titleMedium, color = WatchTheme.onSurface)
-                    if (!charging && !offBody) Body("Sit still for 3 minutes")
-                } else {
-                    StateLabel(st)
-                    Text("${latest.energy}", style = WatchTheme.numeralLarge, color = WatchTheme.onSurface)
-                }
-                if (charging || offBody) {
-                    IconLine(
-                        if (charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.Watch, WatchTheme.stateBusy,
-                        if (charging) "Charging, can't measure" else "Not on wrist, can't measure",
-                        modifier = Modifier.padding(top = 5.dp)
-                    )
-                } else if (latest != null) {
-                    Body("RMSSD ${latest.rmssd} ms · ${clock(latest.timestamp)}", modifier = Modifier.padding(top = 4.dp))
-                }
-            }
+private fun Notice(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String) =
+    Column(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        IconLine(icon, WatchTheme.stateBusy, title)
+        Body(text)
+    }
+
+/** Which reading to take. */
+@Composable
+internal fun NewReadingScreen(onThreeMinutes: () -> Unit, onBeats: () -> Unit, onExercise: () -> Unit, onBack: () -> Unit) =
+    SwipeBack(onBack) {
+        WatchList {
+            item { Body("New reading") }
+            item { RowButton("3 minutes", "Sit still", icon = Icons.Outlined.FavoriteBorder, onClick = onThreeMinutes) }
+            item { RowButton("300 beats", "Stops at 300 clean beats", icon = Icons.Outlined.FavoriteBorder, onClick = onBeats) }
+            item { RowButton("Exercise", "Start a workout", icon = Icons.AutoMirrored.Rounded.DirectionsRun, onClick = onExercise) }
         }
     }
-}
-
 /** A scaling list with the bezel/crown wired up and a position indicator at the right edge. */
 @Composable
 private fun WatchList(content: ScalingLazyListScope.() -> Unit) {
@@ -154,59 +81,6 @@ private fun WatchList(content: ScalingLazyListScope.() -> Unit) {
         )
         PositionIndicator(scalingLazyListState = listState)
     }
-}
-
-@Composable
-private fun ActionsPage(
-    isMobileConnected: Boolean,
-    hourlySyncOn: Boolean,
-    intervalMode: String,
-    lastSkip: Pair<Long, String>?,
-    canExercise: Boolean,
-    onExercise: () -> Unit,
-    onToggleMobileConnection: () -> Unit,
-    onToggleHourlySync: () -> Unit,
-    onOpenLatest: () -> Unit,
-    onBeatReading: () -> Unit = {}
-) = WatchList {
-    item { ClockText() }
-    item {
-        RowButton("300-beat reading", if (canExercise) "Stops at 300 clean beats" else "Can't start now",
-            icon = Icons.Outlined.FavoriteBorder, enabled = canExercise, onClick = onBeatReading)
-    }
-    item {
-        RowButton("Exercise", if (canExercise) "Start a workout" else "Can't start now",
-            icon = Icons.AutoMirrored.Rounded.DirectionsRun, enabled = canExercise, onClick = onExercise)
-    }
-    item {
-        RowButton(
-            if (isMobileConnected) "Phone connected" else "Phone paused",
-            if (isMobileConnected) "Tap to pause syncing" else "Tap to resume syncing",
-            icon = if (isMobileConnected) Icons.Rounded.Smartphone else Icons.Rounded.PhonelinkOff,
-            onClick = onToggleMobileConnection
-        )
-    }
-    item {
-        RowButton(
-            "Auto readings", if (hourlySyncOn) WatchState.intervalTitle(intervalMode) else "Off",
-            role = Role.Switch, trailing = { SwitchMark(hourlySyncOn) }, onClick = onToggleHourlySync
-        )
-    }
-    if (lastSkip != null) item {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(WatchTheme.surfaceContainerLow)
-                .padding(horizontal = 13.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Icon(Icons.Rounded.Schedule, null, tint = WatchTheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-            Column {
-                Text("Skipped at ${clock(lastSkip.first)}", style = WatchTheme.labelMedium, color = WatchTheme.onSurface)
-                Text(WatchState.skipSentence(lastSkip.second), style = WatchTheme.bodyMedium, color = WatchTheme.onSurfaceVariant)
-            }
-        }
-    }
-    item { RowButton("Latest reading", icon = Icons.Outlined.Info, onClick = onOpenLatest) }
 }
 
 /** Measuring: ring fills as time passes, time left is the big number, live heart rate below. */
@@ -334,44 +208,26 @@ internal fun ExerciseScreen(coolDown: Boolean, bpm: Int, startMs: Long, onStop: 
     }
 }
 
-/** Latest reading: score first, one sentence, technical value second and smaller. Swipe right goes back. */
-@OptIn(ExperimentalWearFoundationApi::class)
+/** Past readings, newest first: when, and HRV in ms. Swipe right goes back. */
 @Composable
-internal fun LatestReadingScreen(
-    latest: LatestScore.Score?,
-    onTakeReading: () -> Unit,
-    onBack: () -> Unit = {},
-    canMeasure: Boolean = true
-) = SwipeBack(onBack) {
-    if (latest == null) {
-        WatchScaffold(edgeButton = { EdgeButton("Take reading", onTakeReading, enabled = canMeasure) }) {
-            Body("Latest reading", modifier = Modifier.align(Alignment.TopCenter).padding(top = 30.dp))
-            CenterContent(top = 50.dp) {
-                IconCircle(Icons.Outlined.FavoriteBorder, WatchTheme.primary)
-                Text("No reading yet", style = WatchTheme.titleMedium, color = WatchTheme.onSurface)
-                Body("Take one now. It takes 3 minutes.")
+internal fun LastReadingsScreen(readings: List<LatestScore.Reading>, lastSkip: Pair<Long, String>?, onBack: () -> Unit) =
+    SwipeBack(onBack) {
+        WatchList {
+            item { Body("Last readings") }
+            if (readings.isNotEmpty()) item { Body("HRV in ms") }
+            if (lastSkip != null) item { Body("Skipped at ${clock(lastSkip.first)}. ${WatchState.skipSentence(lastSkip.second)}", color = WatchTheme.onSurface) }
+            if (readings.isEmpty()) item { Body("No reading yet") }
+            items(readings.size) { i ->
+                val r = readings[i]
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(WatchTheme.surfaceContainerLow)
+                        .padding(horizontal = 13.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(r.timestamp)),
+                        style = WatchTheme.bodyMedium, color = WatchTheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text("${r.rmssd} ms", style = WatchTheme.titleMedium, color = WatchTheme.onSurface)
+                }
             }
-        }
-    } else {
-        val st = WatchState.of(latest.energy)
-        val scroll = rememberScrollState()
-        // Reads top-down like a page (a scaling list would centre and shrink it); bezel/crown scrolls it.
-        WatchScaffold {
-            Column(
-                Modifier.fillMaxSize()
-                    .rotaryScrollable(RotaryScrollableDefaults.behavior(scroll), rememberActiveFocusRequester())
-                    .verticalScroll(scroll)
-                    .padding(start = 23.dp, end = 23.dp, top = 30.dp, bottom = 36.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Body("Latest reading")
-                Box(Modifier.padding(top = 5.dp)) { StateLabel(st) }
-                Text("${latest.energy}", style = WatchTheme.numeralMedium, color = WatchTheme.onSurface)
-                Body(WatchTheme.stateSentence(st), color = WatchTheme.onSurface)
-                Body("RMSSD ${latest.rmssd} ms · ${clock(latest.timestamp)}", modifier = Modifier.padding(top = 3.dp))
-                Body("More detail in the phone app", color = WatchTheme.primary, modifier = Modifier.padding(top = 6.dp).widthIn(max = 125.dp))
-            }
-            PositionIndicator(scrollState = scroll)
         }
     }
-}

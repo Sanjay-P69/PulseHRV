@@ -12,7 +12,8 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.pulsehrv.app.ActiveMeasurementScreen
 import com.pulsehrv.app.ExerciseScreen
 import com.pulsehrv.app.IdleWatchHomeScreen
-import com.pulsehrv.app.LatestReadingScreen
+import com.pulsehrv.app.LastReadingsScreen
+import com.pulsehrv.app.NewReadingScreen
 import com.pulsehrv.app.LatestScore
 import com.pulsehrv.app.LocalNow
 import com.pulsehrv.app.MeasurementSession
@@ -56,21 +57,8 @@ class WatchScreensTest {
     }
 
     @Composable
-    private fun home(latest: LatestScore.Score?, hardwareState: String = "OK", connected: Boolean = true) =
-        IdleWatchHomeScreen(
-            isMobileConnected = connected,
-            hourlySyncOn = true,
-            intervalMode = "1H",
-            hardwareState = hardwareState,
-            latest = latest,
-            lastSkip = null,
-            onToggleMobileConnection = {},
-            onToggleHourlySync = {},
-            onExercise = {},
-            onStartManual180s = {},
-            onOpenRecentSheet = {},
-        )
-
+    private fun homeScreen(hardwareState: String = "OK", connected: Boolean = true) =
+        IdleWatchHomeScreen(connected, hardwareState, onNewReading = {}, onLastReadings = {})
     private val practice = com.pulsehrv.app.PracticeMirror.Practice("Long Out-breath", 0L, true, 220)
 
     @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
@@ -85,19 +73,15 @@ class WatchScreensTest {
     fun bothReading() = shot("both_reading") {
         ActiveMeasurementScreen(bpm = 72, remainingSec = 160, onStop = {}, other = { com.pulsehrv.app.SwitchChip(com.pulsehrv.app.Both.PRACTICE, practice, 160) {} })
     }
-    @Test fun home() = shot("home") { home(LatestScore.Score(energy = 68, rmssd = 47, timestamp = todayAt(9, 40))) }
-    @Test fun home_noReadings() = shot("home_empty") { home(null) }
-    @Test fun home_charging() = shot("home_charging") { home(LatestScore.Score(52, 33, todayAt(7, 15)), hardwareState = "CHARGING") }
-    @Test fun home_noReadings_charging() = shot("home_empty_charging") { home(null, hardwareState = "CHARGING", connected = false) }
-    @Test fun home_offWrist() = shot("home_off_wrist") { home(LatestScore.Score(28, 18, todayAt(7, 15)), hardwareState = "OFF_BODY") }
-    @Test fun home_charging_largeText() = shot("home_charging_large_text") {
+    @Test fun home() = shot("home") { homeScreen() }
+    @Test fun home_charging() = shot("home_charging") { homeScreen(hardwareState = "CHARGING") }
+    @Test fun home_offWrist() = shot("home_off_wrist") { homeScreen(hardwareState = "OFF_BODY") }
+    @Test fun home_phoneDisconnected() = shot("home_phone_disconnected") { homeScreen(connected = false) }
+    @Test fun home_largeText() = shot("home_large_text") {
         // The watch's largest text setting: lines must wrap, not run off the round edge.
-        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.3f)) {
-            home(LatestScore.Score(52, 33, todayAt(7, 15)), hardwareState = "CHARGING")
-        }
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.3f)) { homeScreen(connected = false) }
     }
-    @Test fun home_phoneDisconnected() = shot("home_phone_disconnected") { home(LatestScore.Score(68, 47, todayAt(9, 40)), connected = false) }
-
+    @Test fun newReading() = shot("new_reading") { NewReadingScreen({}, {}, {}, {}) }
     @Test fun measuring() = shot("measuring") { ActiveMeasurementScreen(bpm = 64, remainingSec = 95, onStop = {}) }
     @Test fun measuring_beats() = shot("measuring_beats") { ActiveMeasurementScreen(bpm = 62, remainingSec = 300, onStop = {}, beatTarget = 300, beats = 142) }
     @Test fun measuring_weakSignal() = shot("measuring_weak_signal") { ActiveMeasurementScreen(bpm = 0, remainingSec = 150, onStop = {}, signalWeak = true) }
@@ -108,14 +92,11 @@ class WatchScreensTest {
     @Test fun exercise() = shot("exercise") { ExerciseScreen(coolDown = false, bpm = 132, startMs = now - 754_000L, onStop = {}) }
     @Test fun exercise_coolDown() = shot("exercise_cool_down") { ExerciseScreen(coolDown = true, bpm = 112, startMs = now - 1_500_000L, onStop = {}) }
 
-    @Test fun home_actions() = shot("home_actions") {
-        IdleWatchHomeScreen(true, true, "1H", "OK", LatestScore.Score(72, 47, todayAt(9, 40)), todayAt(2, 0) to "CHARGING",
-            {}, {}, {}, {}, {}, startOnActions = true)
-    }
-
     @Test fun result() = shot("result") { ResultScreen(MeasurementSession(energyWelltory = 72, rmssdStandard = 47f), {}, {}) }
     @Test fun result_lowQuality() = shot("result_low_quality") { ResultScreen(MeasurementSession(isLowQuality = true), {}, {}) }
 
-    @Test fun latest() = shot("latest") { LatestReadingScreen(LatestScore.Score(72, 47, todayAt(9, 40)), {}) }
-    @Test fun latest_empty() = shot("latest_empty") { LatestReadingScreen(null, {}) }
+    @Test fun lastReadings() = shot("last_readings") {
+        LastReadingsScreen(listOf(LatestScore.Reading(todayAt(9, 40), 47), LatestScore.Reading(todayAt(7, 0), 53), LatestScore.Reading(todayAt(6, 0), 41)), null, {})
+    }
+    @Test fun lastReadings_empty() = shot("last_readings_empty") { LastReadingsScreen(emptyList(), todayAt(2, 0) to "CHARGING", {}) }
 }

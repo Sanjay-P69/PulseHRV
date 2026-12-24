@@ -350,3 +350,18 @@ As Sanjay, I want History to show the day in short cards, most useful first, so 
 - Day/Week/Month, with All, Sleep, HRV, Breathing or Exercise from one drop-down.
 - The day note shows five events until "Show more".
 - Card order changes at 3 pm and 5 pm.
+
+## Today: night and breathing (24 December)
+
+As Dad, I want last night's graph and today's breathing on Today, so that I see the whole day in one place.
+- Last night shows heart rate, night readings and sleep stages from 10 PM to 6 AM.
+- Each practice today shows its time, length and, if measured, HRV during it.
+- The workout report opens with every block closed.
+
+## Suggestions, a simple watch and an introduction (24 December)
+
+As Dad, I want the breathing suggestion to fit how I am now, the watch to be two buttons, and a short how-to, so that I don't have to work things out.
+- "For you now" says why; with high pressure or stress, or a reading off my usual, it never holds the breath.
+- Watch home: New reading and Last readings; it says when the phone is not connected.
+- Automatic readings are switched off on the phone; the morning reading keeps its own switch.
+- Four "How to use PulseHRV" cards show at first start and from Settings.

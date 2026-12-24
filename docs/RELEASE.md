@@ -48,6 +48,6 @@ machine; Windows against Linux is not checked.
 4. **Tester rule.** A personal developer account opened after 13 Nov 2023 needs 12 testers
    opted in for 14 days in a row before going public. Source:
    <https://support.google.com/googleplay/android-developer/answer/14151465>
-5. **Play Console declarations**: health data access, privacy policy, data safety form.
+5. **Play Console declarations**: health data access, privacy policy, data safety form. Health data now includes blood pressure (read only if the user allows it).
 6. **Raise `versionCode`** for every upload.
 7. **Watch face and watch app uploads** are not built by CI yet.

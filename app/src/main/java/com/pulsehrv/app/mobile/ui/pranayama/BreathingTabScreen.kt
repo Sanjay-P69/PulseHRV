@@ -77,10 +77,11 @@ internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit
                 Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (s.recent.isNotEmpty()) g.reason.replaceFirstChar { it.uppercase() } else "For you now · ${g.reason}", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp)
+                            if (s.recent.isEmpty()) Text("For you now", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp)
                             Text(g.practice.name, color = HealthColors.titleColor, fontSize = TypeScale.section, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
                             Text("${practiceTime(g.practice)} · ${g.practice.subtitle.replaceFirstChar { it.lowercase() }}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp)
                             Text(doneLine(g.practice.id) ?: "Not done yet", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp)
+                            if (g.why.isNotEmpty()) Text("Why: ${g.why.joinToString("; ")}.", color = HealthColors.titleColor, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp))
                         }
                         Button(onClick = { onOpen(PranayamaRoute.Setup(g.practice.id)) }, modifier = Modifier.padding(start = 12.dp).heightIn(min = 48.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) { Text("Start", fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
@@ -96,9 +97,16 @@ internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit
         item { ListRow("My practice", "Calendar, streak, plans, best pace", 0, 1, Modifier.padding(top = 12.dp), icon = AppIcons.calendar, color = HealthColors.cardBackground, onClick = { onOpen(PranayamaRoute.MyPractice) }) }
         item {
             SectionHead("Mudras", action = "All hand positions", onAction = { onOpen(PranayamaRoute.Mudras()) })
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf("gyan", "vayu", "shunya", "anjali").mapNotNull { MudraCatalog.byId(it) }.forEach { m ->
-                    MudraPicture(m, Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(20.dp)).clickable { onOpen(PranayamaRoute.MudraPage(m.id)) }.semantics { contentDescription = m.name }, corner = 20.dp)
+            // Every hand position, side by side; the fifth peeks in so it is clear the row moves.
+            val first = listOf("gyan", "vayu", "shunya", "anjali")
+            val mudras = remember { MudraCatalog.all.sortedBy { first.indexOf(it.id).takeIf { i -> i >= 0 } ?: first.size } }
+            androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(mudras.size, key = { mudras[it].id }) { i ->
+                    val m = mudras[i]
+                    Column(Modifier.width(72.dp).clickable { onOpen(PranayamaRoute.MudraPage(m.id)) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        MudraPicture(m, Modifier.size(72.dp).clip(RoundedCornerShape(20.dp)).semantics { contentDescription = m.name }, corner = 20.dp)
+                        Text(m.name.removeSuffix(" Mudra"), color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                    }
                 }
             }
         }

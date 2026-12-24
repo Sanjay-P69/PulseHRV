@@ -1,3 +1,17 @@
+# Handover: 24 Dec 2026 (PC closed for about 3 days; work continues from the owner's phone)
+
+- Work is on branch `feat/today-night-breathing`: all agreed points (stages 1 to 3) are built. NOT merged; merging
+  needs the owner's OK. The phone has stage 1; the watch has the 23 Dec app until the next install.
+- Plan: `docs/superpowers/specs/2026-12-24-today-breathe-watch-design.md`.
+- To check on the devices: two-button watch, "Phone not connected" note, morning reading with automatic readings
+  Off, blood pressure permission (Settings, Sleep and workouts), introduction cards.
+- Open: the Today card and notification use the older breathing picker, which can offer the 10-second-hold
+  "Bedtime Slow-Down" when stress is high.
+- Downloads built by GitHub do NOT yet install over the app: the `DEBUG_KEYSTORE_B64` secret is still not right
+  (run 234 failed at that step; see `docs/RELEASE.md`). Never tell the owner to uninstall: it erases the history.
+- 3D mudra experiment: branch `claude/focused-rubin-05bc8d`, not for the app; advice was to keep the current drawings.
+
+---
 # Handover — 22 Dec 2026 (from the cloud chat to a Code session on the owner's PC)
 
 Read this, then the top of `docs/LEDGER.md`. Plain-language rules for talking to the owner are in AGENTS.md section 1.

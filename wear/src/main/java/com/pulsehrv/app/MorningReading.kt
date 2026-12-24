@@ -28,6 +28,8 @@ object MorningReading {
             .putBoolean(KEY_ENABLED, enabled).putInt(KEY_START, start).putInt(KEY_END, end).apply()
     }
 
+    fun isOn(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, false)
+
     /** True when the morning reading is on, we are inside the window and today's has not run yet. */
     fun isDue(context: Context, now: LocalTime = LocalTime.now(), today: LocalDate = LocalDate.now()): Boolean {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

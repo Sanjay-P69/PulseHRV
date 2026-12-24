@@ -67,6 +67,9 @@ class SettingsRepository(
         watch.send(PATH_INTERVAL, mode.toByteArray())
     }
 
+    /** A watch out of reach misses a change, and it has no switch of its own now, so the phone says it again. */
+    fun resendInterval() = watch.send(PATH_INTERVAL, _watchSettings.value.intervalMode.toByteArray())
+
     fun setBeatFilter(tolerancePct: Int, capMs: Int) {
         _watchSettings.value = _watchSettings.value.copy(beatFilterTolerancePct = tolerancePct, beatFilterCapMs = capMs)
         prefs.edit().putInt(KEY_TOLERANCE, tolerancePct).putInt(KEY_CAP, capMs).apply()
