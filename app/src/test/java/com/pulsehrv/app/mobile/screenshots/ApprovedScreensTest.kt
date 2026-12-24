@@ -177,8 +177,18 @@ abstract class ApprovedScreens(private val suffix: String) {
         "Kneeled Narrow Push-Ups" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Chest" to 2, "Back of arms" to 3, "Shoulders" to 1)),
         "Superman" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Lower back" to 3, "Glutes" to 2, "Shoulders" to 2)))
     /** Draws the PDF's first page to a picture, so its look can be checked. */
+    @Test fun n_pdf_heading() {
+        if (suffix.isNotEmpty()) return
+        com.pulsehrv.app.mobile.PdfReportGenerator.loadLogo(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val b = android.graphics.Bitmap.createBitmap(1190, 160, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b).apply { drawColor(android.graphics.Color.WHITE); scale(2f, 2f) }
+        com.pulsehrv.app.mobile.PdfReportGenerator.header(c, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG), "HRV reading report", "Thu 24 Dec · 1:00 PM", "Morning reading")
+        java.io.File("build/screenshots").mkdirs()
+        java.io.File("build/screenshots/new_n_pdf_heading.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
     @Test fun n_workout_pdf() {
         if (suffix.isNotEmpty()) return
+        com.pulsehrv.app.mobile.PdfReportGenerator.loadLogo(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         val hr = (0..33).map { SampleSessions.at(9) + it * 60_000L to (100 + 40 * kotlin.math.sin(it / 5.0)).toInt() }
         val pages = mutableListOf<android.graphics.Bitmap>()
         com.pulsehrv.app.mobile.ui.workout.WorkoutPdf.draw(com.pulsehrv.app.mobile.workout.WorkoutDay.of(sampleWorkouts, sampleMuscles, hr, 58), sampleMuscles, 58,

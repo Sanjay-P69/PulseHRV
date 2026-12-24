@@ -45,6 +45,7 @@ object NightPdfReport {
     fun generate(context: Context, n: NightInsight.Summary, readings: List<MeasurementSession>): File? = try {
         val all = MeasurementHistoryRepository.sessions.value
         val b = ReadingInsights.baseline(all, n.day + 12 * 3600_000L)
+        PdfReportGenerator.loadLogo(context)
         val doc = PdfDocument()
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
         draw(page.canvas, n, readings.sortedBy { it.timestamp }, b)
