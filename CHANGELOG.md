@@ -29,6 +29,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Breathing screen: the line now stays level until the first breath begins.
 
 ### Fixes
+- History, PDF reports and the weekly summary no longer count readings taken while you were breathing slowly; they are still listed.
 - PDF reports carry the PulseHRV icon and name at the top.
 - An answered call pauses your breathing exercise; after the call it counts 3 seconds and starts again from the in-breath.
 - Holds longer than 12 seconds show a flashing caution while you hold.

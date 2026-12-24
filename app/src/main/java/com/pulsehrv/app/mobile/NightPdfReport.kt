@@ -43,7 +43,7 @@ object NightPdfReport {
     private val fileFmt = SimpleDateFormat("yyyyMMdd", Locale.getDefault())
 
     fun generate(context: Context, n: NightInsight.Summary, readings: List<MeasurementSession>): File? = try {
-        val all = MeasurementHistoryRepository.sessions.value
+        val all = PdfReportGenerator.countedSessions(context)
         val b = ReadingInsights.baseline(all, n.day + 12 * 3600_000L)
         PdfReportGenerator.loadLogo(context)
         val doc = PdfDocument()

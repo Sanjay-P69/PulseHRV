@@ -18,7 +18,12 @@ import com.pulsehrv.app.mobile.data.PdfReportExporter
 import com.pulsehrv.app.mobile.data.ReadingsRepository
 import com.pulsehrv.app.mobile.data.ReportExporter
 import com.pulsehrv.app.mobile.insights.NightInsight
+import com.pulsehrv.app.mobile.insights.PracticeReadings
+import com.pulsehrv.app.mobile.pranayama.PracticeData
+import com.pulsehrv.app.mobile.pranayama.PracticeRecord
+import com.pulsehrv.app.mobile.pranayama.PracticeStore
 import com.pulsehrv.app.mobile.insights.nightSummary
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -34,8 +39,22 @@ data class InsightUiState(
     val skips: List<SkippedReadings.Skip>,
     /** From Health Connect, for the Trends reports. */
     val sleep: List<HealthConnectRepository.Sleep> = emptyList(),
-    val workouts: List<HealthConnectRepository.Workout> = emptyList()
-)
+    val workouts: List<HealthConnectRepository.Workout> = emptyList(),
+    /** Taken while breathing slowly: listed and can be opened, but never counted (HRV reads high then). */
+    val during: List<MeasurementSession> = emptyList()
+) {
+    /** Every reading, for lists and for opening or deleting one. */
+    val listed: List<MeasurementSession> get() = sessions + during
+
+    companion object {
+        /** Splits off the readings taken during a practice, as Today does, before anything is averaged. */
+        fun of(all: List<MeasurementSession>, skips: List<SkippedReadings.Skip>, sleep: List<HealthConnectRepository.Sleep>,
+               workouts: List<HealthConnectRepository.Workout>, practices: List<PracticeRecord>): InsightUiState {
+            val (during, counted) = all.partition { PracticeReadings.isDuring(it, practices) }
+            return InsightUiState(counted, ReadingInsights.baseline(counted), skips, sleep, workouts, during)
+        }
+    }
+}
 
 /** What the Days view shows for one date and half (day or night before). */
 data class InsightDay(
@@ -95,16 +114,15 @@ fun insightDates(sessions: List<MeasurementSession>, today: Long): List<Long> =
  */
 class InsightViewModel(
     private val readings: ReadingsRepository,
-    private val reports: ReportExporter
+    private val reports: ReportExporter,
+    private val practices: StateFlow<PracticeData> = MutableStateFlow(PracticeData())
 ) : ViewModel() {
 
-    val state: StateFlow<InsightUiState> = combine(readings.sessions, readings.skippedReadings, readings.sleep, readings.workouts) { s, k, sleep, workouts ->
-        InsightUiState(s, ReadingInsights.baseline(s), k, sleep, workouts)
+    val state: StateFlow<InsightUiState> = combine(readings.sessions, readings.skippedReadings, readings.sleep, readings.workouts, practices) { s, k, sleep, workouts, p ->
+        InsightUiState.of(s, k, sleep, workouts, p.history)
     }.stateIn(
         viewModelScope, SharingStarted.Eagerly,
-        readings.sessions.value.let {
-            InsightUiState(it, ReadingInsights.baseline(it), readings.skippedReadings.value, readings.sleep.value, readings.workouts.value)
-        }
+        InsightUiState.of(readings.sessions.value, readings.skippedReadings.value, readings.sleep.value, readings.workouts.value, practices.value.history)
     )
 
     /** Re-reads the watch's log of skipped auto readings. */
@@ -112,7 +130,7 @@ class InsightViewModel(
 
     /** Deletes the selected readings (no undo; the screen asks first). */
     fun deleteReadings(ids: Set<String>) =
-        state.value.sessions.filter { it.id in ids }.forEach { readings.delete(it.id) }
+        state.value.listed.filter { it.id in ids }.forEach { readings.delete(it.id) }
 
     fun shareDayPdf(screen: Context, day: InsightDay, packet: TelemetryPacket) = reports.shareDay(screen, day.dayAll, packet)
     fun shareNightPdf(screen: Context, night: NightInsight.Summary) = reports.shareNight(screen, night, state.value.sessions.filter { it.timestamp in night.windowStart until night.windowEnd })
@@ -124,7 +142,7 @@ class InsightViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY]!!
-                InsightViewModel(AppReadingsRepository(app), PdfReportExporter())
+                InsightViewModel(AppReadingsRepository(app), PdfReportExporter(), PracticeStore(app).data)
             }
         }
     }

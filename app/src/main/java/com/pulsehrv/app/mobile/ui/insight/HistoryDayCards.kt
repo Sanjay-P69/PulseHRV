@@ -69,6 +69,9 @@ private fun HrvDayCard(state: InsightUiState, day: Long, now: Long, onOpen: (Mea
     val readings = remember(state, day) { state.sessions.filter { it.timestamp in day until day + 24 * 3_600_000L && !it.isExercise }.sortedBy { it.timestamp } }
     val latest = readings.lastOrNull { !it.isLowQuality && it.rmssdStandard > 0f }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // The list also shows readings taken during breathing; the numbers and graphs above leave them out.
+    val during = remember(state) { state.during.map { it.id }.toSet() }
+    val listed = remember(state, day) { state.listed.filter { it.timestamp in day until day + 24 * 3_600_000L && !it.isExercise }.sortedBy { it.timestamp } }
     Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -79,7 +82,7 @@ private fun HrvDayCard(state: InsightUiState, day: Long, now: Long, onOpen: (Mea
             if (tab == 0) DayHeart(state, day, now, compact = true, bare = true)
             else DayProgressCard(readings, b, framed = false)
             HorizontalDivider(Modifier.padding(top = 12.dp), color = HealthColors.divider)
-            ClosedReadings("Recent readings", readings, SkippedReadings.inRange(state.skips, day, day + 24 * 3_600_000L), b, onOpen, onDelete, limit = 5)
+            ClosedReadings("Recent readings", listed, SkippedReadings.inRange(state.skips, day, day + 24 * 3_600_000L), b, onOpen, onDelete, limit = 5, during = during)
         }
     }
 }
