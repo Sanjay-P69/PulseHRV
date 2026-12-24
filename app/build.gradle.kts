@@ -20,8 +20,32 @@ android {
         versionName = "1.3.2"
     }
 
+    // Keys come from the environment (CI secrets); no key or password is ever in the repository.
+    signingConfigs {
+        // Debug: the owner's own key, so a CI-built APK installs over the app already on the phone.
+        providers.environmentVariable("DEBUG_KEYSTORE_PATH").orNull?.let { path ->
+            getByName("debug") { storeFile = file(path) }
+        }
+        // Release: the Play upload key. Without it the release build is left unsigned.
+        providers.environmentVariable("UPLOAD_KEYSTORE_PATH").orNull?.let { path ->
+            create("upload") {
+                storeFile = file(path)
+                storePassword = providers.environmentVariable("UPLOAD_STORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("UPLOAD_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("UPLOAD_KEY_PASSWORD").get()
+            }
+        }
+    }
+
+    // Leaves out the dependency list AGP encrypts with a random key, which differs on every build.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = true
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("upload")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

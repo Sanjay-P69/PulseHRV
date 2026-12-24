@@ -241,6 +241,14 @@ Template:
 
 ---
 
+## 2026-12-22 — CI: signed downloads and a repeatable Play bundle
+- Type: chore
+- What changed: `build-apk.yml` (owner debug key from a secret, new `release` job that builds twice and compares), signing and `dependenciesInfo` in `app/build.gradle.kts`, `docs/RELEASE.md`.
+- Why: owner wants to download builds from GitHub and is heading to Play closed testing. They allowed two open PRs this once.
+- Verified (automated): two clean local release builds gave identical APK and AAB; phone tests and debug build pass. CI run and on-device install not yet checked; secrets not added yet.
+- Sources: <https://f-droid.org/docs/Reproducible_Builds/>, <https://developer.android.com/google/play/requirements/target-sdk>
+- PR: see GitHub | Follow-ups: target SDK 36; Samsung partnership; backup/restore check before a Play install.
+
 ## 2026-12-16 — Pranayama & Mudra: 24 breathing practices, 30 mudras, guided breath line
 - Type: feat
 - What changed: pure `pranayama/` (models, `PranayamaCatalog` 24, `MudraCatalog` 30, `BreathTimeline` ratio-lock /
