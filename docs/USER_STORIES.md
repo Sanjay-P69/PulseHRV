@@ -350,3 +350,10 @@ As Sanjay, I want History to show the day in short cards, most useful first, so 
 - Day/Week/Month, with All, Sleep, HRV, Breathing or Exercise from one drop-down.
 - The day note shows five events until "Show more".
 - Card order changes at 3 pm and 5 pm.
+
+## Today: night and breathing (24 December)
+
+As Dad, I want last night's graph and today's breathing on Today, so that I see the whole day in one place.
+- Last night shows heart rate, night readings and sleep stages from 10 PM to 6 AM.
+- Each practice today shows its time, length and, if measured, HRV during it.
+- The workout report opens with every block closed.

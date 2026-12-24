@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.data.isWatchCharging
+import com.pulsehrv.app.mobile.insights.NightWindow
 import com.pulsehrv.app.mobile.ui.reading.ReadingDetailDialog
 
 /** What the line under the date says about the watch. */
@@ -48,8 +49,12 @@ fun TodayScreen(
     LaunchedEffect(Unit) { viewModel.onShown() }
     var openId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(openReading) { if (openReading != null) { openId = openReading; onReadingOpened() } }
+    val night = state.nightSleep
+    val nightHeart by produceState<List<Pair<Long, Int>>>(emptyList(), night?.start, night?.end) {
+        value = night?.let { val (from, to) = NightWindow.of(it.start, it.end); HealthConnectRepository.heartRate(context, from, to) }.orEmpty()
+    }
     TodayContent(
-        state = state,
+        state = state, nightHeart = nightHeart,
         watch = WatchStatus(isConnected, packet.isWatchCharging, packet.isOnBody, remainingSeconds.takeIf { isMeasuring }),
         modifier = modifier, listState = listState,
         onOpenReading = { openId = it.id },
@@ -82,12 +87,14 @@ fun TodayContent(
     onStartPractice: (String) -> Unit = {},
     onNextStepHandled: (readingId: String) -> Unit = {},
     onOpenNight: () -> Unit = {},
-    /** The last thing on the page (Fitify workouts in the app). */
+    /** Fitify workouts in the app. */
     foot: @Composable () -> Unit = {},
     /** False when no watch is set up: no watch symbol. */
     showWatch: Boolean = true,
     /** The watch's battery when the evening check found it low; a card until it charges. */
-    battery: Int? = null
+    battery: Int? = null,
+    /** Heart rate over last night's graph. */
+    nightHeart: List<Pair<Long, Int>> = emptyList()
 ) {
     val t = state.summary
     val low = t.lowReading
@@ -105,7 +112,7 @@ fun TodayContent(
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
         item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch) }
         if (battery != null) item(key = "battery") { BatteryCard(battery) }
-        item(key = "main") { MainResultCard(state, now, onOpenReading, onOpenNight) }
+        item(key = "main") { MainResultCard(state, now, onOpenReading, onOpenNight, nightHeart) }
         if (low != null) item(key = "next-${low.id}") {
             NextStepCard(state.allSessions, now) { id -> onNextStepHandled(low.id); onStartPractice(id) }
         }
@@ -114,13 +121,10 @@ fun TodayContent(
                 Heading("Today's readings", Modifier.weight(1f))
                 TextButton(onClick = onOpenHistory) { Text("History", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
             }
-            ReadingRows(t.readings, state.baseline, onOpenReading, t.afterWorkout)
+            ReadingRows(t.readings, state.baseline, onOpenReading, t.afterWorkout, state.during)
             NotTakenRow(t.notTaken)
         }
-        item(key = "progress") {
-            Heading("Progress of the day", Modifier.padding(start = 20.dp, top = Space.xl, bottom = Space.s))
-            DayProgressCard(t.readings, state.baseline)
-        }
+        if (state.practices.isNotEmpty()) item(key = "breathing") { TodayBreathing(state.practices, state.allSessions, onOpenHistory) }
         // Sleep is in the main card once there is one.
         val line = sleepAndWalk(t.asleepMin.takeIf { t.main == null }, t.walkedMin)
         if (line != null) item(key = "sleep") {
@@ -129,6 +133,10 @@ fun TodayContent(
             }
         }
         item(key = "foot") { foot() }
+        item(key = "progress") {
+            Heading("Progress of the day", Modifier.padding(start = 20.dp, top = Space.xl, bottom = Space.s))
+            DayProgressCard(t.readings.filterNot { it.id in state.during }, state.baseline)
+        }
     }
 }
 

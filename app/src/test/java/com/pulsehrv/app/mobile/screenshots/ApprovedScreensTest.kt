@@ -138,6 +138,20 @@ abstract class ApprovedScreens(private val suffix: String) {
         com.pulsehrv.app.mobile.ui.today.TodayContent(com.pulsehrv.app.mobile.ui.today.TodayUiState(b, com.pulsehrv.app.mobile.insights.TodaySummary.of(many, b, listOf(sleep), emptyList(), now), many),
             com.pulsehrv.app.mobile.ui.today.WatchStatus(true, false, true, null), now = now)
     }
+    // Night graph in Last night, and today's breathing (owner, 24 Dec)
+    @Test @Config(qualifiers = "+h2300dp") fun today_stage1() = draw("today_night_graph_breathing") {
+        val h = 3_600_000L; val start = SampleSessions.today - 68 * 60_000L
+        val stages = listOf("Light", "Deep", "Light", "REM", "Awake", "Light", "REM").mapIndexed { i, n -> com.pulsehrv.app.mobile.HealthConnectRepository.Stage(start + i * h, start + (i + 1) * h, n) }
+        val sleep = com.pulsehrv.app.mobile.HealthConnectRepository.Sleep(start, start + 7 * h, mapOf("Deep" to 60L, "REM" to 120L, "Light" to 180L, "Awake" to 60L), timeline = stages)
+        val night = (0..5).map { k -> morning.copy(id = "n$k", timestamp = SampleSessions.today + k * h, triggerType = "HOURLY_SCHEDULED", rmssdStandard = 42f + (k * 7) % 13) }
+        val many = day.allSessions + night
+        val b = com.pulsehrv.app.mobile.ReadingInsights.baseline(many, now)
+        val calm = com.pulsehrv.app.mobile.pranayama.PracticeRecord("calm_six", 60, 600, 5.0, null, SampleSessions.today + 7 * h + 20 * 60_000L, true, "Calm Six", 72, 66, hrvLine = listOf(listOf(30, 55), listOf(34, 58), listOf(38, 61)))
+        val box = calm.copy(practiceId = "box", name = "Four Corners", durationSec = 300, timestamp = SampleSessions.today + 13 * h, hrBefore = null, hrvLine = null)
+        val heart = (0..84).map { i -> start + i * 5 * 60_000L to (55 + (i - 42) * (i - 42) / 110 + i % 4) }
+        com.pulsehrv.app.mobile.ui.today.TodayContent(com.pulsehrv.app.mobile.ui.today.TodayUiState(b, com.pulsehrv.app.mobile.insights.TodaySummary.of(many, b, listOf(sleep), emptyList(), now), many, listOf(calm, box), sleep),
+            com.pulsehrv.app.mobile.ui.today.WatchStatus(true, false, true, null), now = now, nightHeart = heart)
+    }
     @Test @Config(qualifiers = "+h844dp") fun s14_calm_only() = draw("14_calm_only") { ExercisesScreen(Modifier, PracticeSection.CALM, {}, {}) }
 
     // Fitify workouts, at the end of Today

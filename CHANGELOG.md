@@ -15,6 +15,11 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Features added
+- Today: last night's graph with heart rate, night HRV readings and sleep stages.
+- Today: a card for the day's breathing practices, with the HRV taken during each.
+- Workout report: exercise blocks start closed.
+
 ### Fixes
 - Breathing tips no longer contradict the step on screen.
 - The reading countdown stays readable as the water rises.

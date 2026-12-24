@@ -6,6 +6,11 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — Stage 1: night graph, breathing on Today, closed workout blocks
+- Type: feat. Design: docs/superpowers/specs/2026-12-24-today-breathe-watch-design.md (stages 2 and 3 pending).
+- Readings taken during a practice are left out of Today's HRV and baseline (PracticeReadings); History unchanged.
+- Verified: phone tests, debug build, screenshots. Owner to check on the phone.
+
 ## 2026-12-23 — Issues 33, 34, 35
 - Type: fix. Live tips never name a breath step; countdown has a solid backing; month bars and dates are separate rows.
 - Verified: 423 phone tests, phone and watch-face debug builds, screenshots. Owner to check on the phone.

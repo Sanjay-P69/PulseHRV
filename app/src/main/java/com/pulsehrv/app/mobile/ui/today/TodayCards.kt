@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.insights.NightInsight
 import com.pulsehrv.app.mobile.insights.TodaySummary
+import com.pulsehrv.app.mobile.insights.NightWindow
 import com.pulsehrv.app.mobile.pranayama.BreathTimeline
 import com.pulsehrv.app.mobile.pranayama.PranayamaRecommender
 import com.pulsehrv.app.mobile.pranayama.RecommendInput
@@ -72,7 +73,7 @@ internal fun mainResultTime(s: MeasurementSession, now: Long): String = when {
 
 /** The one main thing on the screen: a word, one sentence, HRV on its normal range, and the last 7 mornings. */
 @Composable
-internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (MeasurementSession) -> Unit, onOpenNight: () -> Unit = {}) {
+internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (MeasurementSession) -> Unit, onOpenNight: () -> Unit = {}, nightHeart: List<Pair<Long, Int>> = emptyList()) {
     val s = state.summary.main
     val shape = RoundedCornerShape(28.dp)
     if (s == null) {
@@ -107,40 +108,12 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
                 if (week.mornings && week.days.any { it.late && it.rmssd != null })
                     Text("Open dot: the morning reading was missed, a later one is used.", color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp)
             }
-            state.summary.night?.let { LastNight(it, onOpenNight) }
-        }
-    }
-}
-
-private fun hm(min: Long) = if (min < 60) "$min min" else "${min / 60} h ${"%02d".format(min % 60)} m"
-
-/** Last night in a few lines: times, hours slept, and deep, REM and light sleep. A tap opens the night in History. */
-@Composable
-private fun LastNight(n: NightInsight.SleepInfo, onOpen: () -> Unit) {
-    HorizontalDivider(Modifier.padding(top = Space.m), color = HealthColors.divider)
-    Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Open the night", onClick = onOpen).padding(vertical = 14.dp)) {
-        Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-        Text("${fmt("h:mm a", n.start)} to ${fmt("h:mm a", n.end)}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular)
-        val awake = n.stages["Awake"] ?: 0L
-        Text("Slept ${hm(n.asleepMinutes)}" + if (awake > 0) ", awake ${hm(awake)}" else "", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 2.dp))
-        val parts = listOf("Deep" to 1f, "REM" to 0.6f, "Light" to 0.3f).mapNotNull { (k, a) -> n.stages[k]?.takeIf { it > 0 }?.let { Triple(k, it, a) } }
-        if (parts.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp).height(12.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                parts.forEach { (_, min, a) -> Box(Modifier.weight(min.toFloat()).fillMaxHeight().background(HealthColors.teal.copy(alpha = a))) }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                parts.forEach { (k, min, a) ->
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.padding(end = 6.dp).size(10.dp).clip(CircleShape).background(HealthColors.teal.copy(alpha = a)))
-                            Text(k, color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
-                        }
-                        Text(hm(min), color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, style = tabular)
-                    }
-                }
+            state.summary.night?.let { n ->
+                val (from, to) = NightWindow.of(n.start, n.end)
+                val hrv = state.allSessions.filter { it.id !in state.during && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f && it.timestamp in from..to }.map { it.timestamp to it.rmssdStandard }.sortedBy { it.first }
+                LastNight(n, NightGraphData(from, to, nightHeart, hrv, state.nightSleep?.timeline), onOpenNight)
             }
         }
-        Text("Sleep from Samsung Health", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -235,7 +208,7 @@ internal fun listShapeH(i: Int, n: Int, big: Dp = 24.dp, small: Dp = 8.dp) = Rou
 
 /** Plain list, newest first: time, word and detail, a small strip, HRV in ms. Tap opens the reading. */
 @Composable
-internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit, afterWorkout: Set<String> = emptySet()) {
+internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit, afterWorkout: Set<String> = emptySet(), during: Set<String> = emptySet()) {
     if (readings.isEmpty()) {
         RowSurface(Modifier.padding(horizontal = Space.l)) {
             Text("No readings yet today.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = Space.l, vertical = 18.dp))
@@ -250,7 +223,7 @@ internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.
         shown.forEachIndexed { i, s ->
             val st = ReadingInsights.state(s, b)
             // A poor reading gets no verdict: its number can't be trusted.
-            val color = if (s.isLowQuality) HealthColors.subtitleColor else stateColor(st)
+            val color = if (s.isLowQuality || s.id in during) HealthColors.subtitleColor else stateColor(st)
             Row(
                 Modifier.fillMaxWidth().clip(listShape(i, rows)).background(HealthColors.row).clickable { onOpen(s) }
                     .heightIn(min = 64.dp).padding(horizontal = Space.l, vertical = Space.s),
@@ -258,10 +231,10 @@ internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.
             ) {
                 Text(fmt("h:mm a", s.timestamp), color = HealthColors.titleColor, fontSize = TypeScale.body, style = tabular, maxLines = 1, modifier = Modifier.widthIn(min = 64.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(if (s.isLowQuality) "Not clear" else "${toneSymbol(st.tone)} ${st.title}", color = color, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+                    Text(if (s.isLowQuality) "Not clear" else if (s.id in during) "During breathing" else "${toneSymbol(st.tone)} ${st.title}", color = color, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
                     Text(if (s.id in afterWorkout) "Soon after your workout" else rowDetail(s), color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 18.sp)
                 }
-                if (!s.isLowQuality) NormalStrip(s.rmssdStandard, b.referenceFor(s).range, color, HealthColors.row, Modifier.width(44.dp), small = true)
+                if (!s.isLowQuality && s.id !in during) NormalStrip(s.rmssdStandard, b.referenceFor(s).range, color, HealthColors.row, Modifier.width(44.dp), small = true)
                 Text(if (s.isLowQuality) "–" else "${s.rmssdStandard.roundToInt()}", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, style = tabular,
                     textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 28.dp))
             }
