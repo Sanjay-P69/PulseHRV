@@ -50,7 +50,7 @@ fun TodayScreen(
     var openId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(openReading) { if (openReading != null) { openId = openReading; onReadingOpened() } }
     val night = state.nightSleep
-    val nightHeart by produceState<List<Pair<Long, Int>>>(emptyList(), night?.start, night?.end) {
+    val nightHeart by produceState<List<Pair<Long, Int>>?>(null, night?.start, night?.end) {
         value = night?.let { val (from, to) = NightWindow.of(it.start, it.end); HealthConnectRepository.heartRate(context, from, to) }.orEmpty()
     }
     TodayContent(
@@ -94,7 +94,7 @@ fun TodayContent(
     /** The watch's battery when the evening check found it low; a card until it charges. */
     battery: Int? = null,
     /** Heart rate over last night's graph. */
-    nightHeart: List<Pair<Long, Int>> = emptyList()
+    nightHeart: List<Pair<Long, Int>>? = emptyList()
 ) {
     val t = state.summary
     val low = t.lowReading

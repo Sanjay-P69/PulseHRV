@@ -16,7 +16,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 ### Features added
-- Today: last night's graph with heart rate, night HRV readings and sleep stages.
+- Today: last night's graph, the same as History's night report, with heart rate, HRV, sleep stages and a sliding line (10 PM to 6 AM).
 - Today: a card for the day's breathing practices, with the HRV taken during each.
 - Workout report: exercise blocks start closed.
 - Breathe: the mudra row scrolls through all 31 hand positions, with names.

@@ -38,7 +38,9 @@ import androidx.compose.ui.unit.sp
 import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.insights.NightInsight
 import com.pulsehrv.app.mobile.insights.TodaySummary
-import com.pulsehrv.app.mobile.insights.NightWindow
+import com.pulsehrv.app.mobile.insights.nightSummary
+import com.pulsehrv.app.mobile.ReadingTrends
+import com.pulsehrv.app.mobile.PersonalNormal
 import com.pulsehrv.app.mobile.pranayama.BreathTimeline
 import com.pulsehrv.app.mobile.pranayama.PranayamaRecommender
 import com.pulsehrv.app.mobile.pranayama.RecommendInput
@@ -73,7 +75,7 @@ internal fun mainResultTime(s: MeasurementSession, now: Long): String = when {
 
 /** The one main thing on the screen: a word, one sentence, HRV on its normal range, and the last 7 mornings. */
 @Composable
-internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (MeasurementSession) -> Unit, onOpenNight: () -> Unit = {}, nightHeart: List<Pair<Long, Int>> = emptyList()) {
+internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (MeasurementSession) -> Unit, onOpenNight: () -> Unit = {}, nightHeart: List<Pair<Long, Int>>? = emptyList()) {
     val s = state.summary.main
     val shape = RoundedCornerShape(28.dp)
     if (s == null) {
@@ -109,9 +111,13 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
                     Text("Open dot: the morning reading was missed, a later one is used.", color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp)
             }
             state.summary.night?.let { n ->
-                val (from, to) = NightWindow.of(n.start, n.end)
-                val hrv = state.allSessions.filter { it.id !in state.during && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f && it.timestamp in from..to }.map { it.timestamp to it.rmssdStandard }.sortedBy { it.first }
-                LastNight(n, NightGraphData(from, to, nightHeart, hrv, state.nightSleep?.timeline), onOpenNight)
+                // The same figures History's night report uses, so the two never disagree.
+                val graph = state.nightSleep?.let { sleep ->
+                    val night = nightSummary(state.allSessions.filterNot { it.id in state.during }, state.baseline, listOf(sleep), ReadingTrends.dayStart(now))
+                    NightGraphData(sleep, nightHeart, night, night.points.filter { !it.lowQuality && it.rmssd > 0f }.sortedBy { it.time },
+                        PersonalNormal.reference(PersonalNormal.Kind.NIGHT, state.baseline.normal).range)
+                }
+                LastNight(n, graph, onOpenNight)
             }
         }
     }

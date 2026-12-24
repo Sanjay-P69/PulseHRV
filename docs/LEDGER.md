@@ -6,6 +6,10 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — One night chart for Today and History
+- Type: ui. ui/insight/NightChart.kt is drawn by both; both use the 10 PM-6 AM window (NightWindow) and the same night summary.
+- Verified: 429 phone tests, debug build, screenshot of Today. Owner to check the slider on the phone.
+
 ## 2026-12-24 — Mudra row scrolls; breathing line starts level
 - Type: fix. The wave path had no vertex at t=0, so it slanted from the left edge to the first peak (lineCorners).
 - Verified: 429 phone tests, debug build. Owner to check the start and the row on the phone.
