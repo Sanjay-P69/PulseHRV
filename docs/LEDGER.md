@@ -6,6 +6,10 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — Mudra row scrolls; breathing line starts level
+- Type: fix. The wave path had no vertex at t=0, so it slanted from the left edge to the first peak (lineCorners).
+- Verified: 429 phone tests, debug build. Owner to check the start and the row on the phone.
+
 ## 2026-12-24 — Stage 1: night graph, breathing on Today, closed workout blocks
 - Type: feat. Design: docs/superpowers/specs/2026-12-24-today-breathe-watch-design.md (stages 2 and 3 pending).
 - Readings taken during a practice are left out of Today's HRV and baseline (PracticeReadings); History unchanged.

@@ -96,9 +96,16 @@ internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit
         item { ListRow("My practice", "Calendar, streak, plans, best pace", 0, 1, Modifier.padding(top = 12.dp), icon = AppIcons.calendar, color = HealthColors.cardBackground, onClick = { onOpen(PranayamaRoute.MyPractice) }) }
         item {
             SectionHead("Mudras", action = "All hand positions", onAction = { onOpen(PranayamaRoute.Mudras()) })
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf("gyan", "vayu", "shunya", "anjali").mapNotNull { MudraCatalog.byId(it) }.forEach { m ->
-                    MudraPicture(m, Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(20.dp)).clickable { onOpen(PranayamaRoute.MudraPage(m.id)) }.semantics { contentDescription = m.name }, corner = 20.dp)
+            // Every hand position, side by side; the fifth peeks in so it is clear the row moves.
+            val first = listOf("gyan", "vayu", "shunya", "anjali")
+            val mudras = remember { MudraCatalog.all.sortedBy { first.indexOf(it.id).takeIf { i -> i >= 0 } ?: first.size } }
+            androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(mudras.size, key = { mudras[it].id }) { i ->
+                    val m = mudras[i]
+                    Column(Modifier.width(80.dp).clickable { onOpen(PranayamaRoute.MudraPage(m.id)) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        MudraPicture(m, Modifier.size(80.dp).clip(RoundedCornerShape(20.dp)).semantics { contentDescription = m.name }, corner = 20.dp)
+                        Text(m.name.removeSuffix(" Mudra"), color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                    }
                 }
             }
         }

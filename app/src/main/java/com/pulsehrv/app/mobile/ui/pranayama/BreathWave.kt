@@ -42,6 +42,13 @@ internal fun heightAt(phases: List<BreathPhase>, t: Double): Double {
     return BreathTimeline.levelAt(p, t) * BreathTimeline.peakOf(p)
 }
 
+/**
+ * The times where the line between [a] and [b] turns: both ends, each phase end, and the start of the first
+ * breath. Without that last one the line slants from the left edge straight to the top of the first in-breath.
+ */
+internal fun lineCorners(phases: List<BreathPhase>, a: Double, b: Double): List<Double> =
+    (listOf(a, 0.0) + phases.map { it.endSec } + b).filter { it in a..b }.distinct().sorted()
+
 /** What the cue shows: one word, a picture of nose, mouth or mouth wide open, and the sound (Hmm, Haa) if there is one. */
 internal data class Cue(val word: String, val sound: String?, val icon: ImageVector, val spoken: String)
 
@@ -85,11 +92,8 @@ fun BreathWave(phases: List<BreathPhase>, elapsedSec: Double, paused: Boolean, m
             val from = elapsedSec - anchor / pps - 1; val to = elapsedSec + (w - anchor) / pps + 1
             fun line(a: Double, b: Double) = Path().apply {
                 moveTo(x(a), y(heightAt(phases, a)))
-                phases.forEach { p ->
-                    // Each phase ends at its own height, so stages of different size join without a jump.
-                    if (p.endSec > a && p.endSec < b) lineTo(x(p.endSec), y(heightAt(phases, p.endSec - 1e-6)))
-                }
-                lineTo(x(b), y(heightAt(phases, b)))
+                // Each phase ends at its own height, so stages of different size join without a jump.
+                lineCorners(phases, a, b).drop(1).forEach { t -> lineTo(x(t), y(heightAt(phases, if (t < b) t - 1e-6 else t))) }
             }
             // The line stops with the last breath: no flat tail after the final set.
             val end = (phases.lastOrNull()?.endSec ?: 0.0) - 1e-6
