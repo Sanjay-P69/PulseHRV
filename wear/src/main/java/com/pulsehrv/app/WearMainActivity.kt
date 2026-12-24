@@ -56,6 +56,7 @@ class WearMainActivity : ComponentActivity() {
 fun WearAppScreen(viewModel: WearMainViewModel, opened: Int = 0) {
     val state by viewModel.state.collectAsState()
     var showRecentSheet by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -80,15 +81,14 @@ fun WearAppScreen(viewModel: WearMainViewModel, opened: Int = 0) {
     val service = state.service
 
     // The watch's back button closes whatever is on top of Home.
-    BackHandler(enabled = state.refused || state.result != null || showRecentSheet) {
+    BackHandler(enabled = state.refused || state.result != null || showRecentSheet || choosing) {
         when {
             state.refused -> viewModel.dismissRefusal()
             state.result != null -> viewModel.dismissResult()
-            else -> showRecentSheet = false
+            else -> { showRecentSheet = false; choosing = false }
         }
     }
 
-    val canMeasure = service.packet.hardwareState != "CHARGING" && service.packet.hardwareState != "OFF_BODY"
     // A reading and a practice at once, or a practice that measures HRV: two parts, each with its own screen.
     val practice by PracticeMirror.now.collectAsState()
     val live by LiveHrv.now.collectAsState()
@@ -148,28 +148,37 @@ fun WearAppScreen(viewModel: WearMainViewModel, opened: Int = 0) {
             onDone = viewModel::dismissResult,
             onRetry = viewModel::retryReading
         )
-        WearScreen.HOME -> if (showRecentSheet) {
-            LatestReadingScreen(
-                latest = state.latest,
-                onTakeReading = { showRecentSheet = false; viewModel.startReading() },
-                onBack = { showRecentSheet = false },
-                canMeasure = canMeasure
-            )
-        } else {
-            IdleWatchHomeScreen(
-                isMobileConnected = service.phoneConnected,
-                hourlySyncOn = service.autoReadingsOn,
-                intervalMode = service.intervalMode,
-                hardwareState = service.packet.hardwareState,
-                latest = state.latest,
+        WearScreen.HOME -> when {
+            showRecentSheet -> LastReadingsScreen(
+                readings = remember(state.latest) { LatestScore.recent(context) },
                 lastSkip = state.lastSkip,
-                onToggleMobileConnection = viewModel::togglePhoneLink,
-                onToggleHourlySync = viewModel::toggleAutoReadings,
-                onStartManual180s = viewModel::startReading,
-                onExercise = viewModel::setExercise,
-                onBeatReading = viewModel::startBeatReading,
-                onOpenRecentSheet = { showRecentSheet = true }
+                onBack = { showRecentSheet = false }
+            )
+            choosing -> NewReadingScreen(
+                onThreeMinutes = { choosing = false; viewModel.startReading() },
+                onBeats = { choosing = false; viewModel.startBeatReading() },
+                onExercise = { choosing = false; viewModel.setExercise(true) },
+                onBack = { choosing = false }
+            )
+            else -> IdleWatchHomeScreen(
+                phoneConnected = service.phoneConnected && phoneNearby(),
+                hardwareState = service.packet.hardwareState,
+                onNewReading = { choosing = true },
+                onLastReadings = { showRecentSheet = true }
             )
         }
     }
+}
+
+/** Whether a phone is in reach of the watch, looked at every few seconds while Home shows. */
+@Composable
+private fun phoneNearby(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val near by produceState(true) {
+        while (true) {
+            com.google.android.gms.wearable.Wearable.getNodeClient(context).connectedNodes.addOnSuccessListener { value = it.isNotEmpty() }
+            kotlinx.coroutines.delay(5_000L)
+        }
+    }
+    return near
 }

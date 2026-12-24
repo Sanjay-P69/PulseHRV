@@ -42,14 +42,19 @@ class WatchWearableListenerService : WearableListenerService() {
                     .apply()
             }
             "/set_auto_interval" -> {
-                val mode = String(messageEvent.data ?: ByteArray(0))
-                    .takeIf { it in HourlyMeasurementReceiver.VALID_MODES } ?: "1H"
+                // Auto readings are switched on and off from the phone: "OFF", or a schedule.
+                val sent = String(messageEvent.data ?: ByteArray(0))
+                val on = sent != "OFF"
                 val prefs = getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE)
-                prefs.edit().putString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, mode).apply()
-                Log.i(tag, "Auto-reading interval set to $mode")
-                if (prefs.getBoolean("hourly_sync_enabled", true)) {
+                PulseSensorService.hourlySyncEnabled = on
+                prefs.edit().putBoolean("hourly_sync_enabled", on).apply()
+                if (on) {
+                    prefs.edit().putString(HourlyMeasurementReceiver.PREF_INTERVAL_MODE, sent.takeIf { it in HourlyMeasurementReceiver.VALID_MODES } ?: "1H").apply()
                     HourlyMeasurementReceiver.scheduleNextHourlyAlarm(this)
+                } else {
+                    HourlyMeasurementReceiver.cancelHourlyAlarm(this)
                 }
+                Log.i(tag, "Auto readings set to $sent")
             }
             "/set_beat_filter" -> {
                 val payload = String(messageEvent.data ?: ByteArray(0))
