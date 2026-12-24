@@ -56,6 +56,7 @@ object WorkoutPdf {
     }
 
     fun make(context: Context, day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, vo2: Vo2Max? = null): File {
+        com.pulsehrv.app.mobile.PdfReportGenerator.loadLogo(context)
         val doc = PdfDocument()
         var page: PdfDocument.Page? = null; var no = 0
         draw(day, muscles, age, vo2, newPage = {
@@ -87,7 +88,8 @@ object WorkoutPdf {
         c.drawRect(0f, 0f, w, 96f, paint(TEAL))
         c.drawText("Workout report", m, 44f, paint(WHITE, 24f, true))
         c.drawText("${date.format(Date(first.start))} · ${t.format(Date(first.start))} to ${t.format(Date(last.start + last.minutes * 60_000L))}", m, 70f, paint(WHITE, 12f))
-        c.drawText("PulseHRV", w - m - 60f, 44f, paint(WHITE, 12f, true))
+        com.pulsehrv.app.mobile.PdfReportGenerator.drawLogo(c, w - m - 92f, 28f, 26f)
+        c.drawText("PulseHRV", w - m - 60f, 46f, paint(WHITE, 12f, true))
         y = 116f
 
         // Three totals with symbols

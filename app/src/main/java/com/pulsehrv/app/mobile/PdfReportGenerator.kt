@@ -84,6 +84,7 @@ object PdfReportGenerator {
         /** Open the PDF at once, without saving a copy in Downloads. */
         viewOnly: Boolean = false
     ): File? = try {
+        loadLogo(context)
         val doc = PdfDocument()
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
         val ibis = kotlinx.coroutines.runBlocking { MeasurementHistoryRepository.loadIbis(session.id) }
@@ -185,6 +186,7 @@ object PdfReportGenerator {
         val dayStart = startOfDay(todaySessions.maxOfOrNull { it.timestamp } ?: System.currentTimeMillis())
         val b = ReadingInsights.baseline(all, dayStart + 24 * 3600_000L)
         val day = todaySessions.sortedBy { it.timestamp }
+        loadLogo(context)
         val doc = PdfDocument()
 
         val logPages = ((day.size - LOG_ROWS_PAGE2).coerceAtLeast(0) + LOG_ROWS_MORE - 1) / LOG_ROWS_MORE
@@ -237,6 +239,7 @@ object PdfReportGenerator {
         val metricPages = (metrics.size + perPage - 1) / perPage
         val logPages = (rows.size + LOG_ROWS_MORE - 1) / LOG_ROWS_MORE
         val total = 1 + metricPages + logPages
+        loadLogo(context)
         val doc = PdfDocument()
         var n = 1
         val title = "$days-day HRV report"
@@ -467,14 +470,33 @@ object PdfReportGenerator {
     }.timeInMillis
 
     /** Header band; returns the y where content starts. */
+    /** The app's own icon, printed at the top of every report. Loaded once, before drawing. */
+    private var logo: android.graphics.Bitmap? = null
+
+    internal fun loadLogo(context: Context) {
+        if (logo != null) return
+        val icon = androidx.core.content.ContextCompat.getDrawable(context, R.mipmap.ic_launcher) ?: return
+        logo = android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888).also {
+            icon.setBounds(0, 0, 192, 192); icon.draw(Canvas(it))
+        }
+    }
+
+    /** The icon in a [size] square with its corner at (x, y); false if it could not be loaded. */
+    internal fun drawLogo(c: Canvas, x: Float, y: Float, size: Float): Boolean {
+        val b = logo ?: return false
+        c.drawBitmap(b, null, android.graphics.RectF(x, y, x + size, y + size), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        return true
+    }
+
     internal fun header(c: Canvas, p: Paint, title: String, line1: String, line2: String): Float {
         p.style = Paint.Style.FILL
         p.color = ACCENT
         c.drawRect(0f, 0f, PAGE_W.toFloat(), 5f, p)
-        p.typeface = BOLD; p.textSize = 10f; p.color = ACCENT
-        c.drawText("PulseHRV", M, 30f, p)
+        val left = if (drawLogo(c, M, 17f, 40f)) M + 50f else M
+        p.typeface = BOLD; p.textSize = 11f; p.color = ACCENT
+        c.drawText("PulseHRV", left, 30f, p)
         p.textSize = 18f; p.color = INK
-        c.drawText(title, M, 52f, p)
+        c.drawText(title, left, 52f, p)
         p.typeface = REG; p.textSize = 9.5f; p.color = MUTED; p.textAlign = Paint.Align.RIGHT
         c.drawText(line1, M + CW, 30f, p)
         if (line2.isNotEmpty()) c.drawText(line2, M + CW, 44f, p)

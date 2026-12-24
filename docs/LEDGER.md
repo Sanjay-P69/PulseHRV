@@ -6,6 +6,11 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — PulseHRV branding on the PDF reports
+- Type: ui. The app icon and name on every report heading (reading, day, period, night, workout). Owner asked for it in
+  the build. The 22 Dec sample lived only on the PC (app/build/samples), so this is redrawn from the current icon;
+  owner to confirm or ask for changes. Checked by picture; no separate UI review.
+
 ## 2026-12-24 — Review fixes and merge of the day's work
 - Type: fix + build. Selection survives a new reading; a call in the closing rest no longer repeats a breath; mudra name 16 sp.
 - CI: an exact Java patch version failed to resolve (HTTP 403), so phone and release jobs use "17" from the runner. The
