@@ -6,6 +6,9 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-24 — Shankh: fade-into-drawing version rejected, earlier one restored
+- Type: docs/tooling. Owner: the fade version is "totally wrong", the earlier one was "little ok". `tools/mudra3d/` is back to commit 8203f9c (fade version kept in e647913). Do not retry fitting the hands to the flat drawing without asking. Next: owner says what is wrong with the earlier one.
+
 ## 2026-12-23 — Shankh sample redone: 3D hands close, then fade into the app's drawing
 - Type: docs/tooling. The first Shankh sample was "not proper"; owner chose "3D hands close, then fade into the exact drawing". `shankh.py` now fits the hands to points on the drawing and holds the app's own picture at the end. App unchanged.
 - Verified: still frames checked; Python tools only, builds not rerun. Open: the drawing appears to show the left fingers wrapping the right thumb, while the written steps say the reverse; check before shipping.

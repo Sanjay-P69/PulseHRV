@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import render as r
+import shankh
 
 SIZE = 440
 MS = 80                                    # one frame
@@ -54,30 +55,42 @@ def hand(solved, t):
     return fingers, r.thumb((1 - t) * OPEN_THUMB + t * solved["thumb"])
 
 
+def scene(mid, solved, t):
+    """Cones, nails, creases, each hand's placing, the points to keep in the picture, and the point turned about."""
+    if mid == "shankh":
+        return (*shankh.scene(solved, t), shankh.PIVOT)
+    fingers, th = hand(solved, t)
+    prims = r.build(fingers, th)
+    nails, creases = r.nails_and_creases(fingers, th)
+    shown = [(p, rad) for a, b, ra, rb, _, _ in prims for p, rad in ((a, ra), (b, rb)) if p[1] > -0.5]
+    return prims, nails, creases, ((np.eye(3), np.zeros(3)),), shown, np.array((0.0, 6.0, 1.0))
+
+
+def camera(mid, view, t, yaw):
+    swing = 0.0 if mid == "shankh" else OPEN_SWING
+    return r.camera(view[0] + yaw - swing * (1 - t), view[1], view[2])
+
+
 def bounds(job):
     """How far a frame reaches, measured from the middle of the palm."""
-    solved, view, t, yaw = job
-    right, up, _ = r.camera(view[0] + yaw - OPEN_SWING * (1 - t), view[1], view[2])
-    pivot = np.array((0.0, 6.0, 1.0))
+    mid, solved, view, t, yaw = job
+    right, up, _ = camera(mid, view, t, yaw)
+    *_, shown, pivot = scene(mid, solved, t)
     out = []
-    for a, b, ra, rb, _, _ in r.build(*hand(solved, t)):
-        for p, rad in ((a, ra), (b, rb)):
-            if p[1] > -0.5:
-                u, v = (p - pivot) @ right, (p - pivot) @ up
-                out.append((u - rad, u + rad, v - rad, v + rad))
+    for p, rad in shown:
+        u, v = (p - pivot) @ right, (p - pivot) @ up
+        out.append((u - rad, u + rad, v - rad, v + rad))
     out = np.array(out)
     return out[:, 0].min(), out[:, 1].max(), out[:, 2].min(), out[:, 3].max()
 
 
 def draw(job):
-    solved, view, t, yaw, box = job
-    cam = r.camera(view[0] + yaw - OPEN_SWING * (1 - t), view[1], view[2])
-    pivot = np.array((0.0, 6.0, 1.0))
+    mid, solved, view, t, yaw, box = job
+    cam = camera(mid, view, t, yaw)
     du, dv, span = box
-    fingers, th = hand(solved, t)
-    nails, creases = r.nails_and_creases(fingers, th)
-    return r.render(r.build(fingers, th), nails, creases, cam, SIZE, r.PALETTES["drawable-nodpi"][1],
-                    pivot, lines=True, frame=(pivot @ cam[0] + du, pivot @ cam[1] + dv, span))
+    prims, nails, creases, hands, _, pivot = scene(mid, solved, t)
+    return r.render(prims, nails, creases, cam, SIZE, r.PALETTES["drawable-nodpi"][1], pivot, lines=True,
+                    frame=(pivot @ cam[0] + du, pivot @ cam[1] + dv, span), hands=hands)
 
 
 def font(size):
@@ -88,20 +101,23 @@ def main():
     out = Path(sys.argv[1])
     mid = sys.argv[2] if len(sys.argv) > 2 else "gyan"
     out.mkdir(parents=True, exist_ok=True)
-    view = VIEWS.get(mid, r.MUDRAS[mid]["view"])
-    solved = joints(r.MUDRAS[mid])
+    if mid == "shankh":
+        view, solved = shankh.VIEW, shankh.solve()
+    else:
+        view, solved = VIEWS.get(mid, r.MUDRAS[mid]["view"]), joints(r.MUDRAS[mid])
+    turn_deg = 18.0 if mid == "shankh" else TURN_DEG
 
     closing = [(round(float(ease(i / CLOSE)), 4), 0.0) for i in range(CLOSE + 1)]
-    turning = [(1.0, round(float(TURN_DEG * np.sin(2 * np.pi * i / TURN)), 2)) for i in range(TURN + 1)]
+    turning = [(1.0, round(float(turn_deg * np.sin(2 * np.pi * i / TURN)), 2)) for i in range(TURN + 1)]
     # (pose, how long it stays): open, close, hold, turn, hold, open again
     timeline = ([(closing[0], 800)] + [(k, MS) for k in closing[1:]] + [(closing[-1], 700)]
                 + [(k, MS) for k in turning[1:]] + [(closing[-1], 900)] + [(k, 50) for k in closing[-2:0:-2]])
     keys = list(dict.fromkeys(k for k, _ in timeline))
     with Pool() as pool:
-        b = np.array(pool.map(bounds, [(solved, view, *k) for k in keys]))
+        b = np.array(pool.map(bounds, [(mid, solved, view, *k) for k in keys]))
         lo_u, hi_u, lo_v, hi_v = b[:, 0].min(), b[:, 1].max(), b[:, 2].min(), b[:, 3].max()
         box = ((lo_u + hi_u) / 2, (lo_v + hi_v) / 2, max(hi_u - lo_u, hi_v - lo_v) * 1.06)
-        masks = dict(zip(keys, pool.map(draw, [(solved, view, *k, box) for k in keys])))
+        masks = dict(zip(keys, pool.map(draw, [(mid, solved, view, *k, box) for k in keys])))
 
     times = [ms for _, ms in timeline]
     cells = {}

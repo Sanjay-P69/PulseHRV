@@ -290,7 +290,7 @@ def field(p, prims, with_group=False):
     return (out, gid) if with_group else out
 
 
-def render(prims, nails, creases, view, size, palette, meet, lines=False, frame=None, hands=((np.eye(3), np.zeros(3)),), seams=False):
+def render(prims, nails, creases, view, size, palette, meet, lines=False, frame=None, hands=((np.eye(3), np.zeros(3)),)):
     """lines=True gives the line drawing only, as a coverage mask; frame=(centre u, centre v, width) fixes the framing."""
     ss = 2
     n = size * ss
@@ -399,14 +399,9 @@ def render(prims, nails, creases, view, size, palette, meet, lines=False, frame=
         other = np.roll(z, (dy, dx), (0, 1))
         jump = np.abs(z - other)
         edge |= (jump > 0.45) & (solid | np.roll(solid, (dy, dx), (0, 1)))
-    if seams:  # also a line wherever the two hands meet
-        for dy, dx in ((0, 1), (1, 0)):
-            other = np.roll(group, (dy, dx), (0, 1))
-            apart = (group != other) & (group >= 0) & (other >= 0)
-            edge |= apart & (group // 10 != other // 10)
     edge[:3], edge[-3:], edge[:, :3], edge[:, -3:] = False, False, False, False
     grown = edge.copy()
-    for _ in range((3 if seams else 2) if lines else max(1, round(n / 650))):
+    for _ in range(2 if lines else max(1, round(n / 650))):
         grown |= np.roll(grown, 1, 0) | np.roll(grown, -1, 0) | np.roll(grown, 1, 1) | np.roll(grown, -1, 1)
     stroke = np.maximum(grown * 1.0, ink * 0.8)
     colour = colour + stroke[..., None] * (line - colour)
