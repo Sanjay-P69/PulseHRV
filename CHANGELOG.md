@@ -29,6 +29,8 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Breathing screen: the line now stays level until the first breath begins.
 
 ### Fixes
+- Watch face: two new readings to choose from, your state in one word and your HRV (needs the watch app installed).
+- A reading taken while breathing shows no normal or below-normal verdict; Back now leaves Select.
 - History, PDF reports and the weekly summary no longer count readings taken while you were breathing slowly; they are still listed.
 - PDF reports carry the PulseHRV icon and name at the top.
 - An answered call pauses your breathing exercise; after the call it counts 3 seconds and starts again from the in-breath.

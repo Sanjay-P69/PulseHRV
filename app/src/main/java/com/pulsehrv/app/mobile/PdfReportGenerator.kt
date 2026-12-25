@@ -93,7 +93,8 @@ object PdfReportGenerator {
         val doc = PdfDocument()
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
         val ibis = kotlinx.coroutines.runBlocking { MeasurementHistoryRepository.loadIbis(session.id) }
-        drawReadingPage(page.canvas, session, ReadingInsights.baseline(countedSessions(context), session.timestamp), ibis, ReadingRecalc.currentSetting(context).first)
+        drawReadingPage(page.canvas, session, ReadingInsights.baseline(countedSessions(context), session.timestamp), ibis, ReadingRecalc.currentSetting(context).first,
+            com.pulsehrv.app.mobile.insights.PracticeReadings.isDuring(session, com.pulsehrv.app.mobile.pranayama.PracticeStore(context).data.value.history))
         doc.finishPage(page)
         val name = "PulseHRV_Reading_${fileTimeFmt.format(Date(session.timestamp))}.pdf"
         if (viewOnly) File(File(context.filesDir, "reports").apply { mkdirs() }, name).also { f -> FileOutputStream(f).use { doc.writeTo(it) }; doc.close(); viewPdfFile(context, f) }
@@ -104,7 +105,7 @@ object PdfReportGenerator {
         null
     }
 
-    private fun drawReadingPage(c: Canvas, s: MeasurementSession, b: ReadingInsights.Baseline, ibis: SessionIbiEntity?, tolerance: Double) {
+    private fun drawReadingPage(c: Canvas, s: MeasurementSession, b: ReadingInsights.Baseline, ibis: SessionIbiEntity?, tolerance: Double, duringBreathing: Boolean) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val state = ReadingInsights.state(s, b)
         val q = ReadingInsights.quality(s)
@@ -115,10 +116,11 @@ object PdfReportGenerator {
 
         // Verdict row: Energy ring + state + one-line headline.
         val ringCx = M + 44f; val ringCy = y + 44f
-        drawRing(c, p, ringCx, ringCy, 38f, s.energyWelltory, toneColor(state.tone))
+        val tone = if (duringBreathing) MUTED else toneColor(state.tone)
+        drawRing(c, p, ringCx, ringCy, 38f, s.energyWelltory, tone)
         val tx = M + 104f
-        p.typeface = BOLD; p.textSize = 20f; p.color = toneColor(state.tone)
-        c.drawText(state.title, tx, y + 26f, p)
+        p.typeface = BOLD; p.textSize = 20f; p.color = tone
+        c.drawText(if (duringBreathing) "During breathing" else state.title, tx, y + 26f, p)
         p.typeface = REG; p.textSize = 11f; p.color = BODY
         val ref = b.referenceFor(s)
         val d = ReadingInsights.pct(s.rmssdStandard, ref.range.mid)
@@ -128,9 +130,9 @@ object PdfReportGenerator {
         y += 98f
 
         y = sectionTitle(c, p, "Summary", y)
-        y = paragraph(c, p, ReadingInsights.executiveSummary(s, b), M, y, CW, 10.5f, BODY) + 8f
+        y = paragraph(c, p, if (duringBreathing) com.pulsehrv.app.mobile.insights.PracticeReadings.NO_VERDICT else ReadingInsights.executiveSummary(s, b), M, y, CW, 10.5f, BODY) + 8f
 
-        y = callout(c, p, "Recommended", ReadingInsights.recommendation(state), y) + 14f
+        if (!duringBreathing) y = callout(c, p, "Recommended", ReadingInsights.recommendation(state), y) + 14f
 
         // Metrics vs personal normal.
         y = sectionTitle(c, p, "Your numbers against your normal range", y)

@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.today
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -69,7 +70,7 @@ fun TodayScreen(
     // Looked up by id, so a deleted or recalculated reading is never shown stale.
     state.allSessions.firstOrNull { it.id == openId }?.let { s ->
         ReadingDetailDialog(s, state.baseline, backTo = "Today", onViewPdf = { viewModel.viewReadingPdf(context, s) }, onDownloadPdf = { viewModel.shareReadingPdf(context, s) },
-            onDelete = { openId = null; onDeleteSession(s) }, onClose = { openId = null })
+            onDelete = { openId = null; onDeleteSession(s) }, onClose = { openId = null }, duringBreathing = s.id in state.during)
     }
 }
 
@@ -121,6 +122,7 @@ fun TodayContent(
     val ids = t.readings.map { it.id }
     LaunchedEffect(ids) { picked = picked?.intersect(ids.toSet()) }
     if (sure && picked.isNullOrEmpty()) sure = false
+    BackHandler(picked != null) { picked = null } // Back leaves Select first
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
         item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch) }
         if (battery != null) item(key = "battery") { BatteryCard(battery) }

@@ -31,6 +31,15 @@ object WatchState {
         else -> State("Strained", Tone.LOW)
     }
 
+    /** Number of states, and the position of [energy]'s state among them: 1 Strained … 4 Calm. */
+    const val STEPS = 4
+    fun step(energy: Int): Int = when {
+        energy >= 80 -> 4
+        energy >= 65 -> 3
+        energy >= 45 -> 2
+        else -> 1
+    }
+
     /** Auto-reading interval in words, as on the redesign canvas ("Every hour"). */
     fun intervalTitle(mode: String) = when (mode) {
         "30M" -> "Every 30 min"
