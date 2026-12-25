@@ -17,9 +17,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 
 ### After your first test
-- Today's main card says why a newer reading is not used (taken while breathing, weak signal, watch off), or that nothing newer has arrived.
-- The two daily questions disappear once answered; a small line with faces remains, tap it to change. "Rest" added for rest days.
-- Under today's breathing: which practice has raised your HRV in the last 2 weeks, from your own readings.
+- Today's main card shows your newest clear reading, also one taken while breathing (marked, without a verdict). It says why a newer one is not used (weak signal, watch off), or that nothing newer has arrived.
+- Each daily question is asked once a day; your answer becomes an emoji. Tap the emoji only if you tapped wrong. "Rest day" added.
+- Under today's breathing the line now says "Controlled breathing", not "Slow breathing".
 
 ### Daily record
 - A card on Today: how you feel this morning, and how hard the exercise was (1 to 5). One tap each.

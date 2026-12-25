@@ -180,7 +180,7 @@ fun TodayContent(
             picked?.let { p -> Column(Modifier.padding(horizontal = Space.l)) { DeletePicked(p, sure, { sure = it }) { picked = null; onDeleteReadings(p) } } }
             NotTakenRow(t.notTaken)
         }
-        if (state.practices.isNotEmpty() || running != null) item(key = "breathing") { TodayBreathing(state.practices, state.allSessions, onOpenHistory, running, state.breathingNote) }
+        if (state.practices.isNotEmpty() || running != null) item(key = "breathing") { TodayBreathing(state.practices, state.allSessions, onOpenHistory, running) }
         // Sleep is in the main card once there is one.
         val line = sleepAndWalk(t.asleepMin.takeIf { t.main == null }, t.walkedMin)
         if (line != null) item(key = "sleep") {

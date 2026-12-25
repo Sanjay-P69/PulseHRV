@@ -6,9 +6,13 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-26 — Breathing-time readings show on Today (owner)
+- Type: fix. He expects the newest auto reading on top even when taken during breathing. Shown as "During
+  breathing", no verdict; saved as before; still left out of normal, averages, History figures and PDF.
+
 ## 2026-12-26 — Owner's first test of the new build
 - Type: fix. Old 10:03 reading: newer ones were left out silently; the card now says why (`insights/NewerReading.kt`).
-  Daily questions collapse to faces once answered (he asked for emoji). Breathing footnote is now from his readings.
+  Daily questions collapse to faces once answered (he asked for emoji). Breathing footnote: he wanted only "Slow" changed to "Controlled" (a data-built sentence was reverted).
 - Open (waiting for his choice): breathing setup screen, "Change time" instead of the gear, settings out of "More
   settings", and building up over sessions (does not exist yet; `autoIncrease` in settings is the in-session slow-down).
 
