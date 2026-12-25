@@ -142,7 +142,7 @@ abstract class ApprovedScreens(private val suffix: String) {
         val many = day.allSessions + (1..4).map { k -> morning.copy(id = "x$k", timestamp = SampleSessions.today + (8 + k) * 3_600_000L, triggerType = "HOURLY_SCHEDULED") }
         val b = com.pulsehrv.app.mobile.ReadingInsights.baseline(many, now)
         com.pulsehrv.app.mobile.ui.today.TodayContent(com.pulsehrv.app.mobile.ui.today.TodayUiState(b, com.pulsehrv.app.mobile.insights.TodaySummary.of(many, b, listOf(sleep), emptyList(), now), many),
-            com.pulsehrv.app.mobile.ui.today.WatchStatus(true, false, true, null), now = now, gist = com.pulsehrv.app.mobile.ui.today.NightGist(73, 57, 53, 15))
+            com.pulsehrv.app.mobile.ui.today.WatchStatus(true, false, true, null), now = now, gist = com.pulsehrv.app.mobile.ui.today.NightGist(73, 57, 53, 15), day = com.pulsehrv.app.mobile.data.DayEntry("2026-12-26", feel = 3, effort = 2))
     }
     // Last night in two lines, and today's breathing (owner, 24 and 25 Dec)
     @Test @Config(qualifiers = "+h2300dp") fun today_stage1() = draw("today_night_graph_breathing") {

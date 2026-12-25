@@ -16,6 +16,10 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 
+### Daily record
+- A card on Today: how you feel this morning, and how hard the exercise was (1 to 5). One tap each.
+- Days you open Today are recorded on the phone and in your backup. No advice from it yet.
+
 ### Breathing
 - Best pace (Breathe, My practice): a 10-minute test of five slow paces that shows which one moves your heart most. Nothing changes your pace unless you save it.
 - After a slow practice you see how strongly your heart kept rhythm with the guide.

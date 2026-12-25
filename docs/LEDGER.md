@@ -6,6 +6,12 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-26 — Daily record for the owner's own data (1A, 2B record only, 3B own rating, 4B patterns after 8 weeks)
+- Type: feat. `data/DailyLog.kt`, `ui/today/DayCheck.kt`; in the backup as `daily`. No advice from it: he chose
+  to record first (about 4 weeks). Look for patterns about 8 weeks after he installs (late Feb 2027).
+- Values are added when Today is opened; a day the app is not opened may miss resting heart and exercise minutes.
+  `restingHr` is the night's lowest heart rate; `morningHrv` may be a later stand-in (before noon).
+
 ## 2026-12-25 — Best-pace test, heart rhythm score, monthly note (owner: 2C, 3A, 4 on hold, 5A)
 - Type: feat. `PaceFit.kt` fits a breathing-timed wave to the watch's 2 s heart values. Test paces and method:
   resonance breathing, Lehrer & Gevirtz 2014 (PMC4104929). Watch values are smoothed, so a first estimate only.

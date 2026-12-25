@@ -24,7 +24,7 @@ private fun fmt(pattern: String, t: Long): String = SimpleDateFormat(pattern, Lo
 private fun hm(min: Long) = if (min < 60) "${min}m" else "${min / 60}h ${"%02d".format(min % 60)}"
 
 /** Last night's figures for Today's two lines; worked out with the sleep report so they agree. */
-data class NightGist(val score: Int?, val heart: Int?, val hrv: Int?, val wakeUps: Int?)
+data class NightGist(val score: Int?, val heart: Int?, val hrv: Int?, val wakeUps: Int?, /** The day it was worked out for. */ val day: Long = 0L)
 
 /** Last night in two lines. A tap opens the full report. */
 @Composable

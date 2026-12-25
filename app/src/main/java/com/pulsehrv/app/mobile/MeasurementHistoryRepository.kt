@@ -51,7 +51,9 @@ data class PulseHrvBackupSnapshot(
     /** Workouts imported from Fitify (JSON from FitifyStore; older backups have none). */
     val fitify: String? = null,
     /** Nights from Samsung Health (JSON from SleepStore; older backups have none). */
-    val sleep: String? = null
+    val sleep: String? = null,
+    /** One record a day with the user's answers (JSON from DailyLog; older backups have none). */
+    val daily: String? = null
 )
 
 object MeasurementHistoryRepository {
@@ -184,7 +186,8 @@ object MeasurementHistoryRepository {
             ibis = runCatching { runBlocking(Dispatchers.IO) { dao()?.allIbis() } }.getOrNull().orEmpty(),
             pranayama = appContext?.let { com.pulsehrv.app.mobile.pranayama.PracticeStore(it).exportJson() },
             fitify = appContext?.let { com.pulsehrv.app.mobile.fitify.FitifyStore(it).exportJson() },
-            sleep = appContext?.let { SleepStore(it).read().toJson() }
+            sleep = appContext?.let { SleepStore(it).read().toJson() },
+            daily = appContext?.let { com.pulsehrv.app.mobile.data.DailyLog.read(it).toJson() }
         )
         return GsonBuilder().setPrettyPrinting().create().toJson(snapshot)
     }
@@ -230,6 +233,7 @@ object MeasurementHistoryRepository {
         snapshot.pranayama?.let { p -> appContext?.let { com.pulsehrv.app.mobile.pranayama.PracticeStore(it).importJson(p, merge) } }
         snapshot.fitify?.let { f -> appContext?.let { com.pulsehrv.app.mobile.fitify.FitifyStore(it).importJson(f, merge) } }
         snapshot.sleep?.let { n -> appContext?.let { SleepStore(it).importJson(n, merge); HealthConnectRepository.showStoredSleep(it) } }
+        snapshot.daily?.let { d -> appContext?.let { com.pulsehrv.app.mobile.data.DailyLog.importJson(it, d, merge) } }
         _sessions.value = resultList
         _latestSession.value = resultList.firstOrNull()
         scope.launch {
