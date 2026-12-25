@@ -1,9 +1,11 @@
 package com.pulsehrv.app.mobile.ui.today
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -15,30 +17,53 @@ import com.pulsehrv.app.mobile.Space
 import com.pulsehrv.app.mobile.TypeScale
 import com.pulsehrv.app.mobile.data.DayEntry
 
-/** Two one-tap answers for the day's record. Tapping the chosen one again clears it. */
+/**
+ * Two one-tap answers for the day's record. Each question goes once answered; what is left is a small line with
+ * the faces, and a tap on it opens both again to correct them.
+ */
 @Composable
 internal fun DayCheckCard(entry: DayEntry, onFeel: (Int?) -> Unit, onEffort: (Int?) -> Unit) {
+    var editing by remember(entry.date) { mutableStateOf(false) }
+    val done = entry.feel != null && entry.effort != null
     Surface(Modifier.padding(horizontal = Space.l, vertical = Space.s).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground) {
-        Column(Modifier.padding(20.dp)) {
-            Text("How did you feel this morning?", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-            Choices(listOf("Low", "Okay", "Good"), entry.feel, onFeel)
-            Text("How hard was today's exercise?", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = Space.m))
-            Choices(listOf("1", "2", "3", "4", "5"), entry.effort, onEffort)
-            Text("1 very easy, 5 very hard. Rate it the same day; leave it empty on a rest day.", color = HealthColors.subtitleColor, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+        Column(Modifier.padding(horizontal = 20.dp, vertical = if (done && !editing) 4.dp else 20.dp)) {
+            if (editing || entry.feel == null) {
+                Question("How did you feel this morning?")
+                Choices(listOf("\uD83D\uDE14 Low" to 1, "\uD83D\uDE10 Okay" to 2, "\uD83D\uDE0A Good" to 3), entry.feel, onFeel)
+            }
+            if (editing || entry.effort == null) {
+                Question("How hard was today's exercise?", Modifier.padding(top = if (editing || entry.feel == null) Space.m else 0.dp))
+                Choices((1..5).map { "$it" to it }, entry.effort, onEffort)
+                Choices(listOf("Rest day" to 0), entry.effort, onEffort)
+                Text("1 very easy, 5 very hard. Rate it the same day.", color = HealthColors.subtitleColor, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+            val said = listOfNotNull(
+                entry.feel?.let { listOf("\uD83D\uDE14 Low", "\uD83D\uDE10 Okay", "\uD83D\uDE0A Good").getOrNull(it - 1) },
+                entry.effort?.let { if (it == 0) "\uD83D\uDE0C Rest day" else "\uD83C\uDFC3 Effort $it of 5" })
+            if (editing) TextButton(onClick = { editing = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close", color = HealthColors.teal, fontSize = TypeScale.body) }
+            else if (said.isNotEmpty()) Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Change today's answers") { editing = true }.heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(said.joinToString("   "), color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+                Text("Change", color = HealthColors.teal, fontSize = TypeScale.body)
+            }
         }
     }
 }
 
-/** A row of equal buttons; values count from 1. */
 @Composable
-private fun Choices(labels: List<String>, chosen: Int?, onChoose: (Int?) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        labels.forEachIndexed { i, label ->
-            val on = chosen == i + 1
+private fun Question(text: String, modifier: Modifier = Modifier) =
+    Text(text, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = modifier)
+
+/** A row of equal buttons; tapping the chosen one again clears it. */
+@Composable
+private fun Choices(labels: List<Pair<String, Int>>, chosen: Int?, onChoose: (Int?) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        labels.forEach { (label, value) ->
+            val on = chosen == value
             val m = Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = on }
-            val click = { onChoose(if (on) null else i + 1) }
-            if (on) Button(click, m, contentPadding = PaddingValues(4.dp)) { Text(label, fontSize = TypeScale.body) }
-            else OutlinedButton(click, m, contentPadding = PaddingValues(4.dp)) { Text(label, color = HealthColors.titleColor, fontSize = TypeScale.body) }
+            val click = { onChoose(if (on) null else value) }
+            if (on) Button(click, m, contentPadding = PaddingValues(2.dp)) { Text(label, fontSize = TypeScale.body, maxLines = 1) }
+            else OutlinedButton(click, m, contentPadding = PaddingValues(2.dp)) { Text(label, color = HealthColors.titleColor, fontSize = TypeScale.body, maxLines = 1) }
         }
     }
 }

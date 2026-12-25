@@ -17,7 +17,7 @@ data class DayEntry(
     val date: String,
     /** 1 low, 2 okay, 3 good. */
     val feel: Int? = null,
-    /** 1 very easy … 5 very hard. */
+    /** 0 rest day, else 1 very easy … 5 very hard. */
     val effort: Int? = null,
     val sleepScore: Int? = null,
     val sleepMin: Long? = null,
