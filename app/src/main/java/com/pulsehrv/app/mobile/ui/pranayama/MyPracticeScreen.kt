@@ -45,7 +45,7 @@ internal fun MyPracticeContent(s: BreathingUiState, modifier: Modifier, onBack: 
             item {
                 GroupHead("Tools")
                 val tools = listOf(
-                    Triple(BreathingExtra.BEST_PACE, "Best pace", s.data.bestPaceBpm?.let { "$it breaths a minute" } ?: "Find the pace that raises your HRV most"),
+                    Triple(BreathingExtra.BEST_PACE, "Best pace", s.data.bestPaceBpm?.let { "$it breaths a minute" } ?: "10-minute test of five slow paces"),
                     Triple(BreathingExtra.PLANS, "Plans", if (s.data.activePlan != null) "A plan is running" else "7 or 14 days, one practice a day"),
                     Triple(BreathingExtra.HOLD_CHECK, "Breath-hold check", s.data.holdChecks.lastOrNull()?.let { "Last time ${it.second} s" } ?: "How long you can rest with empty lungs"),
                     Triple(BreathingExtra.REMINDERS, "Reminders", s.data.reminderMinuteOfDay?.let { "Every day at %d:%02d".format(it / 60, it % 60) } ?: "Daily reminder is off")

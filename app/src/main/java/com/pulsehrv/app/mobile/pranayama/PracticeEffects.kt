@@ -38,7 +38,7 @@ object PracticeEffects {
     }
 
     fun effects(history: List<PracticeRecord>, readings: List<MeasurementSession>): List<Effect> =
-        history.mapNotNull { pairFor(it, readings) }
+        history.filterNot { it.practiceId == PranayamaCatalog.PACE_TEST }.mapNotNull { pairFor(it, readings) }
             .groupBy { it.record.practiceId }
             .filter { it.value.size >= MIN_PAIRS }
             .map { (id, ps) ->

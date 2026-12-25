@@ -46,7 +46,10 @@ fun PranayamaPages(pages: List<PranayamaRoute>, onPages: (List<PranayamaRoute>) 
     LaunchedEffect(keys) { (before - keys.toSet()).forEach(places::removeState); before = keys }
     Box(Modifier.fillMaxSize().background(HealthColors.background)) { places.SaveableStateProvider(keys.last()) {
         when (route) {
-            is PranayamaRoute.Extra -> Box(page) { BreathingExtraScreen(route.kind, onBack = ::back, onStartPractice = { open(PranayamaRoute.Setup(it)) }) }
+            is PranayamaRoute.Extra -> Box(page) { BreathingExtraScreen(route.kind, onBack = ::back, onStartPractice = {
+                // The test has fixed timings, so it skips the setup page.
+                open(if (it == PranayamaCatalog.PACE_TEST) PranayamaRoute.Pacer(SessionConfig(PranayamaCatalog.paceTest), emptyList(), 0) else PranayamaRoute.Setup(it))
+            }) }
             is PranayamaRoute.Setup -> PranayamaSetupScreen(route.practiceId, route.mudraId, onBack = ::back,
                 onInfo = { open(PranayamaRoute.Exercise(route.practiceId)) },
                 onStart = { c, m, i -> open(PranayamaRoute.Pacer(c, m, i)) })

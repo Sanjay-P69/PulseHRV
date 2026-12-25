@@ -127,6 +127,12 @@ abstract class ApprovedScreens(private val suffix: String) {
         PracticeSummary(rec, MudraCatalog.byId("gyan"), day.allSessions.map { if (it.id == "t4") it.copy(timestamp = now) else it }, false, {}, {})
     }
 
+    @Test @Config(qualifiers = "+h1100dp") fun s11_pace_test() = draw("11_pace_test") {
+        val rec = PracticeRecord("pace_test", 55, 600, 1.0, null, now, true, "Best pace test", 68, 62, followPct = 55,
+            paces = listOf(listOf(65, 60, 40), listOf(60, 85, 62), listOf(55, 120, 71), listOf(50, 95, 58), listOf(45, 70, 20)))
+        PracticeSummary(rec, null, emptyList(), false, {}, {})
+    }
+
     // Changes of 19 Dec: last night in the main card, five readings, one group only
     @Test @Config(qualifiers = "+h1700dp") fun today_night() = today("today_night", 1f)
     @Test @Config(qualifiers = "+h1900dp") fun today_night_large() = today("today_night_font130", 1.3f)

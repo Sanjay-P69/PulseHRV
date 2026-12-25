@@ -28,7 +28,8 @@ object PracticeStats {
 
     /** The practices started or finished lately, newest first, each once. */
     fun recent(data: PracticeData, today: LocalDate, max: Int = 6): List<Recent> {
-        val used = data.history.filter { it.completed }.map { it.practiceId to it.timestamp } + data.lastStarted.toList()
+        val used = (data.history.filter { it.completed }.map { it.practiceId to it.timestamp } + data.lastStarted.toList())
+            .filterNot { it.first == PranayamaCatalog.PACE_TEST }
         return used.sortedByDescending { it.second }.distinctBy { it.first }.take(max).mapNotNull { (id, at) ->
             val p = PranayamaCatalog.byId(id) ?: return@mapNotNull null
             val c = configFor(p, data.settings[p.id])

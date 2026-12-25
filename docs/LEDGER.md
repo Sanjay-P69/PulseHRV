@@ -6,6 +6,13 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-25 — Best-pace test, heart rhythm score, monthly note (owner: 2C, 3A, 4 on hold, 5A)
+- Type: feat. `PaceFit.kt` fits a breathing-timed wave to the watch's 2 s heart values. Test paces and method:
+  resonance breathing, Lehrer & Gevirtz 2014 (PMC4104929). Watch values are smoothed, so a first estimate only.
+- On hold by the owner: any pace suggestion or automatic change. Later: corrected breathing rate from beat timing
+  (spec 2026-12-25-breathing-pace-learning-design.md; needs a watch install).
+- Automated only; the test has not been run with a real watch.
+
 ## 2026-12-25 — Card for each automatic reading (owner asked during the sleep report build)
 - Type: feat. `ReadingNotice.kt` (phone), `ReadingCard.kt` (watch). Silent channel, one card replaced each time,
   local-only so the watch does not also mirror the phone's. Phone now asks for the notification permission.

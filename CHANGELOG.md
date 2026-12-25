@@ -16,6 +16,11 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 
+### Breathing
+- Best pace (Breathe, My practice): a 10-minute test of five slow paces that shows which one moves your heart most. Nothing changes your pace unless you save it.
+- After a slow practice you see how strongly your heart kept rhythm with the guide.
+- Once a month, a card on your breathing, HRV and sleep beside the month before.
+
 ### Automatic readings
 - Phone and watch each show a quiet card in the notification area after an automatic reading: HRV, heart and how you are. No sound or buzz. Allow notifications if the phone asks.
 

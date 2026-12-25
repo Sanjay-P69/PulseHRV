@@ -240,7 +240,19 @@ object PranayamaCatalog {
                 "Used for stress, low mood and poor sleep.", KRIYA_CARE, "stress", "low mood", "feeling low", "sleep", "morning", "energy", "sky", "sudarshan", "kriya", "art of living"))
     )
 
-    fun byId(id: String): PranayamaPractice? = all.firstOrNull { it.id == id }
+    const val PACE_TEST = "pace_test"
+
+    // Two minutes at each pace, the out-breath a little longer: the paces of resonance-breathing tests (Lehrer & Gevirtz 2014).
+    private fun pace(bpm: Double, breaths: Int) = BreathStage("$bpm a minute", breaths, s(24.0 / bpm, 0.0, 36.0 / bpm, 0.0, 1.0), NOSE_CUES)
+
+    /** Ten minutes that find the pace the heart answers most. Started from Best pace; not one of the listed practices. */
+    val paceTest: PranayamaPractice = PranayamaPractice(PACE_TEST, "Best pace test", "Five paces, two minutes each", GOAL, PracticeKind.MULTI_STAGE,
+        stages = listOf(pace(6.5, 13), pace(6.0, 12), pace(5.5, 11), pace(5.0, 10), pace(4.5, 9)),
+        defaultBaseInhaleSec = 1.0, tags = emptyList(), calming = true, section = PracticeSection.CALM,
+        guide = g("Resonance pace test", listOf("Sit quietly with the watch snug on your wrist.", "Follow the guide; the pace slows every two minutes."),
+            "Shows which slow pace moves your heart rate most.", SAFE_CARE))
+
+    fun byId(id: String): PranayamaPractice? = if (id == PACE_TEST) paceTest else all.firstOrNull { it.id == id }
 
     fun inSection(section: PracticeSection) = all.filter { it.section == section }
 

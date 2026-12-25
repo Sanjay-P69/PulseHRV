@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
+import com.pulsehrv.app.mobile.pranayama.PranayamaCatalog
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -106,7 +107,8 @@ internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, hea
             ToggleSquare(AppIcons.voice, "Voice", !run.muted, go.onVoice)
             Button(onClick = go.onPause, modifier = Modifier.weight(1.3f).height(84.dp), shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) { Icon(AppIcons.pause, "Pause", Modifier.size(36.dp)) }
-            FilledTonalButton(onClick = if (sets) go.onAddSet else go.onAddCycle, enabled = !resting, modifier = Modifier.weight(1.2f).heightIn(min = 56.dp),
+            // The best-pace test has fixed timings.
+            if (run.config.practice.id != PranayamaCatalog.PACE_TEST) FilledTonalButton(onClick = if (sets) go.onAddSet else go.onAddCycle, enabled = !resting, modifier = Modifier.weight(1.2f).heightIn(min = 56.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(containerColor = HealthColors.tile, contentColor = HealthColors.onTile), contentPadding = PaddingValues(horizontal = 6.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(AppIcons.plus, null, Modifier.size(20.dp)); Text(if (sets) "1 set" else "1 breath", fontSize = TypeScale.body, maxLines = 1)
@@ -237,7 +239,7 @@ internal fun PauseChoices(run: BreathingRun, tune: String, onResume: () -> Unit,
             SwitchRow("Voice: Inhale, Hold in, Exhale, Hold out", null, !run.muted, 1, 2) { onVoice() }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onAdd, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(4.dp)) { Text("Add 2 cycles", fontSize = TypeScale.body) }
+            if (run.config.practice.id != PranayamaCatalog.PACE_TEST) OutlinedButton(onClick = onAdd, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(4.dp)) { Text("Add 2 cycles", fontSize = TypeScale.body) }
             OutlinedButton(onClick = onAbout, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(4.dp)) { Text("About this practice", fontSize = TypeScale.body, textAlign = TextAlign.Center) }
         }
         TextButton(onClick = { sure = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Discard this session", color = HealthColors.danger, fontSize = TypeScale.body) }
