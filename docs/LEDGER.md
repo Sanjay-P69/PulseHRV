@@ -6,6 +6,19 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-25 — Night graph follows the sleep; sleep listed once
+- Type: fix, from the owner's screenshots. `NightWindow.of` was a fixed 10 PM-6 AM by design; now sleep start to end.
+- History Day (All) listed the night in the day list and again in the Sleep card; the list now skips that one night
+  (naps and the HRV filter still list it). Sleep shading on the heart graphs stays.
+
+## 2026-12-25 — Watch face state word and HRV; two review faults
+- Type: feat + fix. From `feat/watch-face-slots` (12 Dec) only State and HRV complications, Energy's state shape and
+  `WatchState.step`; blood oxygen and its health permissions left out (owner's choice).
+- A breathing-time reading has no verdict on its page or PDF (no ring or Energy legend; table says "Not judged").
+  Back leaves Select mode.
+- Watch not built here; CI builds and tests it. Not on the watch until installed from the PC (owner: later).
+- Owner: Fitify speed-up and car-reading check on the PC, still open.
+
 ## 2026-12-24 — History leaves breathing-time readings out; owner's choices
 - Type: fix. History numbers, graphs, PDFs and the weekly summary now leave out readings taken during a practice; they
   stay listed as "During breathing" and can be opened and deleted.

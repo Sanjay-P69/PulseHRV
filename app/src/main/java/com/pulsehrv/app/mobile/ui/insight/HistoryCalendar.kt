@@ -31,6 +31,7 @@ import com.pulsehrv.app.mobile.ReadingTrends
 import com.pulsehrv.app.mobile.TypeScale
 import com.pulsehrv.app.mobile.fitify.FitifyStore
 import com.pulsehrv.app.mobile.insights.DayStory
+import com.pulsehrv.app.mobile.insights.SleepTrend
 import com.pulsehrv.app.mobile.pranayama.PracticeStore
 import com.pulsehrv.app.mobile.ui.common.AppIcons
 import java.text.SimpleDateFormat
@@ -87,7 +88,8 @@ internal fun HistoryCalendar(state: InsightUiState, day: Long, now: Long, onDay:
         HistoryKind.BREATHING -> e.kind == DayStory.Kind.BREATHING
         HistoryKind.EXERCISE -> e.kind == DayStory.Kind.EXERCISE
         HistoryKind.SLEEP -> e.kind == DayStory.Kind.SLEEP
-        else -> true
+        // The night shown in the Sleep card below is not listed a second time.
+        else -> e.kind != DayStory.Kind.SLEEP || e.time != SleepTrend.nightFor(state.sleep, day)?.start
     } }
     val breathed = practices.history.filter { it.completed && ReadingTrends.dayStart(it.timestamp) == day }.sumOf { it.durationSec }
     var all by remember(day, kind) { mutableStateOf(false) }
@@ -101,7 +103,7 @@ internal fun HistoryCalendar(state: InsightUiState, day: Long, now: Long, onDay:
             }
             if (pick) DayPickDialog(day, { it <= today }, onDay) { pick = false }
             if (kind == HistoryKind.BREATHING && breathed > 0) Text("Breathing: ${(breathed + 30) / 60} min", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 4.dp))
-            if (story.isEmpty()) Text(if (kind == HistoryKind.ALL) "Nothing recorded on this day." else "No ${kind.label.let { if (it == "HRV") it else it.lowercase() }} on this day.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 8.dp))
+            if (story.isEmpty() && (kind != HistoryKind.ALL || whole.isEmpty())) Text(if (kind == HistoryKind.ALL) "Nothing recorded on this day." else "No ${kind.label.let { if (it == "HRV") it else it.lowercase() }} on this day.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 8.dp))
             val time = SimpleDateFormat("h:mm a", Locale.getDefault())
             shown.forEach { e ->
                 val c = colors[when (e.kind) { DayStory.Kind.HRV -> 0; DayStory.Kind.SLEEP -> 1; DayStory.Kind.BREATHING -> 2; DayStory.Kind.EXERCISE -> 3 }]

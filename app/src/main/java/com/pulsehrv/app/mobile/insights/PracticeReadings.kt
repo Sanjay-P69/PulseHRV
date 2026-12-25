@@ -7,6 +7,8 @@ import kotlin.math.roundToInt
 /** Which readings were taken while breathing slowly, and the HRV to show for a practice. */
 object PracticeReadings {
     private const val MINUTE = 60_000L
+    /** Said in place of a verdict for a reading taken during a practice. */
+    const val NO_VERDICT = "Taken while you were breathing slowly, which raises HRV, so it is not judged against your normal."
 
     /** A reading's time is when it ended. It counts as "during" when a good part of it ran alongside a practice. */
     fun isDuring(s: MeasurementSession, history: List<PracticeRecord>): Boolean {

@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.insight
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -85,6 +86,7 @@ internal fun ReadingList(title: String, readings: List<MeasurementSession>, skip
     val ids = readings.map { it.id }
     LaunchedEffect(ids) { picked = picked?.intersect(ids.toSet()) }
     if (sure && picked.isNullOrEmpty()) sure = false
+    BackHandler(picked != null) { picked = null } // Back leaves Select first
     SectionHead(title, action = if (readings.isEmpty() || onDelete == null) null else if (picked == null) "Select" else "Done", onAction = { picked = if (picked == null) emptySet() else null })
     val every: List<Any> = (readings + skips).sortedByDescending { if (it is MeasurementSession) it.timestamp else (it as SkippedReadings.Skip).timestamp }
     val rows = if (limit == null || all || picked != null) every else every.take(limit)

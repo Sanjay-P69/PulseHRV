@@ -50,7 +50,7 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
     )
     state.listed.firstOrNull { it.id == openId }?.let { s ->
         ReadingDetailDialog(s, state.baseline, backTo = "History", onViewPdf = { viewModel.viewReadingPdf(context, s) }, onDownloadPdf = { viewModel.shareReadingPdf(context, s) },
-            onDelete = { openId = null; onDeleteSession(s) }, onClose = { openId = null })
+            onDelete = { openId = null; onDeleteSession(s) }, onClose = { openId = null }, duringBreathing = s in state.during)
     }
 }
 

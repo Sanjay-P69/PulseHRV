@@ -12,6 +12,12 @@ class WatchStateTest {
         assertEquals("Strained", WatchState.of(44).title)
     }
 
+    /** The watch face colours the state word by this step, so it must change exactly where the word does. */
+    @Test fun stepFollowsTheWord() {
+        val words = mapOf(1 to "Strained", 2 to "Busy", 3 to "Balanced", 4 to "Calm")
+        for (energy in 0..100) assertEquals(words[WatchState.step(energy)], WatchState.of(energy).title)
+    }
+
     @Test fun symbolsNotColourOnly() {
         assertEquals("●", WatchState.of(90).symbol)
         assertEquals("◆", WatchState.of(50).symbol)

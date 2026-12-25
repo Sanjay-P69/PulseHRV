@@ -27,6 +27,7 @@ import com.pulsehrv.app.mobile.insights.ReadingScores
 import com.pulsehrv.app.mobile.ui.common.*
 import com.pulsehrv.app.mobile.ui.main.BackToToday
 import com.pulsehrv.app.mobile.ui.today.NormalStrip
+import com.pulsehrv.app.mobile.insights.PracticeReadings
 import com.pulsehrv.app.mobile.ui.today.stateColor
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -37,7 +38,9 @@ import kotlin.math.roundToInt
 @Composable
 fun ReadingDetailDialog(
     s: MeasurementSession, baseline: ReadingInsights.Baseline, backTo: String,
-    onViewPdf: () -> Unit, onDownloadPdf: () -> Unit, onDelete: () -> Unit, onClose: () -> Unit
+    onViewPdf: () -> Unit, onDownloadPdf: () -> Unit, onDelete: () -> Unit, onClose: () -> Unit,
+    /** Taken during a breathing practice: its numbers are shown without a verdict. */
+    duringBreathing: Boolean = false
 ) {
     // The page owns its ViewModel: closing it drops an unsaved recalculation, and the next open reads the beats afresh.
     val context = LocalContext.current
@@ -47,7 +50,7 @@ fun ReadingDetailDialog(
     val state by vm.state.collectAsState()
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
-            ReadingPage(s, baseline, state, backTo, onClose, onViewPdf, onDownloadPdf, vm::previewRecalc, onDelete, vm::setTags)
+            ReadingPage(s, baseline, state, backTo, onClose, onViewPdf, onDownloadPdf, vm::previewRecalc, onDelete, vm::setTags, duringBreathing = duringBreathing)
         }
     }
     state.preview?.let { p -> RecalculatedDialog(s, p, onSave = vm::saveRecalc, onCancel = vm::cancelRecalc) }
@@ -58,10 +61,13 @@ private enum class Part { RECOVERY, STRESS, BALANCE, ADVANCED }
 @Composable
 internal fun ReadingPage(
     s: MeasurementSession, b: ReadingInsights.Baseline, ui: ReadingDetailUiState, backTo: String, onClose: () -> Unit = {}, onViewPdf: () -> Unit = {}, onDownloadPdf: () -> Unit = {},
-    onRecalculate: () -> Unit = {}, onDelete: () -> Unit = {}, onTags: (Set<String>) -> Unit = {}, startMenu: Boolean = false, startAdvanced: Boolean = false
+    onRecalculate: () -> Unit = {}, onDelete: () -> Unit = {}, onTags: (Set<String>) -> Unit = {}, startMenu: Boolean = false, startAdvanced: Boolean = false,
+    duringBreathing: Boolean = false
 ) {
     val state = ReadingInsights.state(s, b)
     val ref = b.referenceFor(s)
+    // No verdict for a weak signal, or for a reading taken while breathing slowly.
+    val plain = s.isLowQuality || duringBreathing
     var menu by remember { mutableStateOf(startMenu) }
     var open by remember(s.id) { mutableStateOf(if (startAdvanced) Part.ADVANCED else null) }
     var tagging by remember { mutableStateOf(false) }
@@ -81,21 +87,21 @@ internal fun ReadingPage(
                     }
                 }
             }
-            Text(if (s.isLowQuality) "Not clear" else state.title, color = if (s.isLowQuality) HealthColors.subtitleColor else stateColor(state), fontSize = TypeScale.display, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
-            Text(if (s.isLowQuality) ReadingInsights.quality(s).explain else state.sentence, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 24.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp))
-            TagContext.sentence(s.tagList, state)?.takeIf { !s.isLowQuality }?.let { Text(it, color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp)) }
+            Text(if (s.isLowQuality) "Not clear" else if (duringBreathing) "During breathing" else state.title, color = if (plain) HealthColors.subtitleColor else stateColor(state), fontSize = TypeScale.display, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+            Text(if (s.isLowQuality) ReadingInsights.quality(s).explain else if (duringBreathing) PracticeReadings.NO_VERDICT else state.sentence, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 24.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp))
+            TagContext.sentence(s.tagList, state)?.takeIf { !plain }?.let { Text(it, color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp)) }
             Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp)) {
                 Column(Modifier.padding(20.dp)) {
                     Row {
                         Text("${s.rmssdStandard.roundToInt()}", color = HealthColors.titleColor, fontSize = TypeScale.hero, fontWeight = FontWeight.Medium, style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.alignByBaseline())
                         Text(" ms HRV (RMSSD)", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.alignByBaseline())
                     }
-                    NormalStrip(s.rmssdStandard, ref.range, if (s.isLowQuality) HealthColors.subtitleColor else stateColor(state), HealthColors.cardBackground, Modifier.fillMaxWidth().padding(top = 8.dp))
-                    Text("Shaded: ${ref.name}, ${ref.range.low.roundToInt()}–${ref.range.high.roundToInt()}\u00A0ms", color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp, modifier = Modifier.padding(top = 6.dp))
+                    if (!duringBreathing) NormalStrip(s.rmssdStandard, ref.range, if (s.isLowQuality) HealthColors.subtitleColor else stateColor(state), HealthColors.cardBackground, Modifier.fillMaxWidth().padding(top = 8.dp))
+                    if (!duringBreathing) Text("Shaded: ${ref.name}, ${ref.range.low.roundToInt()}–${ref.range.high.roundToInt()}\u00A0ms", color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
             // Too few clean beats for a verdict: no word for recovery, stress or balance either. The raw numbers stay under Advanced.
-            if (!s.isLowQuality) {
+            if (!plain) {
             val place = ref.range.place(s.rmssdStandard)
             PartRow("Recovery", "How rested your nervous system is", when (place) { PersonalNormal.Place.ABOVE -> "Above normal"; PersonalNormal.Place.BELOW -> "Below normal"; else -> "Normal" },
                 if (place == PersonalNormal.Place.BELOW) HealthColors.moderate else HealthColors.optimal, 0, open == Part.RECOVERY, { toggle(Part.RECOVERY) }) { Notes(s, b, "Recovery", "Variability", "Rhythm") }
