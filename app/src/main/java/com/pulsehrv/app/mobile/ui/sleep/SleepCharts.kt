@@ -177,3 +177,25 @@ internal fun StressDial(percent: Int) {
         drawCircle(ink, 6.dp.toPx(), centre)
     }
 }
+
+/** Night HRV of the last seven nights as bars. */
+@Composable
+internal fun HrvWeek(bars: List<NightInsight.NightBar>) {
+    val t = rememberTextMeasurer(); val small = axisStyle()
+    val g = good; val f = fair; val p = poor
+    val top = bars.maxOf { it.rmssd ?: 0f }.coerceAtLeast(1f)
+    Canvas(Modifier.fillMaxWidth().height(150.dp).padding(top = 12.dp)
+        .semantics { contentDescription = "Night HRV: " + bars.joinToString { "${dayName(it.day)} ${it.rmssd?.roundToInt() ?: "none"}" } }) {
+        val bottom = size.height - 18.dp.toPx(); val col = size.width / bars.size
+        bars.forEachIndexed { i, b ->
+            val x = col * i + col / 2; val w = col * 0.55f
+            b.rmssd?.let { v ->
+                val y = bottom - v / top * (bottom - 18.dp.toPx())
+                val c = when (b.tone) { NightInsight.Tone.LOW -> p; NightInsight.Tone.MID -> f; else -> g }
+                drawRoundRect(c, Offset(x - w / 2, y), Size(w, bottom - y), CornerRadius(6.dp.toPx()))
+                label(t, "${v.roundToInt()}", x, y - 16.dp.toPx(), small)
+            }
+            label(t, dayName(b.day), x, bottom + 3.dp.toPx(), small)
+        }
+    }
+}

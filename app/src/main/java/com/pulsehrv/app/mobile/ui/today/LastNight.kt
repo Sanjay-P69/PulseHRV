@@ -35,7 +35,7 @@ internal fun LastNight(n: NightInsight.SleepInfo, gist: NightGist?, onOpen: () -
             Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             Text("${fmt("h:mm a", n.start)} to ${fmt("h:mm a", n.end)}", color = HealthColors.subtitleColor, fontSize = 14.sp)
         }
-        GistLine(listOfNotNull(gist?.score?.let { "Score $it" }, hm(n.asleepMinutes), gist?.heart?.let { "Heart $it" }, gist?.hrv?.let { "HRV $it" }))
+        GistLine(listOfNotNull(gist?.score?.let { "Score $it" }, hm(n.asleepMinutes), gist?.heart?.let { "Low heart $it bpm" }, gist?.hrv?.let { "HRV $it ms" }))
         val stages = listOfNotNull("Deep", "REM", "Light").mapNotNull { k -> n.stages[k]?.takeIf { it > 0 }?.let { "$k ${hm(it)}" } }
         val second = stages + listOfNotNull(gist?.wakeUps?.let { "Woke $it×" })
         if (second.isNotEmpty()) GistLine(second)

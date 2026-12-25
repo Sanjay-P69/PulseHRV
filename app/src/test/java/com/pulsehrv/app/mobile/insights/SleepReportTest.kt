@@ -29,6 +29,12 @@ class SleepReportTest {
         assertEquals(100, s.total)
     }
 
+    @Test fun noStagesMeansNothingIsKnownAboutWaking() {
+        val s = SleepScore.of(420, 420, null, null, null, 420, hasStages = false)
+        assertNull(s.parts[2].points)
+        assertEquals(100, s.total)
+    }
+
     @Test fun wakeUpsAreOnlyThoseBetweenSleep() {
         val line = listOf("Awake" to 5, "Light" to 30, "Awake" to 3, "Deep" to 20, "Awake" to 8, "REM" to 10, "Awake" to 4)
         var t = 0

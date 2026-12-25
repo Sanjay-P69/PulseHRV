@@ -1,6 +1,7 @@
 package com.pulsehrv.app.mobile.insights
 
 import com.pulsehrv.app.mobile.HealthConnectRepository.Sleep
+import com.pulsehrv.app.mobile.insights.NightShape.hasStages
 
 private const val DAY_MS = 24 * 3_600_000L
 
@@ -36,7 +37,7 @@ data class SleepReport(
             fun usualBed(d: Long) = median(before(d, 13).map { (p, n) -> evening(n.start, p) })
             fun usualLow(d: Long) = median(before(d, 7).mapNotNull { low(it.second) })
             fun score(d: Long, n: Sleep) = SleepScore.of(SleepTrend.asleepMinutes(n), n.durationMin,
-                usualBed(d)?.let { (evening(n.start, d) - it).toLong() }, low(n), usualLow(d), need)
+                usualBed(d)?.let { (evening(n.start, d) - it).toLong() }, low(n), usualLow(d), need, hasStages(n))
             val heart = heartOf[night.start].orEmpty()
             val week = (6 downTo 0).map { k ->
                 val d = day - k * DAY_MS

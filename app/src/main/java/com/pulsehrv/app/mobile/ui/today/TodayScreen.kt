@@ -61,7 +61,7 @@ fun TodayScreen(
             val today = ReadingTrends.dayStart(System.currentTimeMillis())
             val report = loadSleepReport(context, today, HealthConnectRepository.sleep.value)
             val summary = nightSummary(state.allSessions.filterNot { s -> s.id in state.during }, state.baseline, listOf(it), today)
-            NightGist(report?.score?.total, report?.lowest, summary.avgRmssd?.roundToInt(), NightShape.wakeUps(it).size)
+            NightGist(report?.score?.total, report?.lowest, summary.avgRmssd?.roundToInt(), NightShape.wakeUps(it).size.takeIf { _ -> NightShape.hasStages(it) })
         }
     }
     TodayContent(

@@ -5,6 +5,9 @@ import com.pulsehrv.app.mobile.HealthConnectRepository.Stage
 
 /** Pure sums on one night's stages and heart rate. */
 object NightShape {
+    /** Whether the night was shared with its stages; without them nothing is known about wake-ups. */
+    fun hasStages(night: Sleep) = night.timeline.orEmpty().any { it.name != "Asleep" }
+
     /** The times awake that have sleep both before and after them. */
     fun wakeUps(night: Sleep): List<Stage> {
         val line = night.timeline.orEmpty()

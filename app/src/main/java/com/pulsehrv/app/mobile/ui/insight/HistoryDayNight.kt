@@ -132,7 +132,7 @@ internal fun NightView(state: InsightUiState, day: Long, onOpen: (MeasurementSes
     val b = state.baseline
     val band = PersonalNormal.reference(PersonalNormal.Kind.NIGHT, b.normal).range
     val sleep = remember(state, day) { com.pulsehrv.app.mobile.insights.SleepTrend.nightFor(state.sleep, day) }
-    if (sleep != null) NightReport(state, day, sleep, n)
+    if (sleep != null) androidx.compose.runtime.key(day) { NightReport(state, day, sleep, n) }
     else ChartCard(n.title) {
         Text(n.text, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
         if (good.isNotEmpty()) {
@@ -158,7 +158,7 @@ private fun NightReport(state: InsightUiState, day: Long, sleep: HealthConnectRe
     val r = report
     if (r == null) Text("Reading the night…", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(8.dp))
     else {
-        SleepReportCards(r, summary, stress) { morning = true }
+        SleepReportCards(r, summary, stress, latest = day == com.pulsehrv.app.mobile.ReadingTrends.dayStart(System.currentTimeMillis())) { morning = true }
         if (morning) MorningDialog(r) { morning = false }
     }
 }
