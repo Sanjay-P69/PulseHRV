@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile.ui.today
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,7 +21,7 @@ import com.pulsehrv.app.mobile.data.DayEntry
 
 /**
  * Two one-tap answers for the day's record. Each question goes once answered; what is left is a small line with
- * the faces, and a tap on it opens both again to correct them.
+ * the faces, and a tap on them opens both again to correct them.
  */
 @Composable
 internal fun DayCheckCard(entry: DayEntry, onFeel: (Int?) -> Unit, onEffort: (Int?) -> Unit) {
@@ -37,14 +39,17 @@ internal fun DayCheckCard(entry: DayEntry, onFeel: (Int?) -> Unit, onEffort: (In
                 Choices(listOf("Rest day" to 0), entry.effort, onEffort)
                 Text("1 very easy, 5 very hard. Rate it the same day.", color = HealthColors.subtitleColor, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
             }
-            val said = listOfNotNull(
-                entry.feel?.let { listOf("\uD83D\uDE14 Low", "\uD83D\uDE10 Okay", "\uD83D\uDE0A Good").getOrNull(it - 1) },
-                entry.effort?.let { if (it == 0) "\uD83D\uDE0C Rest day" else "\uD83C\uDFC3 Effort $it of 5" })
+            // What was answered stays as faces only; a tap opens the questions again to put a wrong tap right.
+            val faces = listOfNotNull(
+                entry.feel?.let { listOf("\uD83D\uDE14", "\uD83D\uDE10", "\uD83D\uDE0A").getOrNull(it - 1) },
+                entry.effort?.let { if (it == 0) "\uD83D\uDECC" else "\uD83C\uDFC3 $it" })
+            val words = listOfNotNull(
+                entry.feel?.let { listOf("low", "okay", "good").getOrNull(it - 1)?.let { w -> "Felt $w" } },
+                entry.effort?.let { if (it == 0) "rest day" else "exercise $it of 5" }).joinToString(", ")
             if (editing) TextButton(onClick = { editing = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close", color = HealthColors.teal, fontSize = TypeScale.body) }
-            else if (said.isNotEmpty()) Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Change today's answers") { editing = true }.heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(said.joinToString("   "), color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
-                Text("Change", color = HealthColors.teal, fontSize = TypeScale.body)
+            else if (faces.isNotEmpty()) Box(Modifier.fillMaxWidth().clickable(onClickLabel = "Change today's answers") { editing = true }.heightIn(min = 48.dp)
+                .clearAndSetSemantics { contentDescription = "$words. Tap to change." }, contentAlignment = Alignment.CenterStart) {
+                Text(faces.joinToString("    "), color = HealthColors.titleColor, fontSize = 24.sp)
             }
         }
     }
