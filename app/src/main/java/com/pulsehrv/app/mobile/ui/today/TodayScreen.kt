@@ -16,9 +16,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pulsehrv.app.mobile.data.loadSleepReport
+import kotlin.math.roundToInt
+import com.pulsehrv.app.mobile.insights.NightShape
+import com.pulsehrv.app.mobile.insights.nightSummary
 import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.data.isWatchCharging
-import com.pulsehrv.app.mobile.insights.NightWindow
 import com.pulsehrv.app.mobile.ui.insight.DeletePicked
 import com.pulsehrv.app.mobile.ui.reading.ReadingDetailDialog
 
@@ -52,11 +55,17 @@ fun TodayScreen(
     var openId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(openReading) { if (openReading != null) { openId = openReading; onReadingOpened() } }
     val night = state.nightSleep
-    val nightHeart by produceState<List<Pair<Long, Int>>?>(null, night?.start, night?.end) {
-        value = night?.let { val (from, to) = NightWindow.of(it.start, it.end); HealthConnectRepository.heartRate(context, from, to) }.orEmpty()
+    // Worked out as the sleep report does it, so the two never disagree.
+    val gist by produceState<NightGist?>(null, night, state.allSessions, state.during) {
+        value = night?.let {
+            val today = ReadingTrends.dayStart(System.currentTimeMillis())
+            val report = loadSleepReport(context, today, HealthConnectRepository.sleep.value)
+            val summary = nightSummary(state.allSessions.filterNot { s -> s.id in state.during }, state.baseline, listOf(it), today)
+            NightGist(report?.score?.total, report?.lowest, summary.avgRmssd?.roundToInt(), NightShape.wakeUps(it).size.takeIf { _ -> NightShape.hasStages(it) })
+        }
     }
     TodayContent(
-        state = state, nightHeart = nightHeart,
+        state = state, gist = gist,
         watch = WatchStatus(isConnected, packet.isWatchCharging, packet.isOnBody, remainingSeconds.takeIf { isMeasuring }),
         modifier = modifier, listState = listState,
         onOpenReading = { openId = it.id },
@@ -97,8 +106,8 @@ fun TodayContent(
     showWatch: Boolean = true,
     /** The watch's battery when the evening check found it low; a card until it charges. */
     battery: Int? = null,
-    /** Heart rate over last night's graph. */
-    nightHeart: List<Pair<Long, Int>>? = emptyList()
+    /** Last night's score, lowest heart, HRV and wake-ups. */
+    gist: NightGist? = null
 ) {
     val t = state.summary
     val low = t.lowReading
@@ -126,7 +135,7 @@ fun TodayContent(
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
         item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch) }
         if (battery != null) item(key = "battery") { BatteryCard(battery) }
-        item(key = "main") { MainResultCard(state, now, onOpenReading, onOpenNight, nightHeart) }
+        item(key = "main") { MainResultCard(state, now, onOpenReading, onOpenNight, gist) }
         if (low != null) item(key = "next-${low.id}") {
             NextStepCard(state.allSessions, now) { id -> onNextStepHandled(low.id); onStartPractice(id) }
         }

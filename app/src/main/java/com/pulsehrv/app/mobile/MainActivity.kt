@@ -63,6 +63,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         TelemetryRepository.init(this)
         takeBreathingExtra(intent)
+        // Android 13 and later shows no cards until you allow it; asked once by the system, then remembered.
+        if (android.os.Build.VERSION.SDK_INT >= 33 && savedInstanceState == null &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         setContent {
             PulseHrvTheme {
                 Surface(

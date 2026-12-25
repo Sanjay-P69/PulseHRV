@@ -27,9 +27,8 @@ class PracticeReadingsTest {
         assertNull(PracticeReadings.hrvDuring(practice, emptyList()))
     }
 
-    @Test fun nightGraphRunsOverTheActualSleep() {
+    @Test fun nightGraphMarksWholeEvenHours() {
         fun at(day: Int, hour: Int, min: Int = 0) = Calendar.getInstance().apply { clear(); set(2026, Calendar.DECEMBER, day, hour, min) }.timeInMillis
-        assertEquals(at(23, 1, 26) to at(23, 7, 14), NightWindow.of(at(23, 1, 26), at(23, 7, 14)))
         assertEquals(listOf(at(23, 2), at(23, 4), at(23, 6)), NightWindow.ticks(at(23, 1, 26), at(23, 7, 14)))
     }
 }

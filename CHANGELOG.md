@@ -15,6 +15,15 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+
+### Automatic readings
+- Phone and watch each show a quiet card in the notification area after an automatic reading: HRV, heart and how you are. No sound or buzz. Allow notifications if the phone asks.
+
+### Sleep report
+- Today shows last night in two lines: score, hours, heart and HRV; then Deep, REM, Light and wake-ups.
+- History, Sleep, Day is a full report: one long graph you slide sideways (stages, heart rate, your HRV readings, best recovery), heart rate wave, the week's scores, hours against the normal for your age, bed times, broken sleep, morning stress and tonight.
+- "How this score is worked out" shows the sums. The score is PulseHRV's own, not Samsung's.
+- A "This morning" page with advice for the day, the first hours awake and your resting heart rate.
 ### Features added
 - Today: last night's graph, the same as History's night report, with heart rate, HRV, sleep stages and a sliding line (10 PM to 6 AM).
 - Today: a card for the day's breathing practices, with the HRV taken during each.

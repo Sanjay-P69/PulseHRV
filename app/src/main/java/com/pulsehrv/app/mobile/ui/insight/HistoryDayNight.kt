@@ -1,5 +1,12 @@
 package com.pulsehrv.app.mobile.ui.insight
 
+import com.pulsehrv.app.mobile.ui.sleep.MorningDialog
+import com.pulsehrv.app.mobile.ui.sleep.SleepReportCards
+import com.pulsehrv.app.mobile.insights.NightInsight
+import com.pulsehrv.app.mobile.insights.SleepReport
+import com.pulsehrv.app.mobile.data.loadSleepReport
+import com.pulsehrv.app.mobile.HealthConnectRepository
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -124,8 +131,8 @@ internal fun NightView(state: InsightUiState, day: Long, onOpen: (MeasurementSes
     val good = n.points.filter { !it.lowQuality && it.rmssd > 0f }.sortedBy { it.time }
     val b = state.baseline
     val band = PersonalNormal.reference(PersonalNormal.Kind.NIGHT, b.normal).range
-    val sleep = remember(state, day) { nightSleep(state, day) }
-    if (sleep != null) NightHeart(state, sleep, n, good, band)
+    val sleep = remember(state, day) { com.pulsehrv.app.mobile.insights.SleepTrend.nightFor(state.sleep, day) }
+    if (sleep != null) androidx.compose.runtime.key(day) { NightReport(state, day, sleep, n) }
     else ChartCard(n.title) {
         Text(n.text, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
         if (good.isNotEmpty()) {
@@ -134,11 +141,24 @@ internal fun NightView(state: InsightUiState, day: Long, onOpen: (MeasurementSes
             BandNote(band, b.isPersonal)
         }
     }
-    var more by remember { mutableStateOf(false) }
-    Spacer(Modifier.height(12.dp))
-    ListRow("More about this night", "Balance, the week and tonight", 0, 1, onClick = { more = !more }, arrow = if (more) AppIcons.up else AppIcons.down)
-    if (more) Box(Modifier.padding(top = 8.dp)) { NightDetails(n) }
     val readings = state.listed.filter { it.timestamp in n.windowStart until n.windowEnd }.sortedBy { it.timestamp }
     Spacer(Modifier.height(8.dp))
     ClosedReadings("Night readings", readings, SkippedReadings.inRange(state.skips, n.windowStart, n.windowEnd), b, onOpen, onDelete, during = state.during.map { it.id }.toSet())
+}
+
+/** Loads the night's heart rate, then draws the sleep report; the morning page opens from it. */
+@Composable
+private fun NightReport(state: InsightUiState, day: Long, sleep: HealthConnectRepository.Sleep, summary: NightInsight.Summary) {
+    val context = LocalContext.current
+    val report by produceState<SleepReport?>(null, state.sleep, day) { value = loadSleepReport(context, day, state.sleep) }
+    var morning by remember(day) { mutableStateOf(false) }
+    val stress = remember(state, sleep) {
+        state.sessions.filter { !it.isExercise && !it.isLowQuality && it.timestamp in sleep.end..(sleep.end + 4 * 3600_000L) }.minByOrNull { it.timestamp }?.stressBaevsky
+    }
+    val r = report
+    if (r == null) Text("Reading the night…", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(8.dp))
+    else {
+        SleepReportCards(r, summary, stress, latest = day == com.pulsehrv.app.mobile.ReadingTrends.dayStart(System.currentTimeMillis())) { morning = true }
+        if (morning) MorningDialog(r) { morning = false }
+    }
 }
