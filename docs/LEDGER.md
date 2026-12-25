@@ -6,6 +6,11 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-26 — Breathing settings and build-up over days (owner picked 1A, 2 0.1 s, 3A, 4A, 5 8 s selectable, 6B)
+- Type: feat. `pranayama/BuildUp.kt`, on `SavedSettings.build`. Holds are never lengthened; not offered for advanced,
+  staged, growing-pause or fast (<3 s in-breath) practices. Breath count unchanged, so a session runs slightly longer.
+  Changing level or seconds by hand starts the steps again. Needs a phone check.
+
 ## 2026-12-26 — Breathing-time readings show on Today (owner)
 - Type: fix. He expects the newest auto reading on top even when taken during breathing. Shown as "During
   breathing", no verdict; saved as before; still left out of normal, averages, History figures and PDF.
@@ -13,7 +18,7 @@ Template:
 ## 2026-12-26 — Owner's first test of the new build
 - Type: fix. Old 10:03 reading: newer ones were left out silently; the card now says why (`insights/NewerReading.kt`).
   Daily questions collapse to faces once answered (he asked for emoji). Breathing footnote: he wanted only "Slow" changed to "Controlled" (a data-built sentence was reverted).
-- Open (waiting for his choice): breathing setup screen, "Change time" instead of the gear, settings out of "More
+- Was open then: breathing setup screen, "Change time" instead of the gear, settings out of "More
   settings", and building up over sessions (does not exist yet; `autoIncrease` in settings is the in-session slow-down).
 
 ## 2026-12-26 — Daily record for the owner's own data (1A, 2B record only, 3B own rating, 4B patterns after 8 weeks)

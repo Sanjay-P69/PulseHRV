@@ -46,7 +46,8 @@ data class SavedSettings(
     /** Growing pause: start, step and top in seconds. */
     val ramp: List<Double>? = null,
     /** "Also measure HRV"; null (kept before this existed) means on. */
-    val hrv: Boolean? = null
+    val hrv: Boolean? = null,
+    val build: BuildUp? = null
 )
 
 /** "Save my version": a practice with the user's own settings and name. */

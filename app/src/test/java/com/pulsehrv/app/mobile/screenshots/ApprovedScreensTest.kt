@@ -137,6 +137,12 @@ abstract class ApprovedScreens(private val suffix: String) {
         com.pulsehrv.app.mobile.ui.today.DayCheckCard(com.pulsehrv.app.mobile.data.DayEntry("2026-12-26"), {}, {})
     }
 
+    @Test fun build_up_on() = draw("build_up_on", 1.3f) {
+        com.pulsehrv.app.mobile.ui.pranayama.BuildUpCard(com.pulsehrv.app.mobile.pranayama.SessionConfig(
+            com.pulsehrv.app.mobile.pranayama.PranayamaCatalog.byId("long_out")!!,
+            build = com.pulsehrv.app.mobile.pranayama.BuildUp(on = true, steps = 2, done = 1)), {}, {})
+    }
+
     // Changes of 19 Dec: last night in the main card, five readings, one group only
     @Test @Config(qualifiers = "+h1700dp") fun today_night() = today("today_night", 1f)
     @Test @Config(qualifiers = "+h1900dp") fun today_night_large() = today("today_night_font130", 1.3f)

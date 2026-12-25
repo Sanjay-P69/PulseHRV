@@ -13,7 +13,7 @@ object PracticeStats {
         return SessionConfig(p, baseInhaleSec = saved.baseInhaleSec, cycles = saved.cycles, difficulty = d, stageCycles = saved.stageCycles, restSec = saved.restSec,
             parts = saved.parts?.takeIf { p.id != PranayamaCatalog.SUDARSHAN_KRIYA },
             ramp = saved.ramp?.takeIf { it.size == 3 }?.let { Ramp(it[0], it[1], it[2]) } ?: p.defaultRamp(),
-            grow = saved.autoIncrease, measureHrv = saved.hrv ?: true)
+            grow = saved.autoIncrease, measureHrv = saved.hrv ?: true, build = saved.build ?: BuildUp())
     }
 
     data class Recent(val practice: PranayamaPractice, val config: SessionConfig, val totalSec: Double, val lastDone: Long, val thisMonth: Int)

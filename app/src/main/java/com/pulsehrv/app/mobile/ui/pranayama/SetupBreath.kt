@@ -77,9 +77,9 @@ internal fun StageRows(s: PranayamaSetupUiState, go: SetupActions) {
     }
 }
 
-/** Seldom changed: the growing pause, the rest at the end, versions saved before, and reset. */
+/** The growing pause, the rest at the end, versions saved before, and reset: all on the setup page itself. */
 @Composable
-internal fun MoreSettings(s: PranayamaSetupUiState, go: SetupActions, vm: PranayamaSetupViewModel) {
+internal fun ExtraSettings(s: PranayamaSetupUiState, go: SetupActions, vm: PranayamaSetupViewModel) {
     var versions by remember(s.practice.id) { mutableStateOf(vm.ownVersions()) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         s.config.ramp?.let { RampBlock(it, go.onRamp) }
@@ -100,3 +100,22 @@ internal fun RampBlock(r: Ramp, onStep: (Int, Double) -> Unit) = Column {
         ListRow(label, null, i, 3, color = HealthColors.cardBackground, trailing = { Stepper(s(v), { onStep(k, -0.5) }, { onStep(k, 0.5) }, label, width = 56.dp) })
     }
 }
+
+/** "Build up over days": the switch, the longest in-breath to reach, and where it stands. */
+@Composable
+internal fun BuildUpCard(c: SessionConfig, onOn: (Boolean) -> Unit, onMax: (Int) -> Unit) =
+    Surface(shape = RoundedCornerShape(22.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            SwitchRow("Build up over days", "After ${BuildUp.EVERY} full sessions, breathe in 0.1 s longer", c.build.on, 0, 1, onChange = onOn)
+            if (c.build.on) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Longest in-breath", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+                    Stepper("${c.build.maxInSec} s", { onMax(-1) }, { onMax(1) }, "longest in-breath", width = 56.dp)
+                }
+                val left = BuildUp.EVERY - c.build.done
+                Text(if (c.build.atTop(c.secondsOf(0))) "You are at your longest in-breath." else "Now in ${s(c.secondsOf(0)[0])}, out ${s(c.secondsOf(0)[2])}. $left more full ${if (left == 1) "session" else "sessions"} to the next step.",
+                    color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+                Text("The out-breath never goes past 16 s. Changing the level or seconds starts again. If it makes you strained or dizzy, switch this off.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+            }
+        }
+    }

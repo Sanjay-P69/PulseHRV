@@ -31,7 +31,7 @@ internal fun heartRates(r: PracticeRecord, readings: List<MeasurementSession>): 
 
 /** End of a practice: what was done, and, for breathing alone, a reading to see whether it helped. */
 @Composable
-fun PracticeSummary(record: PracticeRecord, mudra: Mudra?, readings: List<MeasurementSession>, measuredHrv: Boolean, onCheckHrv: () -> Unit, onDone: () -> Unit, onSaveBest: (Double) -> Unit = {}) {
+fun PracticeSummary(record: PracticeRecord, mudra: Mudra?, readings: List<MeasurementSession>, measuredHrv: Boolean, onCheckHrv: () -> Unit, onDone: () -> Unit, onSaveBest: (Double) -> Unit = {}, note: String? = null) {
     val time = SimpleDateFormat("h:mm a", Locale.getDefault())
     val ask = !PracticeEffects.hrvTaken(record, measuredHrv, readings)
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -39,6 +39,7 @@ fun PracticeSummary(record: PracticeRecord, mudra: Mudra?, readings: List<Measur
             val saved = record.durationSec >= 10
             Text((if (!saved) "Too short to save" else if (record.completed) "Practice saved" else "Saved, ended early") + " · " + time.format(Date(record.endTs)), color = HealthColors.subtitleColor, fontSize = TypeScale.body)
             BigTitle(record.name ?: "Practice")
+            note?.let { Text(it, color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 8.dp)) }
             val (before, after) = heartRates(record, readings)
             val facts = listOf("Time" to clock(record.durationSec.toDouble()), "Cycles" to "${record.completedCycles}", "Heart rate" to "${before ?: "–"}→${after ?: "–"}")
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {

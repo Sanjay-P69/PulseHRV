@@ -49,6 +49,7 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     }
     val live by BreathingSession.run.collectAsState()
     var finished by remember { mutableStateOf<PracticeRecord?>(null) }
+    var buildNote by remember { mutableStateOf<String?>(null) }
     // The mudra is chosen after Start; the one used last time is kept when coming back to a running practice.
     var picked by rememberSaveable(config.practice.id) { mutableStateOf(if (ready) mudras.getOrNull(startMudra.coerceIn(0, max(0, mudras.size - 1)))?.id else null) }
     var pickedYet by rememberSaveable(config.practice.id) { mutableStateOf(ready || mudras.isEmpty()) }
@@ -123,6 +124,18 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
             val n = if (p.isMultiStage) (r.phases.filter { it.stageName != p.finish?.name && it.type != BreathPhaseType.REST }.maxOfOrNull { it.round } ?: 1) * p.cyclesPerPass else r.cycles
             store.remember(p.id, saved.copy(cycles = n))
         }
+        // A full session counts towards the next longer breath; a stopped one changes nothing.
+        if (whole && config.canBuildUp && config.build.on) store.settings(config.practice.id)?.let { saved ->
+            val secs = config.secondsOf(0)
+            val inSec = secs[0]
+            val next = config.build.afterSession(secs)
+            store.remember(config.practice.id, saved.copy(build = next))
+            buildNote = when {
+                next.steps > config.build.steps -> "Well done. Next time your in-breath is ${BreathTimeline.fmt(config.copy(build = next).secondsOf(0)[0])} s (today ${BreathTimeline.fmt(inSec)} s)."
+                next.atTop(secs) -> "You are at your longest in-breath, ${next.maxInSec} s."
+                else -> (BuildUp.EVERY - next.done).let { "Build-up: $it more full ${if (it == 1) "session" else "sessions"} to the next step." }
+            }
+        }
         if (rec.durationSec >= 10) {
             store.save(rec)
             val app = context.applicationContext
@@ -137,7 +150,7 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     finished?.let { rec ->
         val sessions by MeasurementHistoryRepository.sessions.collectAsState()
         BackHandler { BreathingSession.clear(); onClose() }
-        PracticeSummary(rec, mudra, sessions, config.measureHrv, onSaveBest = { bpm -> store.update { it.copy(bestPaceBpm = bpm) } }, onCheckHrv = { BreathingSession.clear(); onCheckHrv() }, onDone = { BreathingSession.clear(); onClose() })
+        PracticeSummary(rec, mudra, sessions, config.measureHrv, note = buildNote, onSaveBest = { bpm -> store.update { it.copy(bestPaceBpm = bpm) } }, onCheckHrv = { BreathingSession.clear(); onCheckHrv() }, onDone = { BreathingSession.clear(); onClose() })
         return
     }
     if (!ready) {
