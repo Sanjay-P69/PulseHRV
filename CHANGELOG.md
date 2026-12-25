@@ -15,6 +15,12 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Ready for exercise, effort and notes
+- Today: "Ready for exercise?" says Easy, Normal or Hard each morning, from your HRV, sleep and yesterday's workout. It starts after 14 mornings.
+- Today: "Anything different yesterday?" One tap for late dinner, tea, travel and more, or your own words. "Fell asleep late" fills in by itself.
+- Workout report: an effort score with your week, how long your HRV took to come back, and how far your pulse fell in the first minute.
+- Notes, What helps you: after 30 mornings, which habits came before your better mornings.
+- Known limitation: the pulse drop needs the watch's own exercise recording, ended right after the hard part.
 
 ### After your first test
 - Today's main card shows your newest clear reading, also one taken while breathing (marked, without a verdict). It says why a newer one is not used (weak signal, watch off), or that nothing newer has arrived.

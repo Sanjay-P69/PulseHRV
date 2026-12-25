@@ -4,6 +4,20 @@ import com.pulsehrv.app.mobile.fitify.FitifyStore
 import com.pulsehrv.app.mobile.data.DailyData
 import com.pulsehrv.app.mobile.data.DayEntry
 import com.pulsehrv.app.mobile.data.DailyLog
+import com.pulsehrv.app.mobile.data.DayGuide
+import com.pulsehrv.app.mobile.data.DayNotes
+import com.pulsehrv.app.mobile.data.EffortBook
+import com.pulsehrv.app.mobile.insights.Days
+import com.pulsehrv.app.mobile.insights.LateSleep
+import com.pulsehrv.app.mobile.insights.Ready
+import com.pulsehrv.app.mobile.insights.ReadyCheck
+import com.pulsehrv.app.mobile.ui.common.FullPage
+import com.pulsehrv.app.mobile.ui.notes.HelpsDialog
+import com.pulsehrv.app.mobile.ui.notes.NotesCard
+import com.pulsehrv.app.mobile.ui.notes.NotesContent
+import com.pulsehrv.app.mobile.ui.ready.ReadyCard
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -87,6 +101,19 @@ fun TodayScreen(
         }
     }
     fun answer(how: (DayEntry) -> DayEntry) = DailyLog.change(context) { it.put(how(it.day(dayKey))) }
+    val sleep by HealthConnectRepository.sleep.collectAsState()
+    val today = state.day.takeIf { it > 0L } ?: Days.startOf(System.currentTimeMillis())
+    // Kept with its day: just after midnight the last answer must not be taken for the new day's.
+    val readyInput by produceState<Pair<Long, ReadyCheck.Input>?>(null, state, sleep, workouts, fitify, setup) {
+        value = withContext(Dispatchers.Default) {
+            today to DayGuide.readyInput(state.allSessions.filterNot { it.id in state.during }, state.baseline, sleep, EffortBook.of(context, fitify.workouts), today, setup.hasWatch, setup.workouts)
+        }
+    }
+    val yesterdayKey = Days.key(Days.plus(today, -1))
+    val ready = readyInput?.takeIf { it.first == today }?.second?.let { ReadyCheck.of(it.copy(unwell = DayNotes.UNWELL in log.day(Days.key(today)).notes.orEmpty())) }
+    LaunchedEffect(ready, today) { (ready as? Ready.Verdict)?.let { v -> DailyLog.change(context) { it.fill(DayEntry(Days.key(today), ready = v.level.ordinal)) } } }
+    val late = remember(sleep, today) { LateSleep.of(sleep, today) }
+    var page by remember { mutableStateOf<GuidePage?>(null) }
     TodayContent(
         state = state, gist = gist, day = log.day(dayKey),
         onFeel = { v -> answer { it.copy(feel = v) } }, onEffort = { v -> answer { it.copy(effort = v) } },
@@ -98,14 +125,29 @@ fun TodayScreen(
         onStartPractice = onStartPractice, onNextStepHandled = viewModel::nextStepHandled,
         foot = { if (setup.workouts) com.pulsehrv.app.mobile.ui.fitify.TodayWorkouts() },
         showWatch = setup.hasWatch,
+        ready = ready,
+        notes = {
+            NotesCard(log.day(yesterdayKey), log.day(Days.key(today)), late, { how -> DailyLog.change(context) { it.put(how(it.day(yesterdayKey))) } },
+                { how -> DailyLog.change(context) { it.put(how(it.day(Days.key(today)))) } }, onMore = { page = GuidePage.NOTES }, modifier = Modifier.padding(horizontal = Space.l, vertical = Space.s))
+        },
         battery = setup.lowBattery?.takeIf { setup.hasWatch && System.currentTimeMillis() - setup.lowBatteryAt < 12 * 3_600_000L && !packet.isWatchCharging }
     )
+    if (page != null) FullPage("Notes", { page = null }) {
+        NotesContent(log, today, { d -> LateSleep.of(sleep, Days.plus(d, 1)) }, { key, how -> DailyLog.change(context) { it.put(how(it.day(key))) } }, onHelps = { page = GuidePage.HELPS })
+    }
+    if (page == GuidePage.HELPS) HelpsDialog { page = GuidePage.NOTES }
     // Looked up by id, so a deleted or recalculated reading is never shown stale.
     state.allSessions.firstOrNull { it.id == openId }?.let { s ->
         ReadingDetailDialog(s, state.baseline, backTo = "Today", onViewPdf = { viewModel.viewReadingPdf(context, s) }, onDownloadPdf = { viewModel.shareReadingPdf(context, s) },
             onDelete = { openId = null; onDeleteSession(s) }, onClose = { openId = null }, duringBreathing = s.id in state.during)
     }
 }
+
+/** The pages behind the notes card; What helps you lies over the notes. */
+private enum class GuidePage { NOTES, HELPS }
+
+/** The card is about the morning: it waits for a reading from 5 AM, and without one it goes at noon. */
+internal fun showReady(r: Ready?, hour: Int): Boolean = when (r) { null -> false; is Ready.Verdict -> true; else -> hour in 5..11 }
 
 /** The screen without its ViewModel, so it can be drawn with sample readings in the screenshot tests. */
 @Composable
@@ -135,7 +177,11 @@ fun TodayContent(
     /** Today's record with the user's own answers; null = no card. */
     day: DayEntry? = null,
     onFeel: (Int?) -> Unit = {},
-    onEffort: (Int?) -> Unit = {}
+    onEffort: (Int?) -> Unit = {},
+    /** This morning's "Ready for exercise?"; null while it is worked out. */
+    ready: Ready? = null,
+    /** "Anything different yesterday?" */
+    notes: @Composable () -> Unit = {}
 ) {
     val t = state.summary
     val low = t.lowReading
@@ -163,6 +209,9 @@ fun TodayContent(
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
         item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch) }
         if (battery != null) item(key = "battery") { BatteryCard(battery) }
+        // Before any reading was ever taken the main card explains how to begin; more cards would only distract.
+        if (t.main != null && showReady(ready, java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).hour)) item(key = "ready") { ReadyCard(ready!!, Modifier.padding(horizontal = Space.l, vertical = Space.s)) }
+        if (t.main != null) item(key = "notes") { notes() }
         item(key = "main") { MainResultCard(state, now, onOpenReading, onOpenNight, gist) }
         if (day != null) item(key = "day") { DayCheckCard(day, onFeel, onEffort) }
         if (low != null) item(key = "next-${low.id}") {

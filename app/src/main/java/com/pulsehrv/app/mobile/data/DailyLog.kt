@@ -24,14 +24,41 @@ data class DayEntry(
     val restingHr: Int? = null,
     val morningHrv: Int? = null,
     val exerciseMin: Long? = null,
-    val breathingMin: Int? = null
+    val breathingMin: Int? = null,
+    /** What was different that day, as tapped (see [DayNotes]); null = not answered. */
+    val notes: List<String>? = null,
+    /** The user's own answer to "fell asleep late" for the night after this day; null = as the sleep record says. */
+    val asleepLate: Boolean? = null,
+    /** What "Ready for exercise?" said that morning: 0 easy, 1 normal, 2 hard. */
+    val ready: Int? = null
 ) {
     /** [other]'s values where it has them; an empty one never erases what is known. */
     fun filledWith(other: DayEntry) = copy(
         feel = other.feel ?: feel, effort = other.effort ?: effort, sleepScore = other.sleepScore ?: sleepScore,
         sleepMin = other.sleepMin ?: sleepMin, restingHr = other.restingHr ?: restingHr, morningHrv = other.morningHrv ?: morningHrv,
-        exerciseMin = other.exerciseMin ?: exerciseMin, breathingMin = other.breathingMin ?: breathingMin
+        exerciseMin = other.exerciseMin ?: exerciseMin, breathingMin = other.breathingMin ?: breathingMin,
+        notes = other.notes ?: notes, asleepLate = other.asleepLate ?: asleepLate, ready = other.ready ?: ready
     )
+}
+
+/** The notes a day can carry. Own ones are kept by simply having been used. */
+object DayNotes {
+    const val LATE_DINNER = "Late dinner"
+    /** Not in [DayEntry.notes]: it comes from the sleep record unless the user says otherwise. */
+    const val ASLEEP_LATE = "Fell asleep late"
+    const val UNWELL = "Unwell"
+    val presets = listOf(LATE_DINNER, ASLEEP_LATE, "Tea", "Coffee", "Travel", UNWELL, "Stressful day", "Fasting", "Guests at home")
+
+    /** The user's own notes, newest first. */
+    fun own(log: DailyData): List<String> = log.days.asReversed().flatMap { it.notes.orEmpty() }.distinct().filterNot { it in presets }
+
+    fun toggled(notes: List<String>?, note: String): List<String> = notes.orEmpty().let { if (note in it) it - note else it + note }
+
+    /** An own note as it is kept: trimmed, short, and never a second spelling of one that exists. */
+    fun clean(text: String, known: List<String>): String? {
+        val t = text.trim().replace(Regex("\\s+"), " ").take(24).trim().ifEmpty { return null }
+        return known.firstOrNull { it.equals(t, ignoreCase = true) } ?: t.replaceFirstChar { it.uppercase() }
+    }
 }
 
 data class DailyData(val days: List<DayEntry> = emptyList()) {

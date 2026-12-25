@@ -6,6 +6,17 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-25 — Ready for exercise, effort score, workout effect, quick notes, what helps you (owner approved the drawings)
+- Type: feat. Design and rules: docs/superpowers/specs/2026-12-25-ready-effort-notes-design.md. Reverses "record only, no
+  advice yet" of the daily record: he asked for advice, from measured values and his notes.
+- Effort: zone minutes x 1..5 (Edwards 1993, described in arxiv.org/abs/2503.14841). First-minute pulse drop: Cole 1999,
+  pubmed.ncbi.nlm.nih.gov/10536127, measured from peak effort, so it is
+  shown only when the watch session ends hard. His sessions end with stretching, so it will often say "already low".
+- "Unwell" is stored for the day it is tapped; other notes from Today go to yesterday. Fell asleep late is never stored unless he
+  corrects it. Camera readings are judged only against camera readings.
+- Automated only (tests, build, pictures). Owner to check: card in the morning, effort against his own feeling, notes, and whether
+  Samsung shares heart rate for the minute after a workout.
+
 ## 2026-12-26 — Breathing settings and build-up over days (owner picked 1A, 2 0.1 s, 3A, 4A, 5 8 s selectable, 6B)
 - Type: feat. `pranayama/BuildUp.kt`, on `SavedSettings.build`. Holds are never lengthened; not offered for advanced,
   staged, growing-pause or fast (<3 s in-breath) practices. Breath count unchanged, so a session runs slightly longer.
