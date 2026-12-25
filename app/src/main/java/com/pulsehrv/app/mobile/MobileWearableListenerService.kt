@@ -65,6 +65,7 @@ class MobileWearableListenerService : WearableListenerService() {
             }
             MeasurementHistoryRepository.addFromWatch(TelemetryRepository.applyPending(received.copy(ibiRaw = "")), hasBeats = received.ibiRaw.isNotEmpty())
             runCatching { WeeklyDigest.maybeNotify(applicationContext) }
+            runCatching { MonthlyNote.maybeNotify(applicationContext) }
         }
     }
 

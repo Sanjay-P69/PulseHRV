@@ -5,7 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -15,6 +15,8 @@ import com.pulsehrv.app.mobile.HealthColors
 import com.pulsehrv.app.mobile.MeasurementSession
 import com.pulsehrv.app.mobile.TypeScale
 import com.pulsehrv.app.mobile.pranayama.Mudra
+import com.pulsehrv.app.mobile.pranayama.PaceFit
+import com.pulsehrv.app.mobile.pranayama.PranayamaCatalog
 import com.pulsehrv.app.mobile.pranayama.PracticeEffects
 import com.pulsehrv.app.mobile.pranayama.PracticeRecord
 import com.pulsehrv.app.mobile.ui.common.*
@@ -29,7 +31,7 @@ internal fun heartRates(r: PracticeRecord, readings: List<MeasurementSession>): 
 
 /** End of a practice: what was done, and, for breathing alone, a reading to see whether it helped. */
 @Composable
-fun PracticeSummary(record: PracticeRecord, mudra: Mudra?, readings: List<MeasurementSession>, measuredHrv: Boolean, onCheckHrv: () -> Unit, onDone: () -> Unit) {
+fun PracticeSummary(record: PracticeRecord, mudra: Mudra?, readings: List<MeasurementSession>, measuredHrv: Boolean, onCheckHrv: () -> Unit, onDone: () -> Unit, onSaveBest: (Double) -> Unit = {}) {
     val time = SimpleDateFormat("h:mm a", Locale.getDefault())
     val ask = !PracticeEffects.hrvTaken(record, measuredHrv, readings)
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -54,6 +56,7 @@ fun PracticeSummary(record: PracticeRecord, mudra: Mudra?, readings: List<Measur
                 HrvCurve(line.map { it[0] to it[1] }, Modifier.padding(top = 16.dp), height = 96)
                 Text("Kept with this practice only. It does not change your daily HRV, baseline or trends.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 8.dp))
             }
+            Following(record, onSaveBest)
             mudra?.let { m ->
                 Row(Modifier.padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                     MudraPicture(m, Modifier.size(88.dp))
@@ -76,6 +79,45 @@ fun PracticeSummary(record: PracticeRecord, mudra: Mudra?, readings: List<Measur
             if (!ask) MainButton("Done", onClick = onDone)
             else MainButton("Check my HRV now", onClick = onCheckHrv)
             if (ask) TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Done", color = HealthColors.teal, fontSize = TypeScale.title, fontWeight = FontWeight.Medium) }
+        }
+    }
+}
+
+/** How well the heart followed the guide; after the best-pace test, each pace and the one that moved the heart most. */
+@Composable
+private fun Following(record: PracticeRecord, onSaveBest: (Double) -> Unit) {
+    val test = record.practiceId == PranayamaCatalog.PACE_TEST
+    val follow = record.followPct
+    if (follow == null && !test) return
+    Surface(shape = RoundedCornerShape(24.dp), color = HealthColors.cardBackground, modifier = Modifier.padding(top = 16.dp).fillMaxWidth()) {
+        Column(Modifier.padding(20.dp)) {
+            if (test && (follow == null || record.paces == null)) {
+                Text("No result this time", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
+                Text(if (!record.completed) "The test was stopped early. All five paces are needed." else "No heart rate came from the watch. Wear it snug and try again.",
+                    color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp, modifier = Modifier.padding(top = 4.dp))
+                return@Column
+            }
+            if (!test && follow != null) {
+                Text("Heart in rhythm with the guide: ${PaceFit.word(follow)}", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
+                Text("$follow% of your heart's rise and fall kept time with the guide.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp, modifier = Modifier.padding(top = 4.dp))
+                return@Column
+            }
+            val paces = record.paces.orEmpty().map { PaceFit.Pace(it[0] / 10.0, PaceFit.Fit(it[1] / 10.0, it[2])) }
+            val best = PaceFit.best(paces)
+            Text(best?.let { "Your best pace: ${it.bpm} a minute" } ?: "No clear best pace this time", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
+            paces.forEach { p ->
+                Text("${p.bpm} a minute: heart swing ${p.fit.swing.roundToInt()} bpm, rhythm ${PaceFit.word(p.fit.followPct).lowercase()}",
+                    color = if (p == best) HealthColors.teal else HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+            Text(if (best == null) "Sit still, wear the watch snug and try again another day."
+                else (if (PaceFit.isClose(paces, best)) "Another pace came very close. " else "") + "A first estimate from the watch's heart rate; repeat on another day to be sure.",
+                color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 12.dp))
+            best?.let { b ->
+                var saved by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { saved = true; onSaveBest(b.bpm) }, enabled = !saved, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
+                    Text(if (saved) "Saved" else "Save ${b.bpm} as my best pace")
+                }
+            }
         }
     }
 }

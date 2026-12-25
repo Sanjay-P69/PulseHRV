@@ -1,5 +1,8 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
+import kotlin.math.roundToInt
+import com.pulsehrv.app.mobile.pranayama.PranayamaCatalog
+import com.pulsehrv.app.mobile.pranayama.PaceFit
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,7 +51,7 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     var finished by remember { mutableStateOf<PracticeRecord?>(null) }
     // The mudra is chosen after Start; the one used last time is kept when coming back to a running practice.
     var picked by rememberSaveable(config.practice.id) { mutableStateOf(if (ready) mudras.getOrNull(startMudra.coerceIn(0, max(0, mudras.size - 1)))?.id else null) }
-    var pickedYet by rememberSaveable(config.practice.id) { mutableStateOf(ready) }
+    var pickedYet by rememberSaveable(config.practice.id) { mutableStateOf(ready || mudras.isEmpty()) }
     val mudra = picked?.let { MudraCatalog.byId(it) }
     var showMudra by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
@@ -77,12 +80,12 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     var firstHr by remember { mutableStateOf<Int?>(null) }
     var lastHr by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(heartRate) { heartRate?.let { if (firstHr == null) firstHr = it; lastHr = it } }
-    // The heart line for the breathing card: a point at most every 3 seconds.
+    // The heart line for the breathing card: each value from the watch, one every 2 seconds.
     val hrLine = remember { mutableListOf<List<Int>>() }
     LaunchedEffect(beat) {
         val b = beat ?: return@LaunchedEffect
         val run = BreathingSession.run.value ?: return@LaunchedEffect
-        if (run.paused || run.finished || run.elapsedSec < 0 || (hrLine.isNotEmpty() && run.elapsedSec - hrLine.last()[0] < 3)) return@LaunchedEffect
+        if (run.paused || run.finished || run.elapsedSec < 0 || (hrLine.isNotEmpty() && run.elapsedSec - hrLine.last()[0] < 2)) return@LaunchedEffect
         hrLine += listOf(run.elapsedSec.toInt(), b.bpm, if (run.phase?.type == BreathPhaseType.INHALE) 1 else 0)
     }
 
@@ -109,7 +112,11 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
             hrLine.toList().takeIf { it.size >= 2 },
             r.phases.filter { it.type == BreathPhaseType.INHALE && it.startSec < t }.sumOf { minOf(it.endSec, t) - it.startSec }.toInt(),
             r.phases.filter { it.type == BreathPhaseType.EXHALE && it.startSec < t }.sumOf { minOf(it.endSec, t) - it.startSec }.toInt(),
-            hrvLine.map { listOf(it.first, it.second) }.takeIf { it.size >= 2 })
+            hrvLine.map { listOf(it.first, it.second) }.takeIf { it.size >= 2 },
+            followPct = if (PaceFit.canScore(r.phases)) PaceFit.fit(hrLine, r.phases)?.followPct else null,
+            // Only a whole test can name a best pace: every pace has to have had its turn.
+            paces = if (config.practice.id != PranayamaCatalog.PACE_TEST || !whole) null else
+                PaceFit.paces(hrLine, r.phases).map { listOf((it.bpm * 10).roundToInt(), (it.fit.swing * 10).roundToInt(), it.fit.followPct) })
         // Breaths or sets added in a finished practice become its length next time.
         if (whole && r.added > 0) store.settings(config.practice.id)?.let { saved ->
             val p = config.practice
@@ -130,7 +137,7 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     finished?.let { rec ->
         val sessions by MeasurementHistoryRepository.sessions.collectAsState()
         BackHandler { BreathingSession.clear(); onClose() }
-        PracticeSummary(rec, mudra, sessions, config.measureHrv, onCheckHrv = { BreathingSession.clear(); onCheckHrv() }, onDone = { BreathingSession.clear(); onClose() })
+        PracticeSummary(rec, mudra, sessions, config.measureHrv, onSaveBest = { bpm -> store.update { it.copy(bestPaceBpm = bpm) } }, onCheckHrv = { BreathingSession.clear(); onCheckHrv() }, onDone = { BreathingSession.clear(); onClose() })
         return
     }
     if (!ready) {
@@ -141,8 +148,9 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
                 m?.let { store.settings(config.practice.id)?.let { saved -> store.remember(config.practice.id, saved.copy(mudraId = it.id)) } }
             }
         } else {
-            BackHandler { pickedYet = false }
-            GetReady(config, mudra, onBack = { pickedYet = false }) { ready = true }
+            val again = { if (mudras.isEmpty()) onBack() else pickedYet = false }
+            BackHandler { again() }
+            GetReady(config, mudra, onBack = again) { ready = true }
         }
         return
     }

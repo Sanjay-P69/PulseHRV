@@ -22,7 +22,11 @@ data class PracticeRecord(
     val inSec: Int? = null,
     val outSec: Int? = null,
     /** HRV while breathing: seconds from the start and RMSSD of the last minute, in ms. Kept apart from readings. */
-    val hrvLine: List<List<Int>>? = null
+    val hrvLine: List<List<Int>>? = null,
+    /** Share of the heart's movement in time with the guide, %. */
+    val followPct: Int? = null,
+    /** Best-pace test: for each pace, breaths a minute × 10, heart swing × 10 and follow %. */
+    val paces: List<List<Int>>? = null
 ) {
     val endTs: Long get() = timestamp + durationSec * 1000L
 }

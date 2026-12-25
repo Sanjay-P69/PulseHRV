@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
+import com.pulsehrv.app.mobile.pranayama.PranayamaCatalog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -41,14 +42,15 @@ fun BreathingExtraScreen(kind: BreathingExtra, onBack: () -> Unit, onStartPracti
         when (kind) {
             BreathingExtra.REMINDERS -> RemindersPanel(store, data.reminderMinuteOfDay, data.lowReadingPrompts)
             BreathingExtra.BEST_PACE -> {
-                Body("Breathe at each pace for 2 minutes while taking a reading. The pace with the highest RMSSD is your best pace. " +
-                    "Most people land between 5 and 6.5 breaths a minute.")
-                listOf(6.5, 6.0, 5.5, 5.0).forEach { bpm ->
+                Body("A 10-minute test: five slow paces, 2 minutes each. The pace where your heart rate rises and falls most is your best pace. " +
+                    "Sit quietly, wear the watch snug, and stop if you feel dizzy.")
+                Button(onClick = { onStartPractice(PranayamaCatalog.PACE_TEST) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start the 10-minute test") }
+                Body("Or mark it yourself:")
+                listOf(6.5, 6.0, 5.5, 5.0, 4.5).forEach { bpm ->
                     OutlinedButton(onClick = { store.update { it.copy(bestPaceBpm = bpm) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(if (data.bestPaceBpm == bpm) "$bpm a minute (your best pace)" else "Mark $bpm a minute as my best pace")
                     }
                 }
-                Button(onClick = { onStartPractice("calm_six") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start paced breathing") }
             }
             BreathingExtra.PLANS -> PLANS.forEach { plan ->
                 val active = data.activePlan?.planId == plan.id
