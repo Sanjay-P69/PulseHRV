@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
+import com.pulsehrv.app.mobile.pranayama.BuildUp
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -146,19 +147,27 @@ class PranayamaSetupViewModel(
 
     private fun current(s: PranayamaSetupUiState) = SavedSettings(s.config.baseInhaleSec, s.config.cycles, s.config.difficulty.name,
         s.config.grow, s.mudras.getOrNull(s.selectedMudra)?.id, s.config.stageCycles, s.config.restSec,
-        s.config.parts, s.config.ramp?.let { listOf(it.startSec, it.stepSec, it.stopSec) }, s.config.measureHrv)
+        s.config.parts, s.config.ramp?.let { listOf(it.startSec, it.stepSec, it.stopSec) }, s.config.measureHrv, s.config.build)
 
     /** Easy, Standard or Deep: the breath in proportion, as the exercise is made. */
-    fun setLevel(d: Difficulty) { _state.value?.let { update(it.config.copy(difficulty = d, parts = null)) } }
+    fun setLevel(d: Difficulty) { _state.value?.takeIf { d != it.config.difficulty || it.config.parts != null }?.let { update(it.config.copy(difficulty = d, parts = null, build = it.config.build.copy(steps = 0, done = 0))) } }
+
+    fun setBuildUp(on: Boolean) { _state.value?.let { update(it.config.copy(build = it.config.build.copy(on = on))) } }
+
+    fun stepBuildMax(delta: Int) {
+        _state.value?.let { update(it.config.copy(build = it.config.build.copy(maxInSec = (it.config.build.maxInSec + delta).coerceIn(BuildUp.MAX_CHOICES)))) }
+    }
 
     /** One part of one stage, in half seconds, 0 to 20 s (in-breath and out-breath at least 1 s). Sudarshan Kriya's are fixed. */
     fun stepPart(stage: Int, part: Int, delta: Double) {
         val c = _state.value?.config ?: return
         if (c.practice.id == PranayamaCatalog.SUDARSHAN_KRIYA) return
         val count = c.practice.stages.size + if (c.practice.finish != null) 1 else 0
-        val now = c.parts ?: (0 until count).map { i -> c.secondsOf(i).map(::half) }
+        // Seconds set by hand start from what is shown, and the steps start again from there.
+        val built = c.canBuildUp && c.build.extraSec > 0
+        val now = if (built) listOf(c.secondsOf(0)) else c.parts ?: (0 until count).map { i -> c.secondsOf(i).map(::half) }
         val min = if (part == 0 || part == 2) 1.0 else 0.0
-        update(c.copy(parts = now.mapIndexed { i, p -> if (i != stage) p else p.mapIndexed { k, v -> if (k == part) (v + delta).coerceIn(min, MAX_PART) else v } }))
+        update(c.copy(build = c.build.copy(steps = 0, done = 0), parts = now.mapIndexed { i, p -> if (i != stage) p else p.mapIndexed { k, v -> if (k == part) (v + delta).coerceIn(min, MAX_PART) else v } }))
     }
 
     fun setGrow(on: Boolean) { _state.value?.let { update(it.config.copy(grow = on)) } }
@@ -195,7 +204,7 @@ class PranayamaSetupViewModel(
         val s = _state.value ?: return
         val mudra = v.settings.mudraId?.let { id -> s.mudras.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
         _state.value = s.copy(selectedMudra = mudra ?: s.selectedMudra)
-        update(PracticeStats.configFor(s.practice, v.settings))
+        update(PracticeStats.configFor(s.practice, v.settings).copy(build = s.config.build))
     }
 
     fun deleteOwnVersion(v: com.pulsehrv.app.mobile.pranayama.OwnVersion) =

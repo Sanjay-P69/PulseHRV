@@ -28,7 +28,9 @@ data class SessionConfig(
     /** Practices whose pause after the out-breath grows: start, step per breath and top, in seconds. */
     val ramp: Ramp? = practice.defaultRamp(),
     /** Ask the watch for HRV while breathing. */
-    val measureHrv: Boolean = true
+    val measureHrv: Boolean = true,
+    /** Longer breaths earned over days. */
+    val build: BuildUp = BuildUp()
 ) {
     /** "Box 9" follows its seconds when the parts were changed: a 10-second box is called Box 10. */
     val stages: List<BreathStage> get() = practice.stages.mapIndexed { i, s -> named(s.copy(cycles = stageCycles?.getOrNull(i) ?: s.cycles), parts?.getOrNull(i)) }
@@ -37,7 +39,14 @@ data class SessionConfig(
     /** Seconds of each part of stage [i] (the finish is index stages.size), as the session will run them. */
     fun secondsOf(i: Int): List<Double> {
         val st = if (i < practice.stages.size) practice.stages[i] else practice.finish ?: practice.stages[0]
-        return parts?.getOrNull(i) ?: st.ratio.map { it * effectiveBaseSec }
+        return built(parts?.getOrNull(i) ?: st.ratio.map { it * effectiveBaseSec })
+    }
+    fun built(secs: List<Double>): List<Double> = if (canBuildUp) build.apply(secs) else secs
+    /** Slow in-and-out practices only: not those with holds, a fixed pace, stages, or advanced ones. */
+    val canBuildUp: Boolean get() {
+        if (practice.advanced || !canGrow || practice.id in NO_BUILD) return false
+        val secs = parts?.getOrNull(0) ?: practice.stages[0].ratio.map { it * effectiveBaseSec }
+        return secs[0] >= 3.0 && secs[1] == 0.0 && secs[3] == 0.0
     }
     val finish: BreathStage? get() = practice.finish?.let { f -> f.copy(cycles = stageCycles?.getOrNull(practice.stages.size) ?: f.cycles) }
     val effectiveBaseSec: Double get() = baseInhaleSec * difficulty.factor
@@ -48,7 +57,7 @@ data class SessionConfig(
     /** Not for stages (their pace is the exercise) or for pauses that already grow. */
     val canGrow: Boolean get() = !practice.isMultiStage && ramp == null
 
-    private companion object { val BOX = Regex("""Box \d+(\.\d)?""") }
+    private companion object { val NO_BUILD = setOf("calm_six", "surya_bhedana"); val BOX = Regex("""Box \d+(\.\d)?""") }
 }
 
 /** The pause after the out-breath: [startSec] on the first breath, [stepSec] more each breath, never over [stopSec]. */
@@ -103,8 +112,8 @@ object BreathTimeline {
             val own = c.parts?.getOrNull(order[k])
             val round = k / p.stages.size + 1
             repeat(stage.cycles) { b ->
-                val set = own ?: stage.ratio.map { it * c.effectiveBaseSec }
-                val secs = (if (c.grow && c.canGrow) grown(set, i) else set).toMutableList()
+                val set = c.built(own ?: stage.ratio.map { it * c.effectiveBaseSec })
+                val secs = (if (c.grow && c.canGrow) grown(set, i).let { if (c.canBuildUp) c.build.limit(it, set) else it } else set).toMutableList()
                 c.ramp?.let { secs[3] = it.at(i) }
                 val cues = cuesFor(p, stage, i)
                 BREATH.forEachIndexed { j, type ->

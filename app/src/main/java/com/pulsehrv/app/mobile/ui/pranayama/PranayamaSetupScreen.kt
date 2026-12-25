@@ -26,7 +26,8 @@ internal class SetupActions(
     val onBack: () -> Unit = {}, val onInfo: () -> Unit = {}, val onStart: () -> Unit = {}, val onFavourite: () -> Unit = {},
     val onDuration: (Double) -> Unit = {}, val onStage: (Int, Int) -> Unit = { _, _ -> }, val onRounds: (Int) -> Unit = {}, val onRest: (Boolean) -> Unit = {},
     val onSets: (Int) -> Unit = {}, val onRamp: (Int, Double) -> Unit = { _, _ -> }, val onPace: (Difficulty) -> Unit = {}, val onMeasureHrv: (Boolean) -> Unit = {},
-    val onPart: (Int, Int, Double) -> Unit = { _, _, _ -> }, val onGrow: (Boolean) -> Unit = {}
+    val onPart: (Int, Int, Double) -> Unit = { _, _, _ -> }, val onGrow: (Boolean) -> Unit = {},
+    val onBuildUp: (Boolean) -> Unit = {}, val onBuildMax: (Int) -> Unit = {}
 )
 
 /** Practice setup: how long, how fast, and whether to measure HRV. The mudra is chosen after Start. */
@@ -41,25 +42,24 @@ fun PranayamaSetupScreen(
     val go = SetupActions(
         onBack, onInfo, { viewModel.rememberCurrent(); onStart(s.config, s.mudras, s.selectedMudra) }, viewModel::toggleFavourite,
         viewModel::setDurationSec, viewModel::stepStage, viewModel::setRounds, viewModel::setRest, viewModel::stepSets, viewModel::stepRamp,
-        viewModel::setLevel, viewModel::setMeasureHrv, viewModel::stepPart, viewModel::setGrow
+        viewModel::setLevel, viewModel::setMeasureHrv, viewModel::stepPart, viewModel::setGrow,
+        viewModel::setBuildUp, viewModel::stepBuildMax
     )
-    SetupContent(s, go) { MoreSettings(s, go, viewModel) }
+    SetupContent(s, go) { ExtraSettings(s, go, viewModel) }
 }
 
-/** One screen without scrolling at normal text size; [more] holds everything seldom changed. */
+/** Every setting on one scrolling page; [more] is the part that needs the view model. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SetupContent(s: PranayamaSetupUiState, go: SetupActions, more: @Composable () -> Unit = {}) {
     val p = s.practice
     var consent by remember(p.id) { mutableStateOf(false) }
-    var open by remember(p.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         BackBar(p.name, go.onBack, strong = true) {
             IconButton(onClick = go.onFavourite, modifier = Modifier.size(48.dp)) {
                 Icon(if (s.isFavourite) AppIcons.starFull else AppIcons.star, if (s.isFavourite) "Remove from favourites" else "Add to favourites", tint = HealthColors.teal)
             }
         }
-        // Scrolls only when very large text or a caution leaves no room.
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             s.caution?.let { Restrictions(listOf(it)) }
             // Sudarshan Kriya keeps its timing as taught.
@@ -78,8 +78,9 @@ internal fun SetupContent(s: PranayamaSetupUiState, go: SetupActions, more: @Com
                     { go.onDuration(((s.totalSec / 60).roundToInt() + 1).coerceAtMost(30) * 60.0) })
             }
             if (s.config.canGrow) Surface(shape = RoundedCornerShape(22.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
-                SwitchRow("Get slower as you go", "Every 5 breaths a little longer, up to a fifth more", s.config.grow, 0, 1, onChange = go.onGrow)
+                SwitchRow("Slow down during this session", "Every 5 breaths a little longer, up to a fifth more", s.config.grow, 0, 1, onChange = go.onGrow)
             }
+            if (s.config.canBuildUp) BuildUpCard(s.config, go.onBuildUp, go.onBuildMax)
             Surface(shape = RoundedCornerShape(22.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.toggleable(s.config.measureHrv, role = Role.Switch, onValueChange = go.onMeasureHrv).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -89,16 +90,13 @@ internal fun SetupContent(s: PranayamaSetupUiState, go: SetupActions, more: @Com
                     Switch(checked = s.config.measureHrv, onCheckedChange = null)
                 }
             }
-            TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("More settings", fontSize = TypeScale.body, color = HealthColors.teal) }
+            more()
             if (s.isRemembered) Text("✓ Your changes are saved", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (p.advanced) AdvancedConsent(consent) { consent = it }
             MainButton("Start · ${BreathTimeline.durationText(s.totalSec)}", icon = AppIcons.play, enabled = !p.advanced || consent, onClick = go.onStart)
         }
-    }
-    if (open) ModalBottomSheet(onDismissRequest = { open = false }, containerColor = HealthColors.background) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) { more() }
     }
 }
 

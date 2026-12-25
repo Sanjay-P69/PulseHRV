@@ -21,6 +21,12 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Each daily question is asked once a day; your answer becomes an emoji. Tap the emoji only if you tapped wrong. "Rest day" added.
 - Under today's breathing the line now says "Controlled breathing", not "Slow breathing".
 
+### Breathing settings
+- "Change time or speed" replaces the gear on each practice page.
+- Everything is on the settings page itself, including Reset to default; no more "More settings".
+- "Get slower as you go" is now called "Slow down during this session".
+- New "Build up over days": after 3 full sessions the in-breath grows by 0.1 s, out in proportion, up to the longest you choose (8 s unless changed; out-breath never over 16 s). Stopping early changes nothing. Only for practices without holds. Reset asks first.
+
 ### Daily record
 - A card on Today: how you feel this morning, and how hard the exercise was (1 to 5). One tap each.
 - Days you open Today are recorded on the phone and in your backup. No advice from it yet.

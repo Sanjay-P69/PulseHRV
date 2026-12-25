@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,7 +26,7 @@ import com.pulsehrv.app.mobile.TypeScale
 import com.pulsehrv.app.mobile.pranayama.*
 import com.pulsehrv.app.mobile.ui.common.*
 
-/** A breathing exercise's own page: Start and the settings gear on top, then rows that open and close. */
+/** A breathing exercise's own page: Start and "Change time or speed" on top, then rows that open and close. */
 @Composable
 fun ExerciseInfoScreen(modifier: Modifier, practiceId: String, onBack: () -> Unit, onStart: () -> Unit, onSettings: () -> Unit = onStart) {
     val p = PranayamaCatalog.byId(practiceId) ?: return
@@ -42,9 +41,7 @@ fun ExerciseInfoScreen(modifier: Modifier, practiceId: String, onBack: () -> Uni
         !seen
     }
     Column(modifier) {
-        BackBar("Breathing exercises", onBack) {
-            IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.Settings, "Set your practice", tint = HealthColors.teal) }
-        }
+        BackBar("Breathing exercises", onBack)
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 Column(Modifier.padding(horizontal = 4.dp)) {
@@ -65,6 +62,9 @@ fun ExerciseInfoScreen(modifier: Modifier, practiceId: String, onBack: () -> Uni
                             Button(onClick = onStart, modifier = Modifier.padding(start = 12.dp).heightIn(min = 52.dp), colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) {
                                 Text("Start", fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
                             }
+                        }
+                        OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 52.dp)) {
+                            Text("Change time or speed", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
                         }
                     }
                 }

@@ -27,7 +27,12 @@ fun MyVersionsRow(
             TextButton(onClick = { onDelete(v) }) { Text("Remove") }
         }
     }
-    if (remembered) TextButton(onClick = onReset, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reset to default") }
+    var ask by remember { mutableStateOf(false) }
+    if (remembered) TextButton(onClick = { ask = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reset to default") }
+    if (ask) AlertDialog(onDismissRequest = { ask = false }, title = { Text("Reset this practice?") },
+        text = { Text("Your seconds, length and build-up steps go back to how the practice started.") },
+        confirmButton = { TextButton(onClick = { ask = false; onReset() }) { Text("Reset") } },
+        dismissButton = { TextButton(onClick = { ask = false }) { Text("Keep mine") } })
 }
 
 /** Advanced practices need a tick before Start works. */
