@@ -40,14 +40,14 @@ class HrvComplicationService : SuspendingComplicationDataSourceService() {
     private fun build(type: ComplicationType, rmssd: Int?): ComplicationData? {
         if (type != ComplicationType.SHORT_TEXT) return null
         val desc = if (rmssd != null) "HRV, RMSSD $rmssd milliseconds. Tap to measure" else "No HRV reading. Tap to measure"
-        return ShortTextComplicationData.Builder(complicationText(rmssd?.toString() ?: "--"), complicationText(desc))
-            .setTitle(complicationText("RMSSD ms")).setTapAction(measureTap()).build()
+        return ShortTextComplicationData.Builder(complicationText(rmssd?.let { "$it ms" } ?: "--"), complicationText(desc))
+            .setTitle(complicationText("HRV")).setTapAction(measureTap()).build()
     }
 }
 
 /**
  * The state word ("Balanced") with its shape. As a ranged value it is the step on the four-step scale
- * (1 Strained … 4 Calm, 0 = no reading). The Ultra watch face colours the word from that step.
+ * (1 Strained … 4 Calm, 0 = no reading), for a face that colours or fills by it.
  */
 class StateComplicationService : SuspendingComplicationDataSourceService() {
     override fun getPreviewData(type: ComplicationType) = build(type, 72)

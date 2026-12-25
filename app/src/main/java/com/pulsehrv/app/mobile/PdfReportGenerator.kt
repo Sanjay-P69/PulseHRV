@@ -117,16 +117,17 @@ object PdfReportGenerator {
         // Verdict row: Energy ring + state + one-line headline.
         val ringCx = M + 44f; val ringCy = y + 44f
         val tone = if (duringBreathing) MUTED else toneColor(state.tone)
-        drawRing(c, p, ringCx, ringCy, 38f, s.energyWelltory, tone)
-        val tx = M + 104f
+        if (!duringBreathing) drawRing(c, p, ringCx, ringCy, 38f, s.energyWelltory, tone)
+        val tx = if (duringBreathing) M else M + 104f
         p.typeface = BOLD; p.textSize = 20f; p.color = tone
         c.drawText(if (duringBreathing) "During breathing" else state.title, tx, y + 26f, p)
         p.typeface = REG; p.textSize = 11f; p.color = BODY
         val ref = b.referenceFor(s)
         val d = ReadingInsights.pct(s.rmssdStandard, ref.range.mid)
-        c.drawText("RMSSD ${s.rmssdStandard.roundToInt()} ms (${signed(d)} vs ${refWord(b)}) · Heart rate ${s.heartRateAvg} bpm · Stress ${s.stressBaevsky}%", tx, y + 46f, p)
+        val against = if (duringBreathing) "" else " (${signed(d)} vs ${refWord(b)})"
+        c.drawText("RMSSD ${s.rmssdStandard.roundToInt()} ms$against · Heart rate ${s.heartRateAvg} bpm · Stress ${s.stressBaevsky}%", tx, y + 46f, p)
         p.textSize = 9.5f; p.color = MUTED
-        c.drawText("Energy score ${s.energyWelltory}/100: 70+ ready · 40–70 moderate · under 40 take it easy", tx, y + 64f, p)
+        if (!duringBreathing) c.drawText("Energy score ${s.energyWelltory}/100: 70+ ready · 40–70 moderate · under 40 take it easy", tx, y + 64f, p)
         y += 98f
 
         y = sectionTitle(c, p, "Summary", y)
@@ -149,7 +150,7 @@ object PdfReportGenerator {
             Metric("Poincaré · SD1", sd1(s.rmssdStandard), sd1(b.rmssd), "ms", "%.0f"),
             Metric("Poincaré · SD2", sd2(s.sdnnStandard, s.rmssdStandard), sd2(b.sdnn, b.rmssd), "ms", "%.0f")
         )
-        y = metricTable(c, p, rows, b, y) + 14f
+        y = metricTable(c, p, rows, b, y, judged = !duringBreathing) + 14f
 
         // Real beat-to-beat intervals (only for readings stored with their beats).
         if (ibis != null) {
@@ -621,7 +622,7 @@ object PdfReportGenerator {
         p.style = Paint.Style.FILL
         return y0 + h
     }
-    private fun metricTable(c: Canvas, p: Paint, rows: List<Metric>, b: ReadingInsights.Baseline, y0: Float): Float {
+    private fun metricTable(c: Canvas, p: Paint, rows: List<Metric>, b: ReadingInsights.Baseline, y0: Float, judged: Boolean = true): Float {
         val cols = floatArrayOf(M + 8f, M + 200f, M + 300f, M + 420f)
         var y = y0
         p.style = Paint.Style.FILL; p.color = PANEL
@@ -638,6 +639,7 @@ object PdfReportGenerator {
             val v = r.fmt.format(r.value)
             val status: Pair<String, Int> = when {
                 !r.hasValue -> "No data" to MUTED
+                !judged -> "Not judged" to MUTED
                 lo == 0f && hi == 0f -> "For context" to MUTED
                 r.value < lo -> (if (r.lowerIsBetter) "Below normal" to GOOD else "Below normal" to LOW)
                 r.value > hi -> (if (r.lowerIsBetter) "Above normal" to LOW else "Above normal" to GOOD)

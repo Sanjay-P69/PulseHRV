@@ -9,7 +9,7 @@ Template:
 ## 2026-12-25 — Watch face state word and HRV; two review faults
 - Type: feat + fix. From `feat/watch-face-slots` (12 Dec) only State and HRV complications, Energy's state shape and
   `WatchState.step`; blood oxygen and its health permissions left out (owner's choice).
-- A breathing-time reading has no verdict on its page or PDF (the PDF's metric table still compares with normal).
+- A breathing-time reading has no verdict on its page or PDF (no ring or Energy legend; table says "Not judged").
   Back leaves Select mode.
 - Watch not built here; CI builds and tests it. Not on the watch until installed from the PC (owner: later).
 - Owner: Fitify speed-up and car-reading check on the PC, still open.
