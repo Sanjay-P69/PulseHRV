@@ -761,6 +761,7 @@ class PulseSensorService : Service(), SensorEventListener {
         if (currentTriggerType == MorningReading.TRIGGER) MorningReading.markDone(this)
         if (!session.isLowQuality) LatestScore.save(this, session.energyWelltory, session.rmssdStandard.toInt(), session.timestamp)
         lastSession = session
+        ReadingCard.show(this, session)
         val sessionJson = session.toJson()
 
         // 1. Send session record to mobile via Google Play Services Wearable. The message is lost if

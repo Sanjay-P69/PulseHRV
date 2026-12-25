@@ -6,6 +6,11 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-25 — Card for each automatic reading (owner asked during the sleep report build)
+- Type: feat. `ReadingNotice.kt` (phone), `ReadingCard.kt` (watch). Silent channel, one card replaced each time,
+  local-only so the watch does not also mirror the phone's. Phone now asks for the notification permission.
+- Watch side not compiled here (no Samsung SDK); nothing tried on a device.
+
 ## 2026-12-25 — Sleep report from the owner's video (mock approved: 1A 2B 3A 4B 5A)
 - Type: feat. Plan: docs/superpowers/plans/2026-12-25-sleep-report.md. Screens in `ui/sleep/`, maths in
   `insights/SleepScore|NightShape|SleepReport|MorningAdvice.kt`. Old night card, chart and details removed.

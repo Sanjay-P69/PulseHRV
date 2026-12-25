@@ -74,7 +74,7 @@ internal fun SleepReportCards(r: SleepReport, summary: NightInsight.Summary, str
         HeartWave(r)
         Tiles(listOf("Lowest" to "${r.lowest} bpm", "Usual lowest" to (r.usualLowest?.let { "$it bpm" } ?: "–"), "Average" to "${r.average} bpm"))
     }
-    summary.heart?.let { SleepCard("Heart against your normal night") { Words(heartSentence(it)) } }
+    summary.heart?.let { SleepCard("Heart in your night readings", "From your HRV readings, so it can differ from the graph above.") { Words(heartSentence(it)) } }
     if (summary.last7.any { it.rmssd != null }) SleepCard("Night HRV, last 7 nights", "Green at or above your normal.") { HrvWeek(summary.last7) }
     SleepCard("Week of scores", "Circle good, diamond fair, triangle poor.") { WeekDots(r) }
     SleepCard("Did you sleep enough?", "Shaded: normal for your age, ${r.needMin / 60} to ${r.needMaxMin / 60} hours.") {
