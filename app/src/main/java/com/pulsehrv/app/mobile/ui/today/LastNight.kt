@@ -2,7 +2,9 @@ package com.pulsehrv.app.mobile.ui.today
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -11,45 +13,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pulsehrv.app.mobile.HealthColors
-import com.pulsehrv.app.mobile.HealthConnectRepository
-import com.pulsehrv.app.mobile.PersonalNormal
 import com.pulsehrv.app.mobile.Space
 import com.pulsehrv.app.mobile.TypeScale
 import com.pulsehrv.app.mobile.insights.NightInsight
-import com.pulsehrv.app.mobile.ui.insight.NightChart
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.roundToInt
 
 private fun fmt(pattern: String, t: Long): String = SimpleDateFormat(pattern, Locale.getDefault()).format(Date(t))
-private val tabular = TextStyle(fontFeatureSettings = "tnum")
-private fun hm(min: Long) = if (min < 60) "$min min" else "${min / 60} h ${"%02d".format(min % 60)} m"
+private fun hm(min: Long) = if (min < 60) "${min}m" else "${min / 60}h ${"%02d".format(min % 60)}"
 
-/** What Last night draws: the same sleep, heart rate, readings and usual range as History's night report. */
-internal data class NightGraphData(
-    val sleep: HealthConnectRepository.Sleep,
-    val heart: List<Pair<Long, Int>>?,
-    val summary: NightInsight.Summary,
-    val hrv: List<NightInsight.Point>,
-    val band: PersonalNormal.Range?
-)
+/** Last night's figures for Today's two lines; worked out with the sleep report so they agree. */
+data class NightGist(val score: Int?, val heart: Int?, val hrv: Int?, val wakeUps: Int?)
 
-/** Last night: times and hours slept, then History's night chart with its sliding line. A tap on the words opens History. */
+/** Last night in two lines. A tap opens the full report. */
 @Composable
-internal fun LastNight(n: NightInsight.SleepInfo, graph: NightGraphData?, onOpen: () -> Unit) {
+internal fun LastNight(n: NightInsight.SleepInfo, gist: NightGist?, onOpen: () -> Unit) {
     HorizontalDivider(Modifier.padding(top = Space.m), color = HealthColors.divider)
-    Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Open the night", onClick = onOpen).padding(vertical = 14.dp)) {
-        Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-        Text("${fmt("h:mm a", n.start)} to ${fmt("h:mm a", n.end)}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular)
-        val facts = listOfNotNull(
-            "Slept ${hm(n.asleepMinutes)}",
-            graph?.summary?.avgRmssd?.let { "HRV ${it.roundToInt()} ms" },
-            graph?.heart?.filter { it.first in n.start..n.end }?.minOfOrNull { it.second }?.let { "lowest heart $it bpm" })
-        Text(facts.joinToString(" · "), color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp, modifier = Modifier.padding(top = 2.dp))
-        if (graph != null) NightChart(graph.sleep, graph.heart, graph.hrv, graph.band)
-        val parts = listOf("Deep", "REM", "Light", "Awake").mapNotNull { k -> n.stages[k]?.takeIf { it > 0 }?.let { "$k ${hm(it)}" } }
-        if (parts.isNotEmpty()) Text(parts.joinToString(" · "), color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 8.dp))
-        Text("Sleep from Samsung Health. Tap here for the full report.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 4.dp))
+    Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Open the sleep report", onClick = onOpen).padding(vertical = 14.dp)) {
+        Row {
+            Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text("${fmt("h:mm a", n.start)} to ${fmt("h:mm a", n.end)}", color = HealthColors.subtitleColor, fontSize = 14.sp)
+        }
+        GistLine(listOfNotNull(gist?.score?.let { "Score $it" }, hm(n.asleepMinutes), gist?.heart?.let { "Heart $it" }, gist?.hrv?.let { "HRV $it" }))
+        val stages = listOfNotNull("Deep", "REM", "Light").mapNotNull { k -> n.stages[k]?.takeIf { it > 0 }?.let { "$k ${hm(it)}" } }
+        val second = stages + listOfNotNull(gist?.wakeUps?.let { "Woke $it×" })
+        if (second.isNotEmpty()) GistLine(second)
+        Text("Tap for the full sleep report.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 6.dp))
     }
 }
+
+@Composable
+private fun GistLine(parts: List<String>) =
+    Surface(shape = RoundedCornerShape(14.dp), color = HealthColors.row, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Text(parts.joinToString(" · "), color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp, fontWeight = FontWeight.Medium,
+            style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+    }

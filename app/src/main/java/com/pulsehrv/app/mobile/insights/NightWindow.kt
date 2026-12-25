@@ -2,11 +2,9 @@ package com.pulsehrv.app.mobile.insights
 
 import java.util.Calendar
 
-/** The hours the night graph shows: from falling asleep to waking. */
+/** The time marks under the night graph, which runs from falling asleep to waking. */
 object NightWindow {
     private const val HOUR = 3_600_000L
-
-    fun of(sleepStart: Long, sleepEnd: Long): Pair<Long, Long> = sleepStart to sleepEnd
 
     /** Axis marks on whole clock hours, every second one, inside the window. */
     fun ticks(from: Long, to: Long): List<Long> {

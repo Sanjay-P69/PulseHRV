@@ -6,6 +6,13 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-25 — Sleep report from the owner's video (mock approved: 1A 2B 3A 4B 5A)
+- Type: feat. Plan: docs/superpowers/plans/2026-12-25-sleep-report.md. Screens in `ui/sleep/`, maths in
+  `insights/SleepScore|NightShape|SleepReport|MorningAdvice.kt`. Old night card, chart and details removed.
+- Score is our own: Health Connect gives no Samsung sleep score. Normal sleep by age: NSF, PubMed 29073412.
+- Not copied: stress/neutral split of the morning (needs steps). Tonight's bedtime still aims from 7 h 30 plus debt.
+- Automated only; nothing tried on the phone.
+
 ## 2026-12-25 — Night graph follows the sleep; sleep listed once
 - Type: fix, from the owner's screenshots. `NightWindow.of` was a fixed 10 PM-6 AM by design; now sleep start to end.
 - History Day (All) listed the night in the day list and again in the Sleep card; the list now skips that one night

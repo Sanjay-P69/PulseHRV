@@ -77,15 +77,6 @@ class HistoryGraphScreensTest {
         WorkoutHeartGraph(heart, listOf(w))
     }
 
-    @Test @Config(qualifiers = "w390dp-h1000dp-night-xxhdpi") fun nightHeartCard() = shot("night_heart") {
-        val start = SampleSessions.at(9) - 11 * 60 * min
-        val names = listOf("Awake", "Light", "Deep", "REM", "Light", "Deep", "REM", "Light", "Awake")
-        val stages = names.mapIndexed { i, n -> com.pulsehrv.app.mobile.HealthConnectRepository.Stage(start + i * 50 * min, start + (i + 1) * 50 * min, n) }
-        val night = com.pulsehrv.app.mobile.HealthConnectRepository.Sleep(start, start + 450 * min, mapOf("REM" to 100L, "Light" to 150L, "Deep" to 100L, "Awake" to 100L), 2, stages)
-        NightHeartCard(night, (0..225).map { start + it * 2 * min to (64 + 8 * sin(it / 9.0)).toInt() }, SampleSessions.todayState(upToHour = 14).let { com.pulsehrv.app.mobile.insights.nightSummary(it.allSessions, it.baseline, emptyList(), com.pulsehrv.app.mobile.ReadingTrends.dayStart(SampleSessions.at(9))) }.copy(title = "Good recovery", text = "Sample night for the picture.", avgRmssd = 52f),
-            listOf(38f, 55f, 60f, 57f, 46f).mapIndexed { i, v -> com.pulsehrv.app.mobile.insights.NightInsight.Point(start + (40 + i * 90) * min, v, 58, 100f, 30, false) }, com.pulsehrv.app.mobile.PersonalNormal.TYPICAL)
-    }
-
     @Test @Config(qualifiers = "w390dp-h1000dp-night-xxhdpi") fun breathingHeartCard() = shot("breathing_heart") {
         val at = SampleSessions.at(9)
         val line = (0..119).map { listOf(it * 3, 70 + listOf(1, 6, 2, -3)[it % 4], if (it % 4 < 2) 1 else 0) }
@@ -127,13 +118,35 @@ class HistoryGraphScreensTest {
         org.junit.Assert.assertTrue("the slider follows a swipe: $value", value < 0.99f)
     }
 
-    @Test @Config(qualifiers = "w390dp-h1000dp-notnight-xxhdpi") fun nightHeartCardLight() = shot("night_heart_light") {
-        val start = SampleSessions.at(9) - 11 * 60 * min
-        val names = listOf("Awake", "Light", "Deep", "REM", "Light", "Deep", "REM", "Light", "Awake")
-        val stages = names.mapIndexed { i, n -> com.pulsehrv.app.mobile.HealthConnectRepository.Stage(start + i * 50 * min, start + (i + 1) * 50 * min, n) }
-        val night = com.pulsehrv.app.mobile.HealthConnectRepository.Sleep(start, start + 450 * min, mapOf("REM" to 100L, "Light" to 150L, "Deep" to 100L, "Awake" to 100L), 2, stages)
-        NightHeartCard(night, (0..225).map { start + it * 2 * min to (64 + 8 * sin(it / 9.0)).toInt() }, SampleSessions.todayState(upToHour = 14).let { com.pulsehrv.app.mobile.insights.nightSummary(it.allSessions, it.baseline, emptyList(), com.pulsehrv.app.mobile.ReadingTrends.dayStart(SampleSessions.at(9))) }.copy(title = "Good recovery", text = "Sample night for the picture.", avgRmssd = 52f),
-            listOf(38f, 55f, 60f, 57f, 46f).mapIndexed { i, v -> com.pulsehrv.app.mobile.insights.NightInsight.Point(start + (40 + i * 90) * min, v, 58, 100f, 30, false) }, com.pulsehrv.app.mobile.PersonalNormal.TYPICAL)
+    private fun sleepReport(): Pair<com.pulsehrv.app.mobile.insights.SleepReport, com.pulsehrv.app.mobile.insights.NightInsight.Summary> {
+        val today = com.pulsehrv.app.mobile.ReadingTrends.dayStart(SampleSessions.at(9))
+        val names = listOf("Light", "Deep", "Light", "REM", "Awake", "Light", "Deep", "Light", "REM", "Awake", "Light", "REM")
+        val sleep = (0..13).map { k ->
+            val start = today - k * 24 * 60 * min + (80 - k % 5 * 20) * min
+            val stages = names.mapIndexed { i, n -> com.pulsehrv.app.mobile.HealthConnectRepository.Stage(start + i * 29 * min, start + i * 29 * min + (if (n == "Awake") 6 else 29) * min, n) }
+            com.pulsehrv.app.mobile.HealthConnectRepository.Sleep(start, start + (348 - k % 3 * 25) * min, mapOf("Deep" to 58L, "REM" to 87L, "Light" to 160L, "Awake" to 12L), 2, stages)
+        }
+        val heart = sleep.associate { n -> n.start to (0..(n.durationMin / 2).toInt()).map { n.start + it * 2 * min to (66 - it / 25 + 7 * sin(it / 7.0)).toInt() } }
+        val report = com.pulsehrv.app.mobile.insights.SleepReport.of(today, sleep, heart, 58)!!
+        val state = SampleSessions.todayState(upToHour = 14)
+        val points = listOf(43f, 46f, 50f, 62f, 66f, 49f).mapIndexed { i, v -> com.pulsehrv.app.mobile.insights.NightInsight.Point(report.night.start + (37 + i * 60) * min, v, 58, 100f, 30, false) }
+        return report to com.pulsehrv.app.mobile.insights.nightSummary(state.allSessions, state.baseline, sleep, today).copy(points = points, avgRmssd = 53f)
+    }
+
+    @Test @Config(qualifiers = "w390dp-h3600dp-night-xxhdpi") fun sleepReportCards() = shot("sleep_report") {
+        val (r, n) = sleepReport()
+        com.pulsehrv.app.mobile.ui.sleep.SleepReportCards(r, n, 25) {}
+    }
+
+    @Test @Config(qualifiers = "w390dp-h1400dp-notnight-xxhdpi") fun sleepGraphLight() = shot("sleep_report_light") {
+        val (r, n) = sleepReport()
+        com.pulsehrv.app.mobile.ui.sleep.SleepReportCards(r, n, 25) {}
+    }
+
+    @Test @Config(qualifiers = "w390dp-h1600dp-night-xxhdpi") fun morningPage() = shot("sleep_morning") {
+        val r = sleepReport().first
+        com.pulsehrv.app.mobile.ui.sleep.MorningCards(r, (0..150).map { r.night.end - 120 * min + it * 2 * min to (62 + it / 12 + 4 * sin(it / 5.0)).toInt() },
+            listOf(r.night.end + 40 * min to r.night.end + 70 * min))
     }
 
     @Test fun breathLineStopsWithTheLastSet() = shot("breath_end") {
