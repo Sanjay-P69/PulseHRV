@@ -137,9 +137,19 @@ internal fun NightChart(
                     }
                 }
                 val axis = lanesTop + lanesH.toPx()
+                // When you fell asleep and woke, then the whole hours that fit between them.
+                val asleepAt = text.measure(time.format(Date(night.start)), small)
+                val wokeAt = text.measure(time.format(Date(night.end)), small)
+                drawText(asleepAt, topLeft = Offset(left, axis + 2.dp.toPx()))
+                drawText(wokeAt, topLeft = Offset(size.width - wokeAt.size.width, axis + 2.dp.toPx()))
+                var labelEnd = left + asleepAt.size.width + 6.dp.toPx()
                 NightWindow.ticks(from, from + span).forEach { t ->
                     val l = text.measure(hour.format(Date(t)), small)
-                    drawText(l, topLeft = Offset((x(t) - l.size.width / 2).coerceIn(left, size.width - l.size.width), axis + 2.dp.toPx()))
+                    val at = x(t) - l.size.width / 2
+                    if (at >= labelEnd && at + l.size.width + 6.dp.toPx() <= size.width - wokeAt.size.width) {
+                        drawText(l, topLeft = Offset(at, axis + 2.dp.toPx()))
+                        labelEnd = at + l.size.width + 6.dp.toPx()
+                    }
                 }
                 drawLine(ink, Offset(x(cursor), 0f), Offset(x(cursor), axis), 1.5.dp.toPx())
             }
