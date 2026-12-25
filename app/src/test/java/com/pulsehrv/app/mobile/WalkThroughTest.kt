@@ -38,7 +38,7 @@ class WalkThroughTest {
         swipe(left = true); rule.onNodeWithText("Practices").assertIsDisplayed()
         swipe(left = true); rule.onNodeWithText("PDF report").assertIsDisplayed()
         swipe(left = false); rule.onNodeWithText("Practices").assertIsDisplayed()
-        back(); rule.onNodeWithText("Today's readings").assertIsDisplayed()
+        back(); rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
 
     @Test fun backFromAMudraReturnsToTheMudras() {
@@ -78,7 +78,7 @@ class WalkThroughTest {
         rule.onNodeWithText("How the numbers are calculated").performClick(); rule.waitForIdle()
         back()
         rule.onNodeWithText("How the numbers are calculated").assertIsDisplayed()
-        back(); rule.onNodeWithText("Today's readings").assertIsDisplayed()
+        back(); rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
 
     @Test fun anOldBackupStillOpens() {

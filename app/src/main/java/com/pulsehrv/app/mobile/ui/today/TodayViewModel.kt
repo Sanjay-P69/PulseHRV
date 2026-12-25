@@ -42,7 +42,9 @@ data class TodayUiState(
     /** Last night's sleep with its stages over time, for the night graph. */
     val nightSleep: HealthConnectRepository.Sleep? = null,
     /** Ids of readings taken during a practice: listed, but not counted in the HRV figures. */
-    val during: Set<String> = emptySet()
+    val during: Set<String> = emptySet(),
+    /** The start of the day these figures were worked out for. */
+    val day: Long = 0L
 )
 
 /**
@@ -82,7 +84,7 @@ class TodayViewModel(
         return TodayUiState(baseline, summary, sessions,
             history.filter { ReadingTrends.dayStart(it.timestamp) == today }.sortedBy { it.timestamp },
             summary.night?.let { n -> sleep.firstOrNull { it.start == n.start && it.end == n.end } },
-            during)
+            during, today)
     }
 
     // Sleep or workouts arriving from Health Connect rebuild the state too.

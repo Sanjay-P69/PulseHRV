@@ -1,5 +1,9 @@
 package com.pulsehrv.app.mobile.ui.today
 
+import com.pulsehrv.app.mobile.fitify.FitifyStore
+import com.pulsehrv.app.mobile.data.DailyData
+import com.pulsehrv.app.mobile.data.DayEntry
+import com.pulsehrv.app.mobile.data.DailyLog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -61,11 +65,31 @@ fun TodayScreen(
             val today = ReadingTrends.dayStart(System.currentTimeMillis())
             val report = loadSleepReport(context, today, HealthConnectRepository.sleep.value)
             val summary = nightSummary(state.allSessions.filterNot { s -> s.id in state.during }, state.baseline, listOf(it), today)
-            NightGist(report?.score?.total, report?.lowest, summary.avgRmssd?.roundToInt(), NightShape.wakeUps(it).size.takeIf { _ -> NightShape.hasStages(it) })
+            NightGist(report?.score?.total, report?.lowest, summary.avgRmssd?.roundToInt(), NightShape.wakeUps(it).size.takeIf { _ -> NightShape.hasStages(it) }, today)
         }
     }
+    // Today's record: the answers come from the card, the measured values are added as they arrive.
+    val log by remember { DailyLog.data(context) }.collectAsState()
+    val dayKey = DailyLog.today()
+    val workouts by HealthConnectRepository.workouts.collectAsState()
+    val fitify by remember { FitifyStore(context).data }.collectAsState()
+    LaunchedEffect(dayKey, gist, state, workouts, fitify) {
+        // Just after midnight, or on coming back another day, the screen may still hold yesterday's figures.
+        val start = ReadingTrends.dayStart(System.currentTimeMillis())
+        if (state.day != start) return@LaunchedEffect
+        val night = gist?.takeIf { it.day == start }
+        val exercise = DailyData.exerciseMinutes(workouts.filter { it.start >= start }.map { it.start to it.end } +
+            fitify.workouts.filter { it.start >= start }.map { it.start to it.start + it.minutes * 60_000L })
+        DailyLog.change(context) {
+            it.fill(DayEntry(dayKey, sleepScore = night?.score, sleepMin = state.summary.asleepMin, restingHr = night?.heart,
+                morningHrv = state.summary.morning?.reading?.rmssdStandard?.roundToInt(), exerciseMin = exercise.takeIf { m -> m > 0 },
+                breathingMin = (state.practices.sumOf { p -> p.durationSec } / 60).takeIf { m -> m > 0 }))
+        }
+    }
+    fun answer(how: (DayEntry) -> DayEntry) = DailyLog.change(context) { it.put(how(it.day(dayKey))) }
     TodayContent(
-        state = state, gist = gist,
+        state = state, gist = gist, day = log.day(dayKey),
+        onFeel = { v -> answer { it.copy(feel = v) } }, onEffort = { v -> answer { it.copy(effort = v) } },
         watch = WatchStatus(isConnected, packet.isWatchCharging, packet.isOnBody, remainingSeconds.takeIf { isMeasuring }),
         modifier = modifier, listState = listState,
         onOpenReading = { openId = it.id },
@@ -107,7 +131,11 @@ fun TodayContent(
     /** The watch's battery when the evening check found it low; a card until it charges. */
     battery: Int? = null,
     /** Last night's score, lowest heart, HRV and wake-ups. */
-    gist: NightGist? = null
+    gist: NightGist? = null,
+    /** Today's record with the user's own answers; null = no card. */
+    day: DayEntry? = null,
+    onFeel: (Int?) -> Unit = {},
+    onEffort: (Int?) -> Unit = {}
 ) {
     val t = state.summary
     val low = t.lowReading
@@ -136,6 +164,7 @@ fun TodayContent(
         item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch) }
         if (battery != null) item(key = "battery") { BatteryCard(battery) }
         item(key = "main") { MainResultCard(state, now, onOpenReading, onOpenNight, gist) }
+        if (day != null) item(key = "day") { DayCheckCard(day, onFeel, onEffort) }
         if (low != null) item(key = "next-${low.id}") {
             NextStepCard(state.allSessions, now) { id -> onNextStepHandled(low.id); onStartPractice(id) }
         }
