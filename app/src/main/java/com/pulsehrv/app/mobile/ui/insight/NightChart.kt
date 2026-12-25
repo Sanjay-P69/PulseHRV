@@ -60,7 +60,7 @@ internal fun NightChart(
         val lanes = listOf("Awake", "REM", "Light", "Deep")
         fun laneOf(name: String) = lanes.indexOf(name).takeIf { it >= 0 } ?: 2 // plain "Asleep" sits with light sleep
         fun stageAt(t: Long) = night.timeline?.firstOrNull { t >= it.from && t < it.to }?.name
-        // 10 PM to 6 AM, wider if the sleep was.
+        // From falling asleep to waking.
         val window = NightWindow.of(night.start, night.end)
         val from = window.first; val span = (window.second - from).coerceAtLeast(1L)
         fun share(t: Long) = ((t - from).toFloat() / span).coerceIn(0f, 1f)

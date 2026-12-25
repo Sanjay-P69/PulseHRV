@@ -31,6 +31,7 @@ import com.pulsehrv.app.mobile.ReadingTrends
 import com.pulsehrv.app.mobile.TypeScale
 import com.pulsehrv.app.mobile.fitify.FitifyStore
 import com.pulsehrv.app.mobile.insights.DayStory
+import com.pulsehrv.app.mobile.insights.SleepTrend
 import com.pulsehrv.app.mobile.pranayama.PracticeStore
 import com.pulsehrv.app.mobile.ui.common.AppIcons
 import java.text.SimpleDateFormat
@@ -87,7 +88,8 @@ internal fun HistoryCalendar(state: InsightUiState, day: Long, now: Long, onDay:
         HistoryKind.BREATHING -> e.kind == DayStory.Kind.BREATHING
         HistoryKind.EXERCISE -> e.kind == DayStory.Kind.EXERCISE
         HistoryKind.SLEEP -> e.kind == DayStory.Kind.SLEEP
-        else -> true
+        // The night shown in the Sleep card below is not listed a second time.
+        else -> e.kind != DayStory.Kind.SLEEP || e.time != SleepTrend.nightFor(state.sleep, day)?.start || whole.size == 1
     } }
     val breathed = practices.history.filter { it.completed && ReadingTrends.dayStart(it.timestamp) == day }.sumOf { it.durationSec }
     var all by remember(day, kind) { mutableStateOf(false) }

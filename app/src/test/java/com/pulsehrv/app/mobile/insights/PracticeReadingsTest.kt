@@ -27,10 +27,9 @@ class PracticeReadingsTest {
         assertNull(PracticeReadings.hrvDuring(practice, emptyList()))
     }
 
-    @Test fun nightGraphIsTenToSixAndStretchesForSleepOutsideIt() {
-        fun at(day: Int, hour: Int) = Calendar.getInstance().apply { clear(); set(2026, Calendar.DECEMBER, day, hour, 0) }.timeInMillis
-        assertEquals(at(22, 22) to at(23, 6), NightWindow.of(at(22, 23), at(23, 5)))
-        assertEquals(at(22, 21) to at(23, 7), NightWindow.of(at(22, 21), at(23, 7)))
-        assertEquals(listOf(at(22, 22), at(23, 0), at(23, 2), at(23, 4), at(23, 6)), NightWindow.ticks(at(22, 21) + 30 * 60_000L, at(23, 7) + 30 * 60_000L))
+    @Test fun nightGraphRunsOverTheActualSleep() {
+        fun at(day: Int, hour: Int, min: Int = 0) = Calendar.getInstance().apply { clear(); set(2026, Calendar.DECEMBER, day, hour, min) }.timeInMillis
+        assertEquals(at(23, 1, 26) to at(23, 7, 14), NightWindow.of(at(23, 1, 26), at(23, 7, 14)))
+        assertEquals(listOf(at(23, 2), at(23, 4), at(23, 6)), NightWindow.ticks(at(23, 1, 26), at(23, 7, 14)))
     }
 }

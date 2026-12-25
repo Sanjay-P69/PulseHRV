@@ -29,6 +29,8 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Breathing screen: the line now stays level until the first breath begins.
 
 ### Fixes
+- The night graph now starts when you fell asleep and ends when you woke, not at 10 pm.
+- History's day view shows last night once, in the Sleep card, not also in the list above it.
 - Watch face: two new readings to choose from, your state in one word and your HRV (needs the watch app installed).
 - A reading taken while breathing shows no normal or below-normal verdict; Back now leaves Select.
 - History, PDF reports and the weekly summary no longer count readings taken while you were breathing slowly; they are still listed.
