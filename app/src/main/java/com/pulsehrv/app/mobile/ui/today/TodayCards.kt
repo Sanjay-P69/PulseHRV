@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.today
 
+import com.pulsehrv.app.mobile.insights.NewerReading
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import com.pulsehrv.app.mobile.pranayama.PracticeStore
@@ -95,6 +96,8 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
     Surface(onClick = { onOpen(s) }, modifier = Modifier.padding(start = Space.l, end = Space.l, top = Space.s).fillMaxWidth(), shape = shape, color = HealthColors.cardBackground) {
         Column(Modifier.padding(20.dp)) {
             Text(mainResultTime(s, now), color = HealthColors.subtitleColor, fontSize = TypeScale.body)
+            NewerReading.note(s, state.allSessions, state.during, state.summary.notTaken.filter { it.why != TodaySummary.Why.POOR }.map { it.timestamp to it.why.word },
+                now, ReadingTrends.dayStart(now)) { fmt("h:mm a", it) }?.let { Text(it, color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp) }
             Text(st.title, color = stateColor(st), fontSize = TypeScale.display, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Space.xs))
             Text(st.sentence, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 23.sp, modifier = Modifier.padding(top = Space.xs))
             Row(Modifier.fillMaxWidth().padding(top = Space.m), verticalAlignment = Alignment.Bottom) {

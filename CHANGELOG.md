@@ -16,6 +16,11 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 
+### After your first test
+- Today's main card says why a newer reading is not used (taken while breathing, weak signal, watch off), or that nothing newer has arrived.
+- The two daily questions disappear once answered; a small line with faces remains, tap it to change. "Rest" added for rest days.
+- Under today's breathing: which practice has raised your HRV in the last 2 weeks, from your own readings.
+
 ### Daily record
 - A card on Today: how you feel this morning, and how hard the exercise was (1 to 5). One tap each.
 - Days you open Today are recorded on the phone and in your backup. No advice from it yet.

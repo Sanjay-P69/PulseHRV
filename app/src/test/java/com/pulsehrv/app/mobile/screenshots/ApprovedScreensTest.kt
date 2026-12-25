@@ -133,6 +133,10 @@ abstract class ApprovedScreens(private val suffix: String) {
         PracticeSummary(rec, null, emptyList(), false, {}, {})
     }
 
+    @Test @Config(qualifiers = "+w360dp") fun day_check_open() = draw("day_check", 1.3f) {
+        com.pulsehrv.app.mobile.ui.today.DayCheckCard(com.pulsehrv.app.mobile.data.DayEntry("2026-12-26"), {}, {})
+    }
+
     // Changes of 19 Dec: last night in the main card, five readings, one group only
     @Test @Config(qualifiers = "+h1700dp") fun today_night() = today("today_night", 1f)
     @Test @Config(qualifiers = "+h1900dp") fun today_night_large() = today("today_night_font130", 1.3f)

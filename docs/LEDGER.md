@@ -6,6 +6,12 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-26 — Owner's first test of the new build
+- Type: fix. Old 10:03 reading: newer ones were left out silently; the card now says why (`insights/NewerReading.kt`).
+  Daily questions collapse to faces once answered (he asked for emoji). Breathing footnote is now from his readings.
+- Open (waiting for his choice): breathing setup screen, "Change time" instead of the gear, settings out of "More
+  settings", and building up over sessions (does not exist yet; `autoIncrease` in settings is the in-session slow-down).
+
 ## 2026-12-26 — Daily record for the owner's own data (1A, 2B record only, 3B own rating, 4B patterns after 8 weeks)
 - Type: feat. `data/DailyLog.kt`, `ui/today/DayCheck.kt`; in the backup as `daily`. No advice from it: he chose
   to record first (about 4 weeks). Look for patterns about 8 weeks after he installs (late Feb 2027).
