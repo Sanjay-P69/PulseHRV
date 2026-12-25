@@ -12,7 +12,7 @@ Template:
 
 ## 2026-12-26 — Owner's first test of the new build
 - Type: fix. Old 10:03 reading: newer ones were left out silently; the card now says why (`insights/NewerReading.kt`).
-  Daily questions collapse to faces once answered (he asked for emoji). Breathing footnote is now from his readings.
+  Daily questions collapse to faces once answered (he asked for emoji). Breathing footnote: he wanted only "Slow" changed to "Controlled" (a data-built sentence was reverted).
 - Open (waiting for his choice): breathing setup screen, "Change time" instead of the gear, settings out of "More
   settings", and building up over sessions (does not exist yet; `autoIncrease` in settings is the in-session slow-down).
 

@@ -26,7 +26,7 @@ private val tabular = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "
 
 /** Today's breathing practices, one line each, with the HRV taken during it. A tap opens History. */
 @Composable
-internal fun TodayBreathing(practices: List<PracticeRecord>, readings: List<MeasurementSession>, onOpen: () -> Unit, running: BreathingRun? = null, note: String? = null) {
+internal fun TodayBreathing(practices: List<PracticeRecord>, readings: List<MeasurementSession>, onOpen: () -> Unit, running: BreathingRun? = null) {
     val total = BreathTimeline.durationText(practices.sumOf { it.durationSec }.toDouble())
     Column(Modifier.padding(start = Space.l, end = Space.l, top = Space.xl)) {
         Row(Modifier.padding(horizontal = 4.dp, vertical = Space.s), verticalAlignment = Alignment.Bottom) {
@@ -56,6 +56,6 @@ internal fun TodayBreathing(practices: List<PracticeRecord>, readings: List<Meas
             }
         }
         if (practices.any { PracticeReadings.hrvDuring(it, readings) != null })
-            Text(note ?: PracticeReadings.recentNote(practices, readings, System.currentTimeMillis()), color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
+            Text("Controlled breathing raises HRV, so this is not counted in your day's HRV.", color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
     }
 }
