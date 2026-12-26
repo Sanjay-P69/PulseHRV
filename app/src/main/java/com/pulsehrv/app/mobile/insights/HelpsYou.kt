@@ -15,7 +15,11 @@ object HelpsYou {
     data class Factor(val name: String, val days: Map<Long, Boolean>)
     data class Result(val name: String, val with: Int, val withDays: Int, val without: Int, val withoutDays: Int) { val diff get() = with - without }
     data class Waiting(val name: String, val with: Int, val without: Int)
-    data class Report(val mornings: Int, val clear: List<Result>, val noDifference: List<String>, val waiting: List<Waiting>) { val ready get() = mornings >= MORNINGS }
+    data class Report(val mornings: Int, val clear: List<Result>, val noDifference: List<String>, val waiting: List<Waiting>) {
+        val ready get() = mornings >= MORNINGS
+        /** There is something to show; until then no screen mentions it (owner, 26 Dec 2026). */
+        val hasResult get() = ready && (clear.isNotEmpty() || noDifference.isNotEmpty())
+    }
 
     /** [mornings]: day to HRV. Nothing is compared before [MORNINGS] mornings, as a few days mislead. */
     fun of(mornings: Map<Long, Float>, factors: List<Factor>): Report {

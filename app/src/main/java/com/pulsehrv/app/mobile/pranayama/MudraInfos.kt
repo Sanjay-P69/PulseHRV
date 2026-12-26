@@ -12,7 +12,11 @@ data class MudraInfo(
 object MudraInfos {
     private const val CARE = "Keep the fingers relaxed. Stop if the hand hurts, and take care with arthritis or a hand injury."
     private const val NOT_NIGHT = "Not close to bedtime: it is traditionally seen as energising."
-    private fun how(vararg steps: String) = listOf("Sit comfortably with the shoulders loose.") + steps + "Breathe slowly for 5 to 15 minutes."
+    private const val SIT = "Sit comfortably with the shoulders loose."
+    private const val BREATHE = "Breathe slowly for 5 to 15 minutes."
+    /** The steps that are the same for every hand position. */
+    val GENERAL = setOf(SIT, BREATHE)
+    private fun how(vararg steps: String) = listOf(SIT) + steps + BREATHE
 
     private val all: Map<String, MudraInfo> = mapOf(
         "gyan" to MudraInfo("Focus and calm", listOf("Focus and a clear mind", "Calm before meditation", "Easing worry"),

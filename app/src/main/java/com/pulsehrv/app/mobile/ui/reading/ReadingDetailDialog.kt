@@ -88,7 +88,7 @@ internal fun ReadingPage(
                 }
             }
             Text(if (s.isLowQuality) "Not clear" else if (duringBreathing) "During breathing" else state.title, color = if (plain) HealthColors.subtitleColor else stateColor(state), fontSize = TypeScale.display, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
-            Text(if (s.isLowQuality) ReadingInsights.quality(s).explain else if (duringBreathing) PracticeReadings.NO_VERDICT else state.sentence, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 24.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp))
+            Text(if (s.isLowQuality) ReadingInsights.quality(s).explain else if (duringBreathing) PracticeReadings.NO_VERDICT else ReadingInsights.sentence(s, b), color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 24.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp))
             TagContext.sentence(s.tagList, state)?.takeIf { !plain }?.let { Text(it, color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp)) }
             Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp)) {
                 Column(Modifier.padding(20.dp)) {

@@ -6,6 +6,8 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +23,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -44,7 +47,7 @@ internal fun clock(sec: Double): String = sec.coerceAtLeast(0.0).toInt().let { "
 
 internal class LiveActions(
     val onPause: () -> Unit = {}, val onAddCycle: () -> Unit = {}, val onMusic: () -> Unit = {}, val onVoice: () -> Unit = {},
-    val onStage: (Double) -> Unit = {}, val onHeart: () -> Unit = {}, val onMudra: () -> Unit = {}, val onAddSet: () -> Unit = {}
+    val onStage: (Double) -> Unit = {}, val onHeart: () -> Unit = {}, val onAddSet: () -> Unit = {}
 )
 
 /**
@@ -53,7 +56,9 @@ internal class LiveActions(
  * fills as you breathe out, and one row of buttons: music, voice, a large Pause, and + 1 breath (or + 1 set).
  */
 @Composable
-internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, heartRate: Int?, go: LiveActions, askingHeart: Boolean = false, hrv: List<Pair<Int, Int>>? = null, hrvLost: Boolean = false) {
+internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, heartRate: Int?, go: LiveActions, askingHeart: Boolean = false, hrv: List<Pair<Int, Int>>? = null, hrvLost: Boolean = false, startBig: Boolean = false) {
+    // The hand position large over the breath line; a tap makes it small again (owner, 26 Dec 2026).
+    var big by remember { mutableStateOf(startBig) }
     val phases = run.phases
     val phase = phases.getOrNull(BreathTimeline.indexAt(phases, elapsed.coerceAtLeast(0.0)))
     val p = run.config.practice
@@ -69,8 +74,8 @@ internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, hea
             }, color = HealthColors.subtitleColor, fontSize = TypeScale.body, style = tabular, modifier = Modifier.padding(end = 8.dp))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            // The chosen hand position stays in view, small and slowly turning; a tap shows how to hold it.
-            if (mudra != null) Column(Modifier.padding(end = 10.dp).widthIn(max = 128.dp).clickable(onClickLabel = "How to hold ${mudra.name}", role = Role.Button, onClick = go.onMudra),
+            // The chosen hand position stays in view, small and slowly turning; a tap shows it large, with how to hold it.
+            if (mudra != null) Column(Modifier.padding(end = 10.dp).widthIn(max = 128.dp).then(if (big) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier).clickable(enabled = !big, onClickLabel = "Show ${mudra.name} large", role = Role.Button) { big = true },
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 MudraPicture(mudra, Modifier.size(76.dp), turn = true)
                 Text(mudra.name, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 20.sp, textAlign = TextAlign.Center, maxLines = 2)
@@ -86,21 +91,32 @@ internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, hea
         Text(word, color = HealthColors.teal, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
         Text(if (resting) clock(phase!!.endSec - elapsed) else "$left", color = HealthColors.titleColor, fontSize = 64.sp, lineHeight = 66.sp, fontWeight = FontWeight.SemiBold, style = tabular,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        if (resting) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Text("Lie down, close your eyes and breathe normally.", color = HealthColors.titleColor, fontSize = TypeScale.section, lineHeight = 28.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
-        } else BreathWave(phases, elapsed, run.paused, Modifier.weight(1f).heightIn(min = if (hrv != null) 110.dp else 160.dp), showWord = false)
-        DoneLine(elapsed.coerceAtLeast(0.0), run.totalSec)
-        val tip = remember(p.id) { SessionCues.tips(p) }
-        val outFill = if (phase?.type == BreathPhaseType.EXHALE) ((elapsed - phase.startSec) / phase.durationSec).toFloat().coerceIn(0f, 1f) else if (phase?.type == BreathPhaseType.HOLD_OUT) 1f else 0f
-        // While HRV is measured its curve takes the tip's place.
-        // A long hold puts the caution in this place; what was there stays laid out, so the screen does not jump.
-        val longHold = phase != null && elapsed >= 0 && !run.paused && !restarting && BreathTimeline.isLongHold(phase)
-        Box {
-            Box(Modifier.alpha(if (longHold) 0f else 1f)) {
-                if (hrv != null) HrvCurve(hrv, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), height = 48, lost = hrvLost)
-                else if (!resting) TipCard(SessionCues.tipAt(tip, phase?.cycle ?: 1) ?: "", outFill)
+        val longHolds = remember(phases) { phases.any(BreathTimeline::isLongHold) }
+        val longHoldNow = phase != null && elapsed >= 0 && !run.paused && !restarting && BreathTimeline.isLongHold(phase)
+        Box(Modifier.weight(1f)) {
+            // Under the large hand nothing here is read out, and the caution is given once, below it.
+            Column(Modifier.fillMaxSize().then(if (big && mudra != null) Modifier.clearAndSetSemantics { } else Modifier)) {
+                if (resting) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text("Lie down, close your eyes and breathe normally.", color = HealthColors.titleColor, fontSize = TypeScale.section, lineHeight = 28.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+                } else BreathWave(phases, elapsed, run.paused, Modifier.weight(1f).heightIn(min = if (hrv != null) 110.dp else 160.dp), showWord = false)
+                DoneLine(elapsed.coerceAtLeast(0.0), run.totalSec)
+                val tip = remember(p.id) { SessionCues.tips(p) }
+                val outFill = if (phase?.type == BreathPhaseType.EXHALE) ((elapsed - phase.startSec) / phase.durationSec).toFloat().coerceIn(0f, 1f) else if (phase?.type == BreathPhaseType.HOLD_OUT) 1f else 0f
+                // While HRV is measured its curve takes the tip's place.
+                // A long hold puts the caution in this place; what was there stays laid out, so the screen does not jump.
+                Box {
+                    Box(Modifier.alpha(if (longHoldNow) 0f else 1f)) {
+                        if (hrv != null) HrvCurve(hrv, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), height = 48, lost = hrvLost)
+                        else if (!resting) TipCard(SessionCues.tipAt(tip, phase?.cycle ?: 1) ?: "", outFill)
+                    }
+                    if (longHoldNow && !(big && mudra != null)) HoldWarning()
+                }
             }
-            if (longHold) HoldWarning()
+            if (big && mudra != null) Column(Modifier.fillMaxSize().background(HealthColors.background)) {
+                BigMudra(mudra, Modifier.weight(1f)) { big = false }
+                // The caution has its own place, kept free where holds are long, so it hides nothing and nothing jumps.
+                if (longHolds) Box(if (longHoldNow) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }) { HoldWarning() }
+            }
         }
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ToggleSquare(AppIcons.note, "Music", run.music, go.onMusic)
@@ -113,6 +129,26 @@ internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, hea
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(AppIcons.plus, null, Modifier.size(20.dp)); Text(if (sets) "1 set" else "1 breath", fontSize = TypeScale.body, maxLines = 1)
                 }
+            }
+        }
+    }
+}
+
+/** Over everything between the seconds and the buttons, so the hand is as large as the phone allows, with how to hold it. */
+@Composable
+private fun BigMudra(mudra: Mudra, modifier: Modifier, onSmall: () -> Unit) {
+    // The lines about sitting and breathing are the same for all; here only the fingers matter.
+    val how = (MudraInfos.of(mudra.id)?.howTo ?: mudra.steps).filterNot { it in MudraInfos.GENERAL }
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(28.dp)).background(HealthColors.cardBackground)
+        .clickable(onClickLabel = "Make it small again", role = Role.Button, onClick = onSmall).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        // The hand keeps at least 200 dp (or 60% of a short screen); longer words scroll.
+        val words = maxHeight - minOf(200.dp, maxHeight * 0.6f)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { MudraPicture(mudra, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true), turn = true) }
+            Column(Modifier.heightIn(max = words).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(mudra.name, color = HealthColors.titleColor, fontSize = TypeScale.title, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                how.forEach { Text(it, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp)) }
+                Text("Tap to make it small", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }

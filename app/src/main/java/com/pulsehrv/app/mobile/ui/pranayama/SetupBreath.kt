@@ -39,11 +39,41 @@ internal fun PartRows(c: SessionConfig, stage: Int, onPart: (Int, Int, Double) -
             }
         }
     }
+    RatioText(c, stage)
     if (c.practice.id.startsWith("long_out") && sec[2] < sec[0]) Text("The out-breath is now shorter than the in-breath, so this is no longer a long out-breath.", color = HealthColors.moderate, fontSize = TypeScale.caption)
     if (ask) AlertDialog(onDismissRequest = { ask = false }, title = { Text("Holds over 10 seconds") },
         text = { Text("Long holds are for people who already practise them. Skip them with high blood pressure, heart trouble or in pregnancy, and stop if you feel dizzy.") },
         confirmButton = { TextButton(onClick = { warned = true; ask = false }) { Text("I understand") } },
         dismissButton = { TextButton(onClick = { ask = false }) { Text("Cancel") } })
+}
+
+/** The ratio the exercise is taught with, and the user's own beside it once it differs, so a change is never made unknowingly. */
+@Composable
+private fun RatioText(c: SessionConfig, stage: Int) {
+    val normal = Ratio.normal(c.practice, stage); val mine = Ratio.of(c.secondsOf(stage)); val grows = c.ramp != null
+    val same = Ratio.same(normal, mine, grows)
+    Surface(shape = RoundedCornerShape(22.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            RatioLine("Normal ratio", Ratio.text(normal, grows), HealthColors.titleColor)
+            if (!same) RatioLine("Yours now", Ratio.text(mine, grows), HealthColors.moderate)
+            Text("In : Hold : Out : Hold out" + if (same) "" else ". Yours differs from the normal one.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+        }
+    }
+}
+
+@Composable
+private fun RatioLine(name: String, value: String, colour: androidx.compose.ui.graphics.Color) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(name, color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+    Text(value, color = colour, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
+}
+
+/** Where Slow down or Build up is missing, the page says why instead of leaving a question. */
+@Composable
+internal fun WhyNotOffered(c: SessionConfig) {
+    val slow = c.noSlowDown; val build = c.noBuildUp
+    val lines = if (slow != null && slow == build) listOf("Slow down and Build up over days are not offered here. $slow")
+        else listOfNotNull(slow?.let { "Slow down is not offered here. $it" }, build?.let { "Build up over days is not offered here. $it" })
+    lines.forEach { Text(it, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = 4.dp)) }
 }
 
 /** An exercise with stages: one row per stage, a tap opens its seconds and breaths. */
@@ -58,7 +88,7 @@ internal fun StageRows(s: PranayamaSetupUiState, go: SetupActions) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         rows.forEachIndexed { i, st ->
             val sec = c.secondsOf(i)
-            val words = "${st.cycles} breaths · in ${s(sec[0])}, " + (if (sec[1] > 0) "hold ${s(sec[1])}, " else "") + "out ${s(sec[2])}" + (if (sec[3] > 0) ", hold ${s(sec[3])}" else "")
+            val words = "${st.cycles} breaths · in ${s(sec[0])}, " + (if (sec[1] > 0) "hold ${s(sec[1])}, " else "") + "out ${s(sec[2])}" + (if (sec[3] > 0) ", hold ${s(sec[3])}" else "") + " · ratio ${Ratio.text(Ratio.of(sec))}"
             ListRow(title(i), words, i, rows.size, color = HealthColors.cardBackground, onClick = { open = i })
         }
     }

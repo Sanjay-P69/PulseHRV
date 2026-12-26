@@ -234,7 +234,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                     onOpen = { breathing = listOf(it) }
                 )
                 MainTab.HISTORY -> HistoryScreen(modifier = content, packet = packet, onDeleteSession = { session -> sessionPendingDelete = session },
-                    openNight = openNight, onNightOpened = { openNight = false })
+                    active = activeTab == MainTab.HISTORY, openNight = openNight, onNightOpened = { openNight = false })
             } } }
             FloatingNav(
                 tab = activeTab, onTab = { activeTab = it },

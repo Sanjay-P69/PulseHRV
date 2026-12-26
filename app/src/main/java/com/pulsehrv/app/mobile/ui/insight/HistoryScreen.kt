@@ -23,6 +23,7 @@ enum class HistoryView(val label: String) { DAY("Day"), WEEK("Week"), MONTH("Mon
 /** The History tab: Day, Week and Month, a drop-down for what to see (sleep among them), and one PDF button. */
 @Composable
 fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDeleteSession: (MeasurementSession) -> Unit,
+    /** The tab the user is on; each time it becomes this one, today is chosen (owner, 26 Dec 2026). */ active: Boolean = true,
     /** Open at last night (from Today). */ openNight: Boolean = false, onNightOpened: () -> Unit = {}, viewModel: InsightViewModel = viewModel(factory = InsightViewModel.Factory)) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current // the PDF's Open / Share dialog needs the screen
@@ -34,6 +35,10 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
     var view by rememberSaveable { mutableStateOf(HistoryView.DAY) } // first in the row, so a swipe right goes back to Breathe
     var day by rememberSaveable { mutableLongStateOf(today) }
     var kind by rememberSaveable { mutableStateOf(HistoryKind.ALL) }
+    LaunchedEffect(active) { if (active && !openNight) { view = HistoryView.DAY; day = today; kind = HistoryKind.ALL } }
+    // After midnight the page moves on only if it was showing the day that has just ended.
+    var shownToday by rememberSaveable { mutableLongStateOf(today) }
+    LaunchedEffect(today) { if (day == shownToday) day = today; shownToday = today }
     LaunchedEffect(openNight) { if (openNight) { view = HistoryView.DAY; kind = HistoryKind.SLEEP; day = today; onNightOpened() } }
     var openId by remember { mutableStateOf<String?>(null) }
     HistoryContent(

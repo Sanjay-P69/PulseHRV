@@ -34,7 +34,7 @@ class WalkThroughTest {
     }
 
     @Test fun aSwipeChangesTheTab() {
-        rule.onNodeWithText("Today's readings").assertIsDisplayed()
+        rule.onNodeWithText("No readings yet").assertIsDisplayed()
         swipe(left = true); rule.onNodeWithText("Practices").assertIsDisplayed()
         swipe(left = true); rule.onNodeWithContentDescription("PDF report").assertIsDisplayed()
         swipe(left = false); rule.onNodeWithText("Practices").assertIsDisplayed()

@@ -47,7 +47,7 @@ internal fun EffortCard(x: WorkoutExtras, dayIndex: Int, modifier: Modifier = Mo
                 Text("${e.result.points}", color = HealthColors.teal, fontSize = TypeScale.hero, lineHeight = 50.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline())
                 Effort.word(e.result.points, x.usual)?.let { Text("  $it for you", color = HealthColors.titleColor, fontSize = TypeScale.section, modifier = Modifier.alignByBaseline()) }
             }
-            Small(x.usual?.let { "Your usual workout day is ${it.low.roundToInt()} to ${it.high.roundToInt()}." } ?: "After 7 workout days with heart rate, it is compared with your usual.")
+            x.usual?.let { Small("Your usual workout day is ${it.low.roundToInt()} to ${it.high.roundToInt()}.") }
             Line("Zone", "Min", "Points", "Effort", HealthColors.subtitleColor, head = true)
             ZONES.forEachIndexed { i, z -> Line(z, "${e.result.minutes[i]}", "× ${i + 1}", "${e.result.perZone[i]}", HealthColors.zones[i]) }
             Line("Total", "${e.result.minutes.sum()}", "", "${e.result.points}", HealthColors.titleColor)
@@ -103,14 +103,15 @@ private fun WeekBars(week: List<DayEffort?>, today: Int) {
     }
 }
 
-/** HRV before and after the workout, and the pulse in the first minute of rest. */
+/** Nothing measured, nothing shown. */
+internal fun hasEffect(x: WorkoutExtras) = x.recovery != null || x.drop != WorkoutEffect.Drop.NoData
+
+/** HRV before and after the workout, and the pulse in the first minute of rest; each only when there is something to say. */
 @Composable
 internal fun EffectCards(x: WorkoutExtras) = Column(Modifier.padding(horizontal = Space.l), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-    PageCard {
-        Head("HRV before and after")
-        val r = x.recovery
-        if (r == null) Body("No clear resting reading after this workout yet, or not enough daytime readings to know your usual.", Modifier.padding(top = Space.xs))
-        else {
+    x.recovery?.let { r ->
+        PageCard {
+            Head("HRV before and after")
             val min = r.minutesToUsual
             Body(if (min != null) "Back in your usual by ${clock(r.backAt!!)}, about ${span(rounded(min))} after you finished." else "Not back in your usual by ${clock(r.after.last().at)}.", Modifier.padding(top = Space.xs))
             RecoveryChart(r)
@@ -118,7 +119,7 @@ internal fun EffectCards(x: WorkoutExtras) = Column(Modifier.padding(horizontal 
             if (min != null) x.usualRecoveryMin?.let { Two(span(rounded(min)), span(rounded(it))) }
         }
     }
-    PageCard {
+    if (x.drop != WorkoutEffect.Drop.NoData) PageCard {
         Head("Pulse drop in 1 minute")
         when (val d = x.drop) {
             is WorkoutEffect.Drop.Measured -> {
@@ -127,7 +128,7 @@ internal fun EffectCards(x: WorkoutExtras) = Column(Modifier.padding(horizontal 
                 Small("Over weeks, a bigger drop usually means better fitness.", Modifier.padding(top = Space.s))
             }
             WorkoutEffect.Drop.AlreadyLow -> Body("Your pulse was already low when you stopped, for example after stretching, so the drop is not measured.", Modifier.padding(top = Space.xs))
-            WorkoutEffect.Drop.NoData -> Body("Not measured. It needs the watch's own exercise recording, ended right after the hard part, and one minute standing still.", Modifier.padding(top = Space.xs))
+            WorkoutEffect.Drop.NoData -> Unit
         }
     }
 }

@@ -113,6 +113,18 @@ abstract class ApprovedScreens(private val suffix: String) {
         LivePractice(r, at, MudraCatalog.byId("gyan"), 62, LiveActions())
     }
     @Test @Config(qualifiers = "+h844dp") fun s09_live() = live("09_live", "long_out", 25.4)
+    private fun bigMudra(name: String, id: String, mudra: String, scale: Float = 1f) = draw(name, scale) {
+        val c = SessionConfig(practice(id)); LivePractice(BreathingRun(c, BreathTimeline.build(c), 25.4, music = true), 25.4, MudraCatalog.byId(mudra), 62, LiveActions(), startBig = true)
+    }
+    @Test @Config(qualifiers = "+h844dp") fun s09_live_mudra() = bigMudra("09_live_mudra", "anulom_vilom", "vishnu")
+    @Test @Config(qualifiers = "w360dp-h740dp") fun s09_live_mudra_large() = bigMudra("09_live_mudra_font130", "long_out", "prana", 1.3f)
+    @Test @Config(qualifiers = "+h844dp") fun s09_live_mudra_hold() = draw("09_live_mudra_hold") {
+        val c = SessionConfig(practice("box"), parts = listOf(listOf(4.0, 14.0, 4.0, 4.0)))
+        LivePractice(BreathingRun(c, BreathTimeline.build(c), 8.0, music = true), 8.0, MudraCatalog.byId("dhyana"), 62, LiveActions(), startBig = true)
+    }
+    @Test @Config(qualifiers = "+h1300dp") fun s08_setup_own_ratio() = draw("08_setup_own_ratio") {
+        val s = setup("four_seven_eight"); SetupContent(s.copy(config = s.config.copy(parts = listOf(listOf(4.0, 4.0, 8.0, 0.0)))), SetupActions())
+    }
     @Test @Config(qualifiers = "+h844dp") fun s10_live_holds() = live("10_live_holds", "sigh", 11.0) { it.copy(added = 2, muted = true) }
     @Test @Config(qualifiers = "+h844dp") fun s10_live_box() = live("10_live_box", "box", 6.0)
     @Test @Config(qualifiers = "+h640dp") fun s09_live_small() = live("09_live_small", "long_out", 30.0)

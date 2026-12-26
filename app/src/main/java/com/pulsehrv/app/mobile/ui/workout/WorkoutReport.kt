@@ -131,8 +131,8 @@ fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String
             if (extras == null) Card { Text("Reading your last 30 days…", color = HealthColors.bodyColor, fontSize = TypeScale.body) }
             else EffortCard(extras, Days.date(day.workouts.first().start).dayOfWeek.value - 1, Modifier.padding(horizontal = Space.l))
         }
-        if (extras != null) item { Head("Effect on you", ""); EffectCards(extras) }
-        item {
+        if (extras != null && hasEffect(extras)) item { Head("Effect on you", ""); EffectCards(extras) }
+        if (vo2 != null) item {
             Head("Fitness", "VO2 max")
             Card { FitnessPart(vo2) }
         }
@@ -149,11 +149,7 @@ fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String
     }
 
 @Composable
-private fun FitnessPart(v: Vo2Max?) {
-    if (v == null) {
-        Text("Not enough morning readings yet. After 3 morning readings in a month, an estimate shows here.", color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 22.sp)
-        return
-    }
+private fun FitnessPart(v: Vo2Max) {
     Row(verticalAlignment = Alignment.Bottom) {
         Text(v.shown, color = HealthColors.titleColor, fontSize = 32.sp, fontWeight = FontWeight.Medium, style = tabular)
         Text("  ml/kg/min", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(bottom = 4.dp))
