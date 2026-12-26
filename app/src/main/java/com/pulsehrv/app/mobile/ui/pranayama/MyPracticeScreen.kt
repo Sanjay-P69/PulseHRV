@@ -29,10 +29,9 @@ internal fun MyPracticeContent(s: BreathingUiState, modifier: Modifier, onBack: 
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             item { BigTitle("My practice", Modifier.padding(start = 4.dp, bottom = 12.dp)) }
             item { BreathingCalendar(s.practiceDays, s.streak, s.monthMinutes) { day = it } }
-            item {
+            val best = s.effects.take(4)
+            if (best.isNotEmpty()) item {
                 GroupHead("What works for you")
-                val best = s.effects.take(4)
-                if (best.isEmpty()) ListRow("Not enough to tell yet", "After 3 practices with a reading before and after, the best ones for you are listed here.", 0, 1)
                 best.forEachIndexed { i, e ->
                     ListRow(PranayamaCatalog.byId(e.practiceId)?.name ?: e.practiceId, "Average HRV change, ${e.pairs} times", i, best.size, onClick = { onOpen(e.practiceId) },
                         value = "%+.0f ms".format(e.avgRmssdChangeMs), valueColor = if (e.avgRmssdChangeMs >= 0) HealthColors.optimal else HealthColors.moderate)

@@ -67,6 +67,8 @@ object BreathingSession {
         state.value = BreathingRun(config, BreathTimeline.build(config), -LEAD_IN_SEC, music = musicOn)
         ContextCompat.startForegroundService(context, Intent(context, BreathingService::class.java))
     }
+    /** The hand position of the practice that is running, so it is still there when the screen is opened again; null = none chosen. */
+    @Volatile var mudraId: String? = null
     fun togglePause(context: Context) = send(context, BreathingService.ACTION_PAUSE)
     fun toggleMute() { state.value = state.value?.let { it.copy(muted = !it.muted) } }
     /** Music is on by default; the choice is remembered for the next session. Which piece plays is chosen in Settings. */

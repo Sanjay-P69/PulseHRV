@@ -10,14 +10,20 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.Vo2MaxRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.request.AggregateGroupByDurationRequest
+import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.pulsehrv.app.mobile.insights.Movement
+import kotlin.math.roundToInt
 import java.time.Instant
 
 /**
@@ -66,7 +72,9 @@ object HealthConnectRepository {
     val vo2Permission = HealthPermission.getReadPermission(Vo2MaxRecord::class)
     /** Cuff readings, only to hold back unsuitable breathing exercises (optional). */
     val bloodPressurePermission = HealthPermission.getReadPermission(BloodPressureRecord::class)
-    val permissions = corePermissions + bodyPermissions + writeHrvPermission + heartRatePermission + vo2Permission + bloodPressurePermission + BreathingNotices.mindfulnessPermission + historyPermission
+    private val stepsPermission = HealthPermission.getReadPermission(StepsRecord::class)
+    private val floorsPermission = HealthPermission.getReadPermission(FloorsClimbedRecord::class)
+    val permissions = corePermissions + stepsPermission + floorsPermission + bodyPermissions + writeHrvPermission + heartRatePermission + vo2Permission + bloodPressurePermission + BreathingNotices.mindfulnessPermission + historyPermission
 
     private val _bloodPressure = MutableStateFlow<Triple<Long, Int, Int>?>(null)
     /** The newest cuff reading of the last week: when, systolic, diastolic. Held in memory only. */
@@ -104,6 +112,10 @@ object HealthConnectRepository {
     private val _bloodPressureAllowed = MutableStateFlow(false)
     val bloodPressureAllowed: StateFlow<Boolean> = _bloodPressureAllowed.asStateFlow()
 
+    private val _stepsAllowed = MutableStateFlow(false)
+    /** Steps and floors may both be read. */
+    val stepsAllowed: StateFlow<Boolean> = _stepsAllowed.asStateFlow()
+
     private val _profile = MutableStateFlow(Profile())
     val profile: StateFlow<Profile> = _profile.asStateFlow()
 
@@ -132,6 +144,7 @@ object HealthConnectRepository {
             _connected.value = granted.containsAll(corePermissions)
             _hrvWriteAllowed.value = writeHrvPermission in granted
             _bloodPressureAllowed.value = bloodPressurePermission in granted
+            _stepsAllowed.value = stepsPermission in granted && floorsPermission in granted
             _bodyAllowed.value = granted.containsAll(bodyPermissions + historyPermission)
             if (!_connected.value) return
             val end = Instant.now()
@@ -182,6 +195,26 @@ object HealthConnectRepository {
             records.flatMap { r -> r.samples.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() } }
                 .filter { it.first in from..to }.sortedBy { it.first }
         } catch (e: Exception) { Log.w(TAG, "Heart rate read failed", e); emptyList() }
+    }
+
+    /**
+     * Steps, floors and (with [walks]) the stretches of walking between [from] and [to]; null when nothing is allowed or shared.
+     * Health Connect adds them up itself, so steps counted by both the phone and the watch are not counted twice.
+     */
+    suspend fun movement(context: Context, from: Long, to: Long, walks: Boolean = true): Movement.Day? {
+        if (to <= from || !isAvailable(context)) return null
+        return try {
+            val client = HealthConnectClient.getOrCreate(context)
+            val granted = client.permissionController.getGrantedPermissions()
+            val steps = stepsPermission in granted; val floors = floorsPermission in granted
+            if (!steps && !floors) return null
+            val range = TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to))
+            val sum = client.aggregate(AggregateRequest(setOfNotNull(StepsRecord.COUNT_TOTAL.takeIf { steps }, FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL.takeIf { floors }), range))
+            val slices = if (!steps || !walks) emptyList() else client.aggregateGroupByDuration(AggregateGroupByDurationRequest(setOf(StepsRecord.COUNT_TOTAL), range, java.time.Duration.ofMinutes(Movement.SLICE_MIN.toLong())))
+                .map { Movement.Slice(it.startTime.toEpochMilli(), it.endTime.toEpochMilli(), it.result[StepsRecord.COUNT_TOTAL] ?: 0L) }
+            Movement.Day(sum[StepsRecord.COUNT_TOTAL], sum[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL]?.roundToInt(), Movement.walks(slices))
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: Exception) { Log.w(TAG, "Steps read failed", e); null }
     }
 
     /** The newest VO2 max any app shared in the last 180 days (Samsung Health may keep its own to itself). */

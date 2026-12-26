@@ -22,6 +22,7 @@ internal fun HealthConnectCard(
     connected: Boolean,
     hrvWriteAllowed: Boolean,
     bloodPressureAllowed: Boolean = false,
+    stepsAllowed: Boolean = false,
     onRequestPermissions: () -> Unit
 ) {
     Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
@@ -43,6 +44,15 @@ internal fun HealthConnectCard(
                 ) { Text("Connect Health Connect", fontWeight = FontWeight.SemiBold) }
             }
             if (available && connected) {
+                Text(
+                    if (stepsAllowed) "✓ Steps and floors are read. If none show, turn on sharing them in Samsung Health, Settings, Health Connect."
+                    else "Steps and floors: shown on Today and in History, with your walks on the heart rate graph.",
+                    color = HealthColors.subtitleColor, fontSize = TypeScale.caption
+                )
+                if (!stepsAllowed) {
+                    Button(onClick = onRequestPermissions, colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent),
+                        modifier = Modifier.heightIn(min = 48.dp)) { Text("Allow steps and floors", fontWeight = FontWeight.SemiBold) }
+                }
                 Text(
                     if (hrvWriteAllowed) "✓ New readings save their HRV (RMSSD) to Health Connect."
                     else "Save HRV: new readings can also store their RMSSD in Health Connect, so other health apps can use it.",

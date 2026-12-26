@@ -122,6 +122,10 @@ object MudraCatalog {
 
     /** Practices that need a free hand on the nose use Vishnu Mudra; humming and Om pair with Shankh. */
     const val VISHNU = "vishnu"
+
+    /** The hand position to show during [p]: the chosen one, else the one an alternate-nostril exercise is done with. */
+    fun shown(chosen: String?, p: PranayamaPractice): Mudra? =
+        (chosen ?: VISHNU.takeIf { p.nostrils != NostrilPattern.NONE })?.let(::byId)
     const val SHANKH = "shankh"
 
     fun byId(id: String): Mudra? = all.firstOrNull { it.id == id }

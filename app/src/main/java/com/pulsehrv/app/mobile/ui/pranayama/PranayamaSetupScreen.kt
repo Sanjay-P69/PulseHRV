@@ -81,6 +81,7 @@ internal fun SetupContent(s: PranayamaSetupUiState, go: SetupActions, more: @Com
                 SwitchRow("Slow down during this session", "Every 5 breaths a little longer, up to a fifth more", s.config.grow, 0, 1, onChange = go.onGrow)
             }
             if (s.config.canBuildUp) BuildUpCard(s.config, go.onBuildUp, go.onBuildMax)
+            WhyNotOffered(s.config)
             Surface(shape = RoundedCornerShape(22.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.toggleable(s.config.measureHrv, role = Role.Switch, onValueChange = go.onMeasureHrv).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {

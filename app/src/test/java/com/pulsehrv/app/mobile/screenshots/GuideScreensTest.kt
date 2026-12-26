@@ -64,7 +64,8 @@ class GuideScreensTest {
 
     private fun points(n: Int) = DayEffort.Points(Effort.Result(listOf(n, 0, 0, 0, 0)))
     private val input = ReadyCheck.Input(20, 31f, Range(40f, 48f, 20), 41f, 412, 425, points(62), Range(45f, 80f, 12), dayUsual = Range(27f, 47f, 90), readings = 7)
-    private val verdict get() = ReadyCheck.of(input) as Ready.Verdict
+    private fun said(i: ReadyCheck.Input) = ReadyCheck.of(i) as Ready.Verdict
+    private val verdict get() = said(input)
     private val today = SampleSessions.today
     private val log = DailyData(listOf(DayEntry(Days.key(Days.plus(today, -3)), notes = listOf("Late dinner", "Tea")), DayEntry(Days.key(Days.plus(today, -2)), notes = emptyList()),
         DayEntry(Days.key(Days.plus(today, -1)), notes = listOf("Travel", "Wedding")), DayEntry(Days.key(today), notes = listOf("Late dinner"))))
@@ -74,17 +75,20 @@ class GuideScreensTest {
             day = DayEntry("2026-12-26", feel = 2, effort = 3), exercise = ExerciseQuestion.Show.ANSWER,
             notes = { NotesCard(DayEntry("2026-12-25", notes = listOf("Left nostril clogged")), DayEntry("2026-12-26"), false, {}, {}, {}, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) })
     }
-    @Test @Config(qualifiers = "+h1700dp") fun today() = today("1_today")
-    @Test @Config(qualifiers = "+h1700dp-notnight") fun today_light() = today("1_today_light")
-    @Test @Config(qualifiers = "w360dp-h2000dp") fun today_large() = today("1_today_font130", 1.3f)
+    @Test @Config(qualifiers = "+h2300dp") fun today_morning() = draw("1_today_morning") {
+        TodayContent(SampleSessions.todayState(10), WatchStatus(true, false, true, null), now = SampleSessions.at(10), day = DayEntry("2026-12-26"), notesOnTop = true, movement = com.pulsehrv.app.mobile.insights.Movement.Day(6420, 8),
+            notes = { NotesCard(DayEntry("2026-12-25"), DayEntry("2026-12-26"), false, {}, {}, {}, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) })
+    }
+    @Test @Config(qualifiers = "+h2300dp") fun today() = today("1_today")
+    @Test @Config(qualifiers = "+h2300dp-notnight") fun today_light() = today("1_today_light")
+    @Test @Config(qualifiers = "w360dp-h2700dp") fun today_large() = today("1_today_font130", 1.3f)
 
     @Test @Config(qualifiers = "+h2300dp") fun otherDays() = draw("2_other_days") {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ReadyCard(ReadyCheck.of(input.copy(hrv = 52f, week = 46f)))
-            ReadyCard(ReadyCheck.of(input.copy(hrv = 52f, unwell = true)))
-            ReadyCard(ReadyCheck.of(input.copy(day = 50f)))
-            ReadyCard(ReadyCheck.of(input.copy(asleepMin = null, yesterday = DayEffort.Unknown)), startOpen = true)
-            ReadyCard(Ready.NoReading("Not enough data: 3 good readings last night, and 4 are needed.")); ReadyCard(Ready.Learning(9))
+            ReadyCard(said(input.copy(hrv = 52f, week = 46f)))
+            ReadyCard(said(input.copy(hrv = 52f, unwell = true)))
+            ReadyCard(said(input.copy(day = 50f)))
+            ReadyCard(said(input.copy(asleepMin = null, yesterday = DayEffort.Unknown)), startOpen = true)
         }
     }
     private val figures get() = GuideNow.Figures(verdict, null, DayGuide.Comparison(12, 5.2f, 0.8f))
@@ -97,6 +101,7 @@ class GuideScreensTest {
             NotesCard(DayEntry("2026-12-25", notes = listOf("Left nostril clogged")), DayEntry("2026-12-26"), true, {}, {}, {}, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), startOpen = true)
             com.pulsehrv.app.mobile.ui.today.DayCheckCard(DayEntry("2026-12-26"), ExerciseQuestion.Show.QUESTION, {}, {})
             com.pulsehrv.app.mobile.ui.today.DayCheckCard(DayEntry("2026-12-26", feel = 2), ExerciseQuestion.Show.NOTHING, {}, {})
+            com.pulsehrv.app.mobile.ui.today.DayCheckCard(DayEntry("2026-12-26", feel = 2, effort = 3), ExerciseQuestion.Show.ANSWER, {}, {}, editing = true)
         }
     }
     @Test @Config(qualifiers = "+h300dp") fun bar_small() = draw("9_bar_small") { FloatingNav(MainTab.HISTORY, {}, null, null, {}, {}, {}, small = true) }
@@ -117,5 +122,4 @@ class GuideScreensTest {
     @Test @Config(qualifiers = "w360dp-h1700dp-notnight") fun notes_large() = draw("6_notes_font130_light", 1.3f) { PageBody("Notes", {}) { NotesContent(log, today, { null }, { _, _ -> }, {}) } }
 
     @Test @Config(qualifiers = "+h1100dp") fun helps() = draw("7_helps") { PageBody("What helps you", {}) { HelpsContent(HelpsYou.Report(38, listOf(HelpsYou.Result("Slept 7 h or more", 42, 14, 36, 24), HelpsYou.Result("Late dinner", 34, 8, 40, 22)), listOf("Tea", "Travel"), listOf(HelpsYou.Waiting("Fasting", 3, 27)))) } }
-    @Test @Config(qualifiers = "+h800dp") fun helps_waiting() = draw("8_helps_waiting") { PageBody("What helps you", {}) { HelpsContent(HelpsYou.Report(12, emptyList(), emptyList(), listOf(HelpsYou.Waiting("Breathing, 10 min or more", 5, 7), HelpsYou.Waiting("Late dinner", 3, 6)))) } }
 }
