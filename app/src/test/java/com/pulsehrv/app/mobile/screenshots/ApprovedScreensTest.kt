@@ -134,7 +134,7 @@ abstract class ApprovedScreens(private val suffix: String) {
     }
 
     @Test @Config(qualifiers = "+w360dp") fun day_check_open() = draw("day_check", 1.3f) {
-        com.pulsehrv.app.mobile.ui.today.DayCheckCard(com.pulsehrv.app.mobile.data.DayEntry("2026-12-26"), {}, {})
+        com.pulsehrv.app.mobile.ui.today.DayCheckCard(com.pulsehrv.app.mobile.data.DayEntry("2026-12-26"), com.pulsehrv.app.mobile.insights.ExerciseQuestion.Show.ANSWER, {}, {})
     }
 
     @Test fun build_up_on() = draw("build_up_on", 1.3f) {

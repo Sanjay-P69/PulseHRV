@@ -86,6 +86,11 @@ internal fun SleepGraph(night: HealthConnectRepository.Sleep, heart: List<Pair<L
                     drawRoundRect(colors.getValue(lanes[i]).copy(alpha = 0.45f), Offset(x(s.from), top + laneH * i), Size((x(s.to) - x(s.from)).coerceAtLeast(1.5f), laneH - 3.dp.toPx()), CornerRadius(3.dp.toPx()))
                 }
                 (1..2).forEach { val gy = bottom - laneH * 4 * it / 3; drawLine(rule, Offset(0f, gy), Offset(size.width, gy), 1f) }
+                if (heart.size >= 2) HeartTimeline.gaps(heart, from, night.end).forEach { (a, b) ->
+                    drawRect(card.copy(alpha = 0.55f), Offset(x(a), top), Size(x(b) - x(a), laneH * 4))
+                    val t = text.measure("No heart data", small.copy(color = ink), constraints = androidx.compose.ui.unit.Constraints(maxWidth = (x(b) - x(a)).toInt().coerceAtLeast(1)))
+                    drawText(t, topLeft = Offset((x(a) + x(b) - t.size.width) / 2, bottom - t.size.height - 6.dp.toPx()))
+                }
                 if (heart.size >= 2) HeartTimeline.lines(heart, stepMs = 2 * 60_000L).forEach { run ->
                     run.zipWithNext().forEach { (a, b) -> drawLine(card, Offset(x(a.first), y(a.second)), Offset(x(b.first), y(b.second)), 5.dp.toPx(), cap = StrokeCap.Round) }
                     run.zipWithNext().forEach { (a, b) -> drawLine(ink, Offset(x(a.first), y(a.second)), Offset(x(b.first), y(b.second)), 2.dp.toPx(), cap = StrokeCap.Round) }

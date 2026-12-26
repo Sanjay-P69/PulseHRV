@@ -1,8 +1,5 @@
 package com.pulsehrv.app.mobile.ui.today
 
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,38 +15,38 @@ import com.pulsehrv.app.mobile.HealthColors
 import com.pulsehrv.app.mobile.Space
 import com.pulsehrv.app.mobile.TypeScale
 import com.pulsehrv.app.mobile.data.DayEntry
+import com.pulsehrv.app.mobile.insights.ExerciseQuestion
+
+private val feels = listOf("Low", "Okay", "Good")
+private val efforts = listOf("Very easy", "Easy", "Medium", "Hard", "Very hard")
 
 /**
- * Two one-tap answers for the day's record. Each question goes once answered; what is left is a small line with
- * the faces, and a tap on them opens both again to correct them.
+ * Two one-tap answers for the day's record, in words (owner, 26 Dec 2026). Each question goes once answered; a tap on the
+ * answer opens it again. The exercise one is there only as [ExerciseQuestion] says.
  */
 @Composable
-internal fun DayCheckCard(entry: DayEntry, onFeel: (Int?) -> Unit, onEffort: (Int?) -> Unit) {
+internal fun DayCheckCard(entry: DayEntry, exercise: ExerciseQuestion.Show, onFeel: (Int?) -> Unit, onEffort: (Int?) -> Unit) {
     var editing by remember(entry.date) { mutableStateOf(false) }
-    val done = entry.feel != null && entry.effort != null
+    val rated = exercise == ExerciseQuestion.Show.ANSWER
+    val askFeel = editing || entry.feel == null
+    val askEffort = exercise == ExerciseQuestion.Show.QUESTION || editing && rated
     Surface(Modifier.padding(horizontal = Space.l, vertical = Space.s).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = if (done && !editing) 4.dp else 20.dp)) {
-            if (editing || entry.feel == null) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = if (askFeel || askEffort) 20.dp else 8.dp)) {
+            if (askFeel) {
                 Question("How did you feel this morning?")
-                Choices(listOf("\uD83D\uDE14 Low" to 1, "\uD83D\uDE10 Okay" to 2, "\uD83D\uDE0A Good" to 3), entry.feel, onFeel)
+                Choices(feels.mapIndexed { i, w -> w to i + 1 }, entry.feel, onFeel)
             }
-            if (editing || entry.effort == null) {
-                Question("How hard was today's exercise?", Modifier.padding(top = if (editing || entry.feel == null) Space.m else 0.dp))
-                Choices((1..5).map { "$it" to it }, entry.effort, onEffort)
-                Choices(listOf("Rest day" to 0), entry.effort, onEffort)
-                Text("1 very easy, 5 very hard. Rate it the same day.", color = HealthColors.subtitleColor, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+            if (askEffort) {
+                Question("How hard was today's exercise?", Modifier.padding(top = if (askFeel) Space.m else 0.dp))
+                Choices(efforts.take(3).mapIndexed { i, w -> w to i + 1 }, entry.effort, onEffort)
+                Choices(efforts.drop(3).mapIndexed { i, w -> w to i + 4 }, entry.effort, onEffort)
             }
-            // What was answered stays as faces only; a tap opens the questions again to put a wrong tap right.
-            val faces = listOfNotNull(
-                entry.feel?.let { listOf("\uD83D\uDE14", "\uD83D\uDE10", "\uD83D\uDE0A").getOrNull(it - 1) },
-                entry.effort?.let { if (it == 0) "\uD83D\uDECC" else "\uD83C\uDFC3 $it" })
-            val words = listOfNotNull(
-                entry.feel?.let { listOf("low", "okay", "good").getOrNull(it - 1)?.let { w -> "Felt $w" } },
-                entry.effort?.let { if (it == 0) "rest day" else "exercise $it of 5" }).joinToString(", ")
+            val answers = listOfNotNull(
+                entry.feel?.let { feels.getOrNull(it - 1) }?.let { "This morning you felt ${it.lowercase()}" },
+                entry.effort?.takeIf { rated }?.let { n -> efforts.getOrNull(n - 1)?.let { "Today's exercise: $n of 5, ${it.lowercase()}" } })
             if (editing) TextButton(onClick = { editing = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close", color = HealthColors.teal, fontSize = TypeScale.body) }
-            else if (faces.isNotEmpty()) Box(Modifier.fillMaxWidth().clickable(onClickLabel = "Change today's answers") { editing = true }.heightIn(min = 48.dp)
-                .clearAndSetSemantics { contentDescription = "$words. Tap to change." }, contentAlignment = Alignment.CenterStart) {
-                Text(faces.joinToString("    "), color = HealthColors.titleColor, fontSize = 24.sp)
+            else if (answers.isNotEmpty()) Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Change today's answers") { editing = true }.heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
+                answers.forEach { Text(it, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 23.sp) }
             }
         }
     }

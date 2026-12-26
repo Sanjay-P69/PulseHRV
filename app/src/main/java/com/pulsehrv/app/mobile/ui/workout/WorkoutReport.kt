@@ -31,6 +31,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.pulsehrv.app.mobile.*
+import com.pulsehrv.app.mobile.data.EffortBook
+import com.pulsehrv.app.mobile.data.WorkoutExtras
+import com.pulsehrv.app.mobile.data.WorkoutExtrasLoader
+import com.pulsehrv.app.mobile.fitify.FitifyStore
+import com.pulsehrv.app.mobile.insights.Days
+import com.pulsehrv.app.mobile.insights.PracticeReadings
+import com.pulsehrv.app.mobile.pranayama.PracticeStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.pulsehrv.app.mobile.fitify.FitifyWorkout
 import com.pulsehrv.app.mobile.fitify.Muscles
 import com.pulsehrv.app.mobile.workout.WorkoutDay
@@ -49,21 +58,32 @@ fun WorkoutReportDialog(workouts: List<FitifyWorkout>, muscles: Map<String, Musc
     val context = LocalContext.current
     val from = workouts.minOf { it.start }; val to = workouts.maxOf { it.start + it.minutes * 60_000L }
     val samples by produceState(emptyList<kotlin.Pair<Long, Int>>(), from, to) { value = HealthConnectRepository.heartRate(context, from - 60_000L, to + 120_000L) }
+    val sessions by MeasurementHistoryRepository.sessions.collectAsState()
     val age = remember { UserProfile.load(context, HealthConnectRepository.profile.value).ageYears }
     val day = remember(workouts, muscles, samples) { WorkoutDay.of(workouts, muscles, samples, age) }
     val vo2 by produceState<Vo2Max?>(null) {
         val mornings = MeasurementHistoryRepository.sessions.value.filter { it.isMorning && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }.map { it.timestamp to it.heartRateAvg }
         value = Vo2Max.pick(HealthConnectRepository.latestVo2Max(context), Vo2Max.estimate(age, mornings, System.currentTimeMillis()))
     }
+    val shared by HealthConnectRepository.workouts.collectAsState()
+    val extras by produceState<WorkoutExtras?>(null, workouts, shared, sessions) {
+        value = withContext(Dispatchers.Default) {
+            val practices = PracticeStore(context).data.value.history
+            val counted = sessions.filterNot { PracticeReadings.isDuring(it, practices) }
+            WorkoutExtrasLoader.load(Days.startOf(from), System.currentTimeMillis(), counted, PersonalNormal.ranges(counted, System.currentTimeMillis()), shared,
+                EffortBook.of(context, FitifyStore(context).data.value.workouts)) { a, b -> HealthConnectRepository.heartRate(context, a, b) }
+        }
+    }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
-            WorkoutReport(day, muscles, backTo, onClose, onPdf = { WorkoutPdf.share(context, day, muscles, age, vo2) }, ageKnown = age != null, vo2 = vo2)
+            WorkoutReport(day, muscles, backTo, onClose, onPdf = { WorkoutPdf.share(context, day, muscles, age, vo2) }, ageKnown = age != null, vo2 = vo2, extras = extras)
         }
     }
 }
 
 @Composable
-fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String, onBack: () -> Unit, onPdf: () -> Unit, ageKnown: Boolean = true, vo2: Vo2Max? = null) {
+fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String, onBack: () -> Unit, onPdf: () -> Unit, ageKnown: Boolean = true, vo2: Vo2Max? = null,
+                  /** Effort, the week and what the workout did; null while it is read. */ extras: WorkoutExtras? = null) {
     // The way back stays put while the report scrolls.
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
     TextButton(onClick = onBack, modifier = Modifier.padding(start = Space.s, top = Space.s).heightIn(min = 48.dp)) {
@@ -106,6 +126,12 @@ fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String
                 else HeartPart(h, ageKnown, day.workouts)
             }
         }
+        item {
+            Head("Effort", "")
+            if (extras == null) Card { Text("Reading your last 30 days…", color = HealthColors.bodyColor, fontSize = TypeScale.body) }
+            else EffortCard(extras, Days.date(day.workouts.first().start).dayOfWeek.value - 1, Modifier.padding(horizontal = Space.l))
+        }
+        if (extras != null) item { Head("Effect on you", ""); EffectCards(extras) }
         item {
             Head("Fitness", "VO2 max")
             Card { FitnessPart(vo2) }

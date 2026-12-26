@@ -143,6 +143,20 @@ class HistoryGraphScreensTest {
         com.pulsehrv.app.mobile.ui.sleep.SleepReportCards(r, n, 25) {}
     }
 
+    @Test @Config(qualifiers = "w390dp-h1100dp-night-xxhdpi") fun sleepGraphWithoutTheFirstHeartRate() = shot("sleep_no_heart_data") {
+        val (r, n) = sleepReport()
+        com.pulsehrv.app.mobile.ui.sleep.SleepCard("Stages, heart and HRV") { com.pulsehrv.app.mobile.ui.sleep.SleepGraph(r.night, r.heart.filter { it.first > r.night.start + 46 * min }, n.points.takeLast(2)) }
+    }
+
+    /** The morning page gives the same advice as Today, and no other. */
+    @Test fun theMorningPageRepeatsTodaysAdvice() {
+        val r = sleepReport().first
+        val a = com.pulsehrv.app.mobile.insights.MorningAdvice.of(r, 0)
+        org.junit.Assert.assertEquals("Take it easy today", a.headline)
+        org.junit.Assert.assertEquals(listOf("Exercise", "This week"), a.lines.map { it.title }); org.junit.Assert.assertEquals("Easy", a.lines[0].tag)
+        org.junit.Assert.assertEquals("Good to go today", com.pulsehrv.app.mobile.insights.MorningAdvice.of(r, 2).headline)
+    }
+
     @Test @Config(qualifiers = "w390dp-h1600dp-night-xxhdpi") fun morningPage() = shot("sleep_morning") {
         val r = sleepReport().first
         com.pulsehrv.app.mobile.ui.sleep.MorningCards(r, (0..150).map { r.night.end - 120 * min + it * 2 * min to (62 + it / 12 + 4 * sin(it / 5.0)).toInt() },

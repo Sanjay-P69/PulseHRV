@@ -31,6 +31,15 @@ object HealthConnectRepository {
         val durationMin: Long get() = (end - start) / 60000
     }
     data class Stage(val from: Long, val to: Long, val name: String)
+
+    /** Minutes in each stage. Added up first and rounded once: a broken night has dozens of short pieces, and rounding each down lost most of an hour. */
+    fun stageMinutes(timeline: List<Stage>): Map<String, Long> {
+        val exact = timeline.groupBy { it.name }.mapValues { (_, l) -> l.sumOf { it.to - it.from } }
+        val whole = exact.mapValues { it.value / 60_000 }.toMutableMap()
+        // The minutes left over go to the stages that lost most, so the parts add up to the whole.
+        exact.keys.sortedByDescending { exact.getValue(it) % 60_000 }.take((exact.values.sum() / 60_000 - whole.values.sum()).toInt()).forEach { whole[it] = whole.getValue(it) + 1 }
+        return whole
+    }
     data class Workout(val start: Long, val end: Long, val type: String, val title: String?, /** The app that shared it (package name). */ val source: String = "") {
         val durationMin: Long get() = (end - start) / 60000
     }
@@ -129,8 +138,6 @@ object HealthConnectRepository {
             val start = end.minusSeconds(31L * 24 * 3600)
             val range = TimeRangeFilter.between(start, end)
             val fresh = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, range)).records.map { r ->
-                val stages = r.stages.groupBy { stageName(it.stage) }
-                    .mapValues { (_, list) -> list.sumOf { (it.endTime.toEpochMilli() - it.startTime.toEpochMilli()) / 60000 } }
                 // An awakening = an awake stage between two sleep stages (lying awake before sleep or after waking doesn't count).
                 val ordered = r.stages.sortedBy { it.startTime }
                 val firstSleep = ordered.indexOfFirst { stageName(it.stage) != "Awake" }
@@ -138,7 +145,8 @@ object HealthConnectRepository {
                 val wakes = if (firstSleep < 0) 0 else (firstSleep..lastSleep).count { i ->
                     stageName(ordered[i].stage) == "Awake" && (i == firstSleep || stageName(ordered[i - 1].stage) != "Awake")
                 }
-                Sleep(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), stages, wakes, ordered.map { Stage(it.startTime.toEpochMilli(), it.endTime.toEpochMilli(), stageName(it.stage)) })
+                val timeline = ordered.map { Stage(it.startTime.toEpochMilli(), it.endTime.toEpochMilli(), stageName(it.stage)) }
+                Sleep(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), stageMinutes(timeline), wakes, timeline)
             }.sortedByDescending { it.start }
             _sleep.value = SleepStore(context).add(fresh).nights
             _workouts.value = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records.map { r ->
@@ -153,13 +161,17 @@ object HealthConnectRepository {
         }
     }
 
+    /** Samsung Health packs heart rate into blocks of about an hour, and Health Connect finds a block by its start. */
+    private const val HEART_BLOCK_MS = 3 * 3600_000L
+
     /** Heart-rate samples (time, bpm) between [from] and [to]; empty when not allowed or not there. */
     suspend fun heartRate(context: Context, from: Long, to: Long): List<kotlin.Pair<Long, Int>> {
         if (!isAvailable(context)) return emptyList()
         return try {
             val client = HealthConnectClient.getOrCreate(context)
             if (heartRatePermission !in client.permissionController.getGrantedPermissions()) return emptyList()
-            val range = TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to))
+            // Asked for from earlier, or the block already running at [from] would be missed; samples outside are dropped below.
+            val range = TimeRangeFilter.between(Instant.ofEpochMilli(from - HEART_BLOCK_MS), Instant.ofEpochMilli(to))
             val records = mutableListOf<HeartRateRecord>()
             var page: String? = null
             do { // a whole day can be more records than one answer holds

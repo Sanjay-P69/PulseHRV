@@ -40,11 +40,16 @@ data class WorkoutDay(
             return sum.map { (k, v) -> k to ceil(5 * v / top).toInt().coerceIn(1, 5) }.sortedWith(compareByDescending<kotlin.Pair<String, Int>> { it.second }.thenByDescending { sum[it.first] })
         }
 
+        /** Where each zone starts, and the highest heart rate last. */
+        fun edges(age: Int?): List<Int> {
+            val max = (208 - 0.7 * (age ?: 40)).roundToInt()
+            return listOf(0.5, 0.6, 0.7, 0.8, 0.9, 1.0).map { (it * max).roundToInt() }
+        }
+
         /** Highest heart rate from age (Tanaka: 208 − 0.7 × age), zones at 50, 60, 70, 80 and 90 % of it. Null without samples. */
         internal fun heart(samples: List<kotlin.Pair<Long, Int>>, age: Int?): Heart? {
             if (samples.size < 2) return null
-            val max = (208 - 0.7 * (age ?: 40)).roundToInt()
-            val edges = listOf(0.5, 0.6, 0.7, 0.8, 0.9, 1.0).map { (it * max).roundToInt() }
+            val edges = edges(age)
             val minutes = DoubleArray(5)
             samples.zipWithNext().forEach { (a, b) ->
                 val gap = (b.first - a.first).coerceAtMost(60_000L) / 60_000.0 // a long gap is a pause, not time in a zone

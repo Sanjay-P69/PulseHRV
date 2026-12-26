@@ -6,6 +6,31 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-26 — Advice from the whole night, simpler Today and History, How PulseHRV works (owner's video, plan approved)
+- Type: feat + fix, on the open PR #52 because it corrects that PR's morning card. Rules: docs/superpowers/specs/2026-12-26-day-advice-design.md.
+- Why: the 7:03 "morning reading" that said Easy was taken before he woke at 7:38, and one reading at 8:03 then said Recovered.
+- Advice: `insights/NightHrv.kt`, `ReadyCheck.kt`, `data/DayGuide.kt`. Old one-reading rule removed. 30-day range is his choice (guideline: 60).
+- Heart rate missing at the start of a night or workout: both graphs began exactly on the hour. Health Connect finds a series record by its
+  start, so the block already running was skipped. Now asked for from 3 hours earlier. Affects workouts and effort too. NOT yet confirmed on the phone.
+- Sleep stages 44 min short: each piece was rounded down to whole minutes. Sums first, rounds once; stored nights are corrected when read.
+  Time awake was short too, so shown sleep time and score will usually drop a little.
+- The rules page takes its numbers from the constants. Changing a rule means changing `HowItWorks.CHANGED` and `WHAT`.
+- He wanted old and new compared before the switch. His readings are not on GitHub, so the page does it on the phone
+  ("Old way and new way on your days"). Match with his own ratings is not compared yet: too few ratings.
+- An average of 3 can still be pulled by one very low reading. If that shows on his days, use the middle value instead.
+- Sources: AIS HRV guidelines; PMC9731465; PMC8656666; PMC5447093; PMC4434546; PMC6538885.
+
+## 2026-12-25 — Ready for exercise, effort score, workout effect, quick notes, what helps you (owner approved the drawings)
+- Type: feat. Design and rules: docs/superpowers/specs/2026-12-25-ready-effort-notes-design.md. Reverses "record only, no
+  advice yet" of the daily record: he asked for advice, from measured values and his notes.
+- Effort: zone minutes x 1..5 (Edwards 1993, described in arxiv.org/abs/2503.14841). First-minute pulse drop: Cole 1999,
+  pubmed.ncbi.nlm.nih.gov/10536127, measured from peak effort, so it is
+  shown only when the watch session ends hard. His sessions end with stretching, so it will often say "already low".
+- "Unwell" is stored for the day it is tapped; other notes from Today go to yesterday. Fell asleep late is never stored unless he
+  corrects it. Camera readings are judged only against camera readings.
+- Automated only (tests, build, pictures). Owner to check: card in the morning, effort against his own feeling, notes, and whether
+  Samsung shares heart rate for the minute after a workout.
+
 ## 2026-12-26 — Breathing settings and build-up over days (owner picked 1A, 2 0.1 s, 3A, 4A, 5 8 s selectable, 6B)
 - Type: feat. `pranayama/BuildUp.kt`, on `SavedSettings.build`. Holds are never lengthened; not offered for advanced,
   staged, growing-pause or fast (<3 s in-breath) practices. Breath count unchanged, so a session runs slightly longer.

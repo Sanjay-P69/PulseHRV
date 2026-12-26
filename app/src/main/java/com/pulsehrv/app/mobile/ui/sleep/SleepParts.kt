@@ -33,10 +33,11 @@ internal val fair get() = HealthColors.zones[2]
 internal val poor get() = HealthColors.zones[4]
 
 @Composable
-internal fun SleepCard(title: String, note: String? = null, content: @Composable ColumnScope.() -> Unit) =
+internal fun SleepCard(title: String, note: String? = null, info: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
     Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Text(title, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium)
+            if (info == null) Text(title, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium)
+            else Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text(title, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium); info() }
             if (note != null) Text(note, color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp)
             content()
         }
