@@ -26,10 +26,10 @@ import java.util.Locale
 
 private fun said(day: Long, pattern: String) = Days.date(day).format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
 
-/** All notes: today first, then the last week; tap a day to change it. */
+/** All notes of the last week; tap a day to change it. It opens on yesterday, the day the question on Today is about. */
 @Composable
 internal fun ColumnScope.NotesContent(log: DailyData, today: Long, lateFromSleep: (Long) -> Boolean?, onChange: (String, (DayEntry) -> DayEntry) -> Unit, onHelps: () -> Unit) {
-    var day by remember(today) { mutableStateOf(today) }
+    var day by remember(today) { mutableStateOf(Days.plus(today, -1)) }
     var typing by remember { mutableStateOf(false) }
     var own by remember { mutableStateOf("") }
     val entry = log.day(Days.key(day))
@@ -37,7 +37,8 @@ internal fun ColumnScope.NotesContent(log: DailyData, today: Long, lateFromSleep
     fun change(how: (DayEntry) -> DayEntry) = onChange(Days.key(day), how)
     fun late(d: Long) = log.day(Days.key(d)).asleepLate ?: lateFromSleep(d) ?: false
     PageCard {
-        Text(said(day, "EEEE, d MMM"), color = HealthColors.titleColor, fontSize = TypeScale.section, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        val name = when (day) { today -> "Today, "; Days.plus(today, -1) -> "Yesterday, "; else -> "" }
+        Text(name + said(day, "EEEE, d MMM"), color = HealthColors.titleColor, fontSize = TypeScale.section, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         Small("Tap what was different. Tap again to remove it.")
         val names = (DayNotes.presets + DayNotes.own(log).take(12) + notes).distinct()
         Chips(names.map { n ->

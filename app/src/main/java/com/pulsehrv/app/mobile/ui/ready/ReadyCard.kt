@@ -1,11 +1,13 @@
 package com.pulsehrv.app.mobile.ui.ready
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -13,43 +15,49 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pulsehrv.app.mobile.HealthColors
-import com.pulsehrv.app.mobile.PersonalNormal
 import com.pulsehrv.app.mobile.Space
 import com.pulsehrv.app.mobile.TypeScale
+import com.pulsehrv.app.mobile.insights.HowItWorks
+import com.pulsehrv.app.mobile.insights.NightHrv
 import com.pulsehrv.app.mobile.insights.Ready
 import com.pulsehrv.app.mobile.insights.ReadyCheck
 import com.pulsehrv.app.mobile.insights.ReadyCheck.Level
 import com.pulsehrv.app.mobile.insights.ReadyCheck.Mark
 import com.pulsehrv.app.mobile.ui.common.*
-import com.pulsehrv.app.mobile.ui.today.NormalStrip
+import com.pulsehrv.app.mobile.ui.guide.InfoButton
 
 @Composable
 private fun colourOf(l: Level): Color = when (l) { Level.EASY -> HealthColors.neutral; Level.NORMAL -> HealthColors.teal; Level.HARD -> HealthColors.zones[1] }
 
-/** "Ready for exercise?" at the top of Today. */
+/** "Ready for exercise?" at the top of Today: the answer and what to do. What it came from folds away (owner, 26 Dec 2026). */
 @Composable
-internal fun ReadyCard(r: Ready, modifier: Modifier = Modifier) {
-    var why by remember { mutableStateOf(false) }
+internal fun ReadyCard(r: Ready, modifier: Modifier = Modifier, startOpen: Boolean = false) {
+    var more by rememberSaveable { mutableStateOf(startOpen) }
     PageCard(modifier) {
         Text("Ready for exercise?", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.semantics { heading() })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            when (r) {
+                is Ready.Learning -> Word("Learning your normal", HealthColors.titleColor, Modifier.weight(1f, fill = false))
+                is Ready.NoReading -> Word("No answer yet", HealthColors.titleColor, Modifier.weight(1f, fill = false))
+                is Ready.Verdict -> Word(r.level.word, colourOf(r.level), Modifier.weight(1f, fill = false))
+            }
+            InfoButton(HowItWorks.Topic.ADVICE, "How this is decided")
+        }
         when (r) {
             is Ready.Learning -> {
-                Word("Learning your usual", HealthColors.titleColor)
-                Body("${r.done} of ${ReadyCheck.MORNINGS} mornings done. The answer starts once PulseHRV knows your usual morning HRV.", Modifier.padding(top = Space.xs))
-                Progress(r.done / ReadyCheck.MORNINGS.toFloat(), Modifier.padding(top = Space.m))
+                val unit = if (r.camera) "mornings" else "nights"
+                Body("${r.done} of ${NightHrv.MIN_NIGHTS} $unit done. The advice starts once PulseHRV knows your normal.", Modifier.padding(top = Space.xs))
+                Progress(r.done / NightHrv.MIN_NIGHTS.toFloat(), Modifier.padding(top = Space.m))
             }
-            Ready.NoReading -> {
-                Word("No answer yet", HealthColors.titleColor)
-                Body("No clear morning reading today. Take one now, before you exercise.", Modifier.padding(top = Space.xs))
-            }
+            is Ready.NoReading -> Body(r.why, Modifier.padding(top = Space.xs))
             is Ready.Verdict -> {
-                Word(r.level.word, colourOf(r.level))
-                Row(Modifier.fillMaxWidth().padding(top = Space.s).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                     Level.entries.forEach { l ->
                         val on = l == r.level
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -59,21 +67,21 @@ internal fun ReadyCard(r: Ready, modifier: Modifier = Modifier) {
                         }
                     }
                 }
-                Checks(r.checks)
-                Column(Modifier.fillMaxWidth().padding(top = Space.l).clip(RoundedCornerShape(16.dp)).background(HealthColors.innerSurface).padding(horizontal = 14.dp, vertical = Space.m)) {
+                Column(Modifier.fillMaxWidth().padding(top = Space.m).clip(RoundedCornerShape(16.dp)).background(HealthColors.innerSurface).padding(horizontal = 14.dp, vertical = Space.m)) {
                     Body(r.reason); Body(r.tip)
                 }
-                TextButton(onClick = { why = true }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = Space.xs).heightIn(min = 48.dp)) {
-                    Text("How this is decided", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+                Row(Modifier.fillMaxWidth().padding(top = Space.xs).clickable { more = !more }.semantics { stateDescription = if (more) "Open" else "Closed" }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("What it is based on", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+                    Icon(if (more) AppIcons.up else AppIcons.down, null, tint = HealthColors.subtitleColor)
                 }
+                if (more) Checks(r.checks)
             }
         }
     }
-    if (why && r is Ready.Verdict) FullPage("How this is decided", { why = false }) { WhyContent(r) }
 }
 
 @Composable
-private fun Word(text: String, colour: Color) = Text(text, color = colour, fontSize = TypeScale.display, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
+private fun Word(text: String, colour: Color, modifier: Modifier = Modifier) = Text(text, color = colour, fontSize = TypeScale.display, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, modifier = modifier)
 
 @Composable
 internal fun Progress(part: Float, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(HealthColors.track).clearAndSetSemantics { }) {
@@ -95,33 +103,4 @@ private fun Checks(list: List<ReadyCheck.Check>) = list.forEach { c ->
         }
         Text(c.value, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
     }
-}
-
-/** The page behind the card: this morning on the user's range, the checks and the rule in words. */
-@Composable
-internal fun ColumnScope.WhyContent(r: Ready.Verdict) {
-    PageCard {
-        Head("Morning HRV")
-        Text("${r.hrv} ms", color = HealthColors.titleColor, fontSize = TypeScale.headline, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Space.xs))
-        NormalStrip(r.hrv.toFloat(), PersonalNormal.Range(r.low.toFloat(), r.high.toFloat(), 0), HealthColors.teal, HealthColors.cardBackground, Modifier.fillMaxWidth().padding(top = Space.s))
-        Small("Shaded: your usual, ${r.low} to ${r.high} ms. It is the middle half of your clear readings at this time of day in the last 30 days.", Modifier.padding(top = Space.s))
-    }
-    PageCard { Head("The checks"); Checks(r.checks) }
-    PageCard {
-        Head("The rule")
-        Rule(Level.HARD, "Every check is known and fine.")
-        Rule(Level.NORMAL, "HRV is fine, but one other check is not, or is not known. Also when HRV is far above your usual.")
-        Rule(Level.EASY, "HRV is below your usual, or both other checks are not fine, or you noted Unwell today, even when HRV is good.")
-        Small("Sleep is not fine when it is more than ${ReadyCheck.SHORT_SLEEP_MIN} minutes under your usual. Effort is not fine when yesterday was above your usual workout day.", Modifier.padding(top = Space.m))
-    }
-    Small("A fitness guide, not medical advice. If you feel unwell, trust how you feel.", Modifier.padding(horizontal = Space.xs))
-}
-
-@Composable
-private fun Head(text: String) = Text(text, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.semantics { heading() })
-
-@Composable
-private fun Rule(l: Level, text: String) = Row(Modifier.fillMaxWidth().padding(top = Space.m).semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-    Text(l.word, color = colourOf(l), fontSize = TypeScale.body, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.widthIn(min = 64.dp))
-    Body(text, Modifier.weight(1f))
 }

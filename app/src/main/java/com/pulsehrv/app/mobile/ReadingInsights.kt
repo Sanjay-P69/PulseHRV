@@ -14,12 +14,13 @@ object ReadingInsights {
     /**
      * The only four words used for a reading, on every screen, report and widget. The rule is in [state].
      * [meaning] + [advice] is the one sentence shown with it, so two screens can never say different things.
+     * It is about this moment only: advice for the day comes from ReadyCheck, never from one reading (owner, 26 Dec 2026).
      */
     enum class State(val title: String, val tone: Tone, val meaning: String, val advice: String) {
-        RECOVERED("Recovered", Tone.GOOD, "Your body is in rest-and-repair mode.", "A good day for normal effort."),
-        BALANCED("Balanced", Tone.GOOD, "Your calm and alert sides are in step.", "A normal day is fine."),
-        BUSY("Busy", Tone.MID, "You are a little more alert than usual.", "Keep today moderate and take short breaks."),
-        STRAINED("Strained", Tone.LOW, "Your body is working hard to keep up.", "Take it easy today and rest early.");
+        RECOVERED("Recovered", Tone.GOOD, "Your body is in rest-and-repair mode.", "Nothing you need to do now."),
+        BALANCED("Balanced", Tone.GOOD, "Your calm and alert sides are in step.", "Nothing you need to do now."),
+        BUSY("Busy", Tone.MID, "You are a little more alert than usual.", "Take a short break when you can."),
+        STRAINED("Strained", Tone.LOW, "Your body is working hard to keep up.", "Rest for a while now.");
 
         val sentence: String get() = "$meaning $advice"
     }

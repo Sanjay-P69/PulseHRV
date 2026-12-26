@@ -21,7 +21,7 @@ import com.pulsehrv.app.mobile.ui.common.BigTitle
 import kotlinx.coroutines.launch
 
 
-private enum class Page(val title: String) { MORNING("Morning reading"), WATCH("Galaxy Watch"), HEALTH("Sleep and workouts"), DRIVE("Google Drive"), COPY("A copy on this phone"), PROFILE("Age and sex"), NUMBERS("How the numbers are calculated"), ABOUT("PulseHRV"),
+private enum class Page(val title: String) { MORNING("Morning reading"), WATCH("Galaxy Watch"), HEALTH("Sleep and workouts"), DRIVE("Google Drive"), COPY("A copy on this phone"), PROFILE("Age and sex"), NUMBERS("Beat settings"), ABOUT("PulseHRV"),
     MY_WATCH("My watch"), BATTERY("Watch battery"), WORKOUTS("Workout apps") }
 
 /**

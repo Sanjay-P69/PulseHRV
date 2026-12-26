@@ -39,36 +39,31 @@ internal fun notesLine(e: DayEntry, late: Boolean): String? =
     (e.notes.orEmpty() + if (late) listOf(DayNotes.ASLEEP_LATE) else emptyList()).takeIf { it.isNotEmpty() }?.joinToString(", ")
 
 /**
- * "Anything different yesterday?" on Today. After Done it folds to one line; a tap opens it again. Notes go to yesterday,
- * "Unwell today" to today, where it changes the card above.
+ * "Anything different yesterday?" on Today: one line that opens with a tap, and once answered shows only what was
+ * chosen (owner, 26 Dec 2026). Notes go to yesterday, "Unwell today" to today, where it changes the card above.
  */
 @Composable
 internal fun NotesCard(yesterday: DayEntry, today: DayEntry, lateFromSleep: Boolean?, onYesterday: ((DayEntry) -> DayEntry) -> Unit, onToday: ((DayEntry) -> DayEntry) -> Unit,
-                       onMore: () -> Unit, modifier: Modifier = Modifier) {
-    var open by remember(yesterday.date) { mutableStateOf(yesterday.notes == null) }
+                       onMore: () -> Unit, modifier: Modifier = Modifier, startOpen: Boolean = false) {
+    var open by remember(yesterday.date) { mutableStateOf(startOpen) }
     val late = yesterday.asleepLate ?: lateFromSleep ?: false
     val unwell = DayNotes.UNWELL in today.notes.orEmpty()
-    if (!open) {
-        PageCard(modifier.clickable(onClickLabel = "Change the notes") { open = true }) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Small("Yesterday")
-                    Body(notesLine(yesterday, late) ?: "Nothing different")
-                    if (unwell) Body("Today: unwell")
-                }
-                Icon(AppIcons.down, null, tint = HealthColors.subtitleColor)
-            }
-        }
-        return
-    }
     PageCard(modifier) {
-        Text("Anything different yesterday?", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.semantics { heading() })
+        Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Close" else "Open the notes") { open = !open }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Anything different yesterday?", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.semantics { heading() })
+                val said = notesLine(yesterday, late) ?: if (yesterday.notes != null) "Nothing different" else null
+                if (!open) listOfNotNull(said, if (unwell) "Today: unwell" else null).forEach { Body(it) }
+            }
+            Icon(if (open) AppIcons.up else AppIcons.down, null, tint = HealthColors.subtitleColor)
+        }
+        if (!open) return@PageCard
         fun plain(name: String) = Chip(name, name in yesterday.notes.orEmpty()) { onYesterday { it.copy(notes = DayNotes.toggled(it.notes, name)) } }
         val shown = listOf(DayNotes.LATE_DINNER, "Tea", "Travel")
         Chips(listOf(plain(DayNotes.LATE_DINNER), Chip(DayNotes.ASLEEP_LATE, late) { onYesterday { it.copy(asleepLate = !late) } }, plain("Tea"), plain("Travel")) +
             yesterday.notes.orEmpty().filterNot { it in shown }.map(::plain) +
             Chip("Unwell today", unwell) { onToday { it.copy(notes = DayNotes.toggled(it.notes, DayNotes.UNWELL)) } },
-            Modifier.padding(top = Space.s), onMore)
+            Modifier.padding(top = Space.s)) { open = false; onMore() }
         if (yesterday.asleepLate == null && lateFromSleep == true) Small("\u201C${DayNotes.ASLEEP_LATE}\u201D was filled in from your sleep record. Tap it if that is wrong.", Modifier.padding(top = Space.xs))
         FilledTonalButton(onClick = { onYesterday { it.copy(notes = it.notes ?: emptyList()) }; open = false }, modifier = Modifier.fillMaxWidth().padding(top = Space.s).heightIn(min = 48.dp),
             colors = ButtonDefaults.filledTonalButtonColors(HealthColors.tile, HealthColors.onTile)) {

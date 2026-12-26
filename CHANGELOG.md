@@ -16,7 +16,12 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 ### Ready for exercise, effort and notes
-- Today: "Ready for exercise?" says Easy, Normal or Hard each morning, from your HRV, sleep and yesterday's workout. It starts after 14 mornings.
+- Today: "Ready for exercise?" says Easy, Normal or Hard from the average HRV of your whole night, your week, sleep and yesterday's workout. Three readings in the day can move it one step; one reading never can. It starts after 14 nights.
+- Today is shorter: what the advice is based on, and "Anything different yesterday?", open with an arrow. After you answer, only your answer shows.
+- "How hard was today's exercise?" comes only after a workout today and goes after 4 hours. Answers are in words, not faces.
+- Settings, How PulseHRV works: every rule with your own numbers, its source, and whether it is research or our choice. The round "i" beside a word opens it.
+- History: one line on top instead of three, so more of the page shows. The bottom bar gets smaller while you scroll down.
+- Fixed: heart rate missing at the start of a night or workout, and sleep stages that did not add up. Your sleep time may show a little shorter than before, because time awake was counted too low.
 - Today: "Anything different yesterday?" One tap for late dinner, tea, travel and more, or your own words. "Fell asleep late" fills in by itself.
 - Workout report: an effort score with your week, how long your HRV took to come back, and how far your pulse fell in the first minute.
 - Notes, What helps you: after 30 mornings, which habits came before your better mornings.

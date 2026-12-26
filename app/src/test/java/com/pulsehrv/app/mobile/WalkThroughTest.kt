@@ -36,7 +36,7 @@ class WalkThroughTest {
     @Test fun aSwipeChangesTheTab() {
         rule.onNodeWithText("Today's readings").assertIsDisplayed()
         swipe(left = true); rule.onNodeWithText("Practices").assertIsDisplayed()
-        swipe(left = true); rule.onNodeWithText("PDF report").assertIsDisplayed()
+        swipe(left = true); rule.onNodeWithContentDescription("PDF report").assertIsDisplayed()
         swipe(left = false); rule.onNodeWithText("Practices").assertIsDisplayed()
         back(); rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
@@ -75,9 +75,9 @@ class WalkThroughTest {
     @Test fun settingsKeepTheirPlace() {
         rule.onNodeWithContentDescription("Settings").performClick(); rule.waitForIdle()
         rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(); swipeUp() }
-        rule.onNodeWithText("How the numbers are calculated").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Beat settings").performClick(); rule.waitForIdle()
         back()
-        rule.onNodeWithText("How the numbers are calculated").assertIsDisplayed()
+        rule.onNodeWithText("Beat settings").assertIsDisplayed()
         back(); rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
 

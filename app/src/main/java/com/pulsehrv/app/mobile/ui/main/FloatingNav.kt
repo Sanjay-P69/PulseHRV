@@ -58,15 +58,19 @@ fun FloatingNav(
     onStop: () -> Unit, onMeasureWatch: () -> Unit, onMeasureCamera: () -> Unit,
     modifier: Modifier = Modifier, startOpen: Boolean = false,
     /** Without a supported watch the button goes straight to the camera reading. */
-    hasWatch: Boolean = true
+    hasWatch: Boolean = true,
+    /** Lower and without words while the page is scrolled down. */
+    small: Boolean = false
 ) {
     var open by remember { mutableStateOf(startOpen) }
     if (open) androidx.activity.compose.BackHandler { open = false }
     LaunchedEffect(measuring != null) { if (measuring != null) open = false }
+    val tall by animateDpAsState(if (small && !open && measuring == null) 48.dp else 64.dp, label = "bar")
+    val low = tall < 60.dp
     Box(modifier.fillMaxSize()) {
         if (open) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close menu") { open = false })
-        else Fade(Modifier.align(Alignment.BottomCenter))
+        else Fade(Modifier.align(Alignment.BottomCenter), tall + 72.dp)
         if (open) Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 100.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s)
@@ -74,20 +78,20 @@ fun FloatingNav(
             Choice(Icons.Outlined.Watch, "With the watch, 3 min", watchBlocker) { open = false; onMeasureWatch() }
             Choice(Icons.Outlined.PhotoCamera, "With the phone camera", null) { open = false; onMeasureCamera() }
         }
-        Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Space.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (low) Space.s else Space.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             Surface(shape = CircleShape, color = HealthColors.teal, shadowElevation = 3.dp) {
-                Row(Modifier.height(64.dp).padding(4.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.height(tall).padding(if (low) 0.dp else 4.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     MainTab.entries.forEach { t ->
                         val on = t == tab
                         val pill by animateColorAsState(if (on) HealthColors.background else HealthColors.teal, label = "tab")
                         val ink = if (on) HealthColors.teal else HealthColors.onAccent
                         Row(
                             Modifier.fillMaxHeight().clip(CircleShape).background(pill).selectable(on, role = Role.Tab) { open = false; onTab(t) }
-                                .semantics { contentDescription = t.label }.widthIn(min = 56.dp).padding(start = 16.dp, end = if (on) 20.dp else 16.dp),
+                                .semantics { contentDescription = t.label }.widthIn(min = 56.dp).padding(start = 16.dp, end = if (on && !low) 20.dp else 16.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally)
                         ) {
                             Icon(t.icon, null, tint = ink)
-                            if (on) Text(t.label, color = ink, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, maxLines = 1)
+                            if (on && !low) Text(t.label, color = ink, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, maxLines = 1)
                         }
                     }
                 }
@@ -98,7 +102,7 @@ fun FloatingNav(
                 shape = RoundedCornerShape(corner), shadowElevation = 3.dp,
                 color = if (measuring != null) HealthColors.strained else if (open) HealthColors.teal else HealthColors.measure,
                 contentColor = if (measuring != null || open) HealthColors.onAccent else HealthColors.onMeasure,
-                modifier = Modifier.height(64.dp).widthIn(min = 64.dp).semantics { contentDescription = if (measuring != null) "Stop reading, $measuring left" else if (open) "Close menu" else "Measure" }
+                modifier = Modifier.height(tall).widthIn(min = tall).semantics { contentDescription = if (measuring != null) "Stop reading, $measuring left" else if (open) "Close menu" else "Measure" }
             ) {
                 if (measuring != null) Column(Modifier.padding(horizontal = Space.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text("Stop", fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
@@ -126,8 +130,8 @@ private fun Choice(icon: ImageVector, label: String, blocker: String?, onClick: 
 
 /** Screen text fades out behind the bar, so the two never mix. */
 @Composable
-private fun Fade(modifier: Modifier) = Box(
-    modifier.fillMaxWidth().height(136.dp).background(Brush.verticalGradient(0f to HealthColors.background.copy(alpha = 0f), 0.5f to HealthColors.background.copy(alpha = 0.96f)))
+private fun Fade(modifier: Modifier, height: androidx.compose.ui.unit.Dp = 136.dp) = Box(
+    modifier.fillMaxWidth().height(height).background(Brush.verticalGradient(0f to HealthColors.background.copy(alpha = 0f), 0.5f to HealthColors.background.copy(alpha = 0.96f)))
 )
 
 /** Settings and a reading's page aren't one of the three places, so they show the way back instead of the bar. */

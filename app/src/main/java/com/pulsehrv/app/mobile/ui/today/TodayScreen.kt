@@ -8,6 +8,7 @@ import com.pulsehrv.app.mobile.data.DayGuide
 import com.pulsehrv.app.mobile.data.DayNotes
 import com.pulsehrv.app.mobile.data.EffortBook
 import com.pulsehrv.app.mobile.insights.Days
+import com.pulsehrv.app.mobile.insights.ExerciseQuestion
 import com.pulsehrv.app.mobile.insights.LateSleep
 import com.pulsehrv.app.mobile.insights.Ready
 import com.pulsehrv.app.mobile.insights.ReadyCheck
@@ -15,7 +16,9 @@ import com.pulsehrv.app.mobile.ui.common.FullPage
 import com.pulsehrv.app.mobile.ui.notes.HelpsDialog
 import com.pulsehrv.app.mobile.ui.notes.NotesCard
 import com.pulsehrv.app.mobile.ui.notes.NotesContent
+import com.pulsehrv.app.mobile.ui.guide.GuideNow
 import com.pulsehrv.app.mobile.ui.ready.ReadyCard
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.activity.compose.BackHandler
@@ -78,6 +81,7 @@ fun TodayScreen(
         value = night?.let {
             val today = ReadingTrends.dayStart(System.currentTimeMillis())
             val report = loadSleepReport(context, today, HealthConnectRepository.sleep.value)
+            GuideNow.figures.update { it.copy(score = report?.score) }
             val summary = nightSummary(state.allSessions.filterNot { s -> s.id in state.during }, state.baseline, listOf(it), today)
             NightGist(report?.score?.total, report?.lowest, summary.avgRmssd?.roundToInt(), NightShape.wakeUps(it).size.takeIf { _ -> NightShape.hasStages(it) }, today)
         }
@@ -113,9 +117,20 @@ fun TodayScreen(
     val ready = readyInput?.takeIf { it.first == today }?.second?.let { ReadyCheck.of(it.copy(unwell = DayNotes.UNWELL in log.day(Days.key(today)).notes.orEmpty())) }
     LaunchedEffect(ready, today) { (ready as? Ready.Verdict)?.let { v -> DailyLog.change(context) { it.fill(DayEntry(Days.key(today), ready = v.level.ordinal)) } } }
     val late = remember(sleep, today) { LateSleep.of(sleep, today) }
+    LaunchedEffect(ready) { GuideNow.figures.update { it.copy(ready = ready) } }
+    LaunchedEffect(today, state.allSessions.size, sleep, setup.hasWatch) {
+        if (setup.hasWatch) withContext(Dispatchers.Default) {
+            val c = DayGuide.compare(state.allSessions.filterNot { it.id in state.during }, state.baseline, sleep, EffortBook.of(context, fitify.workouts), today)
+            GuideNow.figures.update { it.copy(compare = c) }
+        }
+    }
+    // Today's exercise, for the question about it. The clock is looked at once a minute, so the question goes in time.
+    val clock by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(60_000) } }
+    val exercised = remember(workouts, fitify, today, setup.workouts) { if (setup.workouts) EffortBook.of(context, fitify.workouts).spans(today) else emptyList() }
     var page by remember { mutableStateOf<GuidePage?>(null) }
     TodayContent(
         state = state, gist = gist, day = log.day(dayKey),
+        exercise = ExerciseQuestion.of(exercised, today, clock, log.day(dayKey).effort),
         onFeel = { v -> answer { it.copy(feel = v) } }, onEffort = { v -> answer { it.copy(effort = v) } },
         watch = WatchStatus(isConnected, packet.isWatchCharging, packet.isOnBody, remainingSeconds.takeIf { isMeasuring }),
         modifier = modifier, listState = listState,
@@ -146,7 +161,7 @@ fun TodayScreen(
 /** The pages behind the notes card; What helps you lies over the notes. */
 private enum class GuidePage { NOTES, HELPS }
 
-/** The card is about the morning: it waits for a reading from 5 AM, and without one it goes at noon. */
+/** Without an answer the card is there in the morning only, from 5 AM to noon. */
 internal fun showReady(r: Ready?, hour: Int): Boolean = when (r) { null -> false; is Ready.Verdict -> true; else -> hour in 5..11 }
 
 /** The screen without its ViewModel, so it can be drawn with sample readings in the screenshot tests. */
@@ -176,6 +191,7 @@ fun TodayContent(
     gist: NightGist? = null,
     /** Today's record with the user's own answers; null = no card. */
     day: DayEntry? = null,
+    exercise: ExerciseQuestion.Show = ExerciseQuestion.Show.NOTHING,
     onFeel: (Int?) -> Unit = {},
     onEffort: (Int?) -> Unit = {},
     /** This morning's "Ready for exercise?"; null while it is worked out. */
@@ -212,8 +228,8 @@ fun TodayContent(
         // Before any reading was ever taken the main card explains how to begin; more cards would only distract.
         if (t.main != null && showReady(ready, java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).hour)) item(key = "ready") { ReadyCard(ready!!, Modifier.padding(horizontal = Space.l, vertical = Space.s)) }
         if (t.main != null) item(key = "notes") { notes() }
+        if (day != null) item(key = "day") { DayCheckCard(day, exercise, onFeel, onEffort) }
         item(key = "main") { MainResultCard(state, now, onOpenReading, onOpenNight, gist) }
-        if (day != null) item(key = "day") { DayCheckCard(day, onFeel, onEffort) }
         if (low != null) item(key = "next-${low.id}") {
             NextStepCard(state.allSessions, now) { id -> onNextStepHandled(low.id); onStartPractice(id) }
         }

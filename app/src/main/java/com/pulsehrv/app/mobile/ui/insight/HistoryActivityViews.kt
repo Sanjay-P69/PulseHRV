@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -33,21 +34,25 @@ enum class HistoryKind(val label: String) {
     val showsHrv get() = this == ALL || this == HRV
 }
 
-/** The drop-down over Day, Week and Month. */
+/** A word with an arrow that opens a short list, for the one-line top of History. */
 @Composable
-internal fun HistoryKindPicker(kind: HistoryKind, onKind: (HistoryKind) -> Unit, modifier: Modifier = Modifier) {
+internal fun <T> TopChoice(items: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit, label: String, modifier: Modifier = Modifier, before: String = "", filled: Boolean = false) {
     var open by remember { mutableStateOf(false) }
-    Box(modifier.fillMaxWidth()) {
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.titleColor)) {
-            Text(kind.label, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Icon(AppIcons.down, "Choose what to see")
+    val name = items.first { it.first == chosen }.second
+    Box(modifier) {
+        Surface(onClick = { open = true }, shape = RoundedCornerShape(24.dp), color = if (filled) HealthColors.innerSurface else HealthColors.background,
+            modifier = Modifier.semantics { contentDescription = "$label: $name" }) {
+            Row(Modifier.heightIn(min = 48.dp).padding(horizontal = if (filled) 14.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (before.isNotEmpty()) Text(before, color = HealthColors.subtitleColor, fontSize = TypeScale.section, maxLines = 1)
+                Text(name, color = HealthColors.titleColor, fontSize = if (filled) TypeScale.body else TypeScale.section, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Icon(AppIcons.down, null, tint = HealthColors.teal, modifier = Modifier.padding(start = 2.dp).size(22.dp))
+            }
         }
         DropdownMenu(open, onDismissRequest = { open = false }) {
-            HistoryKind.entries.forEach { k ->
-                DropdownMenuItem(text = { Text(k.label, fontSize = TypeScale.title, fontWeight = if (k == kind) FontWeight.SemiBold else FontWeight.Normal) },
-                    onClick = { open = false; onKind(k) }, modifier = Modifier.widthIn(min = 260.dp).heightIn(min = 56.dp),
-                    trailingIcon = if (k == kind) ({ Icon(AppIcons.check, "Chosen", tint = HealthColors.teal) }) else null)
+            items.forEach { (k, text) ->
+                DropdownMenuItem(text = { Text(text, fontSize = TypeScale.title, fontWeight = if (k == chosen) FontWeight.SemiBold else FontWeight.Normal) },
+                    onClick = { open = false; onChoose(k) }, modifier = Modifier.widthIn(min = 200.dp).heightIn(min = 56.dp),
+                    trailingIcon = if (k == chosen) ({ Icon(AppIcons.check, "Chosen", tint = HealthColors.teal) }) else null)
             }
         }
     }

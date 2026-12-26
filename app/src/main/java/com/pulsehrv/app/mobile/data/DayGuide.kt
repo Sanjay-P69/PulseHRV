@@ -11,6 +11,8 @@ import com.pulsehrv.app.mobile.fitify.FitifyWorkout
 import com.pulsehrv.app.mobile.insights.Days
 import com.pulsehrv.app.mobile.insights.HelpsYou
 import com.pulsehrv.app.mobile.insights.LateSleep
+import com.pulsehrv.app.mobile.insights.NightHrv
+import com.pulsehrv.app.mobile.insights.Ready
 import com.pulsehrv.app.mobile.insights.ReadyCheck
 import com.pulsehrv.app.mobile.insights.SleepTrend
 import com.pulsehrv.app.mobile.insights.TodaySummary
@@ -70,6 +72,10 @@ class EffortBook(private val fitify: List<FitifyWorkout>, private val shared: Li
 object DayGuide {
     /** Heart and HRV are not at rest for some hours after exercise, so such a reading cannot stand in for the morning. */
     private const val REST_AFTER_WORKOUT = 3 * HOUR
+    /** Awake readings this soon after exercise do not move the day's advice. */
+    const val AFTER_EXERCISE = HOUR
+    /** Camera mornings averaged together where there is no watch. */
+    private const val CAMERA_MORNINGS = 3
 
     /**
      * The morning reading of [day] that can be judged. Watch and camera are never mixed: with a watch only its readings
@@ -81,27 +87,75 @@ object DayGuide {
                 spans.none { (from, to) -> s.timestamp > from && s.timestamp - s.durationSeconds * 1000L < to + REST_AFTER_WORKOUT }
         }, day)?.first
 
+    /** Good awake watch readings of [day], oldest first: after [woke], and none within an hour after exercise. */
+    fun awake(counted: List<MeasurementSession>, day: Long, woke: Long, spans: List<Pair<Long, Long>>): List<MeasurementSession> {
+        val end = Days.plus(day, 1)
+        return counted.filter { s ->
+            val from = s.timestamp - s.durationSeconds * 1000L
+            from >= woke && s.timestamp < end && !s.isCamera && NightHrv.good(s) && PersonalNormal.kindOf(s) != PersonalNormal.Kind.NIGHT &&
+                spans.none { (a, b) -> s.timestamp > a && from < b + AFTER_EXERCISE }
+        }.sortedBy { it.timestamp }
+    }
+
+    /** What today's advice is worked out from. [counted] leaves out readings taken during a breathing practice. */
     suspend fun readyInput(counted: List<MeasurementSession>, baseline: ReadingInsights.Baseline, sleep: List<HealthConnectRepository.Sleep>,
                            book: EffortBook, today: Long, hasWatch: Boolean, workouts: Boolean): ReadyCheck.Input {
-        fun at(day: Long) = morning(counted, day, hasWatch, book.spans(day))
-        val reading = at(today)
-        val before = (1..30).mapNotNull { at(Days.plus(today, -it)) }
-        // Like is compared with like: the app's own range for this kind of reading; the camera has a range of its own.
-        val usual = when {
-            !hasWatch -> PersonalNormal.range(before.map { it.rmssdStandard })
-            reading == null -> baseline.normal?.byKind?.get(PersonalNormal.Kind.MORNING)
-            else -> baseline.normal?.byKind?.get(PersonalNormal.kindOf(reading))
-        }
         val yesterday = Days.plus(today, -1)
-        return ReadyCheck.Input(
-            mornings = before.size + if (reading != null) 1 else 0,
-            hrv = reading?.rmssdStandard, usual = usual,
-            asleepMin = SleepTrend.nightFor(sleep, today)?.let(SleepTrend::asleepMinutes),
-            usualAsleepMin = LateSleep.usualAsleepMin(sleep, today),
+        val night = SleepTrend.nightFor(sleep, today)
+        val rest = ReadyCheck.Input(
+            nights = 0, hrv = null, usual = null,
+            asleepMin = night?.let(SleepTrend::asleepMinutes), usualAsleepMin = LateSleep.usualAsleepMin(sleep, today),
             yesterday = if (workouts) book.of(yesterday) else null,
             usualEffort = if (workouts) Effort.usual(book.before(yesterday).values) else null
         )
+        if (!hasWatch) return camera(counted, book, today, rest)
+        fun at(day: Long) = SleepTrend.nightFor(sleep, day)?.let { NightHrv.of(counted, it) }
+        val last = at(today)
+        val before = (1..NightHrv.RANGE_DAYS).associateWith { at(Days.plus(today, -it))?.average }
+        val awake = night?.let { awake(counted, today, it.end, book.spans(today)) }.orEmpty().takeLast(ReadyCheck.DAY_READINGS)
+        val got = night?.let { NightHrv.readings(counted, it).size } ?: 0
+        return rest.copy(
+            nights = before.values.count { it != null }, hrv = last?.average, usual = NightHrv.usual(before.values.filterNotNull()),
+            week = NightHrv.week(listOfNotNull(last?.average) + (1 until NightHrv.WEEK).mapNotNull { before[it] }), readings = last?.count ?: got,
+            day = awake.takeIf { it.size == ReadyCheck.DAY_READINGS }?.map { it.rmssdStandard }?.average()?.toFloat(),
+            dayUsual = baseline.normal?.byKind?.get(PersonalNormal.Kind.DAYTIME),
+            missing = if (night == null) "No sleep record for last night has arrived yet." else "Not enough data: $got good ${if (got == 1) "reading" else "readings"} last night, and ${NightHrv.MIN_READINGS} are needed."
+        )
     }
+
+    /** Without a watch there are no night readings: the average of the last 3 camera mornings stands in. */
+    private fun camera(counted: List<MeasurementSession>, book: EffortBook, today: Long, rest: ReadyCheck.Input): ReadyCheck.Input {
+        val all = (0..NightHrv.RANGE_DAYS).associateWith { d -> Days.plus(today, -d).let { morning(counted, it, false, book.spans(it))?.rmssdStandard } }
+        val recent = (0 until NightHrv.WEEK).mapNotNull { all[it] }
+        return rest.copy(
+            nights = (1..NightHrv.RANGE_DAYS).count { all[it] != null }, usual = NightHrv.usual((1..NightHrv.RANGE_DAYS).mapNotNull { all[it] }), camera = true,
+            hrv = recent.takeIf { all[0] != null && it.size >= CAMERA_MORNINGS }?.take(CAMERA_MORNINGS)?.average()?.toFloat(), readings = CAMERA_MORNINGS,
+            week = NightHrv.week(recent), asleepMin = rest.asleepMin,
+            missing = if (all[0] == null) "Take a camera reading this morning, before you exercise." else "Not enough data: $CAMERA_MORNINGS mornings in the last week are needed."
+        )
+    }
+
+    /** How often the word on single readings changed in a day, beside how often this advice would have. */
+    data class Comparison(val days: Int, val single: Float, val advice: Float)
+
+    /** The last [back] finished days with an answer. Yesterday's effort is left out, as it never changes during a day. */
+    suspend fun compare(counted: List<MeasurementSession>, baseline: ReadingInsights.Baseline, sleep: List<HealthConnectRepository.Sleep>, book: EffortBook, today: Long, back: Int = 14): Comparison? {
+        val counts = (1..back).mapNotNull { b ->
+            val day = Days.plus(today, -b)
+            val woke = SleepTrend.nightFor(sleep, day)?.end ?: return@mapNotNull null
+            val input = readyInput(counted.filter { it.timestamp <= woke }, baseline, sleep, book, day, hasWatch = true, workouts = false)
+            val morning = ReadyCheck.of(input) as? Ready.Verdict ?: return@mapNotNull null
+            val end = Days.plus(day, 1)
+            val shown = counted.filter { it.timestamp in (woke + 1) until end && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }.sortedBy { it.timestamp }
+            val awake = awake(counted, day, woke, book.spans(day))
+            val levels = listOf(morning.level) + awake.windowed(ReadyCheck.DAY_READINGS).mapNotNull { w ->
+                (ReadyCheck.of(input.copy(day = w.map { it.rmssdStandard }.average().toFloat())) as? Ready.Verdict)?.level }
+            changes(shown.map { ReadingInsights.state(it, baseline) }) to changes(levels)
+        }
+        return counts.takeIf { it.isNotEmpty() }?.let { c -> Comparison(c.size, c.map { it.first }.average().toFloat(), c.map { it.second }.average().toFloat()) }
+    }
+
+    private fun changes(l: List<Any>) = l.zipWithNext().count { (a, b) -> a != b }
 
     /** The habits set beside each morning of the last [HelpsYou.WINDOW_DAYS] days. */
     suspend fun helps(counted: List<MeasurementSession>, sleep: List<HealthConnectRepository.Sleep>, practices: List<PracticeRecord>, log: DailyData,

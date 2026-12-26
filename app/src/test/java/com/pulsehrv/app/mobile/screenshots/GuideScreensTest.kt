@@ -27,7 +27,13 @@ import com.pulsehrv.app.mobile.ui.notes.HelpsContent
 import com.pulsehrv.app.mobile.ui.notes.NotesCard
 import com.pulsehrv.app.mobile.ui.notes.NotesContent
 import com.pulsehrv.app.mobile.ui.ready.ReadyCard
-import com.pulsehrv.app.mobile.ui.ready.WhyContent
+import com.pulsehrv.app.mobile.data.DayGuide
+import com.pulsehrv.app.mobile.insights.ExerciseQuestion
+import com.pulsehrv.app.mobile.insights.HowItWorks
+import com.pulsehrv.app.mobile.ui.guide.GuideNow
+import com.pulsehrv.app.mobile.ui.guide.HowItWorksContent
+import com.pulsehrv.app.mobile.ui.main.FloatingNav
+import com.pulsehrv.app.mobile.ui.main.MainTab
 import com.pulsehrv.app.mobile.ui.today.TodayContent
 import com.pulsehrv.app.mobile.ui.today.WatchStatus
 import com.pulsehrv.app.mobile.ui.workout.EffectCards
@@ -57,7 +63,7 @@ class GuideScreensTest {
     }
 
     private fun points(n: Int) = DayEffort.Points(Effort.Result(listOf(n, 0, 0, 0, 0)))
-    private val input = ReadyCheck.Input(20, 38f, Range(36f, 44f, 20), 391, 425, points(62), Range(45f, 80f, 12))
+    private val input = ReadyCheck.Input(20, 31f, Range(40f, 48f, 20), 41f, 412, 425, points(62), Range(45f, 80f, 12), dayUsual = Range(27f, 47f, 90), readings = 7)
     private val verdict get() = ReadyCheck.of(input) as Ready.Verdict
     private val today = SampleSessions.today
     private val log = DailyData(listOf(DayEntry(Days.key(Days.plus(today, -3)), notes = listOf("Late dinner", "Tea")), DayEntry(Days.key(Days.plus(today, -2)), notes = emptyList()),
@@ -65,7 +71,8 @@ class GuideScreensTest {
 
     private fun today(name: String, scale: Float = 1f) = draw(name, scale) {
         TodayContent(SampleSessions.todayState(10), WatchStatus(true, false, true, null), now = SampleSessions.at(10), ready = verdict,
-            notes = { NotesCard(DayEntry("2026-12-25"), DayEntry("2026-12-26"), true, {}, {}, {}, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) })
+            day = DayEntry("2026-12-26", feel = 2, effort = 3), exercise = ExerciseQuestion.Show.ANSWER,
+            notes = { NotesCard(DayEntry("2026-12-25", notes = listOf("Left nostril clogged")), DayEntry("2026-12-26"), false, {}, {}, {}, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) })
     }
     @Test @Config(qualifiers = "+h1700dp") fun today() = today("1_today")
     @Test @Config(qualifiers = "+h1700dp-notnight") fun today_light() = today("1_today_light")
@@ -73,13 +80,26 @@ class GuideScreensTest {
 
     @Test @Config(qualifiers = "+h2300dp") fun otherDays() = draw("2_other_days") {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ReadyCard(ReadyCheck.of(input.copy(hrv = 41f, asleepMin = 440, yesterday = points(30))))
-            ReadyCard(ReadyCheck.of(input.copy(hrv = 41f, unwell = true)))
-            ReadyCard(ReadyCheck.of(input.copy(hrv = 27f, asleepMin = null, yesterday = DayEffort.Unknown)))
-            ReadyCard(Ready.NoReading); ReadyCard(Ready.Learning(9))
+            ReadyCard(ReadyCheck.of(input.copy(hrv = 52f, week = 46f)))
+            ReadyCard(ReadyCheck.of(input.copy(hrv = 52f, unwell = true)))
+            ReadyCard(ReadyCheck.of(input.copy(day = 50f)))
+            ReadyCard(ReadyCheck.of(input.copy(asleepMin = null, yesterday = DayEffort.Unknown)), startOpen = true)
+            ReadyCard(Ready.NoReading("Not enough data: 3 good readings last night, and 4 are needed.")); ReadyCard(Ready.Learning(9))
         }
     }
-    @Test @Config(qualifiers = "+h1150dp") fun why() = draw("3_why") { PageBody("How this is decided", {}) { WhyContent(verdict) } }
+    private val figures get() = GuideNow.Figures(verdict, null, DayGuide.Comparison(12, 5.2f, 0.8f))
+    @Test @Config(qualifiers = "+h2300dp") fun how() = draw("3_how") { PageBody("How PulseHRV works", {}) { HowItWorksContent(HowItWorks.Topic.ADVICE, figures) } }
+    @Test @Config(qualifiers = "w360dp-h2900dp-notnight") fun how_large() = draw("3_how_font130_light", 1.3f) { PageBody("How PulseHRV works", {}) { HowItWorksContent(HowItWorks.Topic.ADVICE, figures) } }
+    @Test @Config(qualifiers = "+h900dp") fun how_list() = draw("3_how_settings") { PageBody("How PulseHRV works", {}) { HowItWorksContent(null, figures) } }
+    @Test @Config(qualifiers = "+h1300dp") fun questions() = draw("9_questions") {
+        Column(Modifier.padding(vertical = 16.dp)) {
+            NotesCard(DayEntry("2026-12-25"), DayEntry("2026-12-26"), null, {}, {}, {}, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            NotesCard(DayEntry("2026-12-25", notes = listOf("Left nostril clogged")), DayEntry("2026-12-26"), true, {}, {}, {}, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), startOpen = true)
+            com.pulsehrv.app.mobile.ui.today.DayCheckCard(DayEntry("2026-12-26"), ExerciseQuestion.Show.QUESTION, {}, {})
+            com.pulsehrv.app.mobile.ui.today.DayCheckCard(DayEntry("2026-12-26", feel = 2), ExerciseQuestion.Show.NOTHING, {}, {})
+        }
+    }
+    @Test @Config(qualifiers = "+h300dp") fun bar_small() = draw("9_bar_small") { FloatingNav(MainTab.HISTORY, {}, null, null, {}, {}, {}, small = true) }
 
     private val at = SampleSessions.today
     private fun r(h: Int, v: Int) = WorkoutEffect.Reading(at + h * 3_600_000L, at + h * 3_600_000L + 180_000L, v)

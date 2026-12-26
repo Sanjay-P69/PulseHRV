@@ -6,6 +6,20 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-26 — Advice from the whole night, simpler Today and History, How PulseHRV works (owner's video, plan approved)
+- Type: feat + fix, on the open PR #52 because it corrects that PR's morning card. Rules: docs/superpowers/specs/2026-12-26-day-advice-design.md.
+- Why: the 7:03 "morning reading" that said Easy was taken before he woke at 7:38, and one reading at 8:03 then said Recovered.
+- Advice: `insights/NightHrv.kt`, `ReadyCheck.kt`, `data/DayGuide.kt`. Old one-reading rule removed. 30-day range is his choice (guideline: 60).
+- Heart rate missing at the start of a night or workout: both graphs began exactly on the hour. Health Connect finds a series record by its
+  start, so the block already running was skipped. Now asked for from 3 hours earlier. Affects workouts and effort too. NOT yet confirmed on the phone.
+- Sleep stages 44 min short: each piece was rounded down to whole minutes. Sums first, rounds once; stored nights are corrected when read.
+  Time awake was short too, so shown sleep time and score will usually drop a little.
+- The rules page takes its numbers from the constants. Changing a rule means changing `HowItWorks.CHANGED` and `WHAT`.
+- He wanted old and new compared before the switch. His readings are not on GitHub, so the page does it on the phone
+  ("Old way and new way on your days"). Match with his own ratings is not compared yet: too few ratings.
+- An average of 3 can still be pulled by one very low reading. If that shows on his days, use the middle value instead.
+- Sources: AIS HRV guidelines; PMC9731465; PMC8656666; PMC5447093; PMC4434546; PMC6538885.
+
 ## 2026-12-25 — Ready for exercise, effort score, workout effect, quick notes, what helps you (owner approved the drawings)
 - Type: feat. Design and rules: docs/superpowers/specs/2026-12-25-ready-effort-notes-design.md. Reverses "record only, no
   advice yet" of the daily record: he asked for advice, from measured values and his notes.

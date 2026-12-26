@@ -50,16 +50,42 @@ class DayGuideTest {
         assertEquals(cam, DayGuide.morning(listOf(cam), today, false, emptyList()))
     }
 
+    private fun auto(day: Long, h: Int, hrv: Float) = reading(day, h, 3, hrv, "HOURLY_SCHEDULED")
+    private fun nights(n: Int) = (0..n).flatMap { d -> (1..6).map { h -> auto(day(d), h, 38f + (d + 2) % 5 + h % 2) } }
+    private val slept = (0..20).map { Sleep(day(it) + 10 * min, day(it) + (if (it == 0) 400 else 435) * min, emptyMap()) }
+
     @Test fun theWholeWayFromRecordsToAnAnswer() = runBlocking {
-        val all = (0..20).map { reading(day(it), 7, 3, 38f + (it + 2) % 5) }
-        val sleep = (0..20).map { Sleep(day(it), day(it) + (if (it == 0) 390 else 425) * min, emptyMap()) }
-        val now = today + 8 * hour
-        val i = DayGuide.readyInput(all, ReadingInsights.baseline(all, now), sleep, book(), today, hasWatch = true, workouts = true)
-        assertEquals(21, i.mornings); assertEquals(390L, i.asleepMin); assertEquals(425L, i.usualAsleepMin)
-        val v = ReadyCheck.of(i) as Ready.Verdict
-        assertEquals(ReadyCheck.Level.NORMAL, v.level)
-        val few = DayGuide.readyInput(all.take(9), ReadingInsights.baseline(all.take(9), now), sleep, book(), today, true, true)
-        assertEquals(Ready.Learning(9), ReadyCheck.of(few))
+        val all = nights(20) + (1..10).map { auto(day(it), 14, 30f + it) }
+        val base = ReadingInsights.baseline(all, today + 8 * hour)
+        suspend fun input(l: List<MeasurementSession>, b: EffortBook = book()) = DayGuide.readyInput(l, base, slept, b, today, hasWatch = true, workouts = true)
+        val i = input(all)
+        assertEquals(20, i.nights); assertEquals(6, i.readings); assertEquals(40.5f, i.hrv!!, 0.01f); assertEquals(390L, i.asleepMin); assertEquals(425L, i.usualAsleepMin)
+        assertNull(i.day)
+        assertEquals(ReadyCheck.Level.NORMAL, (ReadyCheck.of(i) as Ready.Verdict).level)
+        // One low reading after waking changes nothing; the average of three does.
+        val low = listOf(auto(today, 8, 15f), auto(today, 9, 16f), auto(today, 10, 14f))
+        assertNull(input(all + low.take(2)).day)
+        assertEquals(15f, input(all + low).day!!, 0.01f)
+        assertEquals(ReadyCheck.Level.EASY, (ReadyCheck.of(input(all + low)) as Ready.Verdict).level)
+        // The reading within an hour after a workout does not count.
+        assertNull(input(all + low, book(listOf(fitify(today, 9, 20)))).day)
+        assertEquals(Ready.Learning(9), ReadyCheck.of(input(nights(9))))
+        val few = ReadyCheck.of(input(all.filterNot { it.timestamp > today + 3 * hour + 30 * min })) as Ready.NoReading
+        assertEquals("Not enough data: 3 good readings last night, and 4 are needed.", few.why)
+    }
+
+    @Test fun withoutAWatchThreeCameraMorningsStandIn() = runBlocking {
+        val cams = (0..20).map { reading(day(it), 7, 0, 40f + it % 3, MeasurementSession.CAMERA_TRIGGER) }
+        val i = DayGuide.readyInput(cams, ReadingInsights.baseline(cams, today + 8 * hour), emptyList(), book(), today, hasWatch = false, workouts = false)
+        assertTrue(i.camera); assertEquals(41f, i.hrv!!, 0.01f); assertEquals(20, i.nights)
+        assertTrue(ReadyCheck.of(i) is Ready.Verdict)
+    }
+
+    @Test fun theOldAndTheNewWayAreComparedOnFinishedDays() = runBlocking {
+        // Single readings jump up and down all day; their average does not leave the normal range.
+        val all = nights(20) + (1..20).flatMap { d -> listOf(30f, 44f, 18f, 40f, 28f, 47f, 33f, 16f, 42f, 36f).mapIndexed { n, v -> auto(day(d), 9 + n, v) } }
+        val c = DayGuide.compare(all, ReadingInsights.baseline(all, today + 8 * hour), slept, book(), today, back = 5)!!
+        assertEquals(5, c.days); assertTrue("$c", c.single > 3f && c.advice < c.single / 2)
     }
 
     @Test fun aHabitIsSetBesideTheNextMorning() = runBlocking {
