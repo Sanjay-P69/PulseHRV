@@ -67,6 +67,7 @@ fun TodayScreen(
     onOpenHistory: () -> Unit,
     onStartPractice: (String) -> Unit,
     onOpenNight: () -> Unit = {},
+    onStrapSetUp: () -> Unit = {},
     /** A reading to open now ("See the reading" after measuring). */
     openReading: String? = null, onReadingOpened: () -> Unit = {},
     setup: com.pulsehrv.app.mobile.data.Setup = com.pulsehrv.app.mobile.data.Setup(firstStartDone = true),
@@ -147,7 +148,7 @@ fun TodayScreen(
         onStartPractice = onStartPractice, onNextStepHandled = viewModel::nextStepHandled,
         foot = { if (setup.workouts) com.pulsehrv.app.mobile.ui.fitify.TodayWorkouts() },
         showWatch = setup.hasWatch,
-        now = clock, ready = ready as? Ready.Verdict, movement = moved, notesOnTop = notesOnTop, strap = rememberStrapShown(), hasWatch = setup.hasWatch,
+        now = clock, ready = ready as? Ready.Verdict, movement = moved, notesOnTop = notesOnTop, strap = rememberStrapShown(), hasWatch = setup.hasWatch, onStrapSetUp = onStrapSetUp,
         notes = {
             NotesCard(log.day(yesterdayKey), log.day(Days.key(today)), late, { how -> DailyLog.change(context) { it.put(how(it.day(yesterdayKey))) } },
                 { how -> DailyLog.change(context) { it.put(how(it.day(Days.key(today)))) } }, onMore = { page = GuidePage.NOTES }, onOpen = { notesOpenOnTop = it && notesOnTop }, modifier = Modifier.padding(horizontal = Space.l, vertical = Space.s))
@@ -221,7 +222,8 @@ fun TodayContent(
     notes: @Composable () -> Unit = {},
     notesOnTop: Boolean = false,
     strap: StrapShown? = null,
-    hasWatch: Boolean = true
+    hasWatch: Boolean = true,
+    onStrapSetUp: () -> Unit = {}
 ) {
     val t = state.summary
     val low = t.lowReading
@@ -249,7 +251,7 @@ fun TodayContent(
     // While an answer is being corrected its card stays where it is.
     var editPlace by remember(day?.date) { mutableStateOf<DayPlace?>(null) }
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
-        item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch, strap) }
+        item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch, strap, onStrapSetUp) }
         if (battery != null) item(key = "battery") { BatteryCard(battery) }
         val place = editPlace ?: day?.let { dayPlace(it, exercise, isMorning(now)) }
         // Another key in each place, or the list would scroll down after a card that moves.

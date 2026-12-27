@@ -37,11 +37,15 @@ class DayGuideTest {
     }
 
     @Test fun theMorningIsNeverAReadingTakenSoonAfterExercise() {
-        val late = reading(today, 11, 3, 20f, "HOURLY_SCHEDULED"); val early = reading(today, 9, 3, 40f, "HOURLY_SCHEDULED")
-        val spans = listOf(today + 10 * hour to today + 10 * hour + 30 * min)
+        val late = reading(today, 8, 3, 20f, "HOURLY_SCHEDULED"); val early = reading(today, 6, 3, 40f, "HOURLY_SCHEDULED")
+        val spans = listOf(today + 7 * hour to today + 7 * hour + 30 * min)
         assertNull(DayGuide.morning(listOf(late), today, true, spans))
         assertEquals(early, DayGuide.morning(listOf(late, early), today, true, spans))
         assertEquals(late, DayGuide.morning(listOf(late), today, true, emptyList()))
+    }
+
+    @Test fun nothingFromNineOnStandsInForTheMorning() {
+        assertNull(DayGuide.morning(listOf(reading(today, 9, 3, 40f, "HOURLY_SCHEDULED")), today, true, emptyList()))
     }
 
     @Test fun watchAndCameraAreNotMixed() {

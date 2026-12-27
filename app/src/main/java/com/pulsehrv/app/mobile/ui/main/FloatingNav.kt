@@ -82,8 +82,11 @@ fun FloatingNav(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 100.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s)
         ) {
-            if (hasWatch) Choice(Icons.Outlined.Watch, "With the watch, 3 min", watchBlocker) { open = false; onMeasureWatch() }
-            Choice(AppIcons.pulse, "With the chest strap, 3 min", null) { open = false; onMeasureStrap() }
+            // With one tap taking the reading (strap if it answers, else watch), it is not offered again here.
+            if (onQuick == null) {
+                if (hasWatch) Choice(Icons.Outlined.Watch, "With the watch, 3 min", watchBlocker) { open = false; onMeasureWatch() }
+                Choice(AppIcons.pulse, "With the chest strap, 3 min", null) { open = false; onMeasureStrap() }
+            }
             Choice(Icons.Outlined.DirectionsRun, "Exercise with the strap", null) { open = false; onExerciseStrap() }
             Choice(AppIcons.pulse, "Polar data", null) { open = false; onPolarData() }
             Choice(AppIcons.pulse, "ECG trace", null) { open = false; onEcg() }

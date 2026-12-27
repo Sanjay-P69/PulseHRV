@@ -25,7 +25,7 @@ data class TodaySummary(
     val walkedMin: Long?,
     /** Last night from Samsung Health, for the block in the main card. */
     val night: NightInsight.SleepInfo? = null,
-    /** This morning's reading; when the morning one was missed, the next clear one before noon. */
+    /** This morning's reading; when the morning one was missed, the next clear one before 9 am. */
     val morning: Morning? = null,
     /** Today's readings that could not be used: skipped by the watch, or too poor to count. Never in a graph. */
     val notTaken: List<NotTaken> = emptyList(),
@@ -92,11 +92,11 @@ data class TodaySummary(
         }
 
         private const val HOUR = 3_600_000L
-        /** A stand-in for a missed morning reading is taken from this hour to noon. */
+        /** A stand-in for a missed morning reading is taken from this hour to 9 am. */
         private const val MORNING_FROM_H = 5L
-        private const val MORNING_TO_H = 12L
+        private const val MORNING_TO_H = 9L
 
-        /** The day's morning reading, or the first clear one after it was missed (before noon); true = a stand-in. */
+        /** The day's morning reading, or the first clear one after it was missed (before 9 am); true = a stand-in. */
         internal fun morningOf(clean: List<MeasurementSession>, day: Long): kotlin.Pair<MeasurementSession, Boolean>? {
             val inDay = clean.filter { it.timestamp in day until day + 24 * HOUR }
             inDay.filter { it.isMorning }.maxByOrNull { it.timestamp }?.let { return it to false }

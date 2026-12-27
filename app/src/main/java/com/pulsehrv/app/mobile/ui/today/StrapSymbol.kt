@@ -29,11 +29,11 @@ import com.pulsehrv.app.mobile.ui.common.AppIcons
 import kotlinx.coroutines.delay
 
 /** [touching]: the strap says it feels skin. Null [bpm] = nothing is arriving. */
-data class StrapShown(val bpm: Int?, val touching: Boolean = true, val connecting: Boolean = false)
+data class StrapShown(val bpm: Int?, val touching: Boolean = true, val connecting: Boolean = false, val setUp: Boolean = true)
 
-/** The strap's state while Today is in front; null when no strap was ever set up. The link is let go when it is not. */
+/** The strap's state while Today is in front. The link is let go when it is not. */
 @Composable
-fun rememberStrapShown(): StrapShown? {
+fun rememberStrapShown(): StrapShown {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var front by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
@@ -42,7 +42,7 @@ fun rememberStrapShown(): StrapShown? {
         owner.lifecycle.addObserver(o)
         onDispose { owner.lifecycle.removeObserver(o) }
     }
-    val address = savedStrap(context) ?: return null
+    val address = savedStrap(context) ?: return StrapShown(null, setUp = false)
     var last by remember { mutableStateOf<Pair<StrapShown, Long>?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var link by remember { mutableStateOf<StrapLink?>(null) }
@@ -66,6 +66,7 @@ fun rememberStrapShown(): StrapShown? {
 }
 
 internal fun strapWords(s: StrapShown) = when {
+    !s.setUp -> "Chest strap not set up on this phone yet."
     s.bpm != null -> "Chest strap connected, heart ${s.bpm} bpm"
     !s.touching -> "Chest strap found, but it does not feel your skin. Wet its pads."
     s.connecting -> "Looking for the chest strap…"
@@ -74,9 +75,9 @@ internal fun strapWords(s: StrapShown) = when {
 
 /** Green when beats arrive, amber without skin contact, red with a slash when not connected. Tap: what it means. */
 @Composable
-internal fun StrapSymbol(s: StrapShown) {
+internal fun StrapSymbol(s: StrapShown, onSetUp: () -> Unit = {}) {
     var open by remember { mutableStateOf(false) }
-    val fg = when { s.bpm != null -> HealthColors.optimal; !s.touching -> HealthColors.moderate; s.connecting -> HealthColors.subtitleColor; else -> HealthColors.strained }
+    val fg = when { s.bpm != null -> HealthColors.optimal; !s.touching -> HealthColors.moderate; !s.setUp || s.connecting -> HealthColors.subtitleColor; else -> HealthColors.strained }
     val words = strapWords(s)
     Box {
         Box(Modifier.size(48.dp).clip(CircleShape).background(fg.copy(alpha = 0.18f)).clickable(onClickLabel = "Strap status") { open = true }
@@ -84,11 +85,12 @@ internal fun StrapSymbol(s: StrapShown) {
             Icon(AppIcons.pulse, contentDescription = null, tint = fg, modifier = Modifier.size(26.dp).drawWithContent {
                 drawContent()
                 if (!s.touching) drawCircle(fg, 4.dp.toPx(), Offset(size.width - 2.dp.toPx(), 2.dp.toPx()))
-                if (s.bpm == null && s.touching && !s.connecting) drawLine(fg, Offset(2.dp.toPx(), 2.dp.toPx()), Offset(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()), 2.5.dp.toPx())
+                if (s.bpm == null && s.touching && !s.connecting && s.setUp) drawLine(fg, Offset(2.dp.toPx(), 2.dp.toPx()), Offset(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()), 2.5.dp.toPx())
             })
         }
         DropdownMenu(open, onDismissRequest = { open = false }, containerColor = HealthColors.cardBackground) {
             Text(words, color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = Space.l, vertical = Space.s).widthIn(max = 260.dp))
+            androidx.compose.material3.DropdownMenuItem(text = { Text(if (s.setUp) "Open strap screen" else "Connect the strap", color = HealthColors.teal, fontSize = TypeScale.body) }, onClick = { open = false; onSetUp() })
         }
     }
 }
