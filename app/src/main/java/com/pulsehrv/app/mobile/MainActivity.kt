@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile
 
+import androidx.lifecycle.lifecycleScope
 import com.pulsehrv.app.mobile.ui.main.PulseHrvMainScreen
 import android.os.Bundle
 import android.widget.Toast
@@ -82,7 +83,15 @@ class MainActivity : ComponentActivity() {
     /** The watch takes its reading schedule from here, and may have been out of reach when it changed. */
     override fun onResume() {
         super.onResume()
-        com.pulsehrv.app.mobile.data.SettingsRepository.get(this).resendInterval()
+        val settings = com.pulsehrv.app.mobile.data.SettingsRepository.get(this)
+        settings.resendInterval()
+        lifecycleScope.launch {
+            // Give the stored readings, and any the watch is still sending, time to arrive.
+            kotlinx.coroutines.delay(8_000)
+            val auto = MeasurementHistoryRepository.allSessions.value.filter { it.triggerType.contains("HOURLY") }.maxOfOrNull { it.timestamp }
+            val missed = SkippedReadings.all.value.maxOfOrNull { it.timestamp }
+            settings.restartIfSilent(listOfNotNull(auto, missed).maxOrNull())
+        }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

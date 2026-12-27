@@ -288,8 +288,9 @@ Template:
 
 ## 2026-12-27 — #53 combined (owner: "merge all agreed"); auto readings reported not working
 - Type: merge + open bug. Auto readings run on the watch; the phone's receive path is unchanged since the strap work
-  apart from skipping the notice and Health Connect for strap-comparison readings. No root cause found, no fix made:
-  needs the phone's "readings not taken" reasons, or a PC connected to the watch.
+  apart from skipping the notice and Health Connect for strap-comparison readings. Owner: none all night, no "missed" log, manual works,
+  so the watch alarm likely stopped (or auto is Off). Unconfirmed. `data/WatchSchedule.kt` restarts it after 3 h silence
+  by sending a changed schedule. Confirm with a PC on the watch (`adb shell dumpsys alarm`).
 
 ## 2026-12-27 — Restored #52, removed by mistake by #54
 - Type: fix. #54's branch had merged `origin/main` with `-s ours` while main held #52 (another session's work), so the
