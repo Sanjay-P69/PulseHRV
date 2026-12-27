@@ -6,6 +6,11 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-27 — Polar H10, stage 1 (owner: strap preferred, watch simultaneous for comparison only)
+- Type: feat. Design `docs/superpowers/specs/2026-12-27-polar-h10-design.md`. Standard BLE Heart Rate service, no SDK
+  (`strap/`, `ui/strap/`). `MeasurementHistoryRepository.sessions` now leaves out watch readings ending within 90 s of a
+  good strap one; `allSessions` has everything. Not tried with a strap. Next: breathing, ECG, exercise.
+
 ## 2026-12-26 — Breathing settings and build-up over days (owner picked 1A, 2 0.1 s, 3A, 4A, 5 8 s selectable, 6B)
 - Type: feat. `pranayama/BuildUp.kt`, on `SavedSettings.build`. Holds are never lengthened; not offered for advanced,
   staged, growing-pause or fast (<3 s in-breath) practices. Breath count unchanged, so a session runs slightly longer.

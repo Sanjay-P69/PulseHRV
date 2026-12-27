@@ -62,6 +62,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     var showSettings by remember { mutableStateOf(false) }
     var showActivityPromptDialog by remember { mutableStateOf(false) }
     var showCameraReading by remember { mutableStateOf(false) }
+    var showStrapReading by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var breathing by remember { mutableStateOf(emptyList<PranayamaRoute>()) }
     // The tabs lie side by side: a swipe or the bar moves between them, and each keeps its place, also while a
     // breathing page, Settings or the camera is open over them.
@@ -153,8 +154,9 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
 
     // Keep the display on for the whole reading (same as FLAG_KEEP_SCREEN_ON, released afterwards).
     val view = androidx.compose.ui.platform.LocalView.current
-    androidx.compose.runtime.DisposableEffect(mine) {
-        view.keepScreenOn = mine
+    androidx.compose.runtime.DisposableEffect(mine, showStrapReading) {
+        // The strap screen holds the display on itself, whatever the watch does.
+        view.keepScreenOn = mine || showStrapReading
         onDispose { view.keepScreenOn = false }
     }
 
@@ -163,6 +165,17 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     if (breathing.isNotEmpty()) {
         val measure = { viewModel.startReading("REST", setOf("pranayam")) }
         PranayamaPages(breathing, { breathing = it }, onCheckHrv = measure)
+        return
+    }
+
+    if (showStrapReading) {
+        com.pulsehrv.app.mobile.ui.strap.StrapScreen(
+            onStartWatch = { viewModel.startReading("REST", emptySet()) },
+            onStopWatch = ::stopReading,
+            onClose = { showStrapReading = false },
+            hasWatch = setup.hasWatch,
+            watchBlocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody)
+        )
         return
     }
 
@@ -241,7 +254,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                         MeasureTap.ASK_ACTIVITY -> showActivityPromptDialog = true
                     }
                 },
-                onMeasureCamera = { showCameraReading = true }
+                onMeasureCamera = { showCameraReading = true },
+                onMeasureStrap = { showStrapReading = true }
             )
         }
 

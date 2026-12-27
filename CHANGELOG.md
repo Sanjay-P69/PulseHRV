@@ -21,6 +21,10 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Each daily question is asked once a day; your answer becomes an emoji. Tap the emoji only if you tapped wrong. "Rest day" added.
 - Under today's breathing the line now says "Controlled breathing", not "Slow breathing".
 
+### Polar H10 chest strap (first step)
+- Measure button, "With the chest strap": finds the strap, shows live heart rate, takes a 3-minute reading.
+- The watch starts at the same moment. Only the strap reading counts; the watch one is shown beside it to compare.
+
 ### Breathing settings
 - "Change time or speed" replaces the gear on each practice page.
 - Everything is on the settings page itself, including Reset to default; no more "More settings".

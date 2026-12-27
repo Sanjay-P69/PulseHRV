@@ -47,7 +47,7 @@ class PulseWidget : GlanceAppWidget() {
     }
 
     private suspend fun load(context: Context): Snapshot {
-        val all = PulseDatabase.get(context).sessions().all().mapNotNull { MeasurementSession.fromJson(it.json) }
+        val all = com.pulsehrv.app.mobile.strap.StrapPairs.counted(PulseDatabase.get(context).sessions().all().mapNotNull { MeasurementSession.fromJson(it.json) })
         val clean = all.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }
         val latest = clean.maxByOrNull { it.timestamp } ?: return Snapshot(null, "No reading yet", "", "Open PulseHRV to measure", emptyList())
         val b = ReadingInsights.baseline(all)

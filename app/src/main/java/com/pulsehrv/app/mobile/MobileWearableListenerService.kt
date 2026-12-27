@@ -58,7 +58,7 @@ class MobileWearableListenerService : WearableListenerService() {
     private fun receiveSession(json: String) {
         MeasurementSession.fromJson(json)?.let { received ->
             TelemetryRepository.onReadingFinished()
-            if (MeasurementHistoryRepository.sessions.value.any { it.id == received.id }) return
+            if (MeasurementHistoryRepository.allSessions.value.any { it.id == received.id }) return
             // Beat intervals go to their own table; the reading row stays small.
             if (received.ibiRaw.isNotEmpty()) {
                 MeasurementHistoryRepository.saveIbis(received.id, received.ibiRaw, received.ibiTotalBeats, received.ibiSensorHr)

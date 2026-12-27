@@ -76,6 +76,7 @@ data class MeasurementSession(
     fun getTriggerLabel(): String {
         if (isMorning) return "Morning"
         if (isCamera) return "Phone camera"
+        if (sensorSource == com.pulsehrv.app.mobile.strap.StrapPairs.SOURCE) return "Polar H10"
         if (triggerType == "EXERCISE") return if (stageTag == "EXERCISE_COOLDOWN") "Cool-down" else "Exercise"
         if (!triggerType.contains("HOURLY")) return "Manual"
         return when (intervalMode) {

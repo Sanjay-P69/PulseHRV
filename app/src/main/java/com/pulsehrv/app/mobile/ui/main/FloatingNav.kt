@@ -56,6 +56,7 @@ fun FloatingNav(
     measuring: String?,
     watchBlocker: String?,
     onStop: () -> Unit, onMeasureWatch: () -> Unit, onMeasureCamera: () -> Unit,
+    onMeasureStrap: () -> Unit = {},
     modifier: Modifier = Modifier, startOpen: Boolean = false,
     /** Without a supported watch the button goes straight to the camera reading. */
     hasWatch: Boolean = true
@@ -71,7 +72,8 @@ fun FloatingNav(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 100.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s)
         ) {
-            Choice(Icons.Outlined.Watch, "With the watch, 3 min", watchBlocker) { open = false; onMeasureWatch() }
+            if (hasWatch) Choice(Icons.Outlined.Watch, "With the watch, 3 min", watchBlocker) { open = false; onMeasureWatch() }
+            Choice(AppIcons.pulse, "With the chest strap, 3 min", null) { open = false; onMeasureStrap() }
             Choice(Icons.Outlined.PhotoCamera, "With the phone camera", null) { open = false; onMeasureCamera() }
         }
         Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Space.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -94,7 +96,7 @@ fun FloatingNav(
             }
             val corner by animateDpAsState(if (open) 32.dp else 20.dp, label = "corner")
             Surface(
-                onClick = { if (measuring != null) onStop() else if (!hasWatch) onMeasureCamera() else open = !open },
+                onClick = { if (measuring != null) onStop() else open = !open },
                 shape = RoundedCornerShape(corner), shadowElevation = 3.dp,
                 color = if (measuring != null) HealthColors.strained else if (open) HealthColors.teal else HealthColors.measure,
                 contentColor = if (measuring != null || open) HealthColors.onAccent else HealthColors.onMeasure,

@@ -143,6 +143,13 @@ abstract class ApprovedScreens(private val suffix: String) {
             build = com.pulsehrv.app.mobile.pranayama.BuildUp(on = true, steps = 2, done = 1)), {}, {})
     }
 
+    @Test fun strap_ready() = draw("strap_ready") {
+        androidx.compose.foundation.layout.Column {
+            com.pulsehrv.app.mobile.ui.strap.Reading(com.pulsehrv.app.mobile.ui.strap.StrapUiState(
+                link = com.pulsehrv.app.mobile.strap.StrapLink.State.CONNECTED, bpm = 62, morning = true), true, {}, {}, {}, {})
+        }
+    }
+
     // Changes of 19 Dec: last night in the main card, five readings, one group only
     @Test @Config(qualifiers = "+h1700dp") fun today_night() = today("today_night", 1f)
     @Test @Config(qualifiers = "+h1900dp") fun today_night_large() = today("today_night_font130", 1.3f)

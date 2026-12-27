@@ -1,4 +1,4 @@
-# Polar H10 chest strap: design (awaiting the owner's approval)
+# Polar H10 chest strap: design (approved 27 Dec)
 
 ## Why
 The strap times beats closer to an ECG than the wrist does (PMC9459793). The owner wants it used when available, and
@@ -16,7 +16,7 @@ wants to see how far the watch differs from it.
 
 ## Rules
 - Beats go through `shared/hrv`, like camera readings; `sensorSource` = "Polar H10", shown on every reading.
-- **Same moment** = strap and watch readings starting within 4 minutes. The strap one counts for Today, normal,
+- **Same moment** = strap and watch readings ending within 90 seconds of each other. The strap one counts for Today, normal,
   averages, History and reports. The watch one is kept, shown beside it as the comparison, and counted nowhere else.
 - A watch reading with no strap reading near it counts as now. Nothing already recorded changes.
 - Weak strap readings (same quality gate) never replace a good watch one.
