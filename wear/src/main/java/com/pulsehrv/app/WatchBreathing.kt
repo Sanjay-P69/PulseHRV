@@ -51,6 +51,12 @@ internal fun PracticeMirrorScreen(p: PracticeMirror.Practice, live: LiveHrv.Valu
     var held by remember { mutableFloatStateOf(0f) }
     if (!p.paused) held = along
 
+    val lines by HrvLines.now.collectAsState()
+    if (live != null || lines.strapAt > 0L) {
+        PracticeLinesScreen(p, phase?.word, left, now, live?.bpm, lines, onPause, onStop)
+        return
+    }
+
     val teal = WatchTheme.primary; val grey = WatchTheme.surfaceContainer
     BoxWithConstraints(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
         val h = maxHeight

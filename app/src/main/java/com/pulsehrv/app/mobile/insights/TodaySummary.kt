@@ -87,7 +87,7 @@ data class TodaySummary(
                 night = sleepFor(sleep, dayStart),
                 morning = morning,
                 notTaken = notTaken,
-                afterWorkout = today.filter { r -> workoutEnds.any { r.timestamp - it in 0 until HOUR } }.map { it.id }.toSet()
+                afterWorkout = today.filter { r -> workoutEnds.any { r.timestamp - it in 0 until ReadingContext.AFTER_EXERCISE_MS } }.map { it.id }.toSet()
             )
         }
 

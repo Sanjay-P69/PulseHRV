@@ -47,8 +47,14 @@ internal fun DayCardList(
     cards.forEach { card ->
         key(card) {
             when (card) {
-                DayCards.Card.SLEEP -> SleepCard(state, day, onSleep)
-                DayCards.Card.EXERCISE -> ExerciseCard(day, alone = kind == HistoryKind.EXERCISE)
+                DayCards.Card.SLEEP -> {
+                    SleepCard(state, day, onSleep)
+                    com.pulsehrv.app.mobile.ui.common.StrapSleepLine(day, SleepTrend.nightFor(state.sleep, day)?.let { it.start to it.end })
+                }
+                DayCards.Card.EXERCISE -> {
+                    ExerciseCard(day, alone = kind == HistoryKind.EXERCISE)
+                    com.pulsehrv.app.mobile.ui.common.StrapExerciseCard(day)
+                }
                 DayCards.Card.PREVIOUS_HEART -> {
                     val before = ReadingTrends.dayStart(day - 12 * 3_600_000L)
                     Box(Modifier.padding(top = 12.dp)) {

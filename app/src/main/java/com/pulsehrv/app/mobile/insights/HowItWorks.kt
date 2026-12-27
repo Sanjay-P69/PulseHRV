@@ -14,8 +14,8 @@ import kotlin.math.roundToInt
  * the sums use, so the page cannot say something else than the app does. Change a rule: change [CHANGED] and [WHAT] too.
  */
 object HowItWorks {
-    const val CHANGED = "26 December 2026"
-    const val WHAT = "The day's advice now comes from the whole night, not one morning reading."
+    const val CHANGED = "27 December 2026"
+    const val WHAT = "Readings for two hours after exercise no longer change the advice."
 
     /** [research]: a published source supports it; otherwise PulseHRV set the value itself and says so. */
     data class Rule(val text: String, val research: Boolean, val why: String, val link: String? = null)
@@ -68,7 +68,7 @@ object HowItWorks {
         )),
         LEFT_OUT("What is not counted", listOf(
             Rule("Readings during a breathing practice.", true, "Slow breathing raises RMSSD while you do it.", BREATHING),
-            Rule("Readings during exercise and for ${DayGuide.AFTER_EXERCISE / 3_600_000} hour after it.", true, "HRV stays low after exercise, longer after harder exercise. Research gives no single time; the hour is our choice.", EXERCISE),
+            Rule("Readings during exercise and for ${DayGuide.AFTER_EXERCISE / 3_600_000} hours after it.", true, "HRV stays low after exercise, longer after harder exercise. Research gives no single time; the two hours are our choice.", EXERCISE),
             Rule("Readings with a fair or poor signal do not change the advice.", false, "Movement or a loose watch makes them less exact.")
         )),
         LIMITS("Limits", listOf(

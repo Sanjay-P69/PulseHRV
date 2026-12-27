@@ -34,6 +34,9 @@ object LiveHeart {
     fun ask(context: Context, withHrv: Boolean = false) = send(context, "/pulse_command_live_hr_start", if (withHrv) "hrv".toByteArray() else byteArrayOf())
     fun stop(context: Context) { _beat.value = null; _hrv.value = null; send(context, "/pulse_command_live_hr_stop") }
 
+    /** The strap's heart and HRV, for the watch's breathing screen. */
+    fun strap(context: Context, bpm: Int, rmssd: Int?) = send(context, "/pulse_strap_live", "$bpm|${rmssd ?: 0}".toByteArray())
+
     private fun send(context: Context, path: String, data: ByteArray = byteArrayOf()) {
         val app = context.applicationContext
         try {

@@ -19,7 +19,8 @@ import com.pulsehrv.app.mobile.TypeScale
 
 /** HRV (RMSSD) through a practice: [points] are seconds from the start and ms. */
 @Composable
-internal fun HrvCurve(points: List<Pair<Int, Int>>, modifier: Modifier = Modifier, height: Int = 64, lost: Boolean = false) =
+internal fun HrvCurve(points: List<Pair<Int, Int>>, modifier: Modifier = Modifier, height: Int = 64, lost: Boolean = false, watch: List<Pair<Int, Int>>? = null) =
+    if (watch != null) TwoHrvCurves(points, watch, modifier, height, lost) else
     Surface(shape = RoundedCornerShape(24.dp), color = HealthColors.cardBackground, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
             Row {

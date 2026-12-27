@@ -133,10 +133,23 @@ object HealthConnectRepository {
 
     fun permissionContract() = PermissionController.createRequestPermissionResultContract()
 
+    private var shared: List<Workout> = emptyList()
+
+    /** Workouts other apps shared, plus the strap recordings none of them covers. */
+    fun showStrapWorkouts(context: Context) {
+        val since = System.currentTimeMillis() - 31L * 24 * 3600_000
+        val mine = com.pulsehrv.app.mobile.strap.StrapExercises.read(context)
+            // Hidden only when another app's workout (not a short walk) covers most of it.
+            .filter { e -> e.start >= since && shared.none { !it.type.contains("walk", true) && minOf(it.end, e.end) - maxOf(it.start, e.start) > (e.end - e.start) / 2 } }
+            .map { Workout(it.start, it.end, "Exercise", "Chest strap", context.packageName) }
+        _workouts.value = (shared + mine).sortedByDescending { it.start }
+    }
+
     /** Refreshes the last 30 days of sleep and workouts (for Trends) when permission is granted. */
     suspend fun refresh(context: Context) {
         // What was kept earlier (or restored from a backup) shows even when Health Connect has nothing.
         if (_sleep.value.isEmpty()) _sleep.value = SleepStore(context).read().nights
+        showStrapWorkouts(context)
         if (!isAvailable(context)) { _connected.value = false; return }
         try {
             val client = HealthConnectClient.getOrCreate(context)
@@ -162,9 +175,10 @@ object HealthConnectRepository {
                 Sleep(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), stageMinutes(timeline), wakes, timeline)
             }.sortedByDescending { it.start }
             _sleep.value = SleepStore(context).add(fresh).nights
-            _workouts.value = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records.map { r ->
+            shared = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records.map { r ->
                 Workout(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), exerciseName(r.exerciseType), r.title, r.metadata.dataOrigin.packageName)
-            }.sortedByDescending { it.start }
+            }
+            showStrapWorkouts(context)
             readProfile(client, granted)
             _bloodPressure.value = if (bloodPressurePermission !in granted) null else
                 client.readRecords(ReadRecordsRequest(BloodPressureRecord::class, TimeRangeFilter.between(end.minusSeconds(7L * 24 * 3600), end))).records
@@ -178,7 +192,13 @@ object HealthConnectRepository {
     private const val HEART_BLOCK_MS = 3 * 3600_000L
 
     /** Heart-rate samples (time, bpm) between [from] and [to]; empty when not allowed or not there. */
-    suspend fun heartRate(context: Context, from: Long, to: Long): List<kotlin.Pair<Long, Int>> {
+    suspend fun heartRate(context: Context, from: Long, to: Long): List<kotlin.Pair<Long, Int>> =
+        com.pulsehrv.app.mobile.strap.StrapExercise.overlay(sharedHeartRate(context, from, to), com.pulsehrv.app.mobile.strap.StrapExercises.read(context), from, to)
+
+    /** The watch's own heart rate, without the strap laid over it. */
+    suspend fun watchHeart(context: Context, from: Long, to: Long) = sharedHeartRate(context, from, to)
+
+    private suspend fun sharedHeartRate(context: Context, from: Long, to: Long): List<kotlin.Pair<Long, Int>> {
         if (!isAvailable(context)) return emptyList()
         return try {
             val client = HealthConnectClient.getOrCreate(context)

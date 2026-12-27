@@ -1,5 +1,8 @@
 package com.pulsehrv.app.mobile.screenshots
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -160,6 +163,22 @@ abstract class ApprovedScreens(private val suffix: String) {
             com.pulsehrv.app.mobile.ui.strap.Reading(com.pulsehrv.app.mobile.ui.strap.StrapUiState(
                 link = com.pulsehrv.app.mobile.strap.StrapLink.State.CONNECTED, bpm = 62, morning = true), true, {}, {}, {}, {})
         }
+    }
+
+    @Test fun strap_exercise() = draw("strap_exercise") {
+        androidx.compose.foundation.layout.Column {
+            com.pulsehrv.app.mobile.ui.strap.Recording(com.pulsehrv.app.mobile.strap.ExerciseRun(true, 754, 128), 58, {}) {}
+        }
+    }
+
+    @Test fun strap_two_hrv() = draw("strap_two_hrv") {
+        com.pulsehrv.app.mobile.ui.pranayama.TwoHrvCurves(listOf(30 to 40, 60 to 46, 90 to 52, 120 to 49), listOf(30 to 35, 60 to 44, 90 to 47, 120 to 55),
+            androidx.compose.ui.Modifier, 48, false)
+    }
+
+    @Test fun strap_ecg() = draw("strap_ecg") {
+        com.pulsehrv.app.mobile.ui.strap.EcgTrace(IntArray(650) { if (it % 120 in 0..3) 1200 else if (it % 120 in 4..7) -300 else (kotlin.math.sin(it / 18.0) * 80).toInt() },
+            androidx.compose.ui.Modifier.fillMaxWidth().height(260.dp))
     }
 
     // Changes of 19 Dec: last night in the main card, five readings, one group only

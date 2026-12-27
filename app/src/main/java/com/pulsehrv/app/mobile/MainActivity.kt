@@ -85,6 +85,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         val settings = com.pulsehrv.app.mobile.data.SettingsRepository.get(this)
         settings.resendInterval()
+        com.pulsehrv.app.mobile.strap.NightAlarm.catchUp(this)
+        com.pulsehrv.app.mobile.strap.NightAlarm.arm(this)
         lifecycleScope.launch {
             // Give the stored readings, and any the watch is still sending, time to arrive.
             kotlinx.coroutines.delay(8_000)
@@ -97,6 +99,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         takeBreathingExtra(intent)
+        takeExerciseExtra(intent)
+    }
+
+    private fun takeExerciseExtra(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra(com.pulsehrv.app.mobile.strap.StrapExerciseService.EXTRA_OPEN, false) == true)
+            com.pulsehrv.app.mobile.strap.StrapExerciseService.open.value = true
     }
 
     /** A breathing notification's Start: open that practice. */

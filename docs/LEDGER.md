@@ -6,6 +6,22 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-27 — All remaining agreed items (owner: nothing agreed to be left out)
+- Type: feat. Strap status symbol; night recording (`strap/StrapNightService.kt`, USE_EXACT_ALARM: review before any
+  Play release, Google limits it to alarm/calendar apps); Today order, sleep down after 1 pm; strap beside watch;
+  `insights/ReadingContext.kt` notes incl. PDF; ECG (`strap/EcgLink.kt`, PMD service). Older audit: only ECG had never
+  been built. On hold by owner, not built: pace suggestions/learning. Nothing tried with a strap or on a phone.
+
+## 2026-12-27 — One-tap strap reading, Polar data page, one watch breathing screen
+- Type: feat. Owner: single button, strap taken automatically; watch shows time, heart, both HRV lines.
+  `strap/StrapBeats.kt` keeps every beat (phone only, not in backup). Phone sends `/pulse_strap_live` to the watch.
+- Still to do from the agreed plan: night recording at 10 pm, Today's new order (sleep moves down after 1 pm), combined
+  sleep/exercise cards. Watch part needs a PC install; nothing tried with a real strap.
+
+## 2026-12-27 — Strap in breathing and exercise (owner: both during breathing, strap only for exercise)
+- Type: feat. `strap/PracticeHeart.kt` (live), `strap/StrapExercise*.kt` (connectedDevice foreground service, own file,
+  in the backup as `strapExercise`). `HealthConnectRepository.heartRate` overlays strap samples. Not tried on a device.
+
 ## 2026-12-27 — Polar H10, stage 1 (owner: strap preferred, watch simultaneous for comparison only)
 - Type: feat. Design `docs/superpowers/specs/2026-12-27-polar-h10-design.md`. Standard BLE Heart Rate service, no SDK
   (`strap/`, `ui/strap/`). `MeasurementHistoryRepository.sessions` now leaves out watch readings ending within 90 s of a

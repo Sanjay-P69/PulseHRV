@@ -72,6 +72,7 @@ class LiveHeartService : Service(), SensorEventListener {
         val rmssd = RollingRmssd.of(beats.filter { it.seq > mark })
         val before = LiveHrv.now.value
         LiveHrv.show(LiveHrv.Values(before?.bpm ?: 0, rmssd ?: before?.rmssd))
+        HrvLines.watch(rmssd) // fresh values only, so a lost signal does not draw a flat line
         rmssd?.let { send("/pulse_live_hrv", it) }
         getSystemService(NotificationManager::class.java).notify(NOTE_ID, notification())
     }

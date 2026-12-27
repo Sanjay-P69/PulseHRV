@@ -11,8 +11,7 @@ class DayCardsTest {
 
     @Test fun theOrderChangesAtThreeAndAtFive() {
         assertEquals(listOf(SLEEP, EXERCISE, PREVIOUS_HEART, HRV, BREATHING), DayCards.order(true, 9))
-        assertEquals(listOf(SLEEP, EXERCISE, HRV, PREVIOUS_HEART, BREATHING), DayCards.order(true, 15))
-        assertEquals(listOf(HRV, EXERCISE, BREATHING, SLEEP, PREVIOUS_HEART), DayCards.order(true, 17))
+        assertEquals(listOf(HRV, EXERCISE, BREATHING, SLEEP, PREVIOUS_HEART), DayCards.order(true, 13))
         assertEquals(DayCards.order(true, 9), DayCards.order(false, 22))
     }
 

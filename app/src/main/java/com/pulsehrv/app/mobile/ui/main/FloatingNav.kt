@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.main
 
+import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -57,6 +58,11 @@ fun FloatingNav(
     watchBlocker: String?,
     onStop: () -> Unit, onMeasureWatch: () -> Unit, onMeasureCamera: () -> Unit,
     onMeasureStrap: () -> Unit = {},
+    onExerciseStrap: () -> Unit = {},
+    onPolarData: () -> Unit = {},
+    onEcg: () -> Unit = {},
+    /** With a strap set up, one tap on the button starts a reading; the other choices move to "More". */
+    onQuick: (() -> Unit)? = null,
     modifier: Modifier = Modifier, startOpen: Boolean = false,
     /** Without a supported watch the button goes straight to the camera reading. */
     hasWatch: Boolean = true,
@@ -78,7 +84,15 @@ fun FloatingNav(
         ) {
             if (hasWatch) Choice(Icons.Outlined.Watch, "With the watch, 3 min", watchBlocker) { open = false; onMeasureWatch() }
             Choice(AppIcons.pulse, "With the chest strap, 3 min", null) { open = false; onMeasureStrap() }
+            Choice(Icons.Outlined.DirectionsRun, "Exercise with the strap", null) { open = false; onExerciseStrap() }
+            Choice(AppIcons.pulse, "Polar data", null) { open = false; onPolarData() }
+            Choice(AppIcons.pulse, "ECG trace", null) { open = false; onEcg() }
             Choice(Icons.Outlined.PhotoCamera, "With the phone camera", null) { open = false; onMeasureCamera() }
+        }
+        if (onQuick != null && !open && measuring == null && !low) Surface(onClick = { open = true }, shape = CircleShape, shadowElevation = 3.dp,
+            color = HealthColors.cardBackground, contentColor = HealthColors.titleColor,
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = Space.l, bottom = 88.dp)) {
+            Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) { Text("More", fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
         }
         Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (low) Space.s else Space.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             Surface(shape = CircleShape, color = HealthColors.teal, shadowElevation = 3.dp) {
@@ -100,11 +114,11 @@ fun FloatingNav(
             }
             val corner by animateDpAsState(if (open) 32.dp else 20.dp, label = "corner")
             Surface(
-                onClick = { if (measuring != null) onStop() else open = !open },
+                onClick = { if (measuring != null) onStop() else if (onQuick != null && !open) onQuick() else open = !open },
                 shape = RoundedCornerShape(corner), shadowElevation = 3.dp,
                 color = if (measuring != null) HealthColors.strained else if (open) HealthColors.teal else HealthColors.measure,
                 contentColor = if (measuring != null || open) HealthColors.onAccent else HealthColors.onMeasure,
-                modifier = Modifier.height(tall).widthIn(min = tall).semantics { contentDescription = if (measuring != null) "Stop reading, $measuring left" else if (open) "Close menu" else "Measure" }
+                modifier = Modifier.height(tall).widthIn(min = tall).semantics { contentDescription = if (measuring != null) "Stop reading, $measuring left" else if (open) "Close menu" else if (onQuick != null) "Start reading" else "Measure" }
             ) {
                 if (measuring != null) Column(Modifier.padding(horizontal = Space.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text("Stop", fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)

@@ -26,7 +26,10 @@ data class PracticeRecord(
     /** Share of the heart's movement in time with the guide, %. */
     val followPct: Int? = null,
     /** Best-pace test: for each pace, breaths a minute × 10, heart swing × 10 and follow %. */
-    val paces: List<List<Int>>? = null
+    val paces: List<List<Int>>? = null,
+    /** Averages over the practice from each instrument, when the strap was worn: heart, then HRV. */
+    val strap: List<Int>? = null,
+    val watch: List<Int>? = null
 ) {
     val endTs: Long get() = timestamp + durationSec * 1000L
 }

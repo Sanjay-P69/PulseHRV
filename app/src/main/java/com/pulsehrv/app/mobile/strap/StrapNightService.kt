@@ -1,0 +1,160 @@
+package com.pulsehrv.app.mobile.strap
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.pulsehrv.app.mobile.MainActivity
+import com.pulsehrv.app.mobile.R
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+private const val CHANNEL = "strap_night"
+
+private fun channel(c: Context) = c.getSystemService(NotificationManager::class.java)
+    .createNotificationChannel(NotificationChannel(CHANNEL, "Night recording", NotificationManager.IMPORTANCE_LOW))
+
+private fun openApp(c: Context) = PendingIntent.getActivity(c, 4712, Intent(c, MainActivity::class.java)
+    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE)
+
+/** Records the strap through the night with the screen off. */
+class StrapNightService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var link: StrapLink? = null
+    private var wake: PowerManager.WakeLock? = null
+    private val beats = BeatCollector()
+    private var start = 0L
+    @Volatile private var lastBeat = 0L
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        channel(this)
+        val address = savedStrap(this)
+        val ok = runCatching {
+            channel(this)
+            ServiceCompat.startForeground(this, ID, notice("Waiting for the strap…"),
+                if (android.os.Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)
+        }.isSuccess
+        if (!ok || address == null) stopSelf() else if (start == 0L) begin(address)
+        return START_NOT_STICKY
+    }
+
+    private fun notice(text: String): Notification = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.mipmap.ic_launcher)
+        .setContentTitle("Night recording").setContentText(text).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(openApp(this))
+        .addAction(0, "Stop", PendingIntent.getService(this, 4713, Intent(this, StrapNightService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)).build()
+
+    private fun begin(address: String) {
+        start = System.currentTimeMillis()
+        running.value = true
+        wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PulseHRV:night").apply { acquire(14 * 3_600_000L) }
+        val strap = StrapLink(applicationContext) { p ->
+            val now = System.currentTimeMillis()
+            synchronized(beats) { beats.add(p, now) }
+            if (p.contact && p.rrMs.isNotEmpty()) lastBeat = now
+        }.also { it.connect(address) }
+        link = strap
+        scope.launch {
+            var ticks = 0
+            while (isActive) {
+                delay(30_000)
+                ticks++
+                if (ticks % 10 == 0) withContext(Dispatchers.IO) { save() }
+                if (strap.state.value == StrapLink.State.BLUETOOTH_OFF || strap.state.value == StrapLink.State.IDLE) strap.connect(address)
+                val now = System.currentTimeMillis()
+                getSystemService(NotificationManager::class.java).notify(ID, notice(if (now - lastBeat < 60_000) "Recording. Put the phone on charge nearby." else "No signal from the strap."))
+                if (NightPlan.over(start, lastBeat, now)) {
+                    if (lastBeat == 0L) getSystemService(NotificationManager::class.java).notify(4715, NotificationCompat.Builder(this@StrapNightService, CHANNEL)
+                        .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("No strap found").setContentText("Last night was not recorded from the strap.")
+                        .setContentIntent(openApp(this@StrapNightService)).setAutoCancel(true).build())
+                    stopSelf(); break
+                }
+            }
+        }
+    }
+
+    private fun save() {
+        val (all, at) = synchronized(beats) { beats.all() to beats.seconds(start) }
+        StrapBeats.save(applicationContext, start, "Night", all, at)
+    }
+
+    override fun onDestroy() {
+        if (start != 0L) save()
+        running.value = false
+        scope.cancel()
+        link?.close()
+        wake?.let { if (it.isHeld) it.release() }
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val ID = 4714
+        private const val ACTION_STOP = "stop"
+        private val running = MutableStateFlow(false)
+        val on = running.asStateFlow()
+
+        fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, StrapNightService::class.java))
+        fun stop(context: Context) { context.stopService(Intent(context, StrapNightService::class.java)) }
+    }
+}
+
+/** The 10 pm alarm; also sets it again after a restart or an update. */
+class StrapNightReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_NIGHT && NightAlarm.isOn(context)) {
+            if (runCatching { StrapNightService.start(context) }.isFailure) runCatching {
+                channel(context)
+                context.getSystemService(NotificationManager::class.java).notify(4715, NotificationCompat.Builder(context, CHANNEL)
+                    .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Night recording did not start")
+                    .setContentText("Tap, then start it from More, Polar data.").setContentIntent(openApp(context)).setAutoCancel(true).build())
+            }
+        }
+        NightAlarm.arm(context)
+    }
+
+    companion object { const val ACTION_NIGHT = "com.pulsehrv.app.STRAP_NIGHT" }
+}
+
+/** Whether the night is recorded by itself, and the alarm that does it. */
+object NightAlarm {
+    private const val KEY = "strap_night_auto"
+    private fun prefs(c: Context) = c.getSharedPreferences("pulse_prefs", 0)
+    /** On by default once a strap is set up (the owner asked for it). */
+    fun isOn(c: Context) = prefs(c).getBoolean(KEY, true) && savedStrap(c) != null
+    fun exactAllowed(c: Context) = android.os.Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
+    fun set(c: Context, on: Boolean) { prefs(c).edit().putBoolean(KEY, on).apply(); arm(c) }
+
+    /** Opened after 10 pm and before 1 am with nothing recorded yet tonight: a missed start is made up. */
+    fun catchUp(c: Context) {
+        val now = System.currentTimeMillis()
+        if (!isOn(c) || StrapNightService.on.value || !NightPlan.shouldHaveStarted(now)) return
+        if (StrapBeats.nightSince(c, NightPlan.nextStart(now) - 86_400_000L)) return
+        runCatching { StrapNightService.start(c) }
+    }
+
+    fun arm(c: Context) {
+        val alarms = c.getSystemService(AlarmManager::class.java) ?: return
+        val due = PendingIntent.getBroadcast(c, 4716, Intent(c, StrapNightReceiver::class.java).setAction(StrapNightReceiver.ACTION_NIGHT),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        if (!isOn(c)) { alarms.cancel(due); return }
+        val at = NightPlan.nextStart(System.currentTimeMillis())
+        runCatching {
+            if (exactAllowed(c)) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, due)
+            else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, due)
+        }
+    }
+}

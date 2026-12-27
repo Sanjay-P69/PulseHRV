@@ -76,6 +76,7 @@ class WatchWearableListenerService : WearableListenerService() {
                 String(messageEvent.data ?: ByteArray(0)).let { if (it.isEmpty()) PracticeMirror.ended() else PracticeMirror.received(it) }
                 PracticeMirror.now.value?.let { PracticeMarker.show(this, it) } ?: PracticeMarker.cancel(this)
             }
+            "/pulse_strap_live" -> HrvLines.strapReceived(String(messageEvent.data ?: ByteArray(0)))
             PracticeMirror.PATH_PHASE -> PracticeMirror.phaseReceived(String(messageEvent.data ?: ByteArray(0)))
             "/pulse_command_live_hr_start" -> {
                 val intent = Intent(this, LiveHeartService::class.java).setAction(LiveHeartService.ACTION_START)
