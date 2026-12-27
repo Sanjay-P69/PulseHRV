@@ -123,6 +123,6 @@ object CameraPulse {
      */
     fun pairedWatchReading(camera: MeasurementSession, all: List<MeasurementSession>): MeasurementSession? =
         all.asSequence()
-            .filter { !it.isCamera && kotlin.math.abs(it.timestamp - camera.timestamp) <= 240_000L }
+            .filter { !it.isCamera && it.sensorSource != com.pulsehrv.app.mobile.strap.StrapPairs.SOURCE && kotlin.math.abs(it.timestamp - camera.timestamp) <= 240_000L }
             .minByOrNull { kotlin.math.abs(it.timestamp - camera.timestamp) }
 }

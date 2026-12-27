@@ -53,7 +53,7 @@ object TelemetryRepository {
     /** Applies the pending activity and tags (if any) to a reading that just arrived from the watch. */
     fun applyPending(session: MeasurementSession): MeasurementSession {
         // The same reading can arrive twice (message and Wi-Fi); keep what the first copy got.
-        MeasurementHistoryRepository.sessions.value.firstOrNull { it.id == session.id }?.let { old ->
+        MeasurementHistoryRepository.allSessions.value.firstOrNull { it.id == session.id }?.let { old ->
             return session.copy(tags = old.tags, activityContext = old.activityContext)
         }
         // Only the manual reading the user asked for gets the prompt's activity and tags; auto,

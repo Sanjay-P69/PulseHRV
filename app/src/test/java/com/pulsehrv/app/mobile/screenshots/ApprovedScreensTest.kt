@@ -134,13 +134,20 @@ abstract class ApprovedScreens(private val suffix: String) {
     }
 
     @Test @Config(qualifiers = "+w360dp") fun day_check_open() = draw("day_check", 1.3f) {
-        com.pulsehrv.app.mobile.ui.today.DayCheckCard(com.pulsehrv.app.mobile.data.DayEntry("2026-12-26"), com.pulsehrv.app.mobile.insights.ExerciseQuestion.Show.ANSWER, {}, {})
+        com.pulsehrv.app.mobile.ui.today.DayCheckCard(com.pulsehrv.app.mobile.data.DayEntry("2026-12-26"), {}, {})
     }
 
     @Test fun build_up_on() = draw("build_up_on", 1.3f) {
         com.pulsehrv.app.mobile.ui.pranayama.BuildUpCard(com.pulsehrv.app.mobile.pranayama.SessionConfig(
             com.pulsehrv.app.mobile.pranayama.PranayamaCatalog.byId("long_out")!!,
             build = com.pulsehrv.app.mobile.pranayama.BuildUp(on = true, steps = 2, done = 1)), {}, {})
+    }
+
+    @Test fun strap_ready() = draw("strap_ready") {
+        androidx.compose.foundation.layout.Column {
+            com.pulsehrv.app.mobile.ui.strap.Reading(com.pulsehrv.app.mobile.ui.strap.StrapUiState(
+                link = com.pulsehrv.app.mobile.strap.StrapLink.State.CONNECTED, bpm = 62, morning = true), true, {}, {}, {}, {})
+        }
     }
 
     // Changes of 19 Dec: last night in the main card, five readings, one group only

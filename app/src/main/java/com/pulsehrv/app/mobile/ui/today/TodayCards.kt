@@ -263,7 +263,7 @@ private const val FIRST_READINGS = 5
 
 /** "Morning, good signal", "Auto, fair signal". */
 internal fun rowDetail(s: MeasurementSession): String {
-    val source = when { s.isMorning -> "Morning"; s.isCamera -> "Phone camera"; s.triggerType.contains("HOURLY") -> "Auto"; else -> "Manual" }
+    val source = when { s.isMorning -> "Morning"; s.isCamera -> "Phone camera"; s.sensorSource == com.pulsehrv.app.mobile.strap.StrapPairs.SOURCE -> "Polar H10"; s.triggerType.contains("HOURLY") -> "Auto"; else -> "Manual" }
     return when (ReadingInsights.quality(s).label) {
         "High", "Good" -> "$source, good signal"
         "Fair" -> "$source, fair signal"

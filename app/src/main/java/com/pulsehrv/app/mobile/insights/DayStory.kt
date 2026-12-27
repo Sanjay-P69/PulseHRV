@@ -56,6 +56,7 @@ object DayStory {
                 practiceEnds.any { r.timestamp - it in 0 until 45 * 60_000L } -> "After the practice"
                 blocks.any { bl -> r.timestamp - (bl.last().start + bl.last().minutes * 60_000L) in 0 until 60 * 60_000L } -> "Soon after the workout"
                 r.isCamera -> "Phone camera"
+                r.sensorSource == com.pulsehrv.app.mobile.strap.StrapPairs.SOURCE -> "Polar H10"
                 else -> if (r.triggerType.contains("HOURLY")) "Automatic" else "Manual"
             }
             out += Event(r.timestamp, Kind.HRV, "${r.rmssdStandard.roundToInt()} ms, ${st.title}", after, r, name = st.title, value = "${r.rmssdStandard.roundToInt()} ms")

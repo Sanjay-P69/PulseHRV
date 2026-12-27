@@ -176,9 +176,15 @@ private fun TagRow(tags: Set<String>, onAdd: () -> Unit) = FlowRow(Modifier.padd
 /** For those who want to look inside: every measure, the beats, and the methods side by side. */
 @Composable
 private fun Advanced(s: MeasurementSession, b: ReadingInsights.Baseline, ui: ReadingDetailUiState) {
+    if (s.sensorSource == com.pulsehrv.app.mobile.strap.StrapPairs.SOURCE) {
+        val all by com.pulsehrv.app.mobile.MeasurementHistoryRepository.allSessions.collectAsState()
+        com.pulsehrv.app.mobile.strap.StrapPairs.watchFor(s, all)?.let { w ->
+            Text("Watch at the same time: HRV ${w.rmssdStandard.roundToInt()} ms, heart ${w.heartRateAvg} bpm", color = HealthColors.titleColor, fontSize = TypeScale.body)
+        }
+    }
     AdvancedMeasures(s, b)
     BeatDetailSection(ui.beats)
-    if (ui.comparison.isNotEmpty()) MethodComparison(ui.comparison, s.beatSource)
+    if (ui.comparison.isNotEmpty() && s.beatSource != "STRAP") MethodComparison(ui.comparison, s.beatSource)
 }
 
 @Composable

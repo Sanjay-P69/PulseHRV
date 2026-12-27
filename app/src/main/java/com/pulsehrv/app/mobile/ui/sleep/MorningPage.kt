@@ -42,16 +42,15 @@ internal fun MorningDialog(r: SleepReport, onClose: () -> Unit) {
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
                 TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back", color = HealthColors.teal, fontSize = TypeScale.body) }
-                MorningCards(r, morning, workouts.filter { it.end > from && it.start < to }.map { it.start to it.end },
-                    remember(r.day) { com.pulsehrv.app.mobile.data.DailyLog.read(context).day(com.pulsehrv.app.mobile.insights.Days.key(r.day)).ready })
+                MorningCards(r, morning, workouts.filter { it.end > from && it.start < to }.map { it.start to it.end })
             }
         }
     }
 }
 
 @Composable
-internal fun MorningCards(r: SleepReport, morning: List<Pair<Long, Int>>, workouts: List<Pair<Long, Long>>, ready: Int? = null) = Column {
-    val advice = MorningAdvice.of(r, ready)
+internal fun MorningCards(r: SleepReport, morning: List<Pair<Long, Int>>, workouts: List<Pair<Long, Long>>) = Column {
+    val advice = MorningAdvice.of(r)
     val levels = listOf(good, fair, poor)
     SleepCard(advice.headline) {
         Words(advice.summary)

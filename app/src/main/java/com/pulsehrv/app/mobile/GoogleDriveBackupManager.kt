@@ -160,7 +160,7 @@ object GoogleDriveBackupManager {
             val tsStr = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val fileName = "pulsehrv_backup_$tsStr.json"
             val jsonPayload = MeasurementHistoryRepository.createBackupSnapshotJson()
-            val sessionCount = MeasurementHistoryRepository.sessions.value.size
+            val sessionCount = MeasurementHistoryRepository.allSessions.value.size
             val deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 
             val boundary = "PulseHrvDriveBoundary_${System.currentTimeMillis()}"

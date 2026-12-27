@@ -215,7 +215,6 @@ private fun AllCharts(state: InsightUiState, month: Boolean, morningsOnly: Boole
 /** The strongest tag effect at a glance; the rest, and what the app has learned, behind "Read more". */
 @Composable
 private fun TagCard(state: InsightUiState) {
-    var helps by rememberSaveable { mutableStateOf(false) }
     var more by rememberSaveable { mutableStateOf(false) }
     val top = remember(state) { ReadingTags.effects(state.sessions).firstOrNull() }
     Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
@@ -228,12 +227,8 @@ private fun TagCard(state: InsightUiState) {
                     modifier = Modifier.padding(top = 4.dp).clip(CircleShape).background(HealthColors.innerSurface).padding(horizontal = 12.dp, vertical = 4.dp))
             } else WhatMovesHrv(state)
             More(more, "Read more") { more = !more }
-            TextButton(onClick = { helps = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text("What helps your mornings", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-            }
         }
     }
-    if (helps) com.pulsehrv.app.mobile.ui.notes.HelpsDialog { helps = false }
 }
 
 /** Effects of the user's tags, then what the app has learned from sleep, workouts and time of day. */

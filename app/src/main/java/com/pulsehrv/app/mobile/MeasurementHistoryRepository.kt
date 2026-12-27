@@ -62,7 +62,12 @@ object MeasurementHistoryRepository {
     private const val FILE_NAME = "pulse_sessions.json"
 
     private val _sessions = MutableStateFlow<List<MeasurementSession>>(emptyList())
-    val sessions: StateFlow<List<MeasurementSession>> = _sessions.asStateFlow()
+    /** Everything stored, the watch readings that only compare with a strap reading included. */
+    val allSessions: StateFlow<List<MeasurementSession>> = _sessions.asStateFlow()
+    /** A strap reading is being taken now; a watch reading arriving meanwhile is its comparison. */
+    @Volatile var strapRunning = false
+    /** What the app counts and shows. */
+    val sessions: StateFlow<List<MeasurementSession>> = com.pulsehrv.app.mobile.strap.CountedSessions(_sessions)
 
     private val _latestSession = MutableStateFlow<MeasurementSession?>(null)
     val latestSession: StateFlow<MeasurementSession?> = _latestSession.asStateFlow()
@@ -108,9 +113,11 @@ object MeasurementHistoryRepository {
      */
     fun addFromWatch(session: MeasurementSession, hasBeats: Boolean = false) {
         val stale = session.mathsVersion < HrvMaths.VERSION
-        if (stale && hasBeats) pendingHealthConnect.add(session.id)
         addSession(session)
         val ctx = appContext ?: return
+        // A watch reading that only compares with the strap: no notice and no second Health Connect record.
+        if (strapRunning || sessions.value.none { it.id == session.id }) return
+        if (stale && hasBeats) pendingHealthConnect.add(session.id)
         runCatching { BreathingNotices.afterReading(ctx, session) }
         runCatching { ReadingNotice.show(ctx, session) }
         if (!stale || !hasBeats) {
@@ -127,6 +134,11 @@ object MeasurementHistoryRepository {
                 _sessions.value.firstOrNull { it.id == session.id }?.let { HealthConnectRepository.writeHrv(ctx, it) }
             }
         }
+    }
+
+    fun writeToHealthConnect(session: MeasurementSession) {
+        val ctx = appContext ?: return
+        scope.launch { HealthConnectRepository.writeHrv(ctx, session) }
     }
 
     /** Readings from an older watch whose Health Connect export waits for the recalculation. */
@@ -158,9 +170,10 @@ object MeasurementHistoryRepository {
 
     fun createBackupSnapshotJson(deviceModel: String = "${Build.MANUFACTURER} ${Build.MODEL}".trim()): String {
         val allSessions = _sessions.value.sortedByDescending { it.timestamp }
+        val countedIds = sessions.value.mapTo(HashSet()) { it.id }
         val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         // Low-quality sessions stay in `sessions` (flagged) but never feed the daily summaries.
-        val summaries = allSessions
+        val summaries = allSessions.filter { it.id in countedIds }
             .filter { !it.isLowQuality }
             .groupBy { dayFmt.format(Date(it.timestamp)) }
             .map { (day, list) ->
