@@ -53,7 +53,9 @@ data class PulseHrvBackupSnapshot(
     /** Nights from Samsung Health (JSON from SleepStore; older backups have none). */
     val sleep: String? = null,
     /** One record a day with the user's answers (JSON from DailyLog; older backups have none). */
-    val daily: String? = null
+    val daily: String? = null,
+    /** Exercise recorded with the chest strap (older backups have none). */
+    val strapExercise: String? = null
 )
 
 object MeasurementHistoryRepository {
@@ -200,7 +202,8 @@ object MeasurementHistoryRepository {
             pranayama = appContext?.let { com.pulsehrv.app.mobile.pranayama.PracticeStore(it).exportJson() },
             fitify = appContext?.let { com.pulsehrv.app.mobile.fitify.FitifyStore(it).exportJson() },
             sleep = appContext?.let { SleepStore(it).read().toJson() },
-            daily = appContext?.let { com.pulsehrv.app.mobile.data.DailyLog.read(it).toJson() }
+            daily = appContext?.let { com.pulsehrv.app.mobile.data.DailyLog.read(it).toJson() },
+            strapExercise = appContext?.let { com.pulsehrv.app.mobile.strap.StrapExercise.toJson(com.pulsehrv.app.mobile.strap.StrapExercises.read(it)) }
         )
         return GsonBuilder().setPrettyPrinting().create().toJson(snapshot)
     }
@@ -246,6 +249,7 @@ object MeasurementHistoryRepository {
         snapshot.pranayama?.let { p -> appContext?.let { com.pulsehrv.app.mobile.pranayama.PracticeStore(it).importJson(p, merge) } }
         snapshot.fitify?.let { f -> appContext?.let { com.pulsehrv.app.mobile.fitify.FitifyStore(it).importJson(f, merge) } }
         snapshot.sleep?.let { n -> appContext?.let { SleepStore(it).importJson(n, merge); HealthConnectRepository.showStoredSleep(it) } }
+        snapshot.strapExercise?.let { j -> appContext?.let { com.pulsehrv.app.mobile.strap.StrapExercises.importJson(it, j, merge); HealthConnectRepository.showStrapWorkouts(it) } }
         snapshot.daily?.let { d -> appContext?.let { com.pulsehrv.app.mobile.data.DailyLog.importJson(it, d, merge) } }
         _sessions.value = resultList
         _latestSession.value = resultList.firstOrNull()

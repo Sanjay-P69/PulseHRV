@@ -56,7 +56,7 @@ internal class LiveActions(
  * fills as you breathe out, and one row of buttons: music, voice, a large Pause, and + 1 breath (or + 1 set).
  */
 @Composable
-internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, heartRate: Int?, go: LiveActions, askingHeart: Boolean = false, hrv: List<Pair<Int, Int>>? = null, hrvLost: Boolean = false, startBig: Boolean = false) {
+internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, heartRate: Int?, go: LiveActions, askingHeart: Boolean = false, hrv: List<Pair<Int, Int>>? = null, hrvLost: Boolean = false, startBig: Boolean = false, hrvWatch: List<Pair<Int, Int>>? = null) {
     // The hand position large over the breath line; a tap makes it small again (owner, 26 Dec 2026).
     var big by remember { mutableStateOf(startBig) }
     val phases = run.phases
@@ -106,7 +106,7 @@ internal fun LivePractice(run: BreathingRun, elapsed: Double, mudra: Mudra?, hea
                 // A long hold puts the caution in this place; what was there stays laid out, so the screen does not jump.
                 Box {
                     Box(Modifier.alpha(if (longHoldNow) 0f else 1f)) {
-                        if (hrv != null) HrvCurve(hrv, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), height = 48, lost = hrvLost)
+                        if (hrv != null) HrvCurve(hrv, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), height = 48, lost = hrvLost, watch = hrvWatch)
                         else if (!resting) TipCard(SessionCues.tipAt(tip, phase?.cycle ?: 1) ?: "", outFill)
                     }
                     if (longHoldNow && !(big && mudra != null)) HoldWarning()

@@ -53,6 +53,11 @@ fun PracticeSummary(record: PracticeRecord, mudra: Mudra?, readings: List<Measur
                     }
                 }
             }
+            record.strap?.let { s ->
+                fun words(v: List<Int>) = "heart ${v[0]} bpm" + (if (v[1] > 0) ", HRV ${v[1]} ms" else "")
+                Text("Polar H10: ${words(s)}", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 16.dp))
+                Text(record.watch?.let { "Watch: ${words(it)}" } ?: "Watch: nothing received", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
+            }
             record.hrvLine?.takeIf { it.size >= 2 }?.let { line ->
                 HrvCurve(line.map { it[0] to it[1] }, Modifier.padding(top = 16.dp), height = 96)
                 Text("Kept with this practice only. It does not change your daily HRV, baseline or trends.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 8.dp))

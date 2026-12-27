@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.main
 
+import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -57,6 +58,7 @@ fun FloatingNav(
     watchBlocker: String?,
     onStop: () -> Unit, onMeasureWatch: () -> Unit, onMeasureCamera: () -> Unit,
     onMeasureStrap: () -> Unit = {},
+    onExerciseStrap: () -> Unit = {},
     modifier: Modifier = Modifier, startOpen: Boolean = false,
     /** Without a supported watch the button goes straight to the camera reading. */
     hasWatch: Boolean = true,
@@ -78,6 +80,7 @@ fun FloatingNav(
         ) {
             if (hasWatch) Choice(Icons.Outlined.Watch, "With the watch, 3 min", watchBlocker) { open = false; onMeasureWatch() }
             Choice(AppIcons.pulse, "With the chest strap, 3 min", null) { open = false; onMeasureStrap() }
+            Choice(Icons.Outlined.DirectionsRun, "Exercise with the strap", null) { open = false; onExerciseStrap() }
             Choice(Icons.Outlined.PhotoCamera, "With the phone camera", null) { open = false; onMeasureCamera() }
         }
         Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (low) Space.s else Space.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {

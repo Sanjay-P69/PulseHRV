@@ -6,6 +6,10 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-27 — Strap in breathing and exercise (owner: both during breathing, strap only for exercise)
+- Type: feat. `strap/PracticeHeart.kt` (live), `strap/StrapExercise*.kt` (connectedDevice foreground service, own file,
+  in the backup as `strapExercise`). `HealthConnectRepository.heartRate` overlays strap samples. Not tried on a device.
+
 ## 2026-12-27 — Polar H10, stage 1 (owner: strap preferred, watch simultaneous for comparison only)
 - Type: feat. Design `docs/superpowers/specs/2026-12-27-polar-h10-design.md`. Standard BLE Heart Rate service, no SDK
   (`strap/`, `ui/strap/`). `MeasurementHistoryRepository.sessions` now leaves out watch readings ending within 90 s of a

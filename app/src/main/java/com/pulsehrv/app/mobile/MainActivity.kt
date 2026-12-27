@@ -97,6 +97,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         takeBreathingExtra(intent)
+        takeExerciseExtra(intent)
+    }
+
+    private fun takeExerciseExtra(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra(com.pulsehrv.app.mobile.strap.StrapExerciseService.EXTRA_OPEN, false) == true)
+            com.pulsehrv.app.mobile.strap.StrapExerciseService.open.value = true
     }
 
     /** A breathing notification's Start: open that practice. */

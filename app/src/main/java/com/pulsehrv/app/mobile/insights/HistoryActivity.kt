@@ -16,7 +16,7 @@ object HistoryActivity {
 
     /** Health Connect workouts that Fitify's list does not already hold; walks are left out (as on the calendar). */
     fun others(fitify: List<FitifyWorkout>, hc: List<HealthConnectRepository.Workout>) =
-        hc.filter { w -> !w.type.contains("walk", true) && fitify.none { abs(it.start - w.start) < 15 * 60_000L } }
+        hc.filter { w -> !w.type.contains("walk", true) && fitify.none { abs(it.start - w.start) < 15 * 60_000L || (w.title == "Chest strap" && w.start < it.start + it.minutes * 60_000L && it.start < w.end) } }
 
     fun of(practices: List<PracticeRecord>, fitify: List<FitifyWorkout>, hc: List<HealthConnectRepository.Workout>, month: Boolean, now: Long): List<Point> {
         val size = if (month) 7 else 1

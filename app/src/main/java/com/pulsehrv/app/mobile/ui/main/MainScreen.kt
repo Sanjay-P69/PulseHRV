@@ -64,6 +64,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     var showActivityPromptDialog by remember { mutableStateOf(false) }
     var showCameraReading by remember { mutableStateOf(false) }
     var showStrapReading by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // A recording still running (opened from its notification) comes straight back.
+    var showStrapExercise by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(com.pulsehrv.app.mobile.strap.StrapExerciseService.run.value.running) }
     var breathing by remember { mutableStateOf(emptyList<PranayamaRoute>()) }
     // The tabs lie side by side: a swipe or the bar moves between them, and each keeps its place, also while a
     // breathing page, Settings or the camera is open over them.
@@ -180,6 +182,13 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         return
     }
 
+    val openExercise by com.pulsehrv.app.mobile.strap.StrapExerciseService.open.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(openExercise) { if (openExercise) { showStrapExercise = true; com.pulsehrv.app.mobile.strap.StrapExerciseService.open.value = false } }
+    if (showStrapExercise) {
+        com.pulsehrv.app.mobile.ui.strap.StrapExerciseScreen(onClose = { showStrapExercise = false })
+        return
+    }
+
     // Camera reading takes the whole screen (no tabs or buttons over it)
     if (showCameraReading) {
         CameraReadingScreen(
@@ -266,7 +275,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                     }
                 },
                 onMeasureCamera = { showCameraReading = true },
-                onMeasureStrap = { showStrapReading = true }
+                onMeasureStrap = { showStrapReading = true },
+                onExerciseStrap = { showStrapExercise = true }
             )
         }
 

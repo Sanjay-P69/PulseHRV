@@ -162,6 +162,17 @@ abstract class ApprovedScreens(private val suffix: String) {
         }
     }
 
+    @Test fun strap_exercise() = draw("strap_exercise") {
+        androidx.compose.foundation.layout.Column {
+            com.pulsehrv.app.mobile.ui.strap.Recording(com.pulsehrv.app.mobile.strap.ExerciseRun(true, 754, 128), 58, {}) {}
+        }
+    }
+
+    @Test fun strap_two_hrv() = draw("strap_two_hrv") {
+        com.pulsehrv.app.mobile.ui.pranayama.TwoHrvCurves(listOf(30 to 40, 60 to 46, 90 to 52, 120 to 49), listOf(30 to 35, 60 to 44, 90 to 47, 120 to 55),
+            androidx.compose.ui.Modifier, 48, false)
+    }
+
     // Changes of 19 Dec: last night in the main card, five readings, one group only
     @Test @Config(qualifiers = "+h1700dp") fun today_night() = today("today_night", 1f)
     @Test @Config(qualifiers = "+h1900dp") fun today_night_large() = today("today_night_font130", 1.3f)

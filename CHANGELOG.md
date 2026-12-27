@@ -45,6 +45,10 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Each daily question is asked once a day; your answer becomes an emoji. Tap the emoji only if you tapped wrong. "Rest day" added.
 - Under today's breathing the line now says "Controlled breathing", not "Slow breathing".
 
+### Chest strap: breathing and exercise
+- Breathing exercises use the strap when you wear it (after one strap reading); the watch records alongside and both averages are shown at the end.
+- Measure button, "Exercise with the strap": heart rate, zones and how fast it settles. The strap replaces the watch's heart rate for that time in workout reports.
+
 ### Automatic readings
 - If the watch has been silent for over 3 hours, opening the phone app now restarts its reading timer. The cause of the stop on 27 Dec is not confirmed.
 

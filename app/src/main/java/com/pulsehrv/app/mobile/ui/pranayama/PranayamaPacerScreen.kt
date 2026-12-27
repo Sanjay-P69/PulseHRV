@@ -62,20 +62,38 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     val packet by TelemetryRepository.currentPacket.collectAsState()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
-    val beat by LiveHeart.beat.collectAsState()
-    var askHeart by remember { mutableStateOf(config.measureHrv) }
+    val watchBeat by LiveHeart.beat.collectAsState()
+    var askHeart by remember { mutableStateOf(config.measureHrv || com.pulsehrv.app.mobile.strap.savedStrap(context) != null) }
+    // With a strap, both instruments are asked for HRV, to compare them.
+    val withStrap = remember { com.pulsehrv.app.mobile.strap.savedStrap(context) != null }
     // Heart rate only, never a reading: breathing on purpose changes HRV, so a reading now would mislead.
     val ended = live?.finished == true
     if (askHeart && !ended) DisposableEffect(Unit) { onDispose { LiveHeart.stop(context) } }
-    LaunchedEffect(askHeart, ended, ready) { while (askHeart && !ended && ready) { LiveHeart.ask(context, config.measureHrv); delay(LiveHeart.ASK_EVERY_MS) } }
+    LaunchedEffect(askHeart, ended, ready) { while (askHeart && !ended && ready) { LiveHeart.ask(context, config.measureHrv || withStrap); delay(LiveHeart.ASK_EVERY_MS) } }
     // HRV through the practice, a point for each value from the watch.
-    val hrvNow by LiveHeart.hrv.collectAsState()
+    val watchHrv by LiveHeart.hrv.collectAsState()
+    // The strap leads while it is worn; the watch carries on if it drops out. Both are kept to compare.
+    val strap = com.pulsehrv.app.mobile.strap.rememberStrapNow(askHeart && !ended && ready)
+    val strapOn = strap.beat != null && now - strap.beat.at < 10_000
+    val beat = if (strapOn) strap.beat else watchBeat
+    val hrvNow = strap.hrv?.takeIf { strapOn && now - it.at < 10_000 } ?: watchHrv
+    val compare = remember { com.pulsehrv.app.mobile.strap.Compare() }
+    LaunchedEffect(strap) { if (BreathingSession.run.value?.paused == false) compare.strap(strap) }
+    LaunchedEffect(watchBeat, watchHrv) { if (BreathingSession.run.value?.paused == false) compare.watch(watchBeat, watchHrv) }
     val hrvLine = remember { mutableStateListOf<Pair<Int, Int>>() }
     LaunchedEffect(hrvNow) {
         val v = hrvNow ?: return@LaunchedEffect
         val run = BreathingSession.run.value ?: return@LaunchedEffect
         if (!run.paused && !run.finished && run.elapsedSec >= 30 && (hrvLine.isEmpty() || run.elapsedSec - hrvLine.last().first >= 4)) hrvLine += run.elapsedSec.toInt() to v.bpm
     }
+    val strapLine = remember { mutableStateListOf<Pair<Int, Int>>() }
+    val watchLine = remember { mutableStateListOf<Pair<Int, Int>>() }
+    fun add(line: MutableList<Pair<Int, Int>>, v: LiveHeart.Beat?) {
+        val run = BreathingSession.run.value ?: return
+        if (v != null && !run.paused && !run.finished && run.elapsedSec >= 30 && (line.isEmpty() || run.elapsedSec - line.last().first >= 4)) line += run.elapsedSec.toInt() to v.bpm
+    }
+    LaunchedEffect(strap.hrv) { add(strapLine, strap.hrv) }
+    LaunchedEffect(watchHrv) { add(watchLine, watchHrv) }
     // An old number must not look live: after 20 s without one (or 90 s with none at all) say so.
     val hrvLost = hrvNow?.let { now - it.at > 20_000 } ?: ((live?.elapsedSec ?: 0.0) > 90)
     val heartRate = LiveHeart.fresh(beat, now) ?: packet.heartRate.takeIf { it > 0 && now - packet.timestamp < 10_000 }
@@ -118,7 +136,8 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
             followPct = if (PaceFit.canScore(r.phases)) PaceFit.fit(hrLine, r.phases)?.followPct else null,
             // Only a whole test can name a best pace: every pace has to have had its turn.
             paces = if (config.practice.id != PranayamaCatalog.PACE_TEST || !whole) null else
-                PaceFit.paces(hrLine, r.phases).map { listOf((it.bpm * 10).roundToInt(), (it.fit.swing * 10).roundToInt(), it.fit.followPct) })
+                PaceFit.paces(hrLine, r.phases).map { listOf((it.bpm * 10).roundToInt(), (it.fit.swing * 10).roundToInt(), it.fit.followPct) },
+            strap = compare.strapAverages(), watch = compare.strapAverages()?.let { compare.watchAverages() })
         // Breaths or sets added in a finished practice become its length next time.
         if (whole && r.added > 0) store.settings(config.practice.id)?.let { saved ->
             val p = config.practice
@@ -176,7 +195,7 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
 
     fun pause() { if (!paused) BreathingSession.togglePause(context) }
     BackHandler { pause() }
-    LivePractice(run, elapsed, mudra, heartRate, askingHeart = askHeart, hrv = if (config.measureHrv) hrvLine else null, hrvLost = hrvLost, go = LiveActions(
+    LivePractice(run, elapsed, mudra, heartRate, askingHeart = askHeart, hrv = if (strapOn) strapLine else if (config.measureHrv || withStrap) hrvLine else null, hrvWatch = if (strapOn) watchLine else null, hrvLost = hrvLost, go = LiveActions(
         onPause = ::pause, onAddCycle = BreathingSession::addCycle, onMusic = { BreathingSession.toggleMusic(context) }, onVoice = BreathingSession::toggleMute,
         onStage = BreathingSession::goTo, onHeart = { if (!config.measureHrv) askHeart = !askHeart }, onAddSet = BreathingSession::addSet
     ))

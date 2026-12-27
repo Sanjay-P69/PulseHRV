@@ -3,7 +3,7 @@ package com.pulsehrv.app.mobile.ui.strap
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.pulsehrv.app.RawIbi
+import com.pulsehrv.app.mobile.strap.BeatCollector
 import com.pulsehrv.app.mobile.MeasurementHistoryRepository
 import com.pulsehrv.app.mobile.ReadingRecalc
 import com.pulsehrv.app.mobile.strap.StrapLink
@@ -36,24 +36,13 @@ class StrapViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(StrapUiState())
     val state = _state.asStateFlow()
 
-    private val rr = ArrayList<RawIbi>()
-    private var seq = 0
-    /** Beats were missed since the last one kept. */
-    private var gap = false
+    private val rr = BeatCollector()
     private var job: Job? = null
     private var lastPacket = 0L
 
     private val link = StrapLink(app) { p ->
-        val now = System.currentTimeMillis()
-        synchronized(rr) {
-            if (!p.contact || now - lastPacket > GAP_MS) gap = true
-            if (_state.value.secondsLeft != null && p.contact) p.rrMs.forEach { ms ->
-                if (gap && rr.isNotEmpty()) seq++
-                gap = false
-                rr.add(RawIbi(seq++, ms))
-            }
-        }
-        lastPacket = now
+        lastPacket = System.currentTimeMillis()
+        synchronized(rr) { rr.add(p, lastPacket, keep = _state.value.secondsLeft != null) }
         _state.update { it.copy(bpm = p.bpm.takeIf { b -> b > 0 && p.contact }, contact = p.contact, beats = synchronized(rr) { rr.size }) }
     }
 
@@ -79,7 +68,7 @@ class StrapViewModel(app: Application) : AndroidViewModel(app) {
     fun setMorning(on: Boolean) = _state.update { it.copy(morning = on) }
 
     fun start() {
-        synchronized(rr) { rr.clear(); seq = 0; gap = false }
+        synchronized(rr) { rr.clear() }
         MeasurementHistoryRepository.strapRunning = true
         lastPacket = System.currentTimeMillis()
         val startMs = System.currentTimeMillis()
@@ -103,7 +92,7 @@ class StrapViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun finish(startMs: Long) {
-        val beats = synchronized(rr) { rr.toList() }
+        val beats = synchronized(rr) { rr.all() }
         val morning = _state.value.morning
         MeasurementHistoryRepository.strapRunning = false
         if (beats.size < MIN_BEATS || beats.sumOf { it.ibiMs } < SECONDS * 750) {
@@ -141,6 +130,5 @@ class StrapViewModel(app: Application) : AndroidViewModel(app) {
         const val SECONDS = 180
         const val MIN_BEATS = 100
         const val SILENT_MS = 15_000L
-        const val GAP_MS = 3_000L
     }
 }
