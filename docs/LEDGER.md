@@ -11,6 +11,21 @@ Template:
   (`strap/`, `ui/strap/`). `MeasurementHistoryRepository.sessions` now leaves out watch readings ending within 90 s of a
   good strap one; `allSessions` has everything. Not tried with a strap. Next: breathing, ECG, exercise.
 
+## 2026-12-27 — Crisp Today, large mudra, ratios, steps and charging gaps (owner's second video, he said yes)
+- Type: feat + fix. PR #52 merged first with his OK.
+- Display rule from him, for the whole app: no result yet means nothing is shown. "Learning 9 of 14" and similar texts are gone from the
+  screens; the count of nights stays only in How PulseHRV works. Messages about something he can put right (no heart rate in a workout) stay.
+- Today's order: morning questions on top until answered (5 AM to noon), then latest reading, exercise advice, ...; answered cards go last.
+  Cards get another key in each place, or LazyColumn scrolls after the card that moved.
+- Emoji for the morning feeling: his explicit wish, an exception to "no emoji as icons". Word kept beside it.
+- Breathe, Recent showed an old card: data was right, LazyRow with keys keeps the old first card in view. Now scrolls to the start.
+- Missing mudra: reopening a running practice passes no mudra list. The chosen one is now kept with `BreathingSession`. Likely his
+  case, not proven. Alternate-nostril exercises always show Vishnu mudra.
+- Charging / off wrist on the graph comes from the hourly skip log (`QuietTimes.kt`), so only the reason is known, not the exact minutes.
+  Exact times need the watch to log changes (`PulseSensorService.updateChargingStateFromIntent`, `isOnBody`): next watch install.
+- Steps and floors through Health Connect aggregates (`Movement.kt`), so phone and watch are not counted twice. Samsung's FAQ names steps
+  as shared; floors are not named there. NOT yet confirmed on the phone. Walk = 500 steps in 10 min, from PMC6029645 (100 a minute).
+
 ## 2026-12-26 — Advice from the whole night, simpler Today and History, How PulseHRV works (owner's video, plan approved)
 - Type: feat + fix, on the open PR #52 because it corrects that PR's morning card. Rules: docs/superpowers/specs/2026-12-26-day-advice-design.md.
 - Why: the 7:03 "morning reading" that said Easy was taken before he woke at 7:38, and one reading at 8:03 then said Recovered.
@@ -270,6 +285,12 @@ Template:
 - Sources: <links to docs/OSS consulted, if any>
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
+
+## 2026-12-27 — #53 combined (owner: "merge all agreed"); auto readings reported not working
+- Type: merge + open bug. Auto readings run on the watch; the phone's receive path is unchanged since the strap work
+  apart from skipping the notice and Health Connect for strap-comparison readings. Owner: none all night, no "missed" log, manual works,
+  so the watch alarm likely stopped (or auto is Off). Unconfirmed. `data/WatchSchedule.kt` restarts it after 3 h silence
+  by sending a changed schedule. Confirm with a PC on the watch (`adb shell dumpsys alarm`).
 
 ## 2026-12-27 — Restored #52, removed by mistake by #54
 - Type: fix. #54's branch had merged `origin/main` with `-s ours` while main held #52 (another session's work), so the

@@ -29,14 +29,13 @@ import com.pulsehrv.app.mobile.insights.HelpsYou
 import com.pulsehrv.app.mobile.insights.PracticeReadings
 import com.pulsehrv.app.mobile.pranayama.PracticeStore
 import com.pulsehrv.app.mobile.ui.common.*
-import com.pulsehrv.app.mobile.ui.ready.Progress
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** "What helps you", worked out when it opens. */
+/** "What helps you", worked out in the background; null while it is. */
 @Composable
-internal fun HelpsDialog(onClose: () -> Unit) {
+internal fun rememberHelps(): HelpsYou.Report? {
     val context = LocalContext.current
     val report by produceState<HelpsYou.Report?>(null) {
         value = withContext(Dispatchers.Default) {
@@ -46,39 +45,25 @@ internal fun HelpsDialog(onClose: () -> Unit) {
                 DailyLog.read(context), EffortBook.of(context, FitifyStore(context).data.value.workouts), Days.startOf(System.currentTimeMillis()), setup.hasWatch, setup.workouts)
         }
     }
-    FullPage("What helps you", onClose) { report.let { if (it == null) Body("Working it out…") else HelpsContent(it) } }
+    return report
+}
+
+/** Opened only from places that show it once [HelpsYou.Report.hasResult]. */
+@Composable
+internal fun HelpsDialog(onClose: () -> Unit) {
+    val report = rememberHelps()
+    FullPage("What helps you", onClose) { if (report == null) Body("Working it out…") else HelpsContent(report) }
 }
 
 @Composable
 internal fun ColumnScope.HelpsContent(r: HelpsYou.Report) {
-    if (!r.ready) PageCard {
-        Text("Still collecting", color = HealthColors.titleColor, fontSize = TypeScale.headline, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        Body("Results show after ${HelpsYou.MORNINGS} mornings, and only for things with at least ${HelpsYou.EACH} days with it and ${HelpsYou.EACH} days without it.", Modifier.padding(top = Space.xs))
-        Bar("Mornings with a reading", r.mornings, HelpsYou.MORNINGS)
-    } else {
-        Body("Your average HRV on the morning after, from ${r.mornings} mornings in the last ${HelpsYou.WINDOW_DAYS} days.", Modifier.padding(horizontal = Space.xs))
-        r.clear.forEach { Pair(it) }
-        if (r.clear.isEmpty()) PageCard { Body("No habit has made a clear difference so far.") }
-        if (r.noDifference.isNotEmpty()) PageCard {
-            Text("No clear difference", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
-            Body(r.noDifference.joinToString(", "))
-        }
+    Body("Your average HRV on the morning after, from ${r.mornings} mornings in the last ${HelpsYou.WINDOW_DAYS} days.", Modifier.padding(horizontal = Space.xs))
+    r.clear.forEach { Pair(it) }
+    if (r.noDifference.isNotEmpty()) PageCard {
+        Text("No clear difference", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
+        Body(r.noDifference.joinToString(", "))
     }
-    if (r.waiting.isNotEmpty()) PageCard {
-        Text(if (r.ready) "Needs more days" else "Collected so far", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
-        r.waiting.forEach { w ->
-            Bar(w.name, minOf(w.with, w.without, HelpsYou.EACH), HelpsYou.EACH, "${w.with} days with, ${w.without} without")
-        }
-    }
-    Small(if (r.ready) "This shows a pattern, not proof. Several things can happen on the same day. A small gap is called no clear difference, because HRV moves from day to day by itself."
-        else "Until then PulseHRV shows no result, because a few days can mislead you.", Modifier.padding(horizontal = Space.xs))
-}
-
-@Composable
-private fun Bar(name: String, done: Int, of: Int, words: String = "$done of $of") = Column(Modifier.fillMaxWidth().padding(top = Space.l).semantics(mergeDescendants = true) { }) {
-    Text(name, color = HealthColors.titleColor, fontSize = TypeScale.body)
-    Small(words)
-    Progress(done / of.toFloat(), Modifier.padding(top = Space.xs))
+    Small("This shows a pattern, not proof. Several things can happen on the same day. A small gap is called no clear difference, because HRV moves from day to day by itself.", Modifier.padding(horizontal = Space.xs))
 }
 
 @Composable

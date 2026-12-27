@@ -23,6 +23,12 @@ class ReadingStateTest {
         assertEquals(State.BALANCED, state(50f, 64))
     }
 
+    @Test fun busyInsideTheRangeSaysItIsTheStress() {
+        fun said(rmssd: Float, stress: Int) = ReadingInsights.sentence(MeasurementSession(timestamp = today + 14 * 3_600_000L, rmssdStandard = rmssd, stressBaevsky = stress), base)
+        assertEquals("Your stress was high, 68%, though your HRV is fine. Take a short break when you can.", said(50f, 68))
+        assertEquals(State.BUSY.sentence, said(39f, 30)); assertEquals(State.BALANCED.sentence, said(50f, 30))
+    }
+
     @Test fun rangeIsNamedOnScreen() = assertEquals("Above your 30-day daytime normal, 40–60\u00A0ms",
         ReadingInsights.placeText(MeasurementSession(timestamp = today + 14 * 3_600_000L, rmssdStandard = 61f), base.copy(normal = base.normal!!.copy(byKind = mapOf(PersonalNormal.Kind.DAYTIME to range)))))
 

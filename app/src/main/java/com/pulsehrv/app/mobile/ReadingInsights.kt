@@ -106,6 +106,13 @@ object ReadingInsights {
 
     const val HIGH_STRESS = 65
 
+    /** The sentence under the word. Busy inside the normal range comes from stress alone, so it says that (owner's video, 26 Dec 2026). */
+    fun sentence(s: MeasurementSession, b: Baseline): String {
+        val st = state(s, b)
+        if (st != State.BUSY || b.referenceFor(s).range.place(s.rmssdStandard) == PersonalNormal.Place.BELOW) return st.sentence
+        return "Your stress was high, ${s.stressBaevsky}%, though your HRV is fine. ${st.advice}"
+    }
+
     /** "Above your 30-day morning normal, 38–46 ms" */
     fun placeText(s: MeasurementSession, b: Baseline): String {
         val ref = b.referenceFor(s)

@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.sp
 import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.fitify.FitifyStore
 import com.pulsehrv.app.mobile.insights.HeartTimeline
+import com.pulsehrv.app.mobile.insights.Movement
+import com.pulsehrv.app.mobile.insights.QuietTimes
 import com.pulsehrv.app.mobile.pranayama.PracticeStore
 import com.pulsehrv.app.mobile.ui.common.*
 import com.pulsehrv.app.mobile.ui.today.stateColor
@@ -45,8 +47,10 @@ internal fun DayHeart(state: InsightUiState, day: Long, now: Long, compact: Bool
     val breathing = remember(practices, day) {
         practices.history.filter { it.timestamp in day until day + DAY_MS }.map { Doing(it.timestamp, it.endTs, it.name ?: "Breathing practice") }
     }
+    val moved by produceState<Movement.Day?>(null, day) { value = null; value = HealthConnectRepository.movement(context, day, minOf(day + DAY_MS, System.currentTimeMillis())) }
+    val skips = remember(state, day) { SkippedReadings.inRange(state.skips, day, day + DAY_MS).map { it.timestamp to it.reason } }
     val readings = remember(state, day) { state.sessions.filter { it.timestamp in day until day + DAY_MS && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f } }
-    DayHeartCard(samples, day, now, sleep, exercise, breathing, readings, state.baseline, compact, bare, title)
+    DayHeartCard(samples, day, now, sleep, exercise, breathing, readings, state.baseline, compact, bare, title, moved, skips)
 }
 
 /** [samples] is null while they are being read. */
@@ -56,7 +60,9 @@ internal fun DayHeartCard(
     readings: List<MeasurementSession>, baseline: ReadingInsights.Baseline,
     /** Legend and totals wait behind "Read more". */ compact: Boolean = false,
     /** Inside another card: no frame and no heading. */ bare: Boolean = false,
-    heading: String? = null
+    heading: String? = null,
+    /** Steps, floors and walks of the day. */ moved: Movement.Day? = null,
+    /** Hourly readings the watch could not take, with its reason: they say why the heart rate is missing. */ skips: List<Pair<Long, String>> = emptyList()
 ) = Surface(shape = if (bare) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(28.dp), color = if (bare) androidx.compose.ui.graphics.Color.Transparent else HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
     Column(Modifier.padding(if (bare) 0.dp else 14.dp)) {
         var more by rememberSaveable(day) { mutableStateOf(false) }
@@ -71,10 +77,14 @@ internal fun DayHeartCard(
         }
         val lines = remember(samples) { HeartTimeline.lines(samples) }
         val awake = HealthColors.zones[3]; val asleep = HealthColors.zones[0]; val moving = HealthColors.zones[1]; val breath = HealthColors.teal
-        val things = breathing.map { it to breath } + exercise.map { it to moving } + sleep.map { it to asleep }
+        val walking = HealthColors.zones[2]; val none = HealthColors.subtitleColor
+        // A walk that is already there as exercise or breathing is not drawn twice.
+        val walks = moved?.walks.orEmpty().filter { w -> (exercise + breathing + sleep).none { it.from < w.to && it.to > w.from } }
+        val things = breathing.map { it to breath } + exercise.map { it to moving } + walks.map { Doing(it.from, it.to, "Walking") to walking } + sleep.map { it to asleep }
         val time = SimpleDateFormat("h:mm a", Locale.getDefault()); val hour = SimpleDateFormat("h a", Locale.getDefault())
         // Today's graph ends at the present hour: no blank stretch for hours still to come.
         val end = if (now - day in 0 until DAY_MS) maxOf(now, day + 60 * MIN) else day + DAY_MS
+        val quiet = remember(samples, skips, day, end / (10 * MIN)) { QuietTimes.of(samples, skips, day, end, live = end < day + DAY_MS) }
         val hours = (0..8).map { day + it * 3 * 60 * MIN }.filter { it <= end - 90 * MIN || end == day + DAY_MS }.map { it to hour.format(Date(it)) }
         HeartCard(
             pill = "Day", pillColor = awake, title = title,
@@ -87,24 +97,27 @@ internal fun DayHeartCard(
                 val bpm = HeartTimeline.at(samples, at)
                 CardReading(
                     // Without a heart rate there is nothing to say you were awake, and later hours have not happened.
-                    listOfNotNull(time.format(Date(at)), doing?.first?.name ?: "Awake".takeIf { bpm != null }).joinToString(" · "),
+                    listOfNotNull(time.format(Date(at)), doing?.first?.name ?: "Awake".takeIf { bpm != null } ?: quiet.firstOrNull { at in it.from..it.to }?.why?.word).joinToString(" · "),
                     bpm, doing?.second ?: awake,
                     near?.let { val st = ReadingInsights.state(it, baseline); "HRV ${it.rmssdStandard.roundToInt()} ms · ${toneSymbol(st.tone)} ${st.title}" } ?: ""
                 )
             },
             description = "Heart rate through the day, from ${samples.minOf { it.second }} to ${samples.maxOf { it.second }} bpm",
             bands = sleep.map { CardBand(it.from, it.to, asleep, "Sleep") } +
-                exercise.map { CardBand(it.from, it.to, moving, it.name) } + breathing.map { CardBand(it.from, it.to, breath, it.name) },
+                exercise.map { CardBand(it.from, it.to, moving, it.name) } + walks.map { CardBand(it.from, it.to, walking, "%,d steps".format(it.steps)) } +
+                quiet.map { CardBand(it.from, it.to, none, it.why.word) } + breathing.map { CardBand(it.from, it.to, breath, it.name) },
             marks = readings.map { CardMark(it.timestamp, "${it.rmssdStandard.roundToInt()}", stateColor(ReadingInsights.state(it, baseline))) },
-            legend = if (!full) emptyList() else listOf(CardLegend("Awake", awake), CardLegend("Sleep", asleep), CardLegend("Exercise", moving), CardLegend("Breathing", breath)),
+            legend = if (!full) emptyList() else listOf(CardLegend("Awake", awake), CardLegend("Sleep", asleep), CardLegend("Exercise", moving), CardLegend("Breathing", breath)) +
+                (if (walks.isEmpty()) emptyList() else listOf(CardLegend("Walking", walking))) + (if (quiet.isEmpty()) emptyList() else listOf(CardLegend("No heart rate", none))),
             totals = if (!full) emptyList() else listOf("Lowest" to "${samples.minOf { it.second }} bpm", "Average" to "${samples.map { it.second }.average().roundToInt()} bpm",
                 "Highest" to "${samples.maxOf { it.second }} bpm"),
-            note = if (!full) "" else "Swipe the graph sideways. Boxed numbers are HRV in ms. A gap means no heart rate was received.",
+            note = if (!full) "" else "Swipe the graph sideways. Boxed numbers are HRV in ms." + if (quiet.any { it.why != QuietTimes.Why.UNKNOWN }) " Why heart rate is missing comes from the watch's hourly check, so the exact minute it was taken off is not known." else "",
             head = !compact,
             width = 1200.dp * ((end - day).toFloat() / DAY_MS),
             // Inside the HRV card the graph opens at the latest reading, not at midnight.
             startAt = if (bare) readings.maxOfOrNull { it.timestamp } ?: samples.last().first else samples.first().first
         )
+        moved?.text?.let { Text(it, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = 8.dp)) }
         if (compact) TextButton(onClick = { more = !more }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(if (more) "Show less" else "Read more", color = HealthColors.teal, fontSize = TypeScale.body)
         }

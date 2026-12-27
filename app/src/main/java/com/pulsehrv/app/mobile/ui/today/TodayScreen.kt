@@ -14,6 +14,7 @@ import com.pulsehrv.app.mobile.insights.Ready
 import com.pulsehrv.app.mobile.insights.ReadyCheck
 import com.pulsehrv.app.mobile.ui.common.FullPage
 import com.pulsehrv.app.mobile.ui.notes.HelpsDialog
+import com.pulsehrv.app.mobile.ui.notes.rememberHelps
 import com.pulsehrv.app.mobile.ui.notes.NotesCard
 import com.pulsehrv.app.mobile.ui.notes.NotesContent
 import com.pulsehrv.app.mobile.ui.guide.GuideNow
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pulsehrv.app.mobile.data.loadSleepReport
 import kotlin.math.roundToInt
+import com.pulsehrv.app.mobile.insights.Movement
 import com.pulsehrv.app.mobile.insights.NightShape
 import com.pulsehrv.app.mobile.insights.nightSummary
 import com.pulsehrv.app.mobile.*
@@ -128,6 +130,11 @@ fun TodayScreen(
     val clock by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(60_000) } }
     val exercised = remember(workouts, fitify, today, setup.workouts) { if (setup.workouts) EffortBook.of(context, fitify.workouts).spans(today) else emptyList() }
     var page by remember { mutableStateOf<GuidePage?>(null) }
+    // Asked again every five minutes while Today is open.
+    val moved by produceState<Movement.Day?>(null, today, state.allSessions.size, clock / 300_000L) { value = HealthConnectRepository.movement(context, today, System.currentTimeMillis(), walks = false) }
+    // Open at the top, the notes stay there until they are closed: a card must not move away under the finger.
+    var notesOpenOnTop by remember(yesterdayKey) { mutableStateOf(false) }
+    val notesOnTop = notesOpenOnTop || isMorning(clock) && log.day(yesterdayKey).notes == null
     TodayContent(
         state = state, gist = gist, day = log.day(dayKey),
         exercise = ExerciseQuestion.of(exercised, today, clock, log.day(dayKey).effort),
@@ -140,15 +147,16 @@ fun TodayScreen(
         onStartPractice = onStartPractice, onNextStepHandled = viewModel::nextStepHandled,
         foot = { if (setup.workouts) com.pulsehrv.app.mobile.ui.fitify.TodayWorkouts() },
         showWatch = setup.hasWatch,
-        ready = ready,
+        now = clock, ready = ready as? Ready.Verdict, movement = moved, notesOnTop = notesOnTop,
         notes = {
             NotesCard(log.day(yesterdayKey), log.day(Days.key(today)), late, { how -> DailyLog.change(context) { it.put(how(it.day(yesterdayKey))) } },
-                { how -> DailyLog.change(context) { it.put(how(it.day(Days.key(today)))) } }, onMore = { page = GuidePage.NOTES }, modifier = Modifier.padding(horizontal = Space.l, vertical = Space.s))
+                { how -> DailyLog.change(context) { it.put(how(it.day(Days.key(today)))) } }, onMore = { page = GuidePage.NOTES }, onOpen = { notesOpenOnTop = it && notesOnTop }, modifier = Modifier.padding(horizontal = Space.l, vertical = Space.s))
         },
         battery = setup.lowBattery?.takeIf { setup.hasWatch && System.currentTimeMillis() - setup.lowBatteryAt < 12 * 3_600_000L && !packet.isWatchCharging }
     )
     if (page != null) FullPage("Notes", { page = null }) {
-        NotesContent(log, today, { d -> LateSleep.of(sleep, Days.plus(d, 1)) }, { key, how -> DailyLog.change(context) { it.put(how(it.day(key))) } }, onHelps = { page = GuidePage.HELPS })
+        val helps = rememberHelps()?.hasResult == true
+        NotesContent(log, today, { d -> LateSleep.of(sleep, Days.plus(d, 1)) }, { key, how -> DailyLog.change(context) { it.put(how(it.day(key))) } }, onHelps = if (helps) ({ page = GuidePage.HELPS }) else null)
     }
     if (page == GuidePage.HELPS) HelpsDialog { page = GuidePage.NOTES }
     // Looked up by id, so a deleted or recalculated reading is never shown stale.
@@ -161,8 +169,17 @@ fun TodayScreen(
 /** The pages behind the notes card; What helps you lies over the notes. */
 private enum class GuidePage { NOTES, HELPS }
 
-/** Without an answer the card is there in the morning only, from 5 AM to noon. */
-internal fun showReady(r: Ready?, hour: Int): Boolean = when (r) { null -> false; is Ready.Verdict -> true; else -> hour in 5..11 }
+/** 5 AM to noon: the only time the morning's questions stand above the latest reading. */
+internal fun isMorning(now: Long): Boolean = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).hour in 5..11
+
+/** Where the two one-tap questions stand (owner, 26 Dec 2026): Today opens with the latest reading once the morning's one is answered. */
+internal enum class DayPlace { TOP, UNDER_READING, BOTTOM }
+internal fun dayPlace(day: DayEntry, exercise: ExerciseQuestion.Show, morning: Boolean): DayPlace = when {
+    morning && day.feel == null -> DayPlace.TOP
+    // This question goes after some hours, so it must not wait unseen at the bottom.
+    exercise == ExerciseQuestion.Show.QUESTION -> DayPlace.UNDER_READING
+    else -> DayPlace.BOTTOM
+}
 
 /** The screen without its ViewModel, so it can be drawn with sample readings in the screenshot tests. */
 @Composable
@@ -194,10 +211,13 @@ fun TodayContent(
     exercise: ExerciseQuestion.Show = ExerciseQuestion.Show.NOTHING,
     onFeel: (Int?) -> Unit = {},
     onEffort: (Int?) -> Unit = {},
-    /** This morning's "Ready for exercise?"; null while it is worked out. */
-    ready: Ready? = null,
+    /** "Ready for exercise?"; null = no answer (still learning, or too few readings), so nothing is shown. */
+    ready: Ready.Verdict? = null,
+    /** Today's steps and floors. */
+    movement: Movement.Day? = null,
     /** "Anything different yesterday?" */
-    notes: @Composable () -> Unit = {}
+    notes: @Composable () -> Unit = {},
+    notesOnTop: Boolean = false
 ) {
     val t = state.summary
     val low = t.lowReading
@@ -222,18 +242,23 @@ fun TodayContent(
     LaunchedEffect(ids) { picked = picked?.intersect(ids.toSet()) }
     if (sure && picked.isNullOrEmpty()) sure = false
     BackHandler(picked != null) { picked = null } // Back leaves Select first
+    // While an answer is being corrected its card stays where it is.
+    var editPlace by remember(day?.date) { mutableStateOf<DayPlace?>(null) }
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
         item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch) }
         if (battery != null) item(key = "battery") { BatteryCard(battery) }
-        // Before any reading was ever taken the main card explains how to begin; more cards would only distract.
-        if (t.main != null && showReady(ready, java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).hour)) item(key = "ready") { ReadyCard(ready!!, Modifier.padding(horizontal = Space.l, vertical = Space.s)) }
-        if (t.main != null) item(key = "notes") { notes() }
-        if (day != null) item(key = "day") { DayCheckCard(day, exercise, onFeel, onEffort) }
+        val place = editPlace ?: day?.let { dayPlace(it, exercise, isMorning(now)) }
+        // Another key in each place, or the list would scroll down after a card that moves.
+        if (t.main != null && notesOnTop) item(key = "notes-top") { notes() }
+        if (day != null && place == DayPlace.TOP) item(key = "day-top") { DayCheckCard(day, exercise, onFeel, onEffort, editPlace != null) { editPlace = if (it) place else null } }
         item(key = "main") { MainResultCard(state, now, onOpenReading, onOpenNight, gist) }
+        if (day != null && place == DayPlace.UNDER_READING) item(key = "day-middle") { DayCheckCard(day, exercise, onFeel, onEffort, editPlace != null) { editPlace = if (it) place else null } }
+        // Before any reading was ever taken the main card explains how to begin; more cards would only distract.
+        if (t.main != null && ready != null) item(key = "ready") { ReadyCard(ready, Modifier.padding(horizontal = Space.l, vertical = Space.s)) }
         if (low != null) item(key = "next-${low.id}") {
             NextStepCard(state.allSessions, now) { id -> onNextStepHandled(low.id); onStartPractice(id) }
         }
-        item(key = "readings") {
+        if (t.readings.isNotEmpty() || t.notTaken.isNotEmpty()) item(key = "readings") {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = Space.s), verticalAlignment = Alignment.CenterVertically) {
                 Heading("Today's readings", Modifier.weight(1f))
                 if (t.readings.isNotEmpty()) TextButton(onClick = { picked = if (picked == null) emptySet() else null }) {
@@ -241,31 +266,34 @@ fun TodayContent(
                 }
                 TextButton(onClick = onOpenHistory) { Text("History", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
             }
-            ReadingRows(t.readings, state.baseline, onOpenReading, t.afterWorkout, state.during, picked) { picked = it }
+            if (t.readings.isNotEmpty()) ReadingRows(t.readings, state.baseline, onOpenReading, t.afterWorkout, state.during, picked) { picked = it }
             picked?.let { p -> Column(Modifier.padding(horizontal = Space.l)) { DeletePicked(p, sure, { sure = it }) { picked = null; onDeleteReadings(p) } } }
             NotTakenRow(t.notTaken)
         }
         if (state.practices.isNotEmpty() || running != null) item(key = "breathing") { TodayBreathing(state.practices, state.allSessions, onOpenHistory, running) }
         // Sleep is in the main card once there is one.
-        val line = sleepAndWalk(t.asleepMin.takeIf { t.main == null }, t.walkedMin)
+        val line = sleepAndWalk(t.asleepMin.takeIf { t.main == null }, t.walkedMin, movement?.text)
         if (line != null) item(key = "sleep") {
             RowSurface(Modifier.padding(start = Space.l, end = Space.l, top = Space.m)) {
                 Text(line, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = Space.l, vertical = 14.dp))
             }
         }
         item(key = "foot") { foot() }
-        item(key = "progress") {
+        val counted = t.readings.filterNot { it.id in state.during }
+        if (counted.count { !it.isLowQuality && it.rmssdStandard > 0f } >= 2) item(key = "progress") {
             Heading("Progress of the day", Modifier.padding(start = 20.dp, top = Space.xl, bottom = Space.s))
-            DayProgressCard(t.readings.filterNot { it.id in state.during }, state.baseline)
+            DayProgressCard(counted, state.baseline)
         }
+        if (t.main != null && !notesOnTop) item(key = "notes-end") { Spacer(Modifier.height(Space.l)); notes() }
+        if (day != null && place == DayPlace.BOTTOM) item(key = "day-end") { DayCheckCard(day, exercise, onFeel, onEffort, editPlace != null) { editPlace = if (it) place else null } }
     }
 }
 
-/** "Slept 7 h 05 m, walked 32 min"; null when neither is known. */
-internal fun sleepAndWalk(asleepMin: Long?, walkedMin: Long?): String? {
+/** "Slept 7 h 05 m, walked 32 min, 6,420 steps, 8 floors"; null when nothing is known. */
+internal fun sleepAndWalk(asleepMin: Long?, walkedMin: Long?, moved: String? = null): String? {
     val sleep = asleepMin?.let { "slept ${it / 60} h ${"%02d".format(it % 60)} m" }
     val walk = walkedMin?.let { "walked $it min" }
-    return listOfNotNull(sleep, walk).takeIf { it.isNotEmpty() }?.joinToString(", ")?.replaceFirstChar { it.uppercase() }
+    return listOfNotNull(sleep, walk, moved).takeIf { it.isNotEmpty() }?.joinToString(", ")?.replaceFirstChar { it.uppercase() }
 }
 
 @Composable

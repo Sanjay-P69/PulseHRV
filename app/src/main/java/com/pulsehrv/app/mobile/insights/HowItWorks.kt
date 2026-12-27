@@ -1,6 +1,7 @@
 package com.pulsehrv.app.mobile.insights
 
 import com.pulsehrv.app.mobile.PersonalNormal
+import com.pulsehrv.app.mobile.ReadingInsights
 import com.pulsehrv.app.mobile.data.DayGuide
 import com.pulsehrv.app.mobile.insights.NightHrv.MIN_NIGHTS
 import com.pulsehrv.app.mobile.insights.NightHrv.RANGE_DAYS
@@ -26,6 +27,7 @@ object HowItWorks {
     private const val SLEEP = "https://pmc.ncbi.nlm.nih.gov/articles/PMC4434546/"
     private const val EFFORT = "https://arxiv.org/abs/2503.14841"
     private const val AVERAGES = "https://pmc.ncbi.nlm.nih.gov/articles/PMC6538885"
+    private const val CADENCE = "https://pmc.ncbi.nlm.nih.gov/articles/PMC6029645"
     private const val MINE = "To be checked against your own days over time."
 
     enum class Topic(val title: String, val rules: List<Rule>) {
@@ -33,7 +35,8 @@ object HowItWorks {
             Rule("HRV is measured as RMSSD: how much the time between heartbeats changes from beat to beat.", true, "The measure the Australian Institute of Sport recommends.", AIS),
             Rule("Your normal night is your average, plus or minus half of your usual variation.", true, "The same guidelines use this size of change as the smallest that matters.", AIS),
             Rule("It looks back over $RANGE_DAYS days.", false, "Follows recent changes sooner. The guidelines use 60 days and say the ideal is not known.", AIS),
-            Rule("Single readings are set beside the middle half of your readings at that time of day, over 30 days. At least ${PersonalNormal.MIN_READINGS} are needed.", false, "Ignores the odd unusual reading. Used for the words Recovered, Balanced, Busy and Strained.")
+            Rule("Single readings are set beside the middle half of your readings at that time of day, over 30 days. At least ${PersonalNormal.MIN_READINGS} are needed.", false, "Ignores the odd unusual reading. Used for the words Recovered, Balanced, Busy and Strained."),
+            Rule("Busy means HRV below your normal, or stress of ${ReadingInsights.HIGH_STRESS}% or more even when HRV is normal. Both together mean Strained.", false, MINE)
         )),
         ADVICE("Advice for the day", listOf(
             Rule("Last night's average HRV sets the advice. One reading never does.", true, "A test of a Samsung watch found HRV acceptable during sleep, with high errors while awake.", SAMSUNG),
@@ -58,6 +61,10 @@ object HowItWorks {
             Rule("Minutes in each of five heart rate zones, times 1 for light up to 5 for very hard, added up.", true, "A training load method from 1993 (Edwards).", EFFORT),
             Rule("It is high, medium or light beside the middle half of your own workout days.", false, "So it is about you, not other people."),
             Rule("You are asked how hard it was only on a day with a workout. The question goes after ${ExerciseQuestion.HOURS} hours, or at midnight.", false, "Your own feeling is most exact soon after.")
+        )),
+        GRAPH("The heart rate graph", listOf(
+            Rule("A walk is marked where you took at least ${Movement.WALK_STEPS} steps in ${Movement.SLICE_MIN} minutes.", false, "Studies count about 100 steps a minute as brisk walking, so this is walking for half of the time.", CADENCE),
+            Rule("Where heart rate is missing for over 20 minutes, the graph says Charging or Off wrist if the watch reported it at its hourly check.", false, "The exact minute is not known. Without a report it says No heart data.")
         )),
         LEFT_OUT("What is not counted", listOf(
             Rule("Readings during a breathing practice.", true, "Slow breathing raises RMSSD while you do it.", BREATHING),

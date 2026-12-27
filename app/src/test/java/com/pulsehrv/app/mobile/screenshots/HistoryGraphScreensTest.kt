@@ -65,7 +65,17 @@ class HistoryGraphScreensTest {
             .filterNot { it.first - day in (11 * 60) * min..(12 * 60) * min }
         val state = SampleSessions.todayState(upToHour = 14)
         DayHeartCard(samples, day, now, listOf(Doing(day, day + 370 * min, "Asleep")), listOf(Doing(day + 575 * min, day + 612 * min, "Strength Sets")), emptyList(),
-            state.allSessions.filter { it.timestamp >= day && !it.isLowQuality }, state.baseline)
+            state.allSessions.filter { it.timestamp >= day && !it.isLowQuality }, state.baseline,
+            moved = com.pulsehrv.app.mobile.insights.Movement.Day(6420, 8, listOf(com.pulsehrv.app.mobile.insights.Movement.Slice(day + 780 * min, day + 810 * min, 2650))), skips = listOf(day + 663 * min to "CHARGING"))
+    }
+
+    /** Opens at the last reading, so the charging gap and the walk before it are in view. */
+    @Test fun dayHeartRateWithoutTheWatch() = shot("history_day_heart_gap") {
+        val now = SampleSessions.at(14); val day = com.pulsehrv.app.mobile.ReadingTrends.dayStart(now)
+        val samples = (0..14 * 12).map { i -> day + i * 5 * min to (66 + 9 * sin(i / 9.0) + if (i in 150..159) 22.0 else 0.0).toInt() }.filterNot { it.first - day in 610 * min..700 * min }
+        val state = SampleSessions.todayState(upToHour = 14)
+        DayHeartCard(samples, day, now, emptyList(), emptyList(), emptyList(), state.allSessions.filter { it.timestamp >= day && !it.isLowQuality }, state.baseline, bare = true,
+            moved = com.pulsehrv.app.mobile.insights.Movement.Day(6420, 8, listOf(com.pulsehrv.app.mobile.insights.Movement.Slice(day + 750 * min, day + 800 * min, 4650))), skips = listOf(day + 663 * min to "CHARGING"))
     }
 
     @Test @Config(qualifiers = "w390dp-h1000dp-night-xxhdpi") fun workoutHeartRate() = shot("workout_heart") {
