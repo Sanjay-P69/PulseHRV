@@ -25,7 +25,9 @@ data class SleepData(val nights: List<HealthConnectRepository.Sleep> = emptyList
         @Suppress("SENSELESS_COMPARISON") // Gson leaves missing fields null
         fun fromJson(json: String?): SleepData {
             val d = json?.let { runCatching { gson.fromJson(it, SleepData::class.java) }.getOrNull() } ?: return SleepData()
-            return if (d.nights == null) SleepData() else SleepData(d.nights.filter { it != null && it.stages != null })
+            return if (d.nights == null) SleepData() else SleepData(d.nights.filter { it != null && it.stages != null }
+                // Nights kept before 26 Dec 2026 had each piece rounded down; worked out again from the pieces.
+                .map { n -> n.timeline?.takeIf { it.isNotEmpty() }?.let { n.copy(stages = HealthConnectRepository.stageMinutes(it)) } ?: n })
         }
     }
 }

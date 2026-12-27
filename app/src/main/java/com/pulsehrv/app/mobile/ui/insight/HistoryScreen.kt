@@ -72,17 +72,18 @@ internal fun HistoryContent(
     val backToDay = { onKind(sleepFrom ?: HistoryKind.ALL); sleepFrom = null; onView(HistoryView.DAY) }
     androidx.activity.compose.BackHandler(enabled = inSleepFromCard, onBack = backToDay)
     Column(modifier.fillMaxSize()) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+        // Everything that stays put is on one line, so the page below has the room (owner, 26 Dec 2026).
+        Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BigTitle("History", Modifier.weight(1f).padding(start = 4.dp))
-                if (kind.showsHrv || kind == HistoryKind.SLEEP && view == HistoryView.DAY) FilledTonalButton(onClick = onPdf, enabled = has, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(start = 16.dp, end = 18.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.titleColor)) {
-                    Icon(AppIcons.pdf, null, Modifier.size(20.dp)); Text("PDF report", fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp))
+                val wide = androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f
+                TopChoice(HistoryKind.entries.map { it to it.label }, kind, { sleepFrom = null; onKind(it) }, "History shows", before = if (wide) "History: " else "")
+                Spacer(Modifier.weight(1f))
+                TopChoice(HistoryView.entries.map { it to it.label }, HistoryView.entries[pager.targetPage], onView, "Time shown", filled = true)
+                if (kind.showsHrv || kind == HistoryKind.SLEEP && view == HistoryView.DAY) IconButton(onClick = onPdf, enabled = has, modifier = Modifier.size(48.dp)) {
+                    Icon(AppIcons.pdf, "PDF report", tint = if (has) HealthColors.teal else HealthColors.subtitleColor, modifier = Modifier.size(24.dp))
                 }
             }
             if (inSleepFromCard) TextButton(onClick = backToDay, modifier = Modifier.heightIn(min = 48.dp)) { Text("‹ Back to the day", color = HealthColors.teal, fontSize = TypeScale.body) }
-            HistoryKindPicker(kind, { sleepFrom = null; onKind(it) }, Modifier.padding(top = 12.dp))
-            Segments(HistoryView.entries.map { it to it.label }, HistoryView.entries[pager.targetPage], Modifier.padding(top = 12.dp, bottom = 16.dp), onView)
         }
         androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top, key = { it }) { page ->
             // The sleep report has its own scroll position: it opens at its top, and Back finds the day where it was left.
