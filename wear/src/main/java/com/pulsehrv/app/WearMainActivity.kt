@@ -94,7 +94,8 @@ fun WearAppScreen(viewModel: WearMainViewModel, opened: Int = 0) {
     val live by LiveHrv.now.collectAsState()
     var pick by remember { mutableStateOf<Both?>(null) }
     val reading = state.screen == WearScreen.MEASURING
-    val both = practice != null && (reading || (state.screen == WearScreen.HOME && live != null))
+    // Breathing alone is one screen; two parts only while a 3-minute reading also runs.
+    val both = practice != null && reading
     LaunchedEffect(opened, both) { pick = null }
     if (both) {
         val p = practice!!

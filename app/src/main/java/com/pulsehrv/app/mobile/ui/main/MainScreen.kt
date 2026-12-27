@@ -66,6 +66,9 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     var showStrapReading by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // A recording still running (opened from its notification) comes straight back.
     var showStrapExercise by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(com.pulsehrv.app.mobile.strap.StrapExerciseService.run.value.running) }
+    var quickStrap by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var startWatchNow by remember { mutableStateOf(false) }
+    var showPolarData by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var breathing by remember { mutableStateOf(emptyList<PranayamaRoute>()) }
     // The tabs lie side by side: a swipe or the bar moves between them, and each keeps its place, also while a
     // breathing page, Settings or the camera is open over them.
@@ -175,10 +178,16 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         com.pulsehrv.app.mobile.ui.strap.StrapScreen(
             onStartWatch = { viewModel.startReading("REST", emptySet()) },
             onStopWatch = ::stopReading,
-            onClose = { showStrapReading = false },
+            onClose = { showStrapReading = false; quickStrap = false },
+            onNoStrap = if (quickStrap) { { quickStrap = false; if (setup.hasWatch) { showStrapReading = false; startWatchNow = true } } } else null,
             hasWatch = setup.hasWatch,
             watchBlocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody)
         )
+        return
+    }
+
+    if (showPolarData) {
+        com.pulsehrv.app.mobile.ui.strap.PolarDataScreen { showPolarData = false }
         return
     }
 
@@ -258,6 +267,25 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                 MainTab.HISTORY -> HistoryScreen(modifier = content, packet = packet, onDeleteSession = { session -> sessionPendingDelete = session },
                     active = activeTab == MainTab.HISTORY, openNight = openNight, onNightOpened = { openNight = false })
             } } }
+            val measureWatch: () -> Unit = {
+        when (viewModel.onMeasureButtonTapped()) {
+            MeasureTap.CANCELLED -> { waiting = false; known = null; showMessage("Reading stopped. Nothing was saved.") }
+            MeasureTap.IGNORED -> showMessage("Already asking the watch to start…")
+            MeasureTap.WATCH_CHARGING -> showMessage("The watch is charging. Put it on your wrist to measure.")
+            MeasureTap.ASK_ACTIVITY -> showActivityPromptDialog = true
+        }
+            }
+            androidx.compose.runtime.LaunchedEffect(startWatchNow) {
+                if (!startWatchNow) return@LaunchedEffect
+                startWatchNow = false
+                // Starts the reading itself: the button's own action would ask a question, or stop one already running.
+                val blocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody)
+                when {
+                    isMeasuring -> showMessage("Strap not found. The watch is already measuring.")
+                    blocker != null -> showMessage("Strap not found, and the watch is not ready: $blocker.")
+                    else -> { viewModel.startReading("REST", emptySet()); showMessage("Strap not found: asking the watch to measure.") }
+                }
+            }
             FloatingNav(
                 tab = activeTab, onTab = { activeTab = it },
                 // A 300-beat reading (started on the watch) counts beats instead of time.
@@ -266,14 +294,9 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                 watchBlocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody),
                 hasWatch = setup.hasWatch, small = smallBar,
                 onStop = ::stopReading,
-                onMeasureWatch = {
-                    when (viewModel.onMeasureButtonTapped()) {
-                        MeasureTap.CANCELLED -> { waiting = false; known = null; showMessage("Reading stopped. Nothing was saved.") }
-                        MeasureTap.IGNORED -> showMessage("Already asking the watch to start…")
-                        MeasureTap.WATCH_CHARGING -> showMessage("The watch is charging. Put it on your wrist to measure.")
-                        MeasureTap.ASK_ACTIVITY -> showActivityPromptDialog = true
-                    }
-                },
+                onMeasureWatch = measureWatch,
+                onPolarData = { showPolarData = true },
+                onQuick = if (com.pulsehrv.app.mobile.strap.savedStrap(context) != null) { { quickStrap = true; showStrapReading = true } } else null,
                 onMeasureCamera = { showCameraReading = true },
                 onMeasureStrap = { showStrapReading = true },
                 onExerciseStrap = { showStrapExercise = true }

@@ -41,6 +41,7 @@ class StrapExerciseService : Service() {
     private var job: Job? = null
     private val samples = ArrayList<List<Int>>()
     private var start = 0L
+    private val beats = BeatCollector()
     private var endedAt = 0L
     @Volatile private var bpm: Int? = null
     @Volatile private var bpmAt = 0L
@@ -79,6 +80,7 @@ class StrapExerciseService : Service() {
         wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PulseHRV:strap").apply { acquire(MAX_MS) }
         val strap = StrapLink(applicationContext) { p ->
             if (p.contact && p.bpm > 0) { bpm = p.bpm; bpmAt = System.currentTimeMillis() }
+            synchronized(beats) { beats.add(p, System.currentTimeMillis(), keep = endedAt == 0L) }
         }.also { it.connect(address) }
         link = strap
         job = scope.launch {
@@ -92,7 +94,7 @@ class StrapExerciseService : Service() {
                 val cooling = if (endedAt == 0L) null else (COOL_SEC - (now - endedAt) / 1000).toInt()
                 state.value = ExerciseRun(true, seconds, fresh, cooling?.coerceAtLeast(0))
                 ticks++
-                if (ticks % 30 == 0) part(null)?.let { p -> withContext(Dispatchers.IO) { StrapExercises.save(applicationContext, p) } }
+                if (ticks % 30 == 0) part(null)?.let { p -> withContext(Dispatchers.IO) { StrapExercises.save(applicationContext, p); saveBeats() } }
                 // Bluetooth switched off and on again: connect again.
                 if (ticks % 10 == 0 && (strap.state.value == StrapLink.State.BLUETOOTH_OFF || strap.state.value == StrapLink.State.IDLE)) strap.connect(address)
                 if (ticks % 5 == 0) getSystemService(NotificationManager::class.java)
@@ -109,7 +111,12 @@ class StrapExerciseService : Service() {
         return if (kept.size < 30) null else StrapExercise(start, start + kept.last()[0] * 1000L, kept, recovery)
     }
 
-    private fun save(recovery: Int?): StrapExercise? = part(recovery)?.also { StrapExercises.save(applicationContext, it) }
+    private fun saveBeats() = StrapBeats.save(applicationContext, start, "Exercise", synchronized(beats) { beats.all() })
+
+    private fun save(recovery: Int?): StrapExercise? {
+        saveBeats()
+        return part(recovery)?.also { StrapExercises.save(applicationContext, it) }
+    }
 
     private fun complete() {
         job?.cancel()

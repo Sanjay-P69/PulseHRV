@@ -45,6 +45,11 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Each daily question is asked once a day; your answer becomes an emoji. Tap the emoji only if you tapped wrong. "Rest day" added.
 - Under today's breathing the line now says "Controlled breathing", not "Slow breathing".
 
+### One tap and Polar data
+- With a strap set up, one tap on Measure starts the reading; if no strap answers, the watch measures alone. Other choices are under "More".
+- "Polar data" (under More): every strap session with heart and HRV figures, and the beats to share.
+- Watch, during breathing: one screen with time left, heart rate and two HRV lines (needs the watch update).
+
 ### Chest strap: breathing and exercise
 - Breathing exercises use the strap when you wear it (after one strap reading); the watch records alongside and both averages are shown at the end.
 - Measure button, "Exercise with the strap": heart rate, zones and how fast it settles. The strap replaces the watch's heart rate for that time in workout reports.

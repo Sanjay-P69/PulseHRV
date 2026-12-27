@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.strap
 
+import kotlinx.coroutines.flow.first
 import com.pulsehrv.app.mobile.strap.strapPermissions
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Lifecycle
@@ -39,7 +40,8 @@ import java.util.Calendar
 
 /** Full-screen chest strap reading. [onStartWatch] starts the watch's 3-minute reading at the same moment, to compare. */
 @Composable
-fun StrapScreen(onStartWatch: () -> Unit, onStopWatch: () -> Unit, onClose: () -> Unit, hasWatch: Boolean, watchBlocker: String?, viewModel: StrapViewModel = viewModel()) {
+fun StrapScreen(onStartWatch: () -> Unit, onStopWatch: () -> Unit, onClose: () -> Unit, hasWatch: Boolean, watchBlocker: String?, viewModel: StrapViewModel = viewModel(),
+                /** Opened by the one-tap button: starts by itself, or calls this when no strap answers. */ onNoStrap: (() -> Unit)? = null) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsState()
     val all by MeasurementHistoryRepository.allSessions.collectAsState()
@@ -60,6 +62,17 @@ fun StrapScreen(onStartWatch: () -> Unit, onStopWatch: () -> Unit, onClose: () -
             viewModel.setMorning(Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 11 && all.none { it.isMorning && android.text.format.DateUtils.isToday(it.timestamp) })
             viewModel.open()
         } else ask.launch(strapPermissions)
+    }
+    var started by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (onNoStrap != null && !started) LaunchedEffect(Unit) {
+        val ready = kotlinx.coroutines.withTimeoutOrNull(10_000) {
+            viewModel.state.first { it.link == StrapLink.State.BLUETOOTH_OFF || (it.link == StrapLink.State.CONNECTED && it.contact) }
+        }
+        // Started by hand while waiting: leave it alone.
+        if (started || viewModel.state.value.secondsLeft != null) return@LaunchedEffect
+        if (ready?.link == StrapLink.State.CONNECTED) {
+            started = true; viewModel.start(); if (hasWatch && watchBlocker == null) onStartWatch()
+        } else onNoStrap()
     }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(owner) {
@@ -85,7 +98,7 @@ fun StrapScreen(onStartWatch: () -> Unit, onStopWatch: () -> Unit, onClose: () -
                 }
                 result != null -> Result(result, StrapPairs.watchFor(result, all), StrapPairs.difference(all), hasWatch, viewModel::again)
                 locationOff -> Say("Switch on Location on your phone, then come back. This Android version needs it to find the strap.")
-                else -> Reading(state, hasWatch, viewModel::search, viewModel::choose, viewModel::setMorning) { viewModel.start(); if (hasWatch && watchBlocker == null) onStartWatch() }
+                else -> Reading(state, hasWatch, viewModel::search, viewModel::choose, viewModel::setMorning) { started = true; viewModel.start(); if (hasWatch && watchBlocker == null) onStartWatch() }
             }
         }
     }

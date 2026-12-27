@@ -38,6 +38,7 @@ fun rememberStrapNow(active: Boolean): StrapNow {
     DisposableEffect(active) {
         val address = if (active) savedStrap(context) else null
         val beats = BeatCollector()
+        val began = System.currentTimeMillis()
         val link = address?.let {
             StrapLink(context.applicationContext) { p ->
                 val at = System.currentTimeMillis()
@@ -49,7 +50,12 @@ fun rememberStrapNow(active: Boolean): StrapNow {
                 now = StrapNow(beat ?: now.beat, hrv ?: now.hrv)
             }.also { l -> l.connect(address) }
         }
-        onDispose { link?.close() }
+        onDispose {
+            link?.close()
+            val kept = synchronized(beats) { beats.all() }
+            val app = context.applicationContext
+            Thread { StrapBeats.save(app, began, "Breathing", kept) }.start()
+        }
     }
     return now
 }

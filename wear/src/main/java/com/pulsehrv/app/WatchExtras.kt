@@ -42,7 +42,7 @@ object PracticeMirror {
         val p = payload.split('|')
         _now.value = if (p.size < 4) null else Practice(p[0], p[1].toLongOrNull() ?: 0L, p[2] == "1", p[3].toIntOrNull() ?: 0, p.getOrNull(4)?.toIntOrNull() ?: 0)
     }
-    fun ended() { _now.value = null; _phase.value = null }
+    fun ended() { _now.value = null; _phase.value = null; HrvLines.clear() }
 
     /** The part of the breath going on: its word, when it ends, and the line's height (0 empty, 1 full) before, during and after. */
     data class Phase(val word: String, val endMs: Long, val durationMs: Long, val before: Float, val from: Float, val to: Float, val after: Float)

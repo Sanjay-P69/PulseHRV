@@ -64,9 +64,16 @@ class WatchScreensTest {
     @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
     fun bothChooser() = shot("both_chooser") { com.pulsehrv.app.RunningChooser("2:40 left · 72 bpm", practice) {} }
     @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
-    fun bothBreathing() = shot("both_breathing") { com.pulsehrv.app.PracticeMirror.phaseReceived("Exhale|3.0|8.0|1|1|0|0"); com.pulsehrv.app.PracticeMirrorScreen(practice.copy(paused = false, endMs = System.currentTimeMillis() + 220_000, totalSec = 600), com.pulsehrv.app.LiveHrv.Values(72, 49), {}, {}) }
+    fun bothBreathing() = shot("both_breathing") { com.pulsehrv.app.PracticeMirror.phaseReceived("Exhale|3.0|8.0|1|1|0|0"); com.pulsehrv.app.PracticeMirrorScreen(practice.copy(paused = false, endMs = System.currentTimeMillis() + 220_000, totalSec = 600), null, {}, {}) }
     @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
-    fun bothPaused() = shot("both_paused") { com.pulsehrv.app.PracticeMirrorScreen(practice, com.pulsehrv.app.LiveHrv.Values(72, 49), {}, {}) }
+    fun bothLines() = shot("both_lines") {
+        val t = System.currentTimeMillis()
+        val lines = com.pulsehrv.app.HrvLines.State((0..5).map { t - 30_000L + it * 6_000 to 40 + it * 3 }, (0..5).map { t - 30_000L + it * 6_000 to 36 + it * 4 }, 64, t)
+        com.pulsehrv.app.PracticeLinesScreen(practice.copy(paused = false), "Exhale", 220, t, 66, lines, {}, {})
+    }
+
+    @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
+    fun bothPaused() = shot("both_paused") { com.pulsehrv.app.PracticeMirrorScreen(practice, null, {}, {}) }
     @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
     fun bothReadingHrv() = shot("both_reading_hrv") { com.pulsehrv.app.PracticeReadingScreen(com.pulsehrv.app.LiveHrv.Values(72, 49)) {} }
     @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])

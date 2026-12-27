@@ -93,6 +93,11 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
         if (v != null && !run.paused && !run.finished && run.elapsedSec >= 30 && (line.isEmpty() || run.elapsedSec - line.last().first >= 4)) line += run.elapsedSec.toInt() to v.bpm
     }
     LaunchedEffect(strap.hrv) { add(strapLine, strap.hrv) }
+    var sent by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(strap.beat) {
+        val b = strap.beat ?: return@LaunchedEffect
+        if (b.at - sent >= 2_000) { sent = b.at; LiveHeart.strap(context, b.bpm, strap.hrv?.takeIf { b.at - it.at < 10_000 }?.bpm) }
+    }
     LaunchedEffect(watchHrv) { add(watchLine, watchHrv) }
     // An old number must not look live: after 20 s without one (or 90 s with none at all) say so.
     val hrvLost = hrvNow?.let { now - it.at > 20_000 } ?: ((live?.elapsedSec ?: 0.0) > 90)

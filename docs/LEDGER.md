@@ -6,6 +6,12 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-27 — One-tap strap reading, Polar data page, one watch breathing screen
+- Type: feat. Owner: single button, strap taken automatically; watch shows time, heart, both HRV lines.
+  `strap/StrapBeats.kt` keeps every beat (phone only, not in backup). Phone sends `/pulse_strap_live` to the watch.
+- Still to do from the agreed plan: night recording at 10 pm, Today's new order (sleep moves down after 1 pm), combined
+  sleep/exercise cards. Watch part needs a PC install; nothing tried with a real strap.
+
 ## 2026-12-27 — Strap in breathing and exercise (owner: both during breathing, strap only for exercise)
 - Type: feat. `strap/PracticeHeart.kt` (live), `strap/StrapExercise*.kt` (connectedDevice foreground service, own file,
   in the backup as `strapExercise`). `HealthConnectRepository.heartRate` overlays strap samples. Not tried on a device.
