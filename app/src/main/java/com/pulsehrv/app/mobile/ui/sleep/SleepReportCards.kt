@@ -1,12 +1,8 @@
 package com.pulsehrv.app.mobile.ui.sleep
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -14,6 +10,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pulsehrv.app.mobile.HealthColors
 import com.pulsehrv.app.mobile.TypeScale
+import com.pulsehrv.app.mobile.ui.guide.InfoButton
+import com.pulsehrv.app.mobile.insights.HowItWorks
 import com.pulsehrv.app.mobile.insights.NightInsight
 import com.pulsehrv.app.mobile.insights.NightShape
 import com.pulsehrv.app.mobile.insights.ReadingScores
@@ -30,8 +28,7 @@ internal fun scoreWord(total: Int) = if (total >= 80) "Good" else if (total >= 6
 internal fun SleepReportCards(r: SleepReport, summary: NightInsight.Summary, stress: Int?, latest: Boolean = true, onMorning: () -> Unit) = Column {
     val hrv = summary.points.filter { !it.lowQuality && it.rmssd > 0f }.sortedBy { it.time }
     val wakes = NightShape.wakeUps(r.night)
-    var how by remember { mutableStateOf(false) }
-    SleepCard("Sleep score", "Your night, ${clock(r.night.start)} to ${clock(r.night.end)}") {
+    SleepCard("Sleep score", "Your night, ${clock(r.night.start)} to ${clock(r.night.end)}", info = { InfoButton(HowItWorks.Topic.SLEEP_SCORE, "How this score is worked out", score = r.score) }) {
         Row(Modifier.padding(top = 8.dp)) {
             Text("${r.score.total}", color = HealthColors.titleColor, fontSize = 44.sp, fontWeight = FontWeight.Bold, modifier = Modifier.alignByBaseline())
             Text("  out of 100, ${scoreWord(r.score.total).lowercase()}", color = listOf(good, fair, poor)[if (r.score.total >= 80) 0 else if (r.score.total >= 60) 1 else 2],
@@ -43,28 +40,10 @@ internal fun SleepReportCards(r: SleepReport, summary: NightInsight.Summary, str
             "Night HRV" to (summary.avgRmssd?.let { "${it.roundToInt()} ms" } ?: "–")))
         Tiles(r.score.parts.take(3).map { "${it.name} /25" to (it.points?.toString() ?: "–") })
         Tiles(listOf("Heart /25" to (r.score.parts[3].points?.toString() ?: "–"), "In bed" to hm(r.night.durationMin), "Wake-ups" to (if (NightShape.hasStages(r.night)) "${wakes.size}" else "–")))
-        OutlinedButton(onClick = { how = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp)) {
-            Text("How this score is worked out", color = HealthColors.teal, fontSize = TypeScale.body)
-        }
         OutlinedButton(onClick = onMorning, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp)) {
             Text(if (latest) "This morning" else "The morning after", color = HealthColors.teal, fontSize = TypeScale.body)
         }
     }
-    if (how) AlertDialog(onDismissRequest = { how = false }, confirmButton = { TextButton(onClick = { how = false }) { Text("Close") } },
-        title = { Text("How ${r.score.total} is worked out") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("This is PulseHRV's own score, not Samsung's. Four parts of 25 each.")
-                r.score.parts.forEach { p ->
-                    Text("${p.name}: ${p.points?.let { "$it of 25" } ?: "left out"}", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-                    Text(p.working); Text(p.rule, fontSize = 14.sp, color = HealthColors.subtitleColor)
-                }
-                val known = r.score.parts.mapNotNull { it.points }
-                Text("Total: ${known.joinToString(" + ")} = ${known.sum()}" + if (known.size < 4) ", out of ${25 * known.size}, scaled to ${r.score.total}" else "",
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-            }
-        })
-
     SleepCard("Stages, heart and HRV") {
         if (r.night.timeline == null && r.heart.size < 2) Words("No stages or heart rate were shared for this night.", quiet = true)
         else SleepGraph(r.night, r.heart, hrv)

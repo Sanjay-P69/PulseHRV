@@ -9,6 +9,7 @@ import com.pulsehrv.app.mobile.HealthConnectRepository
 import com.pulsehrv.app.mobile.fitify.FitifyWorkout
 import com.pulsehrv.app.mobile.insights.HeartTimeline
 import com.pulsehrv.app.mobile.ui.common.*
+import com.pulsehrv.app.mobile.workout.Effort
 import com.pulsehrv.app.mobile.workout.WorkoutDay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -39,15 +40,7 @@ private fun BlockCard(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, alone:
     fun zoneOf(bpm: Int) = h.zones.indexOfLast { bpm >= it.fromBpm }
     // The same rule as the day's totals: a long gap is a pause, not time in a zone.
     val minutes = remember(samples) {
-        val m = DoubleArray(h.zones.size)
-        samples.zipWithNext().forEach { (a, b) ->
-            val inside = workouts.sumOf { w -> (minOf(b.first, w.start + w.minutes * 60_000L) - maxOf(a.first, w.start)).coerceAtLeast(0L) }
-            zoneOf(a.second).takeIf { it >= 0 }?.let { m[it] += inside.coerceAtMost(60_000L) / 60_000.0 }
-        }
-        // Rounded together, so the parts never add up to more than the whole.
-        val whole = m.map { it.toInt() }.toMutableList()
-        m.indices.sortedByDescending { m[it] - whole[it] }.take(m.sum().roundToInt() - whole.sum()).forEach { whole[it]++ }
-        whole.toList()
+        Effort.zoneMinutes(samples, Effort.merge(workouts.map { it.start to it.start + it.minutes * 60_000L }), h.zones.map { it.fromBpm })
     }
     // Wide enough that the shortest stretch still holds its exercise's name.
     val shortest = spans.minOfOrNull { it.to - it.from }?.coerceAtLeast(1L) ?: (to - from)

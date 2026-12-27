@@ -37,6 +37,10 @@ object HeartTimeline {
         return out
     }
 
+    /** Stretches of [from] to [to] longer than [gapMs] for which the watch sent no heart rate. */
+    fun gaps(samples: List<Pair<Long, Int>>, from: Long, to: Long, gapMs: Long = 20 * MIN): List<Pair<Long, Long>> =
+        (listOf(from) + samples.map { it.first }.filter { it in from..to } + to).zipWithNext().filter { (a, b) -> b - a > gapMs }
+
     /** The heart rate measured nearest to [time], or null when none was within [withinMs]. */
     fun at(samples: List<Pair<Long, Int>>, time: Long, withinMs: Long = 10 * MIN): Int? =
         samples.minByOrNull { abs(it.first - time) }?.takeIf { abs(it.first - time) <= withinMs }?.second

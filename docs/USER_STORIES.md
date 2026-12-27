@@ -365,3 +365,19 @@ As Dad, I want the breathing suggestion to fit how I am now, the watch to be two
 - Watch home: New reading and Last readings; it says when the phone is not connected.
 - Automatic readings are switched off on the phone; the morning reading keeps its own switch.
 - Four "How to use PulseHRV" cards show at first start and from Settings.
+
+## Ready for exercise, effort and notes (25 December)
+
+As Dad, I want to know each morning how hard to exercise, how hard a workout was, and which habits help, so that I train without overdoing it.
+- After 14 mornings Today says Easy, Normal or Hard with the reason; feeling unwell always gives Easy.
+- One tap records what was different yesterday; falling asleep late is filled in from the sleep record.
+- The workout report shows effort, the week, how long HRV took to come back and the first-minute pulse drop, or says why not.
+- After 30 mornings, What helps you compares mornings with and without each habit.
+
+## Advice from the whole night (26 December)
+
+As Dad, I want the day's advice to come from my whole night and never from one reading, and to read how the app decides, so that I can trust it.
+- The same Easy, Normal or Hard shows on Today and This morning; a single reading gives no advice for the day.
+- Three good awake readings can move it one step, and the card says so.
+- Settings, How PulseHRV works, shows every rule with my own numbers and whether it is research or our choice.
+- Heart rate shows from the moment I fall asleep, or the graph says "No heart data".
