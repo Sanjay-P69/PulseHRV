@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile.ui.insight
 
+import com.pulsehrv.app.mobile.strap.ReadingSource
+import com.pulsehrv.app.mobile.ui.common.SourceChips
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,15 +37,26 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
     var view by rememberSaveable { mutableStateOf(HistoryView.DAY) } // first in the row, so a swipe right goes back to Breathe
     var day by rememberSaveable { mutableLongStateOf(today) }
     var kind by rememberSaveable { mutableStateOf(HistoryKind.ALL) }
-    LaunchedEffect(active) { if (active && !openNight) { view = HistoryView.DAY; day = today; kind = HistoryKind.ALL } }
+    var source by rememberSaveable { mutableStateOf(ReadingSource.BOTH) }
+    LaunchedEffect(active) { if (active && !openNight) { view = HistoryView.DAY; day = today; kind = HistoryKind.ALL; source = ReadingSource.BOTH } }
     // After midnight the page moves on only if it was showing the day that has just ended.
     var shownToday by rememberSaveable { mutableLongStateOf(today) }
     LaunchedEffect(today) { if (day == shownToday) day = today; shownToday = today }
     LaunchedEffect(openNight) { if (openNight) { view = HistoryView.DAY; kind = HistoryKind.SLEEP; day = today; onNightOpened() } }
     var openId by remember { mutableStateOf<String?>(null) }
+    val everything by com.pulsehrv.app.mobile.MeasurementHistoryRepository.allSessions.collectAsState()
+    val hasStrap = remember(everything) { everything.any(ReadingSource::isStrap) }
+    // The filter changes what is looked at, never what counts.
+    val filtered = remember(state, everything, source, kind) {
+        if (source == ReadingSource.BOTH || !hasStrap || !kind.showsHrv) state else {
+            val keep = if (source == ReadingSource.STRAP) ReadingSource::isStrap else ReadingSource::isWatch
+            InsightUiState.of(everything.filter(keep), state.skips, state.sleep, state.workouts, com.pulsehrv.app.mobile.pranayama.PracticeStore(context).data.value.history).copy(baseline = state.baseline)
+        }
+    }
     HistoryContent(
-        state, view, day, chartSettings.chartsMorningOnly, now, modifier, onView = { view = it }, onDay = { day = it }, onOpen = { openId = it.id },
+        filtered, view, day, chartSettings.chartsMorningOnly, now, modifier, onView = { view = it }, onDay = { day = it }, onOpen = { openId = it.id },
         onDelete = viewModel::deleteReadings, kind = kind, onKind = { kind = it },
+        source = source.takeIf { hasStrap }, onSource = { source = it },
         onPdf = {
             if (kind == HistoryKind.SLEEP) viewModel.shareNightPdf(context, nightSummary(state, day))
             else when (view) {
@@ -53,7 +66,7 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
             }
         }
     )
-    state.listed.firstOrNull { it.id == openId }?.let { s ->
+    filtered.listed.firstOrNull { it.id == openId }?.let { s ->
         ReadingDetailDialog(s, state.baseline, backTo = "History", onViewPdf = { viewModel.viewReadingPdf(context, s) }, onDownloadPdf = { viewModel.shareReadingPdf(context, s) },
             onDelete = { openId = null; onDeleteSession(s) }, onClose = { openId = null }, duringBreathing = s in state.during)
     }
@@ -63,7 +76,8 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
 internal fun HistoryContent(
     state: InsightUiState, view: HistoryView, day: Long, morningsOnly: Boolean, now: Long, modifier: Modifier = Modifier,
     onView: (HistoryView) -> Unit = {}, onDay: (Long) -> Unit = {}, onOpen: (MeasurementSession) -> Unit = {}, onDelete: (Set<String>) -> Unit = {}, onPdf: () -> Unit = {},
-    startOpen: HistoryMetric? = null, kind: HistoryKind = HistoryKind.ALL, onKind: (HistoryKind) -> Unit = {}
+    startOpen: HistoryMetric? = null, kind: HistoryKind = HistoryKind.ALL, onKind: (HistoryKind) -> Unit = {},
+    source: ReadingSource? = null, onSource: (ReadingSource) -> Unit = {}
 ) {
     val has = state.listed.isNotEmpty()
     // Day, Week and Month lie side by side: a swipe moves between them; from Day a swipe right goes back to Breathe.
@@ -88,6 +102,10 @@ internal fun HistoryContent(
                     Icon(AppIcons.pdf, "PDF report", tint = if (has) HealthColors.teal else HealthColors.subtitleColor, modifier = Modifier.size(24.dp))
                 }
             }
+            if (source != null && kind.showsHrv) {
+                SourceChips(source, onSource)
+                if (source != ReadingSource.BOTH) Text("For looking only. The PDF uses your counted readings.", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
+            }
             if (inSleepFromCard) TextButton(onClick = backToDay, modifier = Modifier.heightIn(min = 48.dp)) { Text("‹ Back to the day", color = HealthColors.teal, fontSize = TypeScale.body) }
         }
         androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top, key = { it }) { page ->
@@ -101,7 +119,7 @@ internal fun HistoryContent(
                     kind == HistoryKind.SLEEP -> item { SleepPeriodView(state, v == HistoryView.MONTH, now) }
                     v == HistoryView.DAY -> item {
                         HistoryCalendar(state, day, now, onDay, onOpen, kind)
-                        DayCardList(state, day, now, kind, onOpen, onDelete) { sleepFrom = kind; onKind(HistoryKind.SLEEP) }
+                        DayCardList(state, day, now, kind, onOpen, onDelete, source ?: ReadingSource.BOTH) { sleepFrom = kind; onKind(HistoryKind.SLEEP) }
                     }
                     !kind.showsHrv -> item { ActivityView(state, kind, v == HistoryView.MONTH, now) }
                     else -> item { PeriodView(state, v == HistoryView.MONTH, morningsOnly, now, onOpen, startOpen, all = kind == HistoryKind.ALL) }

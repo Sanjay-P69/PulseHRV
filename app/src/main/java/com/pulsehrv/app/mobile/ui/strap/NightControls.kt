@@ -30,6 +30,9 @@ internal fun NightControls() {
                 Text("Record my night at 10 pm", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
                 Switch(auto, null)
             }
+            val until = NightAlarm.until(context)
+            if (NightAlarm.trialOver(context)) Text("The two-week trial is over. Switch it on to keep recording nights.", color = HealthColors.titleColor, fontSize = TypeScale.body)
+            else if (auto && until != Long.MAX_VALUE) Text("Trial until ${java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(java.util.Date(until))}. Then you decide.", color = HealthColors.titleColor, fontSize = TypeScale.body)
             Text("Wear the strap, keep the phone on charge nearby with Bluetooth on.", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
             if (auto && !NightAlarm.exactAllowed(context)) TextButton(onClick = {
                 runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null))) }

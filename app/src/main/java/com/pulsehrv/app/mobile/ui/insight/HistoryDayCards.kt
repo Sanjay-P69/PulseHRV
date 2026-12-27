@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile.ui.insight
 
+import com.pulsehrv.app.mobile.strap.ReadingSource
+import com.pulsehrv.app.mobile.ui.common.asPoint
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -35,7 +37,7 @@ import java.util.Locale
 @Composable
 internal fun DayCardList(
     state: InsightUiState, day: Long, now: Long, kind: HistoryKind,
-    onOpen: (MeasurementSession) -> Unit, onDelete: (Set<String>) -> Unit, onSleep: () -> Unit
+    onOpen: (MeasurementSession) -> Unit, onDelete: (Set<String>) -> Unit, source: ReadingSource, onSleep: () -> Unit
 ) = Column {
     val isToday = day == ReadingTrends.dayStart(now)
     val cards = when (kind) {
@@ -49,7 +51,8 @@ internal fun DayCardList(
             when (card) {
                 DayCards.Card.SLEEP -> {
                     SleepCard(state, day, onSleep)
-                    com.pulsehrv.app.mobile.ui.common.StrapSleepLine(day, SleepTrend.nightFor(state.sleep, day)?.let { it.start to it.end })
+                    val slept = SleepTrend.nightFor(state.sleep, day)
+                    com.pulsehrv.app.mobile.ui.common.StrapSleepLine(day, slept?.let { it.start to it.end }, slept?.timeline.orEmpty())
                 }
                 DayCards.Card.EXERCISE -> {
                     ExerciseCard(day, alone = kind == HistoryKind.EXERCISE)
@@ -61,7 +64,10 @@ internal fun DayCardList(
                         DayHeart(state, before, now, compact = true, title = (if (isToday) "Heart rate yesterday, " else "Heart rate, ") + SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(before)))
                     }
                 }
-                DayCards.Card.HRV -> HrvDayCard(state, day, now, onOpen, onDelete)
+                DayCards.Card.HRV -> {
+                    HrvDayCard(state, day, now, onOpen, onDelete, source)
+                    if (source != ReadingSource.WATCH) com.pulsehrv.app.mobile.ui.common.StrapRecordingList(day, Modifier.padding(top = 12.dp))
+                }
                 DayCards.Card.BREATHING -> BreathingDay(day, alone = kind == HistoryKind.BREATHING)
             }
         }
@@ -70,7 +76,7 @@ internal fun DayCardList(
 
 /** The day's HRV in one card: on the heart line or as RMSSD and SDNN, then the latest readings. */
 @Composable
-private fun HrvDayCard(state: InsightUiState, day: Long, now: Long, onOpen: (MeasurementSession) -> Unit, onDelete: (Set<String>) -> Unit) {
+private fun HrvDayCard(state: InsightUiState, day: Long, now: Long, onOpen: (MeasurementSession) -> Unit, onDelete: (Set<String>) -> Unit, source: ReadingSource) {
     val b = state.baseline
     val readings = remember(state, day) { state.sessions.filter { it.timestamp in day until day + 24 * 3_600_000L && !it.isExercise }.sortedBy { it.timestamp } }
     val latest = readings.lastOrNull { !it.isLowQuality && it.rmssdStandard > 0f }
@@ -86,7 +92,13 @@ private fun HrvDayCard(state: InsightUiState, day: Long, now: Long, onOpen: (Mea
             }
             Segments(listOf(0 to "On heart rate", 1 to "RMSSD, SDNN"), tab, Modifier.padding(top = 10.dp, bottom = 10.dp)) { tab = it }
             if (tab == 0) DayHeart(state, day, now, compact = true, bare = true)
-            else DayProgressCard(readings, b, framed = false)
+            else {
+                val everything by com.pulsehrv.app.mobile.MeasurementHistoryRepository.allSessions.collectAsState()
+                val recorded = if (source == ReadingSource.WATCH) emptyList() else com.pulsehrv.app.mobile.ui.common.strapRecordings(day).mapNotNull { it.asPoint() }
+                // In Both, the watch readings that only compare with a strap one are drawn too.
+                val watch = if (source != ReadingSource.BOTH) emptyList() else everything.filter { it.timestamp in day until day + 24 * 3_600_000L && !it.isExercise && it.id !in during && ReadingSource.isWatch(it) }
+                DayProgressCard(readings.filter { it.id !in during }, b, framed = false, watch = watch, recorded = recorded, chips = false)
+            }
             HorizontalDivider(Modifier.padding(top = 12.dp), color = HealthColors.divider)
             ClosedReadings("Recent readings", listed, SkippedReadings.inRange(state.skips, day, day + 24 * 3_600_000L), b, onOpen, onDelete, limit = 5, during = during)
         }

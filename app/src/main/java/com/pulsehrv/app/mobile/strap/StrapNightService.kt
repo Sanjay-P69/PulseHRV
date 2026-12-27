@@ -133,10 +133,22 @@ object NightAlarm {
     private const val KEY = "strap_night_auto"
     private fun prefs(c: Context) = c.getSharedPreferences("pulse_prefs", 0)
     /** On by default once a strap is set up (the owner asked for it). */
-    fun isOn(c: Context) = prefs(c).getBoolean(KEY, true) && savedStrap(c) != null
+    fun isOn(c: Context) = prefs(c).getBoolean(KEY, true) && savedStrap(c) != null && System.currentTimeMillis() < until(c)
+
+    /** A two-week trial (owner, 27 Dec 2026), counted from the first time it is armed; switching it on after that keeps it on. */
+    fun until(c: Context): Long = prefs(c).getLong(UNTIL, 0L).takeIf { it > 0L }
+        ?: (System.currentTimeMillis() + TRIAL_MS).also { if (savedStrap(c) != null) prefs(c).edit().putLong(UNTIL, it).apply() }
+    fun trialOver(c: Context) = savedStrap(c) != null && System.currentTimeMillis() >= until(c)
+    private const val UNTIL = "strap_night_until"
+    private const val TRIAL_MS = 14 * 86_400_000L
     fun exactAllowed(c: Context) = android.os.Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
-    fun set(c: Context, on: Boolean) { prefs(c).edit().putBoolean(KEY, on).apply(); arm(c) }
+    fun set(c: Context, on: Boolean) {
+        val edit = prefs(c).edit().putBoolean(KEY, on)
+        if (on && trialOver(c)) edit.putLong(UNTIL, Long.MAX_VALUE)
+        edit.apply()
+        arm(c)
+    }
 
     /** Opened after 10 pm and before 1 am with nothing recorded yet tonight: a missed start is made up. */
     fun catchUp(c: Context) {

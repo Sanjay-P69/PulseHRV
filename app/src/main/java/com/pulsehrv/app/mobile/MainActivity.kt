@@ -64,6 +64,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         TelemetryRepository.init(this)
         takeBreathingExtra(intent)
+        // Not when Android brings the app back: that would start a reading nobody asked for.
+        if (savedInstanceState == null) takeReadingExtra(intent)
         // Android 13 and later shows no cards until you allow it; asked once by the system, then remembered.
         if (android.os.Build.VERSION.SDK_INT >= 33 && savedInstanceState == null &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -100,6 +102,15 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         takeBreathingExtra(intent)
         takeExerciseExtra(intent)
+        takeReadingExtra(intent)
+    }
+
+    private fun takeReadingExtra(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra(ReadingRequest.EXTRA, false) != true) return
+        if (intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        // Once only: a rotated or rebuilt screen must not start another.
+        intent.removeExtra(ReadingRequest.EXTRA)
+        ReadingRequest.asked.value = true
     }
 
     private fun takeExerciseExtra(intent: android.content.Intent?) {

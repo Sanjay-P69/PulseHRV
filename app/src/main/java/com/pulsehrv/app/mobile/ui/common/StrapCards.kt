@@ -23,20 +23,28 @@ import java.util.Calendar
 
 private fun at(day: Long, hour: Int, shift: Int = 0) = Calendar.getInstance().apply { timeInMillis = day; add(Calendar.DAY_OF_YEAR, shift); set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, 0) }.timeInMillis
 
+private class Night(val words: String?, val windows: List<StrapSession.Window>)
+
 /** The strap's figures for the night that ended on [day], cut to the watch's sleep when that is known. */
 @Composable
-private fun strapNight(day: Long, watch: Pair<Long, Long>?): String? {
+private fun strapNight(day: Long, watch: Pair<Long, Long>?): Night? {
     val context = LocalContext.current
     val running by StrapNightService.on.collectAsState()
-    val text by produceState<String?>(null, day, watch, running) {
+    val night by produceState<Night?>(null, day, watch, running) {
         value = withContext(Dispatchers.IO) {
             val pieces = StrapBeats.all(context).filter { it.kind == "Night" && it.end > at(day, 0) && it.start < at(day, 10) && it.start >= at(day, 17, -1) }
                 .map { n -> watch?.let { n.between(it.first, it.second) } ?: n }.filter { it.beats.isNotEmpty() }.sortedBy { it.start }
-            val part = pieces.takeIf { it.isNotEmpty() }?.let { p -> p.first().copy(end = p.maxOf { it.end }, beats = p.flatMap { it.beats }) }
-            part?.figures()?.let { f -> "Polar H10: heart average ${f.average}, lowest ${f.lowest} bpm" + (part.nightHrv()?.let { ", HRV $it ms" } ?: "") }
+            val part = pieces.takeIf { it.isNotEmpty() }?.let { p -> p.first().joined(p.drop(1)) }
+            part?.let { n -> Night(n.figures()?.let { f -> "Polar H10: heart average ${f.average}, lowest ${f.lowest} bpm" + (n.nightHrv()?.let { ", HRV $it ms" } ?: "") }, n.windows()) }
         }
     }
-    return text
+    return night
+}
+
+@Composable
+private fun NightStrap(night: Night, stages: List<HealthConnectRepository.Stage>) {
+    night.words?.let { Line(it) }
+    NightGraph(night.windows, stages)
 }
 
 @Composable
@@ -50,22 +58,24 @@ private fun Line(text: String, quiet: Boolean = false) = Text(text, color = if (
 @Composable
 internal fun SleepBoth(day: Long, night: NightInsight.SleepInfo?, gist: NightGist?, hasWatch: Boolean, onOpen: () -> Unit) {
     val strap = strapNight(day, night?.let { it.start to it.end })
+    val slept by HealthConnectRepository.sleep.collectAsState()
+    val stages = night?.let { n -> slept.firstOrNull { it.start < n.end && it.end > n.start && it.timeline != null }?.timeline }.orEmpty()
     val waiting = night == null && hasWatch && Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 13
     if (night == null && strap == null && !waiting) return
     CardBox {
         if (night != null) LastNight(night, gist, onOpen, divider = false) else Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-        strap?.let { Line(it) }
+        strap?.let { NightStrap(it, stages) }
         if (night == null && hasWatch) Line("Waiting for watch: sleep stages and score come after it syncs.", quiet = true)
     }
 }
 
 /** History: the strap's line for a night, under the watch's sleep card (or alone while that is missing). */
 @Composable
-internal fun StrapSleepLine(day: Long, watch: Pair<Long, Long>?) {
+internal fun StrapSleepLine(day: Long, watch: Pair<Long, Long>?, stages: List<HealthConnectRepository.Stage> = emptyList()) {
     val strap = strapNight(day, watch) ?: return
     CardBox {
         if (watch == null) Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-        Line(strap)
+        NightStrap(strap, stages)
         if (watch == null) Line("Waiting for watch.", quiet = true)
     }
 }

@@ -67,6 +67,7 @@ fun StrapScreen(onStartWatch: () -> Unit, onStopWatch: () -> Unit, onClose: () -
         } else ask.launch(strapPermissions)
     }
     var started by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val blockedNow by androidx.compose.runtime.rememberUpdatedState(watchBlocker)
     if (onNoStrap != null && !started) LaunchedEffect(Unit) {
         val ready = kotlinx.coroutines.withTimeoutOrNull(10_000) {
             viewModel.state.first { it.link == StrapLink.State.BLUETOOTH_OFF || (it.link == StrapLink.State.CONNECTED && it.contact) }
@@ -74,7 +75,9 @@ fun StrapScreen(onStartWatch: () -> Unit, onStopWatch: () -> Unit, onClose: () -
         // Started by hand while waiting: leave it alone.
         if (started || viewModel.state.value.secondsLeft != null) return@LaunchedEffect
         if (ready?.link == StrapLink.State.CONNECTED) {
-            started = true; if (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= MORNING_UNTIL) viewModel.setMorning(false); viewModel.start(); if (hasWatch && watchBlocker == null) onStartWatch()
+            started = true; if (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= MORNING_UNTIL) viewModel.setMorning(false); viewModel.start()
+            // The watch may still be being found when the app has only just opened.
+            if (hasWatch) { kotlinx.coroutines.withTimeoutOrNull(8_000) { while (blockedNow != null) kotlinx.coroutines.delay(250) }; if (blockedNow == null) onStartWatch() }
         } else onNoStrap()
     }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
