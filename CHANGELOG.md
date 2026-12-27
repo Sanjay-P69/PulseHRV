@@ -45,6 +45,14 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Each daily question is asked once a day; your answer becomes an emoji. Tap the emoji only if you tapped wrong. "Rest day" added.
 - Under today's breathing the line now says "Controlled breathing", not "Slow breathing".
 
+### Strap symbol, night, new Today order, ECG, notes
+- A chest-strap symbol beside the watch symbol on Today.
+- The strap records the night by itself at 10 pm (switch on the Polar data page).
+- Today: latest reading, advice, last 7 mornings, then sleep until 1 pm (after that it moves down), exercise, breathing, readings.
+- Sleep and exercise show strap figures beside the watch's, or "Waiting for watch".
+- Readings say when they follow exercise (2 hours) or waking, also in the PDF.
+- "ECG trace" under More (not a medical ECG).
+
 ### One tap and Polar data
 - With a strap set up, one tap on Measure starts the reading; if no strap answers, the watch measures alone. Other choices are under "More".
 - "Polar data" (under More): every strap session with heart and HRV figures, and the beats to share.

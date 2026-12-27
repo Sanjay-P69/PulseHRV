@@ -195,6 +195,9 @@ object HealthConnectRepository {
     suspend fun heartRate(context: Context, from: Long, to: Long): List<kotlin.Pair<Long, Int>> =
         com.pulsehrv.app.mobile.strap.StrapExercise.overlay(sharedHeartRate(context, from, to), com.pulsehrv.app.mobile.strap.StrapExercises.read(context), from, to)
 
+    /** The watch's own heart rate, without the strap laid over it. */
+    suspend fun watchHeart(context: Context, from: Long, to: Long) = sharedHeartRate(context, from, to)
+
     private suspend fun sharedHeartRate(context: Context, from: Long, to: Long): List<kotlin.Pair<Long, Int>> {
         if (!isAvailable(context)) return emptyList()
         return try {

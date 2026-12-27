@@ -105,7 +105,7 @@ class StrapViewModel(app: Application) : AndroidViewModel(app) {
             val (tolerance, cap) = ReadingRecalc.currentSetting(ctx)
             ReadingRecalc.recalc(s, b, tolerance, cap) to b
         }
-        withContext(Dispatchers.IO) { com.pulsehrv.app.mobile.strap.StrapBeats.save(ctx, startMs, "Reading", beats) }
+        withContext(Dispatchers.IO) { com.pulsehrv.app.mobile.strap.StrapBeats.save(ctx, startMs, "Reading", beats, synchronized(rr) { rr.seconds(startMs) }) }
         MeasurementHistoryRepository.addSession(session)
         MeasurementHistoryRepository.saveIbis(session.id, ibis.raw, ibis.totalBeats, ibis.sensorHrAvg)
         if (!session.isLowQuality) MeasurementHistoryRepository.writeToHealthConnect(session)

@@ -23,6 +23,8 @@ class BeatCollector {
     fun clear() { kept.clear(); seq = 0; gap = false; last = 0L }
     val size get() = kept.size
     fun all(): List<RawIbi> = kept.map { it.second }
+    /** Seconds after [start] that each beat of [all] arrived. */
+    fun seconds(start: Long): List<Int> = kept.map { ((it.first - start) / 1000).toInt().coerceAtLeast(0) }
     /** The beats of the last [ms], numbered from 0. */
     fun recent(now: Long, ms: Long): List<RawIbi> {
         val part = kept.takeLastWhile { now - it.first <= ms }.map { it.second }

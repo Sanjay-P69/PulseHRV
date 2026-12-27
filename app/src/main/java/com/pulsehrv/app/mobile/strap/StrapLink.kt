@@ -43,7 +43,7 @@ class StrapLink(private val context: Context, private val onPacket: (HeartRatePa
     private val power = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
             if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0) != BluetoothAdapter.STATE_TURNING_OFF) return
-            close()
+            drop()
             _state.value = State.BLUETOOTH_OFF
         }
     }
@@ -58,7 +58,7 @@ class StrapLink(private val context: Context, private val onPacket: (HeartRatePa
         watchPower()
         val scanner = adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
         if (scanner == null) { _state.value = State.BLUETOOTH_OFF; return }
-        close()
+        drop()
         _found.value = emptyList()
         scanner.startScan(listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(HEART_RATE)).build()),
             ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scan)
@@ -81,7 +81,14 @@ class StrapLink(private val context: Context, private val onPacket: (HeartRatePa
         gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
     }
 
+    /** Lets the strap go for good, and stops listening for Bluetooth being switched. */
     fun close() {
+        drop()
+        if (watching) runCatching { context.unregisterReceiver(power) }
+        watching = false
+    }
+
+    private fun drop() {
         stopSearch()
         runCatching { gatt?.disconnect(); gatt?.close() }
         gatt = null

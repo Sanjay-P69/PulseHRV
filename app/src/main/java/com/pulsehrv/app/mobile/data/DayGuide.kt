@@ -73,7 +73,7 @@ object DayGuide {
     /** Heart and HRV are not at rest for some hours after exercise, so such a reading cannot stand in for the morning. */
     private const val REST_AFTER_WORKOUT = 3 * HOUR
     /** Awake readings this soon after exercise do not move the day's advice. */
-    const val AFTER_EXERCISE = HOUR
+    const val AFTER_EXERCISE = com.pulsehrv.app.mobile.insights.ReadingContext.AFTER_EXERCISE_MS
     /** Camera mornings averaged together where there is no watch. */
     private const val CAMERA_MORNINGS = 3
 

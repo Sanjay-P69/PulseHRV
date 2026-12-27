@@ -28,8 +28,8 @@ data class NightGist(val score: Int?, val heart: Int?, val hrv: Int?, val wakeUp
 
 /** Last night in two lines. A tap opens the full report. */
 @Composable
-internal fun LastNight(n: NightInsight.SleepInfo, gist: NightGist?, onOpen: () -> Unit) {
-    HorizontalDivider(Modifier.padding(top = Space.m), color = HealthColors.divider)
+internal fun LastNight(n: NightInsight.SleepInfo, gist: NightGist?, onOpen: () -> Unit, divider: Boolean = true) {
+    if (divider) HorizontalDivider(Modifier.padding(top = Space.m), color = HealthColors.divider)
     Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Open the sleep report", onClick = onOpen).padding(vertical = 14.dp)) {
         Row {
             Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))

@@ -1,0 +1,42 @@
+package com.pulsehrv.app.mobile.ui.strap
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.pulsehrv.app.mobile.HealthColors
+import com.pulsehrv.app.mobile.Space
+import com.pulsehrv.app.mobile.TypeScale
+import com.pulsehrv.app.mobile.strap.*
+
+/** The night recording: by itself at 10 pm, or started and stopped by hand. */
+@Composable
+internal fun NightControls() {
+    val context = LocalContext.current
+    val running by StrapNightService.on.collectAsState()
+    var auto by remember { mutableStateOf(NightAlarm.isOn(context)) }
+    if (savedStrap(context) == null) return
+    Surface(color = HealthColors.cardBackground, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Space.l)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(auto, role = Role.Switch) { auto = it; NightAlarm.set(context, it) }, verticalAlignment = Alignment.CenterVertically) {
+                Text("Record my night at 10 pm", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+                Switch(auto, null)
+            }
+            Text("Wear the strap, keep the phone on charge nearby with Bluetooth on.", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
+            if (auto && !NightAlarm.exactAllowed(context)) TextButton(onClick = {
+                runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null))) }
+            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Allow it to start on time", color = HealthColors.teal, fontSize = TypeScale.body) }
+            OutlinedButton(onClick = { if (running) StrapNightService.stop(context) else StrapNightService.start(context) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text(if (running) "Stop night recording" else "Start it now", color = HealthColors.teal, fontSize = TypeScale.body)
+            }
+        }
+    }
+}

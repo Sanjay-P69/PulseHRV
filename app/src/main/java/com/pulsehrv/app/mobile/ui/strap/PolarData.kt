@@ -36,6 +36,7 @@ fun PolarDataScreen(onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         BackBar("Polar data", onClose, strong = true)
         val list = sessions
+        Box(Modifier.padding(start = Space.l, end = Space.l, top = Space.s)) { NightControls() }
         if (list != null && list.isEmpty()) Text("Nothing yet. Readings, breathing and exercise with the strap appear here.",
             color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(24.dp))
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(Space.l), verticalArrangement = Arrangement.spacedBy(Space.m)) {

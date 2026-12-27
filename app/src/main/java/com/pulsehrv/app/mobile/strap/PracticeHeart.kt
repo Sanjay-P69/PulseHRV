@@ -52,9 +52,9 @@ fun rememberStrapNow(active: Boolean): StrapNow {
         }
         onDispose {
             link?.close()
-            val kept = synchronized(beats) { beats.all() }
+            val (kept, at) = synchronized(beats) { beats.all() to beats.seconds(began) }
             val app = context.applicationContext
-            Thread { StrapBeats.save(app, began, "Breathing", kept) }.start()
+            Thread { StrapBeats.save(app, began, "Breathing", kept, at) }.start()
         }
     }
     return now

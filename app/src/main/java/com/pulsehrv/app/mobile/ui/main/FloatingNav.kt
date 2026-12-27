@@ -60,6 +60,7 @@ fun FloatingNav(
     onMeasureStrap: () -> Unit = {},
     onExerciseStrap: () -> Unit = {},
     onPolarData: () -> Unit = {},
+    onEcg: () -> Unit = {},
     /** With a strap set up, one tap on the button starts a reading; the other choices move to "More". */
     onQuick: (() -> Unit)? = null,
     modifier: Modifier = Modifier, startOpen: Boolean = false,
@@ -85,6 +86,7 @@ fun FloatingNav(
             Choice(AppIcons.pulse, "With the chest strap, 3 min", null) { open = false; onMeasureStrap() }
             Choice(Icons.Outlined.DirectionsRun, "Exercise with the strap", null) { open = false; onExerciseStrap() }
             Choice(AppIcons.pulse, "Polar data", null) { open = false; onPolarData() }
+            Choice(AppIcons.pulse, "ECG trace", null) { open = false; onEcg() }
             Choice(Icons.Outlined.PhotoCamera, "With the phone camera", null) { open = false; onMeasureCamera() }
         }
         if (onQuick != null && !open && measuring == null && !low) Surface(onClick = { open = true }, shape = CircleShape, shadowElevation = 3.dp,

@@ -5,12 +5,10 @@ object DayCards {
     enum class Card { SLEEP, EXERCISE, PREVIOUS_HEART, HRV, BREATHING }
 
     /**
-     * The owner's order (23 Dec): sleep leads until 5 pm; the day's HRV moves above yesterday's heart at 3 pm,
-     * and leads in the evening. A past day reads like a morning.
+     * Sleep leads until 1 pm (owner, 27 Dec); after that the day's HRV and activity come first. A past day reads like a morning.
      */
     fun order(isToday: Boolean, hour: Int): List<Card> = when {
-        !isToday || hour < 15 -> listOf(Card.SLEEP, Card.EXERCISE, Card.PREVIOUS_HEART, Card.HRV, Card.BREATHING)
-        hour < 17 -> listOf(Card.SLEEP, Card.EXERCISE, Card.HRV, Card.PREVIOUS_HEART, Card.BREATHING)
+        !isToday || hour < 13 -> listOf(Card.SLEEP, Card.EXERCISE, Card.PREVIOUS_HEART, Card.HRV, Card.BREATHING)
         else -> listOf(Card.HRV, Card.EXERCISE, Card.BREATHING, Card.SLEEP, Card.PREVIOUS_HEART)
     }
 

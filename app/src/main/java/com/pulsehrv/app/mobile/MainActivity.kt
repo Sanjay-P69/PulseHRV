@@ -85,6 +85,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         val settings = com.pulsehrv.app.mobile.data.SettingsRepository.get(this)
         settings.resendInterval()
+        com.pulsehrv.app.mobile.strap.NightAlarm.catchUp(this)
+        com.pulsehrv.app.mobile.strap.NightAlarm.arm(this)
         lifecycleScope.launch {
             // Give the stored readings, and any the watch is still sending, time to arrive.
             kotlinx.coroutines.delay(8_000)

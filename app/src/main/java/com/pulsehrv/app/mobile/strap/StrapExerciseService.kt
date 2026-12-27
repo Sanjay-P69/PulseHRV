@@ -111,7 +111,10 @@ class StrapExerciseService : Service() {
         return if (kept.size < 30) null else StrapExercise(start, start + kept.last()[0] * 1000L, kept, recovery)
     }
 
-    private fun saveBeats() = StrapBeats.save(applicationContext, start, "Exercise", synchronized(beats) { beats.all() })
+    private fun saveBeats() {
+        val (all, at) = synchronized(beats) { beats.all() to beats.seconds(start) }
+        StrapBeats.save(applicationContext, start, "Exercise", all, at)
+    }
 
     private fun save(recovery: Int?): StrapExercise? {
         saveBeats()

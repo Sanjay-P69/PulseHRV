@@ -69,6 +69,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     var quickStrap by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var startWatchNow by remember { mutableStateOf(false) }
     var showPolarData by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showEcg by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var breathing by remember { mutableStateOf(emptyList<PranayamaRoute>()) }
     // The tabs lie side by side: a swipe or the bar moves between them, and each keeps its place, also while a
     // breathing page, Settings or the camera is open over them.
@@ -191,6 +192,11 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         return
     }
 
+    if (showEcg) {
+        com.pulsehrv.app.mobile.ui.strap.EcgScreen { showEcg = false }
+        return
+    }
+
     val openExercise by com.pulsehrv.app.mobile.strap.StrapExerciseService.open.collectAsState()
     androidx.compose.runtime.LaunchedEffect(openExercise) { if (openExercise) { showStrapExercise = true; com.pulsehrv.app.mobile.strap.StrapExerciseService.open.value = false } }
     if (showStrapExercise) {
@@ -296,6 +302,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                 onStop = ::stopReading,
                 onMeasureWatch = measureWatch,
                 onPolarData = { showPolarData = true },
+                onEcg = { showEcg = true },
                 onQuick = if (com.pulsehrv.app.mobile.strap.savedStrap(context) != null) { { quickStrap = true; showStrapReading = true } } else null,
                 onMeasureCamera = { showCameraReading = true },
                 onMeasureStrap = { showStrapReading = true },

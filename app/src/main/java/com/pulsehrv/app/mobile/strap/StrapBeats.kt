@@ -8,11 +8,22 @@ import java.io.File
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** Every beat of one strap session: [beats] as [running number, interval in ms]; a skipped number means beats were lost. */
+/** Every beat of one strap session: [beats] as [running number, interval in ms, seconds from the start]; a skipped number means beats were lost. */
 data class StrapSession(val start: Long, val end: Long, val kind: String, val beats: List<List<Int>>) {
     data class Figures(val beats: Int, val average: Int, val lowest: Int, val highest: Int, val rmssd: Int?, val sdnn: Int?, val unusablePct: Int)
 
     val raw: List<RawIbi> get() = beats.map { RawIbi(it[0], it[1]) }
+
+    /** The part recorded between [from] and [to]; older files without times are placed by adding up the intervals. */
+    fun between(from: Long, to: Long): StrapSession {
+        var ms = 0L
+        val part = beats.filter { b -> ms += b[1]; val at = start + (b.getOrNull(2)?.times(1000L) ?: ms); at in from..to }
+        return copy(start = maxOf(start, from), end = minOf(end, to), beats = part)
+    }
+
+    /** HRV for a long stretch such as a night: the middle value of its five-minute pieces. */
+    fun nightHrv(): Int? = beats.chunked(300).mapNotNull { if (it.size < 100) null else copy(beats = it).figures()?.rmssd }
+        .sorted().let { it.getOrNull(it.size / 2) }
 
     /** Cleaned as readings are. Lowest and highest are the steadiest and fastest 10-beat stretches. */
     fun figures(): Figures? {
@@ -42,14 +53,18 @@ object StrapBeats {
     private fun dir(c: Context) = File(c.filesDir, "strap_beats").apply { mkdirs() }
 
     @Synchronized
-    fun save(context: Context, start: Long, kind: String, beats: List<RawIbi>) {
+    fun save(context: Context, start: Long, kind: String, beats: List<RawIbi>, seconds: List<Int>) {
         if (beats.size < 30) return
-        val s = StrapSession(start, System.currentTimeMillis(), kind, beats.map { listOf(it.seq, it.ibiMs) })
-        runCatching { File(dir(context), "$start.json").writeText(Gson().toJson(s)) }
+        val s = StrapSession(start, System.currentTimeMillis(), kind, beats.mapIndexed { i, b -> listOfNotNull(b.seq, b.ibiMs, seconds.getOrNull(i)) })
+        val file = android.util.AtomicFile(File(dir(context), "$start.json"))
+        var out: java.io.FileOutputStream? = null
+        try { out = file.startWrite(); out.write(Gson().toJson(s).toByteArray()); file.finishWrite(out) } catch (e: Exception) { out?.let(file::failWrite) }
     }
 
+    fun nightSince(context: Context, since: Long) = all(context).any { it.kind == "Night" && it.end > since }
+
     @Synchronized
-    fun all(context: Context): List<StrapSession> = dir(context).listFiles().orEmpty()
+    fun all(context: Context): List<StrapSession> = dir(context).listFiles().orEmpty().filter { it.name.endsWith(".json") }
         .mapNotNull { f -> runCatching { Gson().fromJson(f.readText(), StrapSession::class.java) }.getOrNull() }
         .sortedByDescending { it.start }
 }

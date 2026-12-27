@@ -74,6 +74,9 @@ object PdfReportGenerator {
         ReadingInsights.Tone.LOW -> LOW
     }
 
+    /** Workouts, for the report being made. */
+    private var tableWorkouts: List<Pair<Long, Long>> = emptyList()
+
     internal fun allSessions() = MeasurementHistoryRepository.sessions.value
     /** Without the readings taken while breathing: what "your normal" and night figures are worked out from. */
     internal fun countedSessions(context: Context): List<MeasurementSession> {
@@ -93,6 +96,7 @@ object PdfReportGenerator {
         val doc = PdfDocument()
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
         val ibis = kotlinx.coroutines.runBlocking { MeasurementHistoryRepository.loadIbis(session.id) }
+        pageNote = com.pulsehrv.app.mobile.ui.common.readingNote(context, session)?.full
         drawReadingPage(page.canvas, session, ReadingInsights.baseline(countedSessions(context), session.timestamp), ibis, ReadingRecalc.currentSetting(context).first,
             com.pulsehrv.app.mobile.insights.PracticeReadings.isDuring(session, com.pulsehrv.app.mobile.pranayama.PracticeStore(context).data.value.history))
         doc.finishPage(page)
@@ -104,6 +108,8 @@ object PdfReportGenerator {
         Toast.makeText(context, "Could not create the PDF: ${e.message}", Toast.LENGTH_LONG).show()
         null
     }
+
+    private var pageNote: String? = null
 
     private fun drawReadingPage(c: Canvas, s: MeasurementSession, b: ReadingInsights.Baseline, ibis: SessionIbiEntity?, tolerance: Double, duringBreathing: Boolean) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -131,6 +137,7 @@ object PdfReportGenerator {
         y += 98f
 
         y = sectionTitle(c, p, "Summary", y)
+        pageNote?.let { y = paragraph(c, p, it, M, y, CW, 10.5f, INK) + 4f }
         y = paragraph(c, p, if (duringBreathing) com.pulsehrv.app.mobile.insights.PracticeReadings.NO_VERDICT else ReadingInsights.executiveSummary(s, b), M, y, CW, 10.5f, BODY) + 8f
 
         if (!duringBreathing) y = callout(c, p, "Recommended", ReadingInsights.recommendation(state), y) + 14f
@@ -190,6 +197,7 @@ object PdfReportGenerator {
         todaySessions: List<MeasurementSession>,
         @Suppress("UNUSED_PARAMETER") currentPacket: TelemetryPacket? = null
     ): File? = try {
+        tableWorkouts = com.pulsehrv.app.mobile.ui.common.allWorkouts(context)
         val all = countedSessions(context)
         val dayStart = startOfDay(todaySessions.maxOfOrNull { it.timestamp } ?: System.currentTimeMillis())
         val b = ReadingInsights.baseline(all, dayStart + 24 * 3600_000L)
@@ -234,6 +242,7 @@ object PdfReportGenerator {
 
     /** Cover with summary scores and learned insights, one section per metric, then every reading. */
     fun generatePeriodReport(context: Context, all: List<MeasurementSession>, days: Int): File? = try {
+        tableWorkouts = com.pulsehrv.app.mobile.ui.common.allWorkouts(context)
         val now = System.currentTimeMillis()
         val b = ReadingInsights.baseline(all, now)
         val start = now - days * 24 * 3600_000L
@@ -764,7 +773,8 @@ object PdfReportGenerator {
             c.drawText(s.getTriggerLabel().take(14), cols[1], y + 12f, p)
             c.drawText(q.label, cols[2], y + 12f, p)
             p.color = if (dim) MUTED else toneColor(st.tone)
-            c.drawText(if (s.isExercise) "Exercise" else st.title, cols[3], y + 12f, p)
+            val after = tableWorkouts.any { (_, end) -> s.timestamp > end && s.timestamp - s.durationSeconds * 1000L - end < com.pulsehrv.app.mobile.insights.ReadingContext.AFTER_EXERCISE_MS }
+            c.drawText(if (s.isExercise) "Exercise" else if (after) "After exercise" else st.title, cols[3], y + 12f, p)
             p.color = if (dim) MUTED else INK
             c.drawText("${s.heartRateAvg}", cols[4], y + 12f, p)
             c.drawText("${s.rmssdStandard.roundToInt()}", cols[5], y + 12f, p)

@@ -6,6 +6,12 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-27 — All remaining agreed items (owner: nothing agreed to be left out)
+- Type: feat. Strap status symbol; night recording (`strap/StrapNightService.kt`, USE_EXACT_ALARM: review before any
+  Play release, Google limits it to alarm/calendar apps); Today order, sleep down after 1 pm; strap beside watch;
+  `insights/ReadingContext.kt` notes incl. PDF; ECG (`strap/EcgLink.kt`, PMD service). Older audit: only ECG had never
+  been built. On hold by owner, not built: pace suggestions/learning. Nothing tried with a strap or on a phone.
+
 ## 2026-12-27 — One-tap strap reading, Polar data page, one watch breathing screen
 - Type: feat. Owner: single button, strap taken automatically; watch shows time, heart, both HRV lines.
   `strap/StrapBeats.kt` keeps every beat (phone only, not in backup). Phone sends `/pulse_strap_live` to the watch.
