@@ -118,7 +118,10 @@ internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit
 private fun RecentRow(list: List<PracticeStats.Recent>, onStart: (PracticeStats.Recent) -> Unit, onOpen: (String) -> Unit) {
     Text("Recent", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
     val month = remember { java.time.LocalDate.now().month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault()) }
-    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    // A row with keys stays at the card it showed, which hid a practice just done off to the left (owner's video, 26 Dec 2026).
+    val row = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(list.first().practice.id, list.first().lastDone) { row.scrollToItem(0) }
+    androidx.compose.foundation.lazy.LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(list.size, key = { list[it].practice.id }) { i ->
             val r = list[i]; val first = i == 0
             Surface(onClick = { onOpen(r.practice.id) }, shape = RoundedCornerShape(28.dp), color = if (first) HealthColors.measure else HealthColors.cardBackground, contentColor = if (first) HealthColors.onMeasure else HealthColors.titleColor, modifier = Modifier.width(236.dp)) {

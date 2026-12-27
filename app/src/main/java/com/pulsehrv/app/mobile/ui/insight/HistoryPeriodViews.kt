@@ -218,6 +218,10 @@ private fun TagCard(state: InsightUiState) {
     var helps by rememberSaveable { mutableStateOf(false) }
     var more by rememberSaveable { mutableStateOf(false) }
     val top = remember(state) { ReadingTags.effects(state.sessions).firstOrNull() }
+    val learned = remember(state) { PersonalLearning.learn(state.sessions, state.sleep, state.workouts) }
+    val showHelps = com.pulsehrv.app.mobile.ui.notes.rememberHelps()?.hasResult == true
+    val showLearned = top != null || learned.ready
+    if (!showLearned && !showHelps) return // nothing known yet, nothing shown
     Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Column(Modifier.padding(16.dp)) {
             Text("What moves your HRV", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium)
@@ -226,9 +230,9 @@ private fun TagCard(state: InsightUiState) {
                 val few = e.tagged < 10
                 Text("${if (few) "Early pattern · " else ""}${e.tagged} readings", color = HealthColors.titleColor, fontSize = 14.sp,
                     modifier = Modifier.padding(top = 4.dp).clip(CircleShape).background(HealthColors.innerSurface).padding(horizontal = 12.dp, vertical = 4.dp))
-            } else WhatMovesHrv(state)
-            More(more, "Read more") { more = !more }
-            TextButton(onClick = { helps = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            } else if (showLearned) WhatMovesHrv(state, learned)
+            if (showLearned) More(more, "Read more") { more = !more }
+            if (showHelps) TextButton(onClick = { helps = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text("What helps your mornings", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
             }
         }
@@ -238,10 +242,9 @@ private fun TagCard(state: InsightUiState) {
 
 /** Effects of the user's tags, then what the app has learned from sleep, workouts and time of day. */
 @Composable
-private fun WhatMovesHrv(state: InsightUiState) = Column {
-    TagEffects(state.sessions)
-    val learned = remember(state) { PersonalLearning.learn(state.sessions, state.sleep, state.workouts) }
-    if (!learned.ready) { Plain("Learning: ${learned.daysCollected} of ${PersonalLearning.MIN_DAYS} days collected."); return@Column }
+private fun WhatMovesHrv(state: InsightUiState, learned: PersonalLearning.Result) = Column {
+    if (ReadingTags.effects(state.sessions).isNotEmpty()) TagEffects(state.sessions)
+    if (!learned.ready) return@Column
     (listOfNotNull(learned.outlook) + learned.insights).forEach { i ->
         Text(i.title, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
         Text(i.text, color = HealthColors.subtitleColor, fontSize = TypeScale.body)

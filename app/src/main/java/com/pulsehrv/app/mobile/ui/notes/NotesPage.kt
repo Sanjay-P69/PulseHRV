@@ -28,7 +28,7 @@ private fun said(day: Long, pattern: String) = Days.date(day).format(DateTimeFor
 
 /** All notes of the last week; tap a day to change it. It opens on yesterday, the day the question on Today is about. */
 @Composable
-internal fun ColumnScope.NotesContent(log: DailyData, today: Long, lateFromSleep: (Long) -> Boolean?, onChange: (String, (DayEntry) -> DayEntry) -> Unit, onHelps: () -> Unit) {
+internal fun ColumnScope.NotesContent(log: DailyData, today: Long, lateFromSleep: (Long) -> Boolean?, onChange: (String, (DayEntry) -> DayEntry) -> Unit, /** Null until "What helps you" has something to say: then the row is not there. */ onHelps: (() -> Unit)?) {
     var day by remember(today) { mutableStateOf(Days.plus(today, -1)) }
     var typing by remember { mutableStateOf(false) }
     var own by remember { mutableStateOf("") }
@@ -67,6 +67,6 @@ internal fun ColumnScope.NotesContent(log: DailyData, today: Long, lateFromSleep
                 arrow = if (d == day) AppIcons.check else AppIcons.next)
         }
     }
-    ListRow("What helps you", "Which habits came before your better mornings", 0, 1, onClick = onHelps, icon = AppIcons.chart)
+    if (onHelps != null) ListRow("What helps you", "Which habits came before your better mornings", 0, 1, onClick = onHelps, icon = AppIcons.chart)
     Small("Notes stay on your phone and in your own backup. \u201CUnwell\u201D is about the day you tap it: that day's morning card then says Easy, even when your HRV is good.", Modifier.padding(horizontal = Space.xs))
 }

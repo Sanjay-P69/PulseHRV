@@ -15,6 +15,19 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### After your second video
+- Today opens with your latest reading. The morning questions come first only until you answer them, then move to the bottom. The faces are back, with the word beside them.
+- Anything still waiting for enough days is no longer shown; it appears once there is a result.
+- Today's breathing: the newest three, the rest behind "Show more".
+- "Busy" with a normal HRV now says it is because your stress was high.
+- Breathe: Recent always starts with the exercise you did last.
+- During breathing: your mudra stays when you leave and come back. Tap it to see it large with how to hold it; tap again to make it small.
+- Exercise settings: the normal ratio, and yours beside it when you change the seconds. Where "Slow down" or "Build up over days" is missing, the page says why.
+- History opens on today each time.
+- Heart rate graph: gaps say Charging, Off wrist or No heart data, and your walks are marked.
+- New: steps and floors on Today and in History. Allow it once in Settings, Health Connect.
+- Known limitation: the graph knows why the watch was off, not the exact minute.
+
 ### Ready for exercise, effort and notes
 - Today: "Ready for exercise?" says Easy, Normal or Hard from the average HRV of your whole night, your week, sleep and yesterday's workout. Three readings in the day can move it one step; one reading never can. It starts after 14 nights.
 - Today is shorter: what the advice is based on, and "Anything different yesterday?", open with an arrow. After you answer, only your answer shows.

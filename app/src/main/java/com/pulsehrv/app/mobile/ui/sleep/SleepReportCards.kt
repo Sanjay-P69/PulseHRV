@@ -49,7 +49,7 @@ internal fun SleepReportCards(r: SleepReport, summary: NightInsight.Summary, str
         else SleepGraph(r.night, r.heart, hrv)
         Tiles(stageNames.mapNotNull { k -> r.night.stages[k]?.takeIf { it > 0 }?.let { k to hm(it) } })
     }
-    if (r.heart.size >= 2) SleepCard("Heart rate wave", if (r.usualCurve.size >= 2) "Shaded: your usual night." else "Your usual night shows after 3 nights of heart rate.") {
+    if (r.heart.size >= 2) SleepCard("Heart rate wave", if (r.usualCurve.size >= 2) "Shaded: your usual night." else null) {
         HeartWave(r)
         Tiles(listOf("Lowest" to "${r.lowest} bpm", "Usual lowest" to (r.usualLowest?.let { "$it bpm" } ?: "–"), "Average" to "${r.average} bpm"))
     }

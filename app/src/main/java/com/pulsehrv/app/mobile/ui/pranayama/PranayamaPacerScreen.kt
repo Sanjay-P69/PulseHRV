@@ -51,10 +51,11 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     var finished by remember { mutableStateOf<PracticeRecord?>(null) }
     var buildNote by remember { mutableStateOf<String?>(null) }
     // The mudra is chosen after Start; the one used last time is kept when coming back to a running practice.
-    var picked by rememberSaveable(config.practice.id) { mutableStateOf(if (ready) mudras.getOrNull(startMudra.coerceIn(0, max(0, mudras.size - 1)))?.id else null) }
+    var picked by rememberSaveable(config.practice.id) { mutableStateOf(if (ready) BreathingSession.mudraId ?: mudras.getOrNull(startMudra.coerceIn(0, max(0, mudras.size - 1)))?.id else null) }
     var pickedYet by rememberSaveable(config.practice.id) { mutableStateOf(ready || mudras.isEmpty()) }
-    val mudra = picked?.let { MudraCatalog.byId(it) }
-    var showMudra by remember { mutableStateOf(false) }
+    LaunchedEffect(ready, picked) { if (ready) BreathingSession.mudraId = picked }
+    // Closing the nostrils in turn is itself a hand position, so those exercises always show it.
+    val mudra = MudraCatalog.shown(picked, config.practice)
     var showAbout by remember { mutableStateOf(false) }
 
     // Heart rate from the watch: the newest within 10 s, and the first and last of this session for the summary.
@@ -177,7 +178,7 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     BackHandler { pause() }
     LivePractice(run, elapsed, mudra, heartRate, askingHeart = askHeart, hrv = if (config.measureHrv) hrvLine else null, hrvLost = hrvLost, go = LiveActions(
         onPause = ::pause, onAddCycle = BreathingSession::addCycle, onMusic = { BreathingSession.toggleMusic(context) }, onVoice = BreathingSession::toggleMute,
-        onStage = BreathingSession::goTo, onHeart = { if (!config.measureHrv) askHeart = !askHeart }, onMudra = { showMudra = true }, onAddSet = BreathingSession::addSet
+        onStage = BreathingSession::goTo, onHeart = { if (!config.measureHrv) askHeart = !askHeart }, onAddSet = BreathingSession::addSet
     ))
     if (paused && !run.finished) PauseSheet(run, BreathingTune.chosen(context).label,
         onResume = { if (BreathingSession.run.value?.paused == true) BreathingSession.togglePause(context) },
@@ -185,7 +186,6 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
         onMusic = { BreathingSession.toggleMusic(context) }, onVoice = BreathingSession::toggleMute,
         onAdd = { repeat(2) { BreathingSession.addCycle() } }, onAbout = { showAbout = true })
 
-    if (showMudra && mudra != null) Info(mudra.name, MudraInfos.of(mudra.id)?.howTo ?: mudra.steps) { showMudra = false }
     if (showAbout) Info(config.practice.name, (ExerciseInfos.of(config.practice.id)?.let { it.howTo + it.restrictions }) ?: listOf(config.practice.subtitle)) { showAbout = false }
 }
 

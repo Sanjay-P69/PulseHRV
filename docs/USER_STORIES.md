@@ -381,3 +381,14 @@ As Dad, I want the day's advice to come from my whole night and never from one r
 - Three good awake readings can move it one step, and the card says so.
 - Settings, How PulseHRV works, shows every rule with my own numbers and whether it is research or our choice.
 - Heart rate shows from the moment I fall asleep, or the graph says "No heart data".
+
+## Crisp Today, mudra and steps (27 December)
+
+As Dad, I want Today to open with my latest reading and show only what already has a result, so that I see the day at a glance.
+- The morning questions stand on top only until answered, 5 AM to noon; then they are at the bottom.
+- Nothing says "learning" or "not enough data yet" on a screen; a card appears once it has a result.
+- After an exercise, Breathe shows that exercise first under Recent.
+- A tap on the mudra during breathing shows it large with how to hold it, a second tap makes it small.
+- Each exercise's settings show its normal ratio, and mine beside it when they differ, and why Slow down or Build up is missing.
+- History opens on today. The heart rate graph names gaps (Charging, Off wrist, No heart data) and marks walks.
+- Steps and floors show on Today and in History once I allow them.
