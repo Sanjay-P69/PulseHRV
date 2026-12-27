@@ -6,6 +6,11 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-27 — Owner's first try: strap symbol missing, two reading choices, morning until 9
+- Type: fix. Symbol was hidden until a strap was saved on the phone; now always shown with "Connect the strap".
+  Measure button is one tap with or without a strap. Morning stand-in and strap "morning" switch end at 9 am.
+  Not yet known whether the strap was ever saved on his phone.
+
 ## 2026-12-27 — All remaining agreed items (owner: nothing agreed to be left out)
 - Type: feat. Strap status symbol; night recording (`strap/StrapNightService.kt`, USE_EXACT_ALARM: review before any
   Play release, Google limits it to alarm/calendar apps); Today order, sleep down after 1 pm; strap beside watch;

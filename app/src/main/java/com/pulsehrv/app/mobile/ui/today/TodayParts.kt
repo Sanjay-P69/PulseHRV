@@ -45,11 +45,11 @@ internal fun watchWords(w: WatchStatus): String = when {
 
 /** Date on the left; the watch symbol and Settings on the right. A line appears only while a reading runs. */
 @Composable
-internal fun TodayHeader(now: Long, watch: WatchStatus, onStop: () -> Unit, onReconnect: () -> Unit, onSettings: () -> Unit, showWatch: Boolean = true, strap: StrapShown? = null) {
+internal fun TodayHeader(now: Long, watch: WatchStatus, onStop: () -> Unit, onReconnect: () -> Unit, onSettings: () -> Unit, showWatch: Boolean = true, strap: StrapShown? = null, onStrapSetUp: () -> Unit = {}) {
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = Space.s, top = Space.l, bottom = Space.s)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             Text(fmt("EEEE, d MMM", now), color = HealthColors.titleColor, fontSize = TypeScale.headline, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            strap?.let { StrapSymbol(it) }
+            strap?.let { StrapSymbol(it, onStrapSetUp) }
             if (showWatch) WatchSymbol(watch, onReconnect)
             FilledIconButton(onClick = onSettings, modifier = Modifier.size(48.dp),
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = HealthColors.innerSurface, contentColor = HealthColors.subtitleColor)) {

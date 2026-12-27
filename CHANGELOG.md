@@ -45,6 +45,11 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Each daily question is asked once a day; your answer becomes an emoji. Tap the emoji only if you tapped wrong. "Rest day" added.
 - Under today's breathing the line now says "Controlled breathing", not "Slow breathing".
 
+### Fixes after your first try
+- The strap symbol always shows on Today; tap it to connect the strap the first time.
+- One button takes the reading: the strap if it is set up and answers, otherwise the watch.
+- A reading counts as the morning one only before 9 am.
+
 ### Strap symbol, night, new Today order, ECG, notes
 - A chest-strap symbol beside the watch symbol on Today.
 - The strap records the night by itself at 10 pm (switch on the Polar data page).

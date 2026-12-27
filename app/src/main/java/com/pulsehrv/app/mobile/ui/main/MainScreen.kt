@@ -263,6 +263,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                     onOpenHistory = { activeTab = MainTab.HISTORY },
                     onOpenNight = { openNight = true; activeTab = MainTab.HISTORY },
                     onStartPractice = { breathing = listOf(PranayamaRoute.Setup(it)) },
+                    onStrapSetUp = { showStrapReading = true },
                     openReading = readingToOpen, onReadingOpened = { readingToOpen = null },
                     setup = setup
                 )
@@ -303,7 +304,11 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                 onMeasureWatch = measureWatch,
                 onPolarData = { showPolarData = true },
                 onEcg = { showEcg = true },
-                onQuick = if (com.pulsehrv.app.mobile.strap.savedStrap(context) != null) { { quickStrap = true; showStrapReading = true } } else null,
+                onQuick = when {
+                    com.pulsehrv.app.mobile.strap.savedStrap(context) != null -> { { quickStrap = true; showStrapReading = true } }
+                    setup.hasWatch -> measureWatch
+                    else -> null
+                },
                 onMeasureCamera = { showCameraReading = true },
                 onMeasureStrap = { showStrapReading = true },
                 onExerciseStrap = { showStrapExercise = true }
