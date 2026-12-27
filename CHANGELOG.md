@@ -45,6 +45,13 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Each daily question is asked once a day; your answer becomes an emoji. Tap the emoji only if you tapped wrong. "Rest day" added.
 - Under today's breathing the line now says "Controlled breathing", not "Slow breathing".
 
+### Strap and watch together
+- The strap symbol is green when connected and grey when not.
+- One reading shows the strap and watch figures side by side.
+- "Progress of the day" and History can show Both, Strap or Watch, and list strap breathing and exercise recordings.
+- Night graphs of heart and HRV; night recording runs as a two-week trial.
+- A second icon, "Pulse Reading", starts a reading (also by voice: "Open Pulse Reading", not yet tried).
+
 ### Fixes after your first try
 - The strap symbol always shows on Today; tap it to connect the strap the first time.
 - One button takes the reading: the strap if it is set up and answers, otherwise the watch.

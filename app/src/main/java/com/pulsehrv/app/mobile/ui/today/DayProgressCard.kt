@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.sp
 import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.ui.charts.scrub
 import com.pulsehrv.app.mobile.ui.common.SlimSlider
+import com.pulsehrv.app.mobile.strap.ReadingSource
+import com.pulsehrv.app.mobile.ui.common.SourceChips
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -52,7 +54,19 @@ private val pairs = listOf(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DayProgressCard(readings: List<MeasurementSession>, b: ReadingInsights.Baseline, /** False inside a card of its own. */ framed: Boolean = true) {
+fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseline, /** False inside a card of its own. */ framed: Boolean = true,
+    /** Every watch reading of the day, those only compared with the strap included. */ watch: List<MeasurementSession> = emptyList(),
+    /** Strap breathing and exercise recordings, as points. */ recorded: List<MeasurementSession> = emptyList(), /** False where the page has its own filter. */ chips: Boolean = true) {
+    var source by rememberSaveable { mutableStateOf(ReadingSource.BOTH) }
+    val strapDay = recorded.isNotEmpty() || counted.any(ReadingSource::isStrap)
+    val shown = if (!strapDay || !chips) ReadingSource.BOTH else source
+    val readings = remember(counted, watch, recorded, shown) {
+        when (shown) {
+            ReadingSource.BOTH -> (counted + watch + recorded).distinctBy { it.id }
+            ReadingSource.STRAP -> counted.filter(ReadingSource::isStrap) + recorded
+            ReadingSource.WATCH -> (counted + watch).filter(ReadingSource::isWatch).distinctBy { it.id }
+        }
+    }
     val pts = remember(readings) { readings.filter { !it.isLowQuality && it.rmssdStandard > 0f }.sortedBy { it.timestamp } }
     var pair by rememberSaveable { mutableIntStateOf(0) }
     var mark by remember(pts.lastOrNull()?.id) { mutableIntStateOf(pts.lastIndex) }
@@ -60,6 +74,11 @@ fun DayProgressCard(readings: List<MeasurementSession>, b: ReadingInsights.Basel
     val tab = TextStyle(fontFeatureSettings = "tnum")
     Surface(Modifier.padding(horizontal = if (framed) Space.l else 0.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = if (framed) HealthColors.cardBackground else androidx.compose.ui.graphics.Color.Transparent) {
         Column(Modifier.padding(if (framed) Space.l else 0.dp)) {
+            if (strapDay) {
+                if (chips) SourceChips(source, { source = it })
+                if (shown == ReadingSource.BOTH && pts.any(ReadingSource::isStrap) && pts.any(ReadingSource::isWatch))
+                    Text("Coloured line: strap. Grey line: watch.", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(bottom = Space.xs))
+            }
             PairButtons(pair) { pair = it }
             if (pts.size < 2) {
                 Text("The charts start after two clear readings today.", color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp,
@@ -67,7 +86,7 @@ fun DayProgressCard(readings: List<MeasurementSession>, b: ReadingInsights.Basel
                 return@Column
             }
             val at = mark.coerceIn(0, pts.lastIndex)
-            listOf(pairs[pair].a, pairs[pair].b).forEach { s -> DayChart(s, pts, at, b) { mark = it } }
+            listOf(pairs[pair].a, pairs[pair].b).forEach { s -> DayChart(s, pts, at, b, split = shown == ReadingSource.BOTH && pts.any(ReadingSource::isStrap)) { mark = it } }
             Text("Slide to see another time", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.m))
             // The time rides above the knob.
             BoxWithConstraints(Modifier.fillMaxWidth().padding(top = Space.s).height(34.dp)) {
@@ -123,7 +142,7 @@ private fun PairButtons(selected: Int, onPick: (Int) -> Unit) {
 private fun num(v: Float) = if (v < 10f) "%.1f".format(v) else "${v.roundToInt()}"
 
 @Composable
-private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: ReadingInsights.Baseline, onMark: (Int) -> Unit) {
+private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: ReadingInsights.Baseline, split: Boolean, onMark: (Int) -> Unit) {
     val v = pts.map(s.value)
     val (lo, hi) = ReadingInsights.normalBand(s.name, s.base(b), b)
     val hasBand = hi > 0f
@@ -153,10 +172,14 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
             xs = pts.indices.map(::x)
             if (hasBand) drawRect(line.copy(alpha = 0.16f), Offset(0f, y(hi)), Size(size.width, y(lo) - y(hi)))
             drawLine(sub, Offset(x(mark), 0f), Offset(x(mark), size.height), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())))
-            val path = Path(); var first = true
-            v.forEachIndexed { i, k -> if (k > 0f) { if (first) path.moveTo(x(i), y(k)) else path.lineTo(x(i), y(k)); first = false } }
-            drawPath(path, line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            v.forEachIndexed { i, k -> if (k > 0f) drawCircle(line, 4.dp.toPx(), Offset(x(i), y(k))) }
+            // In Both, the strap and the watch each have their own line.
+            fun grey(i: Int) = split && !ReadingSource.isStrap(pts[i])
+            listOf(false, true).forEach { other ->
+                val path = Path(); var first = true
+                v.forEachIndexed { i, k -> if (k > 0f && grey(i) == other) { if (first) path.moveTo(x(i), y(k)) else path.lineTo(x(i), y(k)); first = false } }
+                drawPath(path, if (other) sub else line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+            v.forEachIndexed { i, k -> if (k > 0f) drawCircle(if (grey(i)) sub else line, 4.dp.toPx(), Offset(x(i), y(k))) }
             if (now > 0f) { drawCircle(bg, 9.5.dp.toPx(), Offset(x(mark), y(now))); drawCircle(line, 6.5.dp.toPx(), Offset(x(mark), y(now))) }
             // Numbers on the dots (every one up to 14, else highest and lowest); under the dot at the bottom of a dip.
             var free = 0f

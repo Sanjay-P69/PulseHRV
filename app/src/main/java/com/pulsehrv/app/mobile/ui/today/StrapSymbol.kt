@@ -11,8 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -73,20 +71,17 @@ internal fun strapWords(s: StrapShown) = when {
     else -> "Chest strap not connected. Wet its pads and put it on."
 }
 
-/** Green when beats arrive, amber without skin contact, red with a slash when not connected. Tap: what it means. */
+/** Green when beats arrive, grey otherwise. Tap: what it means. */
 @Composable
 internal fun StrapSymbol(s: StrapShown, onSetUp: () -> Unit = {}) {
     var open by remember { mutableStateOf(false) }
-    val fg = when { s.bpm != null -> HealthColors.optimal; !s.touching -> HealthColors.moderate; !s.setUp || s.connecting -> HealthColors.subtitleColor; else -> HealthColors.strained }
+    // Two colours only (owner, 27 Dec 2026): green connected, grey not. Tapping says why.
+    val fg = if (s.bpm != null) HealthColors.optimal else HealthColors.subtitleColor
     val words = strapWords(s)
     Box {
         Box(Modifier.size(48.dp).clip(CircleShape).background(fg.copy(alpha = 0.18f)).clickable(onClickLabel = "Strap status") { open = true }
             .semantics { contentDescription = words }, contentAlignment = Alignment.Center) {
-            Icon(AppIcons.pulse, contentDescription = null, tint = fg, modifier = Modifier.size(26.dp).drawWithContent {
-                drawContent()
-                if (!s.touching) drawCircle(fg, 4.dp.toPx(), Offset(size.width - 2.dp.toPx(), 2.dp.toPx()))
-                if (s.bpm == null && s.touching && !s.connecting && s.setUp) drawLine(fg, Offset(2.dp.toPx(), 2.dp.toPx()), Offset(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()), 2.5.dp.toPx())
-            })
+            Icon(AppIcons.pulse, contentDescription = null, tint = fg, modifier = Modifier.size(26.dp))
         }
         DropdownMenu(open, onDismissRequest = { open = false }, containerColor = HealthColors.cardBackground) {
             Text(words, color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = Space.l, vertical = Space.s).widthIn(max = 260.dp))

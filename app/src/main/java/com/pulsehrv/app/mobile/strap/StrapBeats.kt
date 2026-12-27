@@ -16,9 +16,35 @@ data class StrapSession(val start: Long, val end: Long, val kind: String, val be
 
     /** The part recorded between [from] and [to]; older files without times are placed by adding up the intervals. */
     fun between(from: Long, to: Long): StrapSession {
+        val begin = maxOf(start, from)
+        val part = timed().filter { it.first in from..to }.map { listOf(it.second[0], it.second[1], ((it.first - begin) / 1000).toInt()) }
+        return copy(start = begin, end = minOf(end, to), beats = part)
+    }
+
+    /** Each beat with the clock time it arrived; older files without times are placed by adding up the intervals. */
+    private fun timed(): List<kotlin.Pair<Long, List<Int>>> {
         var ms = 0L
-        val part = beats.filter { b -> ms += b[1]; val at = start + (b.getOrNull(2)?.times(1000L) ?: ms); at in from..to }
-        return copy(start = maxOf(start, from), end = minOf(end, to), beats = part)
+        return beats.map { b -> ms += b[1]; (start + (b.getOrNull(2)?.times(1000L) ?: ms)) to b }
+    }
+
+    /** Several pieces of one night as one, each beat keeping its own clock time. */
+    fun joined(others: List<StrapSession>): StrapSession {
+        val all = (listOf(this) + others).sortedBy { it.start }
+        val origin = all.first().start
+        return copy(start = origin, end = all.maxOf { it.end }, beats = all.flatMap { s -> s.timed().map { listOf(it.second[0], it.second[1], ((it.first - origin) / 1000).toInt()) } })
+    }
+
+    data class Window(val time: Long, val heart: Int, val hrv: Int?)
+
+    /** The stretch in five-minute steps, for a night graph. Steps with too few beats are left out. */
+    fun windows(): List<Window> {
+        var ms = 0L
+        val at = beats.map { b -> ms += b[1]; (b.getOrNull(2)?.times(1000L) ?: ms) to b }
+        return at.groupBy { it.first / 300_000L }.toSortedMap().mapNotNull { (k, v) ->
+            if (v.size < 100) return@mapNotNull null
+            val f = copy(beats = v.map { it.second }).figures() ?: return@mapNotNull null
+            Window(start + k * 300_000L, f.average, f.rmssd)
+        }
     }
 
     /** HRV for a long stretch such as a night: the middle value of its five-minute pieces. */
@@ -58,8 +84,11 @@ object StrapBeats {
         val s = StrapSession(start, System.currentTimeMillis(), kind, beats.mapIndexed { i, b -> listOfNotNull(b.seq, b.ibiMs, seconds.getOrNull(i)) })
         val file = android.util.AtomicFile(File(dir(context), "$start.json"))
         var out: java.io.FileOutputStream? = null
-        try { out = file.startWrite(); out.write(Gson().toJson(s).toByteArray()); file.finishWrite(out) } catch (e: Exception) { out?.let(file::failWrite) }
+        try { out = file.startWrite(); out.write(Gson().toJson(s).toByteArray()); file.finishWrite(out); changes.value++ } catch (e: Exception) { out?.let(file::failWrite) }
     }
+
+    /** Goes up with every save, for screens that list recordings. */
+    val changes = kotlinx.coroutines.flow.MutableStateFlow(0)
 
     fun nightSince(context: Context, since: Long) = all(context).any { it.kind == "Night" && it.end > since }
 

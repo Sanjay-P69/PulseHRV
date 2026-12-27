@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.today
 
+import com.pulsehrv.app.mobile.ui.common.asPoint
 import com.pulsehrv.app.mobile.fitify.FitifyStore
 import com.pulsehrv.app.mobile.data.DailyData
 import com.pulsehrv.app.mobile.data.DayEntry
@@ -293,9 +294,19 @@ fun TodayContent(
         }
         if (!sleepFirst) item(key = "night") { sleepCard() }
         val counted = t.readings.filterNot { it.id in state.during }
-        if (counted.count { !it.isLowQuality && it.rmssdStandard > 0f } >= 2) item(key = "progress") {
-            Heading("Progress of the day", Modifier.padding(start = 20.dp, top = Space.xl, bottom = Space.s))
-            DayProgressCard(counted, state.baseline)
+        item(key = "progress") {
+            val today = state.day.takeIf { it > 0L } ?: Days.startOf(now)
+            val everything by com.pulsehrv.app.mobile.MeasurementHistoryRepository.allSessions.collectAsState()
+            val watch = remember(everything, today, state.during) { everything.filter { it.timestamp >= today && !it.isExercise && it.id !in state.during && com.pulsehrv.app.mobile.strap.ReadingSource.isWatch(it) } }
+            val recorded = com.pulsehrv.app.mobile.ui.common.strapRecordings(today)
+            val points = remember(recorded) { recorded.mapNotNull { it.asPoint() } }
+            Column {
+                if ((counted + watch + points).distinctBy { it.id }.count { !it.isLowQuality && it.rmssdStandard > 0f } >= 2) {
+                    Heading("Progress of the day", Modifier.padding(start = 20.dp, top = Space.xl, bottom = Space.s))
+                    DayProgressCard(counted, state.baseline, watch = watch, recorded = points)
+                }
+                com.pulsehrv.app.mobile.ui.common.StrapRecordingList(today, Modifier.padding(start = Space.l, end = Space.l, top = Space.s))
+            }
         }
         if (t.main != null && !notesOnTop) item(key = "notes-end") { Spacer(Modifier.height(Space.l)); notes() }
         if (day != null && place == DayPlace.BOTTOM) item(key = "day-end") { DayCheckCard(day, exercise, onFeel, onEffort, editPlace != null) { editPlace = if (it) place else null } }

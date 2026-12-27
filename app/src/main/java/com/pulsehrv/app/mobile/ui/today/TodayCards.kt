@@ -111,6 +111,13 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
             }
             if (!during) NormalStrip(s.rmssdStandard, b.referenceFor(s).range, stateColor(st), HealthColors.cardBackground, Modifier.fillMaxWidth().padding(top = Space.s))
             if (!during) Text(ReadingInsights.placeText(s, b), color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
+            // Both devices read at once: show the watch's figure with the strap's.
+            if (s.sensorSource == com.pulsehrv.app.mobile.strap.StrapPairs.SOURCE) {
+                val everything by com.pulsehrv.app.mobile.MeasurementHistoryRepository.allSessions.collectAsState()
+                com.pulsehrv.app.mobile.strap.StrapPairs.watchFor(s, everything)?.takeIf { !it.isLowQuality && it.rmssdStandard > 0f }?.let { w ->
+                    Text("Strap ${s.rmssdStandard.roundToInt()} ms · watch ${w.rmssdStandard.roundToInt()} ms at the same time", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
             state.summary.morning?.takeIf { it.reading.id != s.id || it.late }?.let { MorningLine(it, b, onOpen) }
         }
     }

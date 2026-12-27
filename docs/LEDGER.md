@@ -6,6 +6,12 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-27 — Strap and watch together (owner chose 1A 2A 3A 4A 5B)
+- Type: feat. Combined result; `strap/ReadingSource.kt` filter (view only; strap still counts); strap recordings;
+  `ui/common/NightGraph.kt`; 14-day night trial (`strap_night_until`); `StartReadingActivity` "Pulse Reading" icon,
+  because third-party Gemini actions could not be confirmed (https://developer.android.com/develop/devices/assistant/overview).
+  Nothing tried with a strap. His phone still showed an older build in the 9:21 pm screenshot.
+
 ## 2026-12-27 — Owner's first try: strap symbol missing, two reading choices, morning until 9
 - Type: fix. Symbol was hidden until a strap was saved on the phone; now always shown with "Connect the strap".
   Measure button is one tap with or without a strap. Morning stand-in and strap "morning" switch end at 9 am.

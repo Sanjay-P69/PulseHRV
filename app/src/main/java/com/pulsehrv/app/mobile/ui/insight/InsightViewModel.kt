@@ -130,7 +130,7 @@ class InsightViewModel(
 
     /** Deletes the selected readings (no undo; the screen asks first). */
     fun deleteReadings(ids: Set<String>) =
-        state.value.listed.filter { it.id in ids }.forEach { readings.delete(it.id) }
+        ids.forEach { readings.delete(it) }
 
     fun shareDayPdf(screen: Context, day: InsightDay, packet: TelemetryPacket) = reports.shareDay(screen, day.dayAll, packet)
     fun shareNightPdf(screen: Context, night: NightInsight.Summary) = reports.shareNight(screen, night, state.value.sessions.filter { it.timestamp in night.windowStart until night.windowEnd })
