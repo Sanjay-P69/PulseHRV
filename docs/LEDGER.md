@@ -6,6 +6,11 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-28 — App crashed at 6 am (dataSync time limit), ending the night recording
+- Type: fix. Evidence from his Pixel 8 (`dumpsys activity exit-info`, logcat): ForegroundServiceStartNotAllowedException
+  "Time limit already exhausted ... dataSync" in `MobileSessionNotificationService` (also 25 Dec 7 am). Type is now
+  `connectedDevice`. Night file of 22:00 exists (88 KB, saved 05:55); how complete it is not yet checked.
+
 ## 2026-12-27 — Strap and watch together (owner chose 1A 2A 3A 4A 5B)
 - Type: feat. Combined result; `strap/ReadingSource.kt` filter (view only; strap still counts); strap recordings;
   `ui/common/NightGraph.kt`; 14-day night trial (`strap_night_until`); `StartReadingActivity` "Pulse Reading" icon,
