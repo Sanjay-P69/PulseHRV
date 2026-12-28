@@ -45,6 +45,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Each daily question is asked once a day; your answer becomes an emoji. Tap the emoji only if you tapped wrong. "Rest day" added.
 - Under today's breathing the line now says "Controlled breathing", not "Slow breathing".
 
+### Fixed
+- The app no longer stops by itself after many watch readings in a day (it stopped the night strap recording at 6 am).
+
 ### Strap and watch together
 - The strap symbol is green when connected and grey when not.
 - One reading shows the strap and watch figures side by side.

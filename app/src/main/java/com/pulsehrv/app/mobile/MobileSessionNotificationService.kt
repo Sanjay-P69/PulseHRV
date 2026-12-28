@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import androidx.core.app.ServiceCompat
 import java.util.Locale
 
 class MobileSessionNotificationService : Service() {
@@ -61,15 +62,12 @@ class MobileSessionNotificationService : Service() {
                 val remaining = intent?.getIntExtra(EXTRA_REMAINING_SEC, 180) ?: 180
                 val hr = intent?.getIntExtra(EXTRA_HEART_RATE, 0) ?: 0
                 val notif = buildNotification(remaining, hr)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    startForeground(
-                        NOTIFICATION_ID,
-                        notif,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                    )
-                } else {
-                    startForeground(NOTIFICATION_ID, notif)
-                }
+                // Not dataSync: Android 15 allows that type 6 hours a day, then throws here and the whole app stops
+                // (28 Dec, 6 am: it took the night strap recording with it).
+                runCatching {
+                    ServiceCompat.startForeground(this, NOTIFICATION_ID, notif,
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)
+                }.onFailure { stopSelf() }
             }
         }
         return START_NOT_STICKY
