@@ -223,6 +223,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
             onStartWatch = { viewModel.startReading("REST", emptySet()) },
             onStopWatch = ::stopReading,
             onClose = { showStrapReading = false; quickStrap = false },
+            onCancelled = { showStrapReading = false; quickStrap = false; showMessage("Cancelled. Nothing was recorded.") },
             onNoStrap = if (quickStrap) { { quickStrap = false; if (setup.hasWatch) { showStrapReading = false; startWatchNow = true } } } else null,
             hasWatch = setup.hasWatch,
             watchBlocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody)

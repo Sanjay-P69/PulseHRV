@@ -6,6 +6,12 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-28 · Countdown before the watch takes over from the strap (owner agreed the flow)
+- Type: fix. He reported that a manual reading from the phone did not get through; the one-tap button waited silently for
+  the strap for 10 s, and Back dropped the request. Now two 10 s countdowns (`ui/strap/StrapFallback.kt`), Start now,
+  Cancel, Try again. Also fixed: the watch comparison request was cancelled when the strap connected first.
+- His actual cause is not confirmed. Unverified on device: all of it.
+
 ## 2026-12-28 · Today tab by time of day (built; not yet tried on the phone)
 - Owner approved mocks: see `docs/superpowers/specs/2026-12-28-today-tab-design.md`. Boxes open or fold by hour, the rest
   under "More"; 3/7/30-day averages at the same hour; weekday usual on Last 7 mornings; reading button uses what is connected.

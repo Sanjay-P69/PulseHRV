@@ -165,6 +165,18 @@ abstract class ApprovedScreens(private val suffix: String) {
         }
     }
 
+    @Test fun strap_looking() = draw("strap_looking", 1.3f) {
+        com.pulsehrv.app.mobile.ui.strap.FallbackView(com.pulsehrv.app.mobile.ui.strap.FallbackStep.LOOKING, 7, "Strap not found", null, true, {}, {})
+    }
+
+    @Test fun strap_not_found() = draw("strap_not_found", 1.3f) {
+        com.pulsehrv.app.mobile.ui.strap.FallbackView(com.pulsehrv.app.mobile.ui.strap.FallbackStep.NOT_FOUND, 10, "Strap not found", null, true, {}, {})
+    }
+
+    @Test fun strap_watch_not_ready() = draw("strap_watch_not_ready", 1.3f) {
+        com.pulsehrv.app.mobile.ui.strap.FallbackView(com.pulsehrv.app.mobile.ui.strap.FallbackStep.WATCH_NOT_READY, 0, "Strap not found", "Watch is not on your wrist", true, {}, {})
+    }
+
     @Test fun strap_exercise() = draw("strap_exercise") {
         androidx.compose.foundation.layout.Column {
             com.pulsehrv.app.mobile.ui.strap.Recording(com.pulsehrv.app.mobile.strap.ExerciseRun(true, 754, 128), 58, {}) {}

@@ -15,6 +15,10 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Reading button with the chest strap
+- The button counts 10 seconds while it looks for the strap. If there is none, it says so, counts 10 more, and measures with the watch only. Start now and Cancel are on both.
+- If the watch is not ready it says why, with Try again.
+
 ### Today and History by time of day
 - Today opens with one sentence and only the boxes that matter at that hour; the rest fold to one line, or sit under "More".
 - Latest reading and every recent reading are compared with your 3, 7 and 30-day average for the same time of day.

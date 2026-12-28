@@ -392,3 +392,9 @@ As Dad, I want Today to open with my latest reading and show only what already h
 - Each exercise's settings show its normal ratio, and mine beside it when they differ, and why Slow down or Build up is missing.
 - History opens on today. The heart rate graph names gaps (Charging, Off wrist, No heart data) and marks walks.
 - Steps and floors show on Today and in History once I allow them.
+
+## Reading button when the strap is off (28 December)
+
+As Dad, I want to see what the reading button is doing when my strap is not there, so that I know a reading is coming.
+- A 10 second count while it looks for the strap, then "Strap not found" and a second 10 second count, then the watch starts.
+- Cancel records nothing. Start now skips the count.
