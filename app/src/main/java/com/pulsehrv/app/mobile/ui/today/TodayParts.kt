@@ -92,23 +92,6 @@ private fun WatchSymbol(w: WatchStatus, onReconnect: () -> Unit) {
     }
 }
 
-/** "This morning, 7:03 am   ◆ Busy, 31 ms"; when that one was missed, the stand-in and why. */
-@Composable
-internal fun MorningLine(m: TodaySummary.Morning, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit) {
-    val st = ReadingInsights.state(m.reading, b)
-    Column(Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(16.dp)).background(HealthColors.innerSurface)
-        .clickable { onOpen(m.reading) }.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("This morning, ${fmt("h:mm a", m.reading.timestamp)}", color = HealthColors.titleColor, fontSize = TypeScale.body, style = tabular, modifier = Modifier.weight(1f))
-            Text("${toneSymbol(st.tone)} ${st.title}, ${m.reading.rmssdStandard.roundToInt()} ms", color = stateColor(st), fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-        }
-        if (m.late) Text(
-            "The morning reading was missed" + (m.missed?.let { ": $it" } ?: "") + ". The next clear reading is used.",
-            color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp)
-        )
-    }
-}
-
 /** One row under today's readings: how many could not be used. Tap: each with its time and reason. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

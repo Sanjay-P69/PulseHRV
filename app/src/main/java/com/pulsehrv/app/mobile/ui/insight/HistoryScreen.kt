@@ -139,12 +139,15 @@ internal fun ChartCard(headline: String, content: @Composable ColumnScope.() -> 
 
 /** When, the word, the number. A row without [onClick] is only information. */
 @Composable
-internal fun HistoryRow(left: String, word: String, color: androidx.compose.ui.graphics.Color, value: String, i: Int, n: Int, onClick: (() -> Unit)?, leading: (@Composable () -> Unit)? = null) =
+internal fun HistoryRow(left: String, word: String, color: androidx.compose.ui.graphics.Color, value: String, i: Int, n: Int, onClick: (() -> Unit)?, leading: (@Composable () -> Unit)? = null, sub: String? = null) =
     Surface(shape = rowShape(i, n), color = HealthColors.row, modifier = Modifier.fillMaxWidth().padding(bottom = if (i < n - 1) 2.dp else 0.dp)) {
         Row((if (onClick != null) Modifier.clickableRow(onClick) else Modifier).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             leading?.invoke()
             Text(left, color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.widthIn(min = 92.dp).padding(end = 12.dp))
-            Text(word, color = color, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(word, color = color, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+                sub?.let { Text(it, color = HealthColors.subtitleColor, fontSize = TypeScale.caption) }
+            }
             Text(value, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp))
         }
     }

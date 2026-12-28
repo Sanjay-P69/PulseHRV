@@ -98,9 +98,9 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
     val during = s.id in state.during
     Surface(onClick = { onOpen(s) }, modifier = Modifier.padding(start = Space.l, end = Space.l, top = Space.s).fillMaxWidth(), shape = shape, color = HealthColors.cardBackground) {
         Column(Modifier.padding(20.dp)) {
-            Text(mainResultTime(s, now), color = HealthColors.subtitleColor, fontSize = TypeScale.body)
-            NewerReading.note(s, state.allSessions, state.summary.notTaken.filter { it.why != TodaySummary.Why.POOR }.map { it.timestamp to it.why.word },
-                now, ReadingTrends.dayStart(now)) { fmt("h:mm a", it) }?.let { Text(it, color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp) }
+            val newer = NewerReading.note(s, state.allSessions, state.summary.notTaken.filter { it.why != TodaySummary.Why.POOR }.map { it.timestamp to it.why.word },
+                now, ReadingTrends.dayStart(now)) { fmt("h:mm a", it) }
+            Text(mainResultTime(s, now) + (newer?.let { " ($it)" } ?: ""), color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp)
             com.pulsehrv.app.mobile.ui.common.rememberReadingNote()(s)?.let { Text(it.full, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp) }
             Text(if (during) "During breathing" else st.title, color = if (during) HealthColors.titleColor else stateColor(st), fontSize = TypeScale.display, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Space.xs))
             Text(if (during) PracticeReadings.NO_VERDICT else ReadingInsights.sentence(s, b), color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 23.sp, modifier = Modifier.padding(top = Space.xs))
@@ -118,7 +118,6 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
                     Text("Strap ${s.rmssdStandard.roundToInt()} ms · watch ${w.rmssdStandard.roundToInt()} ms at the same time", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 6.dp))
                 }
             }
-            state.summary.morning?.takeIf { it.reading.id != s.id || it.late }?.let { MorningLine(it, b, onOpen) }
         }
     }
 }
@@ -240,6 +239,7 @@ internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.
     }
     var all by rememberSaveable { mutableStateOf(false) }
     val note = com.pulsehrv.app.mobile.ui.common.rememberReadingNote()
+    val usual = com.pulsehrv.app.mobile.ui.common.rememberHourAverages(during)
     val more = readings.size - FIRST_READINGS
     val shown = if (all || more <= 0 || picked != null) readings else readings.take(FIRST_READINGS)
     val rows = shown.size + if (more > 0 && picked == null) 1 else 0
@@ -258,6 +258,7 @@ internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.
                 Column(Modifier.weight(1f)) {
                     Text(if (s.isLowQuality) "Not clear" else if (s.id in during) "During breathing" else "${toneSymbol(st.tone)} ${st.title}", color = color, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
                     Text(if (s.isLowQuality) rowDetail(s) else listOfNotNull(note(s)?.short ?: "Soon after your workout".takeIf { s.id in afterWorkout }, rowDetail(s)).joinToString(" · "), color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 18.sp)
+                    usual.at(s.timestamp).words()?.let { Text(it, color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 18.sp) }
                 }
                 if (!s.isLowQuality && s.id !in during) NormalStrip(s.rmssdStandard, b.referenceFor(s).range, color, HealthColors.row, Modifier.width(44.dp), small = true)
                 Text(if (s.isLowQuality) "–" else "${s.rmssdStandard.roundToInt()}", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, style = tabular,

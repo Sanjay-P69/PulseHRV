@@ -12,16 +12,16 @@ class NewerReadingTest {
         NewerReading.note(main, all, emptyList(), now, 0L) { "${it / h}:00" }
 
     @Test fun saysWhyANewerReadingIsNotUsed() {
-        assertEquals("A newer one at 11:00 is not used: weak signal.", note(listOf(main, main.copy(id = "b", timestamp = 11 * h, isLowQuality = true))))
+        assertEquals("1 later reading had a weak signal, not used", note(listOf(main, main.copy(id = "b", timestamp = 11 * h, isLowQuality = true))))
     }
 
     @Test fun aSkippedReadingIsNotCalledAReading() {
-        assertEquals("No reading at 11:00: watch off wrist.",
+        assertEquals("no reading at 11:00: watch off wrist",
             NewerReading.note(main, listOf(main), listOf(11 * h to "Watch off wrist"), 11 * h, 0L) { "${it / h}:00" })
     }
 
     @Test fun saysWhenNothingNewerArrived() {
-        assertEquals("Nothing newer has reached the phone from the watch.", note(listOf(main), now = 13 * h))
+        assertEquals("nothing newer from the watch", note(listOf(main), now = 13 * h))
         assertNull(note(listOf(main)))
     }
 }

@@ -44,16 +44,6 @@ internal fun ReadyCard(r: Ready.Verdict, modifier: Modifier = Modifier, startOpe
             Word(r.level.word, colourOf(r.level), Modifier.weight(1f, fill = false))
             InfoButton(HowItWorks.Topic.ADVICE, "How this is decided")
         }
-        Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Level.entries.forEach { l ->
-                val on = l == r.level
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(if (on) colourOf(l) else HealthColors.track))
-                    Text(l.word, color = if (on) HealthColors.titleColor else HealthColors.subtitleColor, fontSize = TypeScale.caption,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Space.xs))
-                }
-            }
-        }
         Column(Modifier.fillMaxWidth().padding(top = Space.m).clip(RoundedCornerShape(16.dp)).background(HealthColors.innerSurface).padding(horizontal = 14.dp, vertical = Space.m)) {
             Body(r.reason); Body(r.tip)
         }

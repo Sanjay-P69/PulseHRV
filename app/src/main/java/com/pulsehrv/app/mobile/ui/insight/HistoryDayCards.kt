@@ -51,8 +51,7 @@ internal fun DayCardList(
             when (card) {
                 DayCards.Card.SLEEP -> {
                     SleepCard(state, day, onSleep)
-                    val slept = SleepTrend.nightFor(state.sleep, day)
-                    com.pulsehrv.app.mobile.ui.common.StrapSleepLine(day, slept?.let { it.start to it.end }, slept?.timeline.orEmpty())
+                    if (SleepTrend.nightFor(state.sleep, day) == null) com.pulsehrv.app.mobile.ui.common.StrapSleepLine(day)
                 }
                 DayCards.Card.EXERCISE -> {
                     ExerciseCard(day, alone = kind == HistoryKind.EXERCISE)
@@ -90,6 +89,10 @@ private fun HrvDayCard(state: InsightUiState, day: Long, now: Long, onOpen: (Mea
                 Text(if (day == ReadingTrends.dayStart(now)) "HRV today" else "HRV that day", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 latest?.let { Text("${HistoryMetric.HRV.show(it.rmssdStandard)} · ${ReadingInsights.state(it, b).title}", color = HealthColors.titleColor, fontSize = TypeScale.body) }
             }
+            latest?.let { last ->
+                val at = if (day == ReadingTrends.dayStart(now)) now else last.timestamp
+                com.pulsehrv.app.mobile.ui.common.HourAverageColumns(com.pulsehrv.app.mobile.ui.common.rememberHourAverages(during).at(at), at, day == ReadingTrends.dayStart(now), Modifier.padding(top = 10.dp))
+            }
             Segments(listOf(0 to "On heart rate", 1 to "RMSSD, SDNN"), tab, Modifier.padding(top = 10.dp, bottom = 10.dp)) { tab = it }
             if (tab == 0) DayHeart(state, day, now, compact = true, bare = true)
             else {
@@ -109,8 +112,6 @@ private fun HrvDayCard(state: InsightUiState, day: Long, now: Long, onOpen: (Mea
 @Composable
 private fun SleepCard(state: InsightUiState, day: Long, onOpen: () -> Unit) {
     val night = remember(state, day) { SleepTrend.nightFor(state.sleep, day) } ?: return
-    val context = LocalContext.current
-    val samples by produceState<List<Pair<Long, Int>>>(emptyList(), night.start, night.end) { value = HealthConnectRepository.heartRate(context, night.start, night.end) }
     val time = SimpleDateFormat("h:mm a", Locale.getDefault())
     val asleep = SleepTrend.asleepMinutes(night)
     val colour = HealthColors.zones[0]
@@ -120,22 +121,9 @@ private fun SleepCard(state: InsightUiState, day: Long, onOpen: () -> Unit) {
                 Text("Sleep", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 Text("${time.format(Date(night.start))} – ${time.format(Date(night.end))}", color = HealthColors.subtitleColor, fontSize = 14.sp)
             }
-            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${asleep / 60} h ${"%02d".format(asleep % 60)} m", color = HealthColors.titleColor, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (samples.size > 2) Canvas(Modifier.width(120.dp).height(36.dp)) {
-                    val lo = samples.minOf { it.second }; val span = (samples.maxOf { it.second } - lo).coerceAtLeast(1)
-                    val t0 = samples.first().first; val length = (samples.last().first - t0).coerceAtLeast(1L).toFloat()
-                    val path = Path()
-                    samples.forEachIndexed { i, (t, v) ->
-                        val p = Offset((t - t0) / length * size.width, size.height - (v - lo).toFloat() / span * size.height)
-                        if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
-                    }
-                    drawPath(path, colour, style = Stroke(2.dp.toPx()))
-                }
-            }
-            val words = listOfNotNull(night.stages["Deep"]?.let { "Deep $it min" },
-                if (samples.isEmpty()) null else "heart ${samples.minOf { it.second }}–${samples.maxOf { it.second }} bpm")
-            if (words.isNotEmpty()) Text(words.joinToString(" · "), color = HealthColors.subtitleColor, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+            Text("${asleep / 60} h ${"%02d".format(asleep % 60)} m" + (night.stages["Deep"]?.let { " · Deep $it min" } ?: ""),
+                color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+            com.pulsehrv.app.mobile.ui.common.SleepDetail(day, night.start, night.end, night.timeline.orEmpty())
         }
     }
 }

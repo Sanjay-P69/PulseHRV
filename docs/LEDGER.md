@@ -6,6 +6,12 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-28 — Today and History: hour averages, one small night graph, one-tap reading without strap
+- Type: feat/fix. Owner's choices: averages graph all day; averages under every reading; Last night under the latest
+  reading until 1 pm. `insights/HourAverages.kt`: ±2 h, per-day mean, 3/7/30 days need 2/4/15 days.
+- Button bug: `startWatchNow` was cleared before waiting, which restarted the effect and dropped the request.
+- Night graph: strap data only when 80% captured, else watch. Unverified on the device.
+
 ## 2026-12-28 — Night log: why the first strap night was patchy
 - Type: feat. First night (27/28 Dec): 176 of 471 minutes had beats, about half the beats even in those; 3-min reading
   at 21:58 was complete. Cause unknown. `strap/NightLog.kt` now notes each 2-min break as Bluetooth, skin or silent,

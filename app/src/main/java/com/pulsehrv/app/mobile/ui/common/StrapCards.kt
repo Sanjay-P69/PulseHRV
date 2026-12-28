@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.common
 
+import com.pulsehrv.app.mobile.ui.sleep.MiniSleepGraph
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -23,7 +24,8 @@ import java.util.Calendar
 
 private fun at(day: Long, hour: Int, shift: Int = 0) = Calendar.getInstance().apply { timeInMillis = day; add(Calendar.DAY_OF_YEAR, shift); set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, 0) }.timeInMillis
 
-private class Night(val words: String?, val windows: List<StrapSession.Window>)
+/** [good]: enough of the night was captured for its graph to be trusted. */
+private class Night(val words: String?, val windows: List<StrapSession.Window>, val good: Boolean)
 
 /** The strap's figures for the night that ended on [day], cut to the watch's sleep when that is known. */
 @Composable
@@ -35,17 +37,43 @@ private fun strapNight(day: Long, watch: Pair<Long, Long>?): Night? {
             val pieces = StrapBeats.all(context).filter { it.kind == "Night" && it.end > at(day, 0) && it.start < at(day, 10) && it.start >= at(day, 17, -1) }
                 .map { n -> watch?.let { n.between(it.first, it.second) } ?: n }.filter { it.beats.isNotEmpty() }.sortedBy { it.start }
             val part = pieces.takeIf { it.isNotEmpty() }?.let { p -> p.first().joined(p.drop(1)) }
-            part?.let { n -> Night(n.figures()?.let { f -> "Polar H10: heart average ${f.average}, lowest ${f.lowest} bpm" + (n.nightHrv()?.let { ", HRV $it ms" } ?: "") + (watch?.let { n.captured(it.first, it.second) } ?: n.captured()).let { (got, all) -> ". Captured $got of $all minutes" + if (got * 10 < all * 8) ", too patchy to rely on." else "." } }, n.windows()) }
+            part?.let { n ->
+                val (got, all) = watch?.let { n.captured(it.first, it.second) } ?: n.captured()
+                val good = got * 10 >= all * 8
+                val figures = n.figures()?.let { f -> "Polar H10: heart average ${f.average}, lowest ${f.lowest} bpm" + (n.nightHrv()?.let { ", HRV $it ms" } ?: "") + ". " } ?: "Polar H10: "
+                Night(figures + "Captured $got of $all minutes" + if (good) "." else ", too patchy to rely on.", n.windows(), good)
+            }
         }
     }
     return night
 }
 
+/**
+ * Stages, heart line and HRV dots on one small graph: from the strap when it caught the night, else from the watch, so
+ * a patchy recording never draws broken lines. Then the strap's figures.
+ */
 @Composable
-private fun NightStrap(night: Night, stages: List<HealthConnectRepository.Stage>) {
-    night.words?.let { Line(it) }
-    NightGraph(night.windows, stages)
+private fun NightBody(night: Night?, watch: Pair<Long, Long>?, stages: List<HealthConnectRepository.Stage>) {
+    val strap = night?.takeIf { it.good && it.windows.size >= 2 }
+    val from = watch?.first ?: strap?.windows?.first()?.time
+    val to = watch?.second ?: strap?.windows?.last()?.time?.plus(300_000L)
+    if (from != null && to != null) {
+        val context = LocalContext.current
+        val heart by produceState<List<Pair<Long, Int>>>(emptyList(), from, to, strap) {
+            value = strap?.windows?.map { it.time to it.heart } ?: HealthConnectRepository.watchHeart(context, from, to)
+        }
+        val sessions by com.pulsehrv.app.mobile.MeasurementHistoryRepository.allSessions.collectAsState()
+        val hrv = strap?.windows?.mapNotNull { w -> w.hrv?.let { w.time to it.toFloat() } }
+            ?: sessions.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }.map { it.timestamp to it.rmssdStandard }
+        MiniSleepGraph(from, to, stages, heart, hrv)
+    }
+    night?.words?.let { Line(it) }
 }
+
+/** History: the graph and the strap's figures inside the watch's sleep card. */
+@Composable
+internal fun SleepDetail(day: Long, start: Long, end: Long, stages: List<HealthConnectRepository.Stage>) =
+    NightBody(strapNight(day, start to end), start to end, stages)
 
 @Composable
 private fun CardBox(content: @Composable ColumnScope.() -> Unit) = Surface(Modifier.padding(start = Space.l, end = Space.l, top = Space.s).fillMaxWidth(),
@@ -64,19 +92,19 @@ internal fun SleepBoth(day: Long, night: NightInsight.SleepInfo?, gist: NightGis
     if (night == null && strap == null && !waiting) return
     CardBox {
         if (night != null) LastNight(night, gist, onOpen, divider = false) else Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-        strap?.let { NightStrap(it, stages) }
+        NightBody(strap, night?.let { it.start to it.end }, stages)
         if (night == null && hasWatch) Line("Waiting for watch: sleep stages and score come after it syncs.", quiet = true)
     }
 }
 
-/** History: the strap's line for a night, under the watch's sleep card (or alone while that is missing). */
+/** History: the strap's night alone, while the watch's sleep has not arrived. */
 @Composable
-internal fun StrapSleepLine(day: Long, watch: Pair<Long, Long>?, stages: List<HealthConnectRepository.Stage> = emptyList()) {
-    val strap = strapNight(day, watch) ?: return
+internal fun StrapSleepLine(day: Long) {
+    val strap = strapNight(day, null) ?: return
     CardBox {
-        if (watch == null) Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-        NightStrap(strap, stages)
-        if (watch == null) Line("Waiting for watch.", quiet = true)
+        Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+        NightBody(strap, null, emptyList())
+        Line("Waiting for watch.", quiet = true)
     }
 }
 

@@ -46,6 +46,10 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Under today's breathing the line now says "Controlled breathing", not "Slow breathing".
 
 ### Fixed
+- The reading button now uses the watch when the chest strap is not there.
+- Today starts with the latest reading, then last night on one small graph (sleep stages, heart rate, HRV).
+- New: HRV around this time of day for today, 3, 7 and 30 days, and the averages under each reading.
+- "Ready for exercise?" shows until 1 pm. The "This morning" box is gone.
 - A night recording now says how much of the night was captured and why there are breaks (More, Polar data).
 - The app no longer stops by itself after many watch readings in a day (it stopped the night strap recording at 6 am).
 
