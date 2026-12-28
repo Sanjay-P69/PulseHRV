@@ -36,9 +36,9 @@ private fun colourOf(l: Level): Color = when (l) { Level.EASY -> HealthColors.ne
 
 /** "Ready for exercise?" on Today: the answer and what to do. Not there without an answer; How PulseHRV works says why. What it came from folds away (owner, 26 Dec 2026). */
 @Composable
-internal fun ReadyCard(r: Ready.Verdict, modifier: Modifier = Modifier, startOpen: Boolean = false) {
+internal fun ReadyCard(r: Ready.Verdict, modifier: Modifier = Modifier, startOpen: Boolean = false, /** Inside another card: no card of its own. */ bare: Boolean = false) {
     var more by rememberSaveable { mutableStateOf(startOpen) }
-    PageCard(modifier) {
+    val content: @Composable ColumnScope.() -> Unit = {
         Text("Ready for exercise?", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.semantics { heading() })
         Row(verticalAlignment = Alignment.CenterVertically) {
             Word(r.level.word, colourOf(r.level), Modifier.weight(1f, fill = false))
@@ -53,6 +53,7 @@ internal fun ReadyCard(r: Ready.Verdict, modifier: Modifier = Modifier, startOpe
         }
         if (more) Checks(r.checks)
     }
+    if (bare) Column(modifier.padding(top = Space.m), content = content) else PageCard(modifier, content = content)
 }
 
 @Composable

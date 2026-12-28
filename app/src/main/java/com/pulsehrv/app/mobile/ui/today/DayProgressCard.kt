@@ -1,6 +1,7 @@
 package com.pulsehrv.app.mobile.ui.today
 
 import com.pulsehrv.app.mobile.insights.GraphNumbers
+import com.pulsehrv.app.mobile.insights.HourAverages
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.drawText
 import androidx.compose.foundation.Canvas
@@ -56,7 +57,8 @@ private val pairs = listOf(
 @Composable
 fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseline, /** False inside a card of its own. */ framed: Boolean = true,
     /** Every watch reading of the day, those only compared with the strap included. */ watch: List<MeasurementSession> = emptyList(),
-    /** Strap breathing and exercise recordings, as points. */ recorded: List<MeasurementSession> = emptyList(), /** False where the page has its own filter. */ chips: Boolean = true) {
+    /** Strap breathing and exercise recordings, as points. */ recorded: List<MeasurementSession> = emptyList(), /** False where the page has its own filter. */ chips: Boolean = true,
+    /** Counted rest readings of all days: draws the 3, 7 and 30-day lines by hour. */ history: List<MeasurementSession> = emptyList()) {
     var source by rememberSaveable { mutableStateOf(ReadingSource.BOTH) }
     val strapDay = recorded.isNotEmpty() || counted.any(ReadingSource::isStrap)
     val shown = if (!strapDay || !chips) ReadingSource.BOTH else source
@@ -69,6 +71,9 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
     }
     val pts = remember(readings) { readings.filter { !it.isLowQuality && it.rmssdStandard > 0f }.sortedBy { it.timestamp } }
     var pair by rememberSaveable { mutableIntStateOf(0) }
+    val past = remember(history, shown) {
+        history.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f && (shown == ReadingSource.BOTH || (if (shown == ReadingSource.STRAP) ReadingSource.isStrap(it) else ReadingSource.isWatch(it))) }
+    }
     var mark by remember(pts.lastOrNull()?.id) { mutableIntStateOf(pts.lastIndex) }
     val time = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val tab = TextStyle(fontFeatureSettings = "tnum")
@@ -86,7 +91,15 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
                 return@Column
             }
             val at = mark.coerceIn(0, pts.lastIndex)
-            listOf(pairs[pair].a, pairs[pair].b).forEach { s -> DayChart(s, pts, at, b, split = shown == ReadingSource.BOTH && pts.any(ReadingSource::isStrap)) { mark = it } }
+            if (past.isNotEmpty()) AverageKey()
+            listOf(pairs[pair].a, pairs[pair].b).forEach { s ->
+                val usual = remember(past, pts, s.name) {
+                    val h = HourAverages(past.mapNotNull { r -> s.value(r).takeIf { it > 0f }?.let { r.timestamp to it } })
+                    pts.map { h.exact(it.timestamp) }
+                }
+                val lines = listOf(usual.map { it.d3 }, usual.map { it.d7 }, usual.map { it.d30 })
+                DayChart(s, pts, at, b, lines, split = shown == ReadingSource.BOTH && pts.any(ReadingSource::isStrap)) { mark = it }
+            }
             Text("Slide to see another time", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.m))
             // The time rides above the knob.
             BoxWithConstraints(Modifier.fillMaxWidth().padding(top = Space.s).height(34.dp)) {
@@ -139,13 +152,39 @@ private fun PairButtons(selected: Int, onPick: (Int) -> Unit) {
     }
 }
 
+/** The averages' line styles, the same in the key and on the graphs. */
+private class Average(val name: String, val color: @Composable () -> androidx.compose.ui.graphics.Color, val dash: List<Float>)
+private val averages = listOf(
+    Average("3 days", { HealthColors.moderate }, listOf(12f, 4f, 3f, 4f)),
+    Average("7 days", { HealthColors.zones[0] }, listOf(8f, 5f)),
+    Average("30 days", { HealthColors.subtitleColor }, listOf(2f, 4f))
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AverageKey() = FlowRow(Modifier.padding(top = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+    KeyItem("Today", HealthColors.teal, emptyList(), 3.5f)
+    averages.forEach { KeyItem(it.name, it.color(), it.dash, 2.5f) }
+}
+
+@Composable
+private fun KeyItem(name: String, color: androidx.compose.ui.graphics.Color, dash: List<Float>, width: Float) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Canvas(Modifier.width(28.dp).height(10.dp)) {
+        drawLine(color, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), width.dp.toPx(),
+            pathEffect = if (dash.isEmpty()) null else PathEffect.dashPathEffect(dash.map { it.dp.toPx() }.toFloatArray()))
+    }
+    Text(name, color = HealthColors.titleColor, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+}
+
 private fun num(v: Float) = if (v < 10f) "%.1f".format(v) else "${v.roundToInt()}"
 
 @Composable
-private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: ReadingInsights.Baseline, split: Boolean, onMark: (Int) -> Unit) {
+private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: ReadingInsights.Baseline, usual: List<List<Float?>>, split: Boolean, onMark: (Int) -> Unit) {
     val v = pts.map(s.value)
     val (lo, hi) = ReadingInsights.normalBand(s.name, s.base(b), b)
-    val hasBand = hi > 0f
+    val drawn = usual.any { l -> l.any { it != null } }
+    val hasBand = hi > 0f && !drawn
+    val colors = averages.map { it.color() }
     val now = v[mark]
     val unit = if (s.unit.isEmpty()) "" else " ${s.unit}"
     val line = HealthColors.teal; val sub = HealthColors.subtitleColor; val bg = HealthColors.cardBackground
@@ -160,18 +199,38 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
         }
         Canvas(
             Modifier.fillMaxWidth().padding(top = Space.xs).height(120.dp).scrub({ xs }) { i -> if (i >= 0) current(i) }
-                .semantics { contentDescription = "${s.name} today: " + v.filter { it > 0f }.joinToString { num(it) } + unit }
+                .semantics {
+                    contentDescription = "${s.name} today: " + v.filter { it > 0f }.joinToString { num(it) } + unit +
+                        averages.mapIndexedNotNull { k, a -> usual[k].getOrNull(mark)?.let { ". ${a.name} average at this hour ${num(it)}" } }.joinToString("")
+                }
         ) {
             val have = v.filter { it > 0f }
             if (have.isEmpty()) return@Canvas
-            val mn = minOf(have.min(), if (hasBand) lo else have.min()); val mx = maxOf(have.max(), hi)
+            val others = usual.flatten().filterNotNull()
+            val mn = minOf(have.min(), if (hasBand) lo else have.min(), others.minOrNull() ?: have.min())
+            val mx = maxOf(have.max(), if (hasBand) hi else have.max(), others.maxOrNull() ?: have.max())
             val pad = 12.dp.toPx(); val padTop = 26.dp.toPx(); val padBottom = 26.dp.toPx()
             val t0 = ReadingTrends.dayStart(pts.last().timestamp); val span = (pts.last().timestamp - t0).coerceAtLeast(1L).toFloat()
-            fun x(i: Int) = pad + (pts[i].timestamp - t0) / span * (size.width - 2 * pad)
+            // Room at the right for the averages' figures.
+            val end = if (drawn) 26.dp.toPx() else 0f
+            fun x(i: Int) = pad + (pts[i].timestamp - t0) / span * (size.width - 2 * pad - end)
             fun y(k: Float) = size.height - padBottom - (k - mn) / (mx - mn).coerceAtLeast(0.1f) * (size.height - padTop - padBottom)
             xs = pts.indices.map(::x)
             if (hasBand) drawRect(line.copy(alpha = 0.16f), Offset(0f, y(hi)), Size(size.width, y(lo) - y(hi)))
             drawLine(sub, Offset(x(mark), 0f), Offset(x(mark), size.height), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())))
+            var labelFree = 0f
+            usual.forEachIndexed { n, line0 ->
+                val dash = PathEffect.dashPathEffect(averages[n].dash.map { it.dp.toPx() }.toFloatArray())
+                val path = Path(); var on = false
+                line0.forEachIndexed { i, k -> if (k == null) on = false else { if (on) path.lineTo(x(i), y(k)) else path.moveTo(x(i), y(k)); on = true } }
+                drawPath(path, colors[n], style = Stroke(2.dp.toPx(), pathEffect = dash))
+            }
+            usual.mapIndexedNotNull { n, l -> l.lastOrNull()?.let { n to it } }.sortedByDescending { it.second }.forEach { (n, k) ->
+                val t = measurer.measure(num(k), TextStyle(color = colors[n], fontSize = 12.sp))
+                val top = maxOf(y(k) - t.size.height / 2f, labelFree).coerceIn(0f, size.height - t.size.height)
+                drawText(t, topLeft = Offset(size.width - t.size.width, top))
+                labelFree = top + t.size.height
+            }
             // In Both, the strap and the watch each have their own line.
             fun grey(i: Int) = split && !ReadingSource.isStrap(pts[i])
             listOf(false, true).forEach { other ->

@@ -21,15 +21,20 @@ class HourAverages(readings: List<Pair<Long, Float>>, private val zone: ZoneId =
 
     private val all = readings.map { (t, v) -> Instant.ofEpochMilli(t).atZone(zone).let { R(it.toLocalDate(), it.hour * 60 + it.minute, v) } }
 
-    fun at(time: Long): At {
+    /** The same figures unrounded, for graphs of small numbers. */
+    data class Exact(val today: Float?, val d3: Float?, val d7: Float?, val d30: Float?)
+
+    fun at(time: Long): At = exact(time).let { At(it.today?.roundToInt(), it.d3?.roundToInt(), it.d7?.roundToInt(), it.d30?.roundToInt()) }
+
+    fun exact(time: Long): Exact {
         val z = Instant.ofEpochMilli(time).atZone(zone)
         val day = z.toLocalDate()
         val minute = z.hour * 60 + z.minute
         val days = all.filter { abs(it.minute - minute).let { d -> minOf(d, 1440 - d) } <= WINDOW_MIN }
             .groupBy { it.day }.mapValues { (_, list) -> list.map { it.value }.average() }
-        fun before(n: Long, least: Int): Int? = days.filterKeys { it < day && it >= day.minusDays(n) }.values
-            .takeIf { it.size >= least }?.average()?.roundToInt()
-        return At(days[day]?.roundToInt(), before(3, 2), before(7, 4), before(30, 15))
+        fun before(n: Long, least: Int): Float? = days.filterKeys { it < day && it >= day.minusDays(n) }.values
+            .takeIf { it.size >= least }?.average()?.toFloat()
+        return Exact(days[day]?.toFloat(), before(3, 2), before(7, 4), before(30, 15))
     }
 
     private companion object { const val WINDOW_MIN = 120 }

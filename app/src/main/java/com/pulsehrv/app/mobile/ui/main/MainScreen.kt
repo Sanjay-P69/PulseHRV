@@ -190,6 +190,25 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         }
     }
 
+    // Above the full-screen pages, so a request is carried out now and never later when one of them closes.
+    val latestConnected by androidx.compose.runtime.rememberUpdatedState(isConnected)
+    val latestOnBody by androidx.compose.runtime.rememberUpdatedState(packet.isOnBody)
+    val latestCharging by androidx.compose.runtime.rememberUpdatedState(isWatchCharging)
+    androidx.compose.runtime.LaunchedEffect(startWatchNow) {
+        if (!startWatchNow) return@LaunchedEffect
+        // Starts the reading itself: the button's own action would ask a question, or stop one already running.
+        // Just opened: give the watch a few seconds to be found.
+        kotlinx.coroutines.withTimeoutOrNull(8_000) { while (watchBlocker(latestConnected, latestCharging, latestOnBody) != null) kotlinx.coroutines.delay(250) }
+        val blocker = watchBlocker(latestConnected, latestCharging, latestOnBody)
+        when {
+            isMeasuring -> showMessage("The watch is already measuring.")
+            blocker != null -> showMessage("The watch is not ready: $blocker.")
+            else -> { viewModel.startReading("REST", emptySet()); showMessage((if (com.pulsehrv.app.mobile.strap.savedStrap(context) != null) "No strap found. " else "") + "Asking the watch to measure.") }
+        }
+        // Cleared last: clearing it first restarts this effect and dropped the request while it waited for the watch.
+        startWatchNow = false
+    }
+
     // Breathing pages take the whole screen, like the camera reading. After a practice, "Check my HRV now" takes the
     // same 3-minute rest reading as the Measure button, tagged so the two can be compared.
     if (breathing.isNotEmpty()) {
@@ -306,23 +325,6 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
             MeasureTap.WATCH_CHARGING -> showMessage("The watch is charging. Put it on your wrist to measure.")
             MeasureTap.ASK_ACTIVITY -> showActivityPromptDialog = true
         }
-            }
-            val latestConnected by androidx.compose.runtime.rememberUpdatedState(isConnected)
-            val latestOnBody by androidx.compose.runtime.rememberUpdatedState(packet.isOnBody)
-            val latestCharging by androidx.compose.runtime.rememberUpdatedState(isWatchCharging)
-            androidx.compose.runtime.LaunchedEffect(startWatchNow) {
-                if (!startWatchNow) return@LaunchedEffect
-                // Starts the reading itself: the button's own action would ask a question, or stop one already running.
-                // Just opened: give the watch a few seconds to be found.
-                kotlinx.coroutines.withTimeoutOrNull(8_000) { while (watchBlocker(latestConnected, latestCharging, latestOnBody) != null) kotlinx.coroutines.delay(250) }
-                val blocker = watchBlocker(latestConnected, latestCharging, latestOnBody)
-                when {
-                    isMeasuring -> showMessage("The watch is already measuring.")
-                    blocker != null -> showMessage("The watch is not ready: $blocker.")
-                    else -> { viewModel.startReading("REST", emptySet()); showMessage((if (com.pulsehrv.app.mobile.strap.savedStrap(context) != null) "No strap found. " else "") + "Asking the watch to measure.") }
-                }
-                // Cleared last: clearing it first restarts this effect and dropped the request while it waited for the watch.
-                startWatchNow = false
             }
             FloatingNav(
                 tab = activeTab, onTab = { activeTab = it },

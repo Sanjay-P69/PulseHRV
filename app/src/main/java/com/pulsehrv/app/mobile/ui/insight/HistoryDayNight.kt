@@ -95,7 +95,6 @@ internal fun ReadingList(title: String, readings: List<MeasurementSession>, skip
     if (sure && picked.isNullOrEmpty()) sure = false
     BackHandler(picked != null) { picked = null } // Back leaves Select first
     val note = com.pulsehrv.app.mobile.ui.common.rememberReadingNote()
-    val usual = com.pulsehrv.app.mobile.ui.common.rememberHourAverages(during)
     SectionHead(title, action = if (readings.isEmpty() || onDelete == null) null else if (picked == null) "Select" else "Done", onAction = { picked = if (picked == null) emptySet() else null })
     val every: List<Any> = (readings + skips).sortedByDescending { if (it is MeasurementSession) it.timestamp else (it as SkippedReadings.Skip).timestamp }
     val rows = if (limit == null || all || picked != null) every else every.take(limit)
@@ -106,8 +105,7 @@ internal fun ReadingList(title: String, readings: List<MeasurementSession>, skip
             val s = r as MeasurementSession; val st = ReadingInsights.state(s, b); val p = picked
             HistoryRow(f("h:mm a", s.timestamp), if (s.isLowQuality) "Not clear" else if (s.id in during) "During breathing" else listOfNotNull("${toneSymbol(st.tone)} ${st.title}", note(s)?.short).joinToString(" · "), if (s.isLowQuality || s.id in during) HealthColors.subtitleColor else stateColor(st),
                 if (s.isLowQuality) "–" else HistoryMetric.HRV.show(s.rmssdStandard), i, rows.size, onClick = { if (p == null) onOpen(s) else picked = if (s.id in p) p - s.id else p + s.id },
-                leading = if (p == null) null else ({ Checkbox(checked = s.id in p, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp)) }),
-                sub = usual.at(s.timestamp).words())
+                leading = if (p == null) null else ({ Checkbox(checked = s.id in p, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp)) }))
         }
     }
     if (limit != null && every.size > limit && picked == null) TextButton(onClick = { all = !all }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

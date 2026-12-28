@@ -91,7 +91,7 @@ private fun HrvDayCard(state: InsightUiState, day: Long, now: Long, onOpen: (Mea
             }
             latest?.let { last ->
                 val at = if (day == ReadingTrends.dayStart(now)) now else last.timestamp
-                com.pulsehrv.app.mobile.ui.common.HourAverageColumns(com.pulsehrv.app.mobile.ui.common.rememberHourAverages(during).at(at), at, day == ReadingTrends.dayStart(now), Modifier.padding(top = 10.dp))
+                com.pulsehrv.app.mobile.ui.common.HourAverageColumns(com.pulsehrv.app.mobile.ui.common.rememberHourAverages(during).at(at), Modifier.padding(top = 10.dp))
             }
             Segments(listOf(0 to "On heart rate", 1 to "RMSSD, SDNN"), tab, Modifier.padding(top = 10.dp, bottom = 10.dp)) { tab = it }
             if (tab == 0) DayHeart(state, day, now, compact = true, bare = true)
@@ -100,12 +100,29 @@ private fun HrvDayCard(state: InsightUiState, day: Long, now: Long, onOpen: (Mea
                 val recorded = if (source == ReadingSource.WATCH) emptyList() else com.pulsehrv.app.mobile.ui.common.strapRecordings(day).mapNotNull { it.asPoint() }
                 // In Both, the watch readings that only compare with a strap one are drawn too.
                 val watch = if (source != ReadingSource.BOTH) emptyList() else everything.filter { it.timestamp in day until day + 24 * 3_600_000L && !it.isExercise && it.id !in during && ReadingSource.isWatch(it) }
-                DayProgressCard(readings.filter { it.id !in during }, b, framed = false, watch = watch, recorded = recorded, chips = false)
+                DayProgressCard(readings.filter { it.id !in during }, b, framed = false, watch = watch, recorded = recorded, chips = false,
+                    history = everything.filter { it.id !in during && it.timestamp < day + 24 * 3_600_000L })
             }
             HorizontalDivider(Modifier.padding(top = 12.dp), color = HealthColors.divider)
-            ClosedReadings("Recent readings", listed, SkippedReadings.inRange(state.skips, day, day + 24 * 3_600_000L), b, onOpen, onDelete, limit = 5, during = during)
+            DayTable(listed.reversed(), b, during, onOpen, onDelete)
+            val skipped = SkippedReadings.inRange(state.skips, day, day + 24 * 3_600_000L)
+            if (skipped.isNotEmpty()) ClosedReadings("Skipped readings", emptyList(), skipped, b, onOpen, null, during = during)
         }
     }
+}
+
+/** That day's readings in the same table as Today, with Select to delete. */
+@Composable
+private fun DayTable(readings: List<MeasurementSession>, b: ReadingInsights.Baseline, during: Set<String>, onOpen: (MeasurementSession) -> Unit, onDelete: (Set<String>) -> Unit) = Column(Modifier.padding(top = 8.dp)) {
+    var picked by remember(readings.lastOrNull()?.timestamp?.let { ReadingTrends.dayStart(it) }) { mutableStateOf<Set<String>?>(null) }
+    var sure by remember { mutableStateOf(false) }
+    val ids = readings.map { it.id }
+    LaunchedEffect(ids) { picked = picked?.intersect(ids.toSet()) }
+    if (sure && picked.isNullOrEmpty()) sure = false
+    androidx.activity.compose.BackHandler(picked != null) { picked = null }
+    SectionHead("Recent readings", action = if (readings.isEmpty()) null else if (picked == null) "Select" else "Done", onAction = { picked = if (picked == null) emptySet() else null })
+    com.pulsehrv.app.mobile.ui.today.ReadingTable(readings, b, com.pulsehrv.app.mobile.ui.common.rememberHourAverages(during), onOpen, during = during, picked = picked) { picked = it }
+    picked?.let { p -> DeletePicked(p, sure, { sure = it }) { picked = null; onDelete(p) } }
 }
 
 /** Last night in brief; a tap opens Sleep. */

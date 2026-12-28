@@ -82,20 +82,32 @@ private fun CardBox(content: @Composable ColumnScope.() -> Unit) = Surface(Modif
 @Composable
 private fun Line(text: String, quiet: Boolean = false) = Text(text, color = if (quiet) HealthColors.subtitleColor else HealthColors.titleColor, fontSize = TypeScale.body)
 
-/** Today: last night from the watch and the strap; while the watch has not synced, the strap alone and a note. */
+/**
+ * Today: recovery from last night, watch and strap; while the watch has not synced, the strap alone and a note.
+ * [advice] is the workout line, shown only when there is a night to base it on.
+ */
 @Composable
-internal fun SleepBoth(day: Long, night: NightInsight.SleepInfo?, gist: NightGist?, hasWatch: Boolean, onOpen: () -> Unit) {
+internal fun RecoveryCard(day: Long, night: NightInsight.SleepInfo?, gist: NightGist?, hasWatch: Boolean, onOpen: () -> Unit, advice: @Composable () -> Unit = {}) {
     val strap = strapNight(day, night?.let { it.start to it.end })
     val slept by HealthConnectRepository.sleep.collectAsState()
     val stages = night?.let { n -> slept.firstOrNull { it.start < n.end && it.end > n.start && it.timeline != null }?.timeline }.orEmpty()
     val waiting = night == null && hasWatch && Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 13
-    if (night == null && strap == null && !waiting) return
     CardBox {
-        if (night != null) LastNight(night, gist, onOpen, divider = false) else Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+        Row(Modifier.fillMaxWidth()) {
+            Text("Your recovery today", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            gist?.score?.takeIf { night != null }?.let { Text(if (it >= 80) "Good" else if (it >= 60) "Fair" else "Low", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold) }
+        }
+        if (night != null) LastNight(night, gist, onOpen, divider = false)
         NightBody(strap, night?.let { it.start to it.end }, stages)
-        if (night == null && hasWatch) Line("Waiting for watch: sleep stages and score come after it syncs.", quiet = true)
+        if (night != null) advice()
+        else if (waiting) Line("Waiting for watch: sleep stages and score come after it syncs.", quiet = true)
+        else if (strap == null) Line("No sleep recorded for last night.", quiet = true)
     }
 }
+
+/** Whether the strap's night record is running now. */
+@Composable
+internal fun strapRecordingNight(): Boolean = StrapNightService.on.collectAsState().value
 
 /** History: the strap's night alone, while the watch's sleep has not arrived. */
 @Composable
