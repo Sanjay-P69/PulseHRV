@@ -46,6 +46,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Under today's breathing the line now says "Controlled breathing", not "Slow breathing".
 
 ### Fixed
+- A night recording now says how much of the night was captured and why there are breaks (More, Polar data).
 - The app no longer stops by itself after many watch readings in a day (it stopped the night strap recording at 6 am).
 
 ### Strap and watch together

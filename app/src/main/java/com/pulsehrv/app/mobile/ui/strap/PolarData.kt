@@ -1,5 +1,7 @@
 package com.pulsehrv.app.mobile.ui.strap
 
+import com.pulsehrv.app.mobile.strap.StrapNightService
+import com.pulsehrv.app.mobile.strap.NightLog
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -58,9 +60,31 @@ internal fun SessionCard(s: StrapSession, f: StrapSession.Figures?, onShare: () 
                 Text("${f.beats} beats, ${f.unusablePct}% unusable", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
                 if (s.kind == "Exercise") Text("HRV during hard effort does not say much.", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
             }
+            if (s.kind == "Night") NightReport(s)
             TextButton(onShare, modifier = Modifier.heightIn(min = 48.dp)) { Text("Share beats as a file", color = HealthColors.teal, fontSize = TypeScale.body) }
         }
     }
+}
+
+/** How much of the night was captured, and what the holes were. */
+@Composable
+private fun NightReport(s: StrapSession) {
+    val running by StrapNightService.on.collectAsState()
+    val (got, all) = remember(s) { s.captured() }
+    Text("Captured $got of $all minutes", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
+    val breaks = s.breaks ?: return
+    val time = SimpleDateFormat("h:mm a", Locale.getDefault())
+    breaks.groupBy { it.why }.forEach { (why, list) ->
+        Text("${NightLog.words(why).replaceFirstChar { it.uppercase() }}: ${list.size} ${if (list.size == 1) "break" else "breaks"}, ${list.sumOf { it.to - it.from } / 60_000} min",
+            color = HealthColors.titleColor, fontSize = TypeScale.body)
+    }
+    breaks.sortedByDescending { it.to - it.from }.take(3).sortedBy { it.from }.forEach {
+        Text("${time.format(Date(it.from))} to ${time.format(Date(it.to))}, ${NightLog.words(it.why)}", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
+    }
+    // Saved every five minutes while running, so an old save with no ending means the app was closed on it.
+    // The running one is the only recording saved in the last few minutes while the service is on.
+    Text(s.ended ?: if (running && System.currentTimeMillis() - s.end < 6 * 60_000L) "Still recording." else "Cut off: the app was closed or stopped by itself.",
+        color = HealthColors.titleColor, fontSize = TypeScale.body)
 }
 
 private fun share(context: android.content.Context, s: StrapSession) {

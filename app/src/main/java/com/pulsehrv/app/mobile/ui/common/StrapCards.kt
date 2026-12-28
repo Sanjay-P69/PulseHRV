@@ -35,7 +35,7 @@ private fun strapNight(day: Long, watch: Pair<Long, Long>?): Night? {
             val pieces = StrapBeats.all(context).filter { it.kind == "Night" && it.end > at(day, 0) && it.start < at(day, 10) && it.start >= at(day, 17, -1) }
                 .map { n -> watch?.let { n.between(it.first, it.second) } ?: n }.filter { it.beats.isNotEmpty() }.sortedBy { it.start }
             val part = pieces.takeIf { it.isNotEmpty() }?.let { p -> p.first().joined(p.drop(1)) }
-            part?.let { n -> Night(n.figures()?.let { f -> "Polar H10: heart average ${f.average}, lowest ${f.lowest} bpm" + (n.nightHrv()?.let { ", HRV $it ms" } ?: "") }, n.windows()) }
+            part?.let { n -> Night(n.figures()?.let { f -> "Polar H10: heart average ${f.average}, lowest ${f.lowest} bpm" + (n.nightHrv()?.let { ", HRV $it ms" } ?: "") + (watch?.let { n.captured(it.first, it.second) } ?: n.captured()).let { (got, all) -> ". Captured $got of $all minutes" + if (got * 10 < all * 8) ", too patchy to rely on." else "." } }, n.windows()) }
         }
     }
     return night
