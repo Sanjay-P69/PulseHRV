@@ -6,6 +6,11 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-28 — Night log: why the first strap night was patchy
+- Type: feat. First night (27/28 Dec): 176 of 471 minutes had beats, about half the beats even in those; 3-min reading
+  at 21:58 was complete. Cause unknown. `strap/NightLog.kt` now notes each 2-min break as Bluetooth, skin or silent,
+  shown on the Polar data page. Check after his next night.
+
 ## 2026-12-28 — App crashed at 6 am (dataSync time limit), ending the night recording
 - Type: fix. Evidence from his Pixel 8 (`dumpsys activity exit-info`, logcat): ForegroundServiceStartNotAllowedException
   "Time limit already exhausted ... dataSync" in `MobileSessionNotificationService` (also 25 Dec 7 am). Type is now

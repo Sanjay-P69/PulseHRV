@@ -36,12 +36,16 @@ class StrapNightService : Service() {
     private var wake: PowerManager.WakeLock? = null
     private val beats = BeatCollector()
     private var start = 0L
+    private var log = NightLog(0L)
+    private var ended: String? = null
+    /** Set when the strap was taken off: the recording then ends at its last beat, not an hour later. */
+    private var offAt: Long? = null
     @Volatile private var lastBeat = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == ACTION_STOP) { ended = "You stopped it."; stopSelf(); return START_NOT_STICKY }
         channel(this)
         val address = savedStrap(this)
         val ok = runCatching {
@@ -59,14 +63,19 @@ class StrapNightService : Service() {
 
     private fun begin(address: String) {
         start = System.currentTimeMillis()
+        log = NightLog(start)
         running.value = true
         wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PulseHRV:night").apply { acquire(14 * 3_600_000L) }
         val strap = StrapLink(applicationContext) { p ->
             val now = System.currentTimeMillis()
-            synchronized(beats) { beats.add(p, now) }
+            synchronized(beats) {
+                beats.add(p, now)
+                log.packet(now, p.contact, p.rrMs.isNotEmpty())
+            }
             if (p.contact && p.rrMs.isNotEmpty()) lastBeat = now
         }.also { it.connect(address) }
         link = strap
+        scope.launch { strap.state.collect { s -> synchronized(beats) { log.link(s == StrapLink.State.CONNECTED) } } }
         scope.launch {
             var ticks = 0
             while (isActive) {
@@ -77,6 +86,9 @@ class StrapNightService : Service() {
                 val now = System.currentTimeMillis()
                 getSystemService(NotificationManager::class.java).notify(ID, notice(if (now - lastBeat < 60_000) "Recording. Put the phone on charge nearby." else "No signal from the strap."))
                 if (NightPlan.over(start, lastBeat, now)) {
+                    val off = lastBeat > 0L && now - lastBeat > NightPlan.OFF_MS
+                    offAt = lastBeat.takeIf { off }
+                    ended = if (off) "Ended after an hour with no heartbeat." else "Ended at 10 am."
                     if (lastBeat == 0L) getSystemService(NotificationManager::class.java).notify(4715, NotificationCompat.Builder(this@StrapNightService, CHANNEL)
                         .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("No strap found").setContentText("Last night was not recorded from the strap.")
                         .setContentIntent(openApp(this@StrapNightService)).setAutoCancel(true).build())
@@ -87,11 +99,13 @@ class StrapNightService : Service() {
     }
 
     private fun save() {
-        val (all, at) = synchronized(beats) { beats.all() to beats.seconds(start) }
-        StrapBeats.save(applicationContext, start, "Night", all, at)
+        val now = System.currentTimeMillis()
+        val (all, at, breaks) = synchronized(beats) { Triple(beats.all(), beats.seconds(start), log.breaks(offAt ?: now)) }
+        StrapBeats.save(applicationContext, start, "Night", all, at, breaks, ended, offAt ?: now)
     }
 
     override fun onDestroy() {
+        if (ended == null) ended = "Stopped."
         if (start != 0L) save()
         running.value = false
         scope.cancel()
@@ -107,7 +121,7 @@ class StrapNightService : Service() {
         val on = running.asStateFlow()
 
         fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, StrapNightService::class.java))
-        fun stop(context: Context) { context.stopService(Intent(context, StrapNightService::class.java)) }
+        fun stop(context: Context) { context.startService(Intent(context, StrapNightService::class.java).setAction(ACTION_STOP)) }
     }
 }
 

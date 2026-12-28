@@ -9,7 +9,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** Every beat of one strap session: [beats] as [running number, interval in ms, seconds from the start]; a skipped number means beats were lost. */
-data class StrapSession(val start: Long, val end: Long, val kind: String, val beats: List<List<Int>>) {
+data class StrapSession(val start: Long, val end: Long, val kind: String, val beats: List<List<Int>>,
+    /** A night recording only: the holes in it, and why it ended; [ended] stays null if the app was closed on it. */
+    val breaks: List<NightLog.Break>? = null, val ended: String? = null) {
     data class Figures(val beats: Int, val average: Int, val lowest: Int, val highest: Int, val rmssd: Int?, val sdnn: Int?, val unusablePct: Int)
 
     val raw: List<RawIbi> get() = beats.map { RawIbi(it[0], it[1]) }
@@ -32,6 +34,16 @@ data class StrapSession(val start: Long, val end: Long, val kind: String, val be
         val all = (listOf(this) + others).sortedBy { it.start }
         val origin = all.first().start
         return copy(start = origin, end = all.maxOf { it.end }, beats = all.flatMap { s -> s.timed().map { listOf(it.second[0], it.second[1], ((it.first - origin) / 1000).toInt()) } })
+    }
+
+    /**
+     * Minutes heard properly (20 beats or more, so a half-lost minute still counts but a stray beat does not), out of all
+     * the minutes from [from] to [to]; give the watch's sleep to measure against the night instead of the recording.
+     */
+    fun captured(from: Long = start, to: Long = end): kotlin.Pair<Int, Int> {
+        val heard = timed().filter { it.first in from..to }.groupingBy { (it.first - from) / 60_000L }.eachCount().count { it.value >= 20 }
+        val all = maxOf(1, ((to - from + 59_999L) / 60_000L).toInt())
+        return minOf(heard, all) to all
     }
 
     data class Window(val time: Long, val heart: Int, val hrv: Int?)
@@ -79,9 +91,9 @@ object StrapBeats {
     private fun dir(c: Context) = File(c.filesDir, "strap_beats").apply { mkdirs() }
 
     @Synchronized
-    fun save(context: Context, start: Long, kind: String, beats: List<RawIbi>, seconds: List<Int>) {
+    fun save(context: Context, start: Long, kind: String, beats: List<RawIbi>, seconds: List<Int>, breaks: List<NightLog.Break>? = null, ended: String? = null, endAt: Long = System.currentTimeMillis()) {
         if (beats.size < 30) return
-        val s = StrapSession(start, System.currentTimeMillis(), kind, beats.mapIndexed { i, b -> listOfNotNull(b.seq, b.ibiMs, seconds.getOrNull(i)) })
+        val s = StrapSession(start, endAt, kind, beats.mapIndexed { i, b -> listOfNotNull(b.seq, b.ibiMs, seconds.getOrNull(i)) }, breaks, ended)
         val file = android.util.AtomicFile(File(dir(context), "$start.json"))
         var out: java.io.FileOutputStream? = null
         try { out = file.startWrite(); out.write(Gson().toJson(s).toByteArray()); file.finishWrite(out); changes.value++ } catch (e: Exception) { out?.let(file::failWrite) }
