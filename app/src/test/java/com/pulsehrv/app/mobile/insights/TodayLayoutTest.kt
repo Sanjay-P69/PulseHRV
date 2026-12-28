@@ -40,4 +40,13 @@ class TodayLayoutTest {
         assertTrue(TodayLayout.lowRun(listOf(50f to 40f, 30f to 40f, 31f to 40f, 20f to 40f)))
         assertFalse(TodayLayout.lowRun(listOf(30f to 40f, null to 40f, 20f to 40f)))
     }
+
+    @Test fun aBoxTheUserOpenedNeverVanishesWhenTheHourOpensIt() {
+        Part.entries.forEach { p -> TodayLayout.of(p, false).forEach { assertTrue(TodayLayout.isOpen(it, listOf(it.box.name))) } }
+    }
+
+    @Test fun theSentenceNeverCheersALowReading() {
+        assertEquals("Go gently this morning.", TodayLayout.headline(Part.MORNING, true, false, 2))
+        assertEquals("No reading yet today. Tap Measure below.", TodayLayout.headline(Part.AFTERNOON, false, false, null, readToday = false))
+    }
 }

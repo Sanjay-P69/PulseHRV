@@ -112,17 +112,18 @@ internal fun HistoryContent(
             // The sleep report has its own scroll position: it opens at its top, and Back finds the day where it was left.
             val dayList = androidx.compose.foundation.lazy.rememberLazyListState()
             val sleepList = remember(kind == HistoryKind.SLEEP) { androidx.compose.foundation.lazy.LazyListState() }
-            LazyColumn(Modifier.fillMaxSize(), state = if (kind == HistoryKind.SLEEP) sleepList else dayList, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 128.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), state = if (kind == HistoryKind.SLEEP) sleepList else dayList, contentPadding = PaddingValues(bottom = 128.dp)) {
+                val side = Modifier.padding(horizontal = 16.dp) // the day view's boxes keep their own margins
                 val v = HistoryView.entries[page]
                 when {
-                    kind == HistoryKind.SLEEP && v == HistoryView.DAY -> item { DayPicker(state, day, now, onDay, night = true); NightView(state, day, onOpen, onDelete) }
-                    kind == HistoryKind.SLEEP -> item { SleepPeriodView(state, v == HistoryView.MONTH, now) }
+                    kind == HistoryKind.SLEEP && v == HistoryView.DAY -> item { Column(side) { DayPicker(state, day, now, onDay, night = true); NightView(state, day, onOpen, onDelete) } }
+                    kind == HistoryKind.SLEEP -> item { Column(side) { SleepPeriodView(state, v == HistoryView.MONTH, now) } }
                     v == HistoryView.DAY -> item {
-                        HistoryCalendar(state, day, now, onDay, onOpen, kind)
+                        Column(side) { HistoryCalendar(state, day, now, onDay) }
                         DayCardList(state, day, now, kind, onOpen, onDelete, source ?: ReadingSource.BOTH) { sleepFrom = kind; onKind(HistoryKind.SLEEP) }
                     }
-                    !kind.showsHrv -> item { ActivityView(state, kind, v == HistoryView.MONTH, now) }
-                    else -> item { PeriodView(state, v == HistoryView.MONTH, morningsOnly, now, onOpen, startOpen, all = kind == HistoryKind.ALL) }
+                    !kind.showsHrv -> item { Column(side) { ActivityView(state, kind, v == HistoryView.MONTH, now) } }
+                    else -> item { Column(side) { PeriodView(state, v == HistoryView.MONTH, morningsOnly, now, onOpen, startOpen, all = kind == HistoryKind.ALL) } }
                 }
             }
         }

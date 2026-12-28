@@ -58,7 +58,7 @@ internal fun WeekCard(week: TodaySummary.Week) {
                 week.days.forEachIndexed { i, d -> d.usual?.let { drawCircle(line, 3.5.dp.toPx(), Offset(x(i), y(it))) } }
             }
             Numbers("", week.days.map { fmt("EEE", it.dayStart) }, HealthColors.subtitleColor, false)
-            Numbers("This day", week.days.map { it.rmssd?.roundToInt()?.toString() ?: "–" }, HealthColors.titleColor, true)
+            Numbers("Day", week.days.map { it.rmssd?.roundToInt()?.toString() ?: "–" }, HealthColors.titleColor, true)
             if (hasUsual) Numbers("Usual", week.days.map { it.usual?.roundToInt()?.toString() ?: "–" }, line, false)
             val last = week.days.last()
             val note = when {

@@ -41,7 +41,7 @@ internal fun FoldRow(title: String, summary: String, open: Boolean, onToggle: ()
     }
 
 @Composable
-internal fun BoxCard(content: @Composable ColumnScope.() -> Unit) =
-    Surface(Modifier.padding(start = Space.l, end = Space.l, top = Space.s).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground) {
+internal fun BoxCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    Surface(modifier.padding(start = Space.l, end = Space.l, top = Space.s).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground) {
         Column(Modifier.padding(Space.l), content = content)
     }

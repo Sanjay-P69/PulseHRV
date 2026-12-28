@@ -15,6 +15,13 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Today and History by time of day
+- Today opens with one sentence and only the boxes that matter at that hour; the rest fold to one line, or sit under "More".
+- Latest reading and every recent reading are compared with your 3, 7 and 30-day average for the same time of day.
+- "Last 7 mornings" shows your usual for each weekday.
+- History's day view now reads like Today. Breathing, exercise, heart graph and timeline fold to one line.
+- The reading button uses the watch when no strap is found.
+
 ### After your second video
 - Today opens with your latest reading. The morning questions come first only until you answer them, then move to the bottom. The faces are back, with the word beside them.
 - Anything still waiting for enough days is no longer shown; it appears once there is a result.

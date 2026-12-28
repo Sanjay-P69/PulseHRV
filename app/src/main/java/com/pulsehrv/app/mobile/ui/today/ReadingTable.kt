@@ -44,7 +44,7 @@ internal fun ReadingTable(
     val shown = if (all || more <= 0 || picked != null) readings else readings.take(FIRST)
     Column {
         Cells(Modifier.padding(bottom = 6.dp), leading = if (picked == null) null else ({ Spacer(Modifier.width(48.dp)) }),
-            first = { Head("Time", TextAlign.Start) }, now = { Head("Now") }, d3 = { Head("3 days") }, d7 = { Head("7 days") }, d30 = { Head("30 days") })
+            first = { Head("Time", TextAlign.Start) }, now = { Head("Now") }, d3 = { Head("3d") }, d7 = { Head("7d") }, d30 = { Head("30d") })
         shown.forEach { s ->
             HorizontalDivider(color = HealthColors.divider)
             val poor = s.isLowQuality
@@ -84,7 +84,7 @@ internal fun ReadingTable(
         if (more > 0 && picked == null) TextButton(onClick = { all = !all }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(if (all) "Show less" else "Show $more more", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
         }
-        Text("HRV in ms. 3, 7, 30 days: your average around that time.\n▲ higher · ● about the same · ▼ lower than your 7-day average",
+        Text("HRV in ms. 3d, 7d, 30d: your average around that time.\n▲ higher · ● about the same · ▼ lower than your 7-day average",
             color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp, modifier = Modifier.padding(top = Space.s))
     }
 }

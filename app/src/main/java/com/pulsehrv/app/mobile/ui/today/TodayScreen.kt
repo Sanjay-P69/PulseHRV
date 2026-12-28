@@ -41,11 +41,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.pulsehrv.app.mobile.data.loadSleepReport
 import kotlin.math.roundToInt
 import com.pulsehrv.app.mobile.insights.Movement
-import com.pulsehrv.app.mobile.insights.NightShape
-import com.pulsehrv.app.mobile.insights.nightSummary
 import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.data.isWatchCharging
 import com.pulsehrv.app.mobile.ui.insight.DeletePicked
@@ -82,16 +79,7 @@ fun TodayScreen(
     var openId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(openReading) { if (openReading != null) { openId = openReading; onReadingOpened() } }
     val night = state.nightSleep
-    // Worked out as the sleep report does it, so the two never disagree.
-    val gist by produceState<NightGist?>(null, night, state.allSessions, state.during) {
-        value = night?.let {
-            val today = ReadingTrends.dayStart(System.currentTimeMillis())
-            val report = loadSleepReport(context, today, HealthConnectRepository.sleep.value)
-            GuideNow.figures.update { it.copy(score = report?.score) }
-            val summary = nightSummary(state.allSessions.filterNot { s -> s.id in state.during }, state.baseline, listOf(it), today)
-            NightGist(report?.score?.total, report?.lowest, summary.avgRmssd?.roundToInt(), NightShape.wakeUps(it).size.takeIf { _ -> NightShape.hasStages(it) }, today)
-        }
-    }
+    val gist = rememberNightGist(ReadingTrends.dayStart(System.currentTimeMillis()), night, state.allSessions, state.during, state.baseline) { score -> GuideNow.figures.update { it.copy(score = score) } }
     // Today's record: the answers come from the card, the measured values are added as they arrive.
     val log by remember { DailyLog.data(context) }.collectAsState()
     val dayKey = DailyLog.today()
@@ -224,11 +212,11 @@ fun TodayContent(
     BackHandler(picked != null) { picked = null } // Back leaves Select first
     var editing by remember(day?.date) { mutableStateOf(false) }
     // Boxes and "More" the user has opened or closed by hand; the rest follow the hour.
-    var flipped by rememberSaveable { mutableStateOf(listOf<String>()) }
-    fun flip(key: String) { flipped = if (key in flipped) flipped - key else flipped + key }
     val today = state.day.takeIf { it > 0L } ?: Days.startOf(now)
     val hour = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).hour
     val part = TodayLayout.part(hour)
+    var opened by rememberSaveable(today, part) { mutableStateOf(listOf<String>()) }
+    fun flip(key: String) { opened = if (key in opened) opened - key else opened + key }
     val counted = t.readings.filterNot { it.id in state.during }
     val latest = counted.firstOrNull()
     val usual = com.pulsehrv.app.mobile.ui.common.rememberHourAverages(state.allSessions, state.during)
@@ -246,16 +234,22 @@ fun TodayContent(
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
         item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch, strap, onStrapSetUp) }
         if (battery != null) item(key = "battery") { BatteryCard(battery) }
-        if (t.main != null) item(key = "headline") { Headline(TodayLayout.greeting(hour), TodayLayout.headline(part, isLow, busy, ready?.level?.ordinal)) }
+        if (t.main != null) item(key = "headline") { Headline(TodayLayout.greeting(hour), TodayLayout.headline(part, isLow, busy, ready?.level?.ordinal, readToday = latest != null)) }
         if (part == TodayLayout.Part.NIGHT && strap != null) item(key = "strap-night") {
             val on = com.pulsehrv.app.mobile.ui.common.strapRecordingNight()
             Text(if (on) "The strap is recording your night." else "Wear the strap tonight for the night record.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = 20.dp))
         }
         // Before any reading was ever taken the main card explains how to begin; more boxes would only distract.
-        val places = if (t.main == null) listOf(TodayLayout.Place(TodayLayout.Box.LATEST, true)) else TodayLayout.of(part, isLow)
+        val places = TodayLayout.of(part, isLow).filter { t.main != null || when (it.box) {
+            TodayLayout.Box.LATEST -> true
+            TodayLayout.Box.RECOVERY -> t.night != null
+            TodayLayout.Box.READINGS -> t.notTaken.isNotEmpty()
+            TodayLayout.Box.BREATHING -> state.practices.isNotEmpty()
+            else -> false
+        } }
         places.forEach { place ->
             val name = place.box.name
-            val open = place.open != (name in flipped)
+            val open = TodayLayout.isOpen(place, opened)
             // A box that is closed by itself gets a line to open it; one opened by the hour needs none.
             fun box(title: String, summary: String, content: @Composable () -> Unit) {
                 if (!place.open) item(key = "fold-$name") { FoldRow(title, summary, open) { flip(name) } }
@@ -296,17 +290,17 @@ fun TodayContent(
                 }
                 TodayLayout.Box.BREATHING -> box("Breathing", if (state.practices.isEmpty()) "Not yet today" else "${state.practices.size} ${if (state.practices.size == 1) "time" else "times"} today") {
                     Column {
-                        NextStepCard(state.allSessions, now, isLow) { id -> latest?.let { onNextStepHandled(it.id) }; onStartPractice(id) }
+                        if (t.main != null) NextStepCard(state.allSessions, now, isLow) { id -> latest?.let { onNextStepHandled(it.id) }; onStartPractice(id) }
                         if (state.practices.isNotEmpty() || running != null) TodayBreathing(state.practices, state.allSessions, onOpenHistory, running)
                     }
                 }
             }
         }
         // A practice still running is never hidden in a closed box.
-        if (running != null && places.none { it.box == TodayLayout.Box.BREATHING && it.open != (it.box.name in flipped) })
+        if (running != null && places.none { it.box == TodayLayout.Box.BREATHING && TodayLayout.isOpen(it, opened) })
             item(key = "running") { TodayBreathing(emptyList(), state.allSessions, onOpenHistory, running) }
 
-        val more = "MORE" in flipped
+        val more = "MORE" in opened
         item(key = "more") {
             val asks = exercise == ExerciseQuestion.Show.QUESTION || day != null && day.feel == null && part == TodayLayout.Part.MORNING
             FoldRow("More", if (asks) "A question for you" else "How you felt, notes, exercise", more) { flip("MORE") }

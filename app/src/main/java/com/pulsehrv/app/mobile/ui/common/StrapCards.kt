@@ -70,11 +70,6 @@ private fun NightBody(night: Night?, watch: Pair<Long, Long>?, stages: List<Heal
     night?.words?.let { Line(it) }
 }
 
-/** History: the graph and the strap's figures inside the watch's sleep card. */
-@Composable
-internal fun SleepDetail(day: Long, start: Long, end: Long, stages: List<HealthConnectRepository.Stage>) =
-    NightBody(strapNight(day, start to end), start to end, stages)
-
 @Composable
 private fun CardBox(content: @Composable ColumnScope.() -> Unit) = Surface(Modifier.padding(start = Space.l, end = Space.l, top = Space.s).fillMaxWidth(),
     shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground) { Column(Modifier.padding(horizontal = 20.dp, vertical = Space.m), content = content) }
@@ -87,38 +82,27 @@ private fun Line(text: String, quiet: Boolean = false) = Text(text, color = if (
  * [advice] is the workout line, shown only when there is a night to base it on.
  */
 @Composable
-internal fun RecoveryCard(day: Long, night: NightInsight.SleepInfo?, gist: NightGist?, hasWatch: Boolean, onOpen: () -> Unit, advice: @Composable () -> Unit = {}) {
+internal fun RecoveryCard(day: Long, night: NightInsight.SleepInfo?, gist: NightGist?, hasWatch: Boolean, onOpen: () -> Unit, title: String = "Your recovery today", today: Boolean = true, advice: @Composable () -> Unit = {}) {
     val strap = strapNight(day, night?.let { it.start to it.end })
     val slept by HealthConnectRepository.sleep.collectAsState()
     val stages = night?.let { n -> slept.firstOrNull { it.start < n.end && it.end > n.start && it.timeline != null }?.timeline }.orEmpty()
-    val waiting = night == null && hasWatch && Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 13
+    val waiting = today && night == null && hasWatch && Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 13
     CardBox {
         Row(Modifier.fillMaxWidth()) {
-            Text("Your recovery today", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(title, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             gist?.score?.takeIf { night != null }?.let { Text(if (it >= 80) "Good" else if (it >= 60) "Fair" else "Low", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold) }
         }
-        if (night != null) LastNight(night, gist, onOpen, divider = false)
+        if (night != null) LastNight(night, gist, onOpen, divider = false, title = if (today) "Last night" else "That night")
         NightBody(strap, night?.let { it.start to it.end }, stages)
         if (night != null) advice()
         else if (waiting) Line("Waiting for watch: sleep stages and score come after it syncs.", quiet = true)
-        else if (strap == null) Line("No sleep recorded for last night.", quiet = true)
+        else if (strap == null) Line("No sleep recorded for this night.", quiet = true)
     }
 }
 
 /** Whether the strap's night record is running now. */
 @Composable
 internal fun strapRecordingNight(): Boolean = StrapNightService.on.collectAsState().value
-
-/** History: the strap's night alone, while the watch's sleep has not arrived. */
-@Composable
-internal fun StrapSleepLine(day: Long) {
-    val strap = strapNight(day, null) ?: return
-    CardBox {
-        Text("Last night", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-        NightBody(strap, null, emptyList())
-        Line("Waiting for watch.", quiet = true)
-    }
-}
 
 /** A day's strap exercise, with the watch's heart beside it for the same minutes. */
 @Composable

@@ -1,17 +1,7 @@
 package com.pulsehrv.app.mobile.insights
 
-/** Which cards History shows under a day, in which order, and which five events its short note keeps. Pure. */
+/** Which five events the day's timeline keeps before "Show more". Pure. */
 object DayCards {
-    enum class Card { SLEEP, EXERCISE, PREVIOUS_HEART, HRV, BREATHING }
-
-    /**
-     * Sleep leads until 1 pm (owner, 27 Dec); after that the day's HRV and activity come first. A past day reads like a morning.
-     */
-    fun order(isToday: Boolean, hour: Int): List<Card> = when {
-        !isToday || hour < 13 -> listOf(Card.SLEEP, Card.EXERCISE, Card.PREVIOUS_HEART, Card.HRV, Card.BREATHING)
-        else -> listOf(Card.HRV, Card.EXERCISE, Card.BREATHING, Card.SLEEP, Card.PREVIOUS_HEART)
-    }
-
     /** Sleep, the workout, up to two practices and the latest reading first; any room left goes to the latest others. */
     fun top(events: List<DayStory.Event>, n: Int = 5): List<DayStory.Event> {
         if (events.size <= n) return events

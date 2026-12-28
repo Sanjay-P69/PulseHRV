@@ -58,7 +58,7 @@ private val pairs = listOf(
 fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseline, /** False inside a card of its own. */ framed: Boolean = true,
     /** Every watch reading of the day, those only compared with the strap included. */ watch: List<MeasurementSession> = emptyList(),
     /** Strap breathing and exercise recordings, as points. */ recorded: List<MeasurementSession> = emptyList(), /** False where the page has its own filter. */ chips: Boolean = true,
-    /** Counted rest readings of all days: draws the 3, 7 and 30-day lines by hour. */ history: List<MeasurementSession> = emptyList()) {
+    /** Counted rest readings of all days: draws the 3, 7 and 30-day lines by hour. */ history: List<MeasurementSession> = emptyList(), /** What the solid line is called in the key. */ dayWord: String = "Today") {
     var source by rememberSaveable { mutableStateOf(ReadingSource.BOTH) }
     val strapDay = recorded.isNotEmpty() || counted.any(ReadingSource::isStrap)
     val shown = if (!strapDay || !chips) ReadingSource.BOTH else source
@@ -91,7 +91,7 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
                 return@Column
             }
             val at = mark.coerceIn(0, pts.lastIndex)
-            if (past.isNotEmpty()) AverageKey()
+            if (past.isNotEmpty()) AverageKey(dayWord)
             listOf(pairs[pair].a, pairs[pair].b).forEach { s ->
                 val usual = remember(past, pts, s.name) {
                     val h = HourAverages(past.mapNotNull { r -> s.value(r).takeIf { it > 0f }?.let { r.timestamp to it } })
@@ -153,17 +153,17 @@ private fun PairButtons(selected: Int, onPick: (Int) -> Unit) {
 }
 
 /** The averages' line styles, the same in the key and on the graphs. */
-private class Average(val name: String, val color: @Composable () -> androidx.compose.ui.graphics.Color, val dash: List<Float>)
+private class Average(val name: String, val short: String, val color: @Composable () -> androidx.compose.ui.graphics.Color, val dash: List<Float>)
 private val averages = listOf(
-    Average("3 days", { HealthColors.moderate }, listOf(12f, 4f, 3f, 4f)),
-    Average("7 days", { HealthColors.zones[0] }, listOf(8f, 5f)),
-    Average("30 days", { HealthColors.subtitleColor }, listOf(2f, 4f))
+    Average("3 days", "3d", { HealthColors.moderate }, listOf(12f, 4f, 3f, 4f)),
+    Average("7 days", "7d", { HealthColors.zones[0] }, listOf(8f, 5f)),
+    Average("30 days", "30d", { HealthColors.subtitleColor }, listOf(2f, 4f))
 )
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AverageKey() = FlowRow(Modifier.padding(top = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-    KeyItem("Today", HealthColors.teal, emptyList(), 3.5f)
+private fun AverageKey(dayWord: String) = FlowRow(Modifier.padding(top = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+    KeyItem(dayWord, HealthColors.teal, emptyList(), 3.5f)
     averages.forEach { KeyItem(it.name, it.color(), it.dash, 2.5f) }
 }
 
@@ -200,7 +200,7 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
         Canvas(
             Modifier.fillMaxWidth().padding(top = Space.xs).height(120.dp).scrub({ xs }) { i -> if (i >= 0) current(i) }
                 .semantics {
-                    contentDescription = "${s.name} today: " + v.filter { it > 0f }.joinToString { num(it) } + unit +
+                    contentDescription = "${s.name}: " + v.filter { it > 0f }.joinToString { num(it) } + unit +
                         averages.mapIndexedNotNull { k, a -> usual[k].getOrNull(mark)?.let { ". ${a.name} average at this hour ${num(it)}" } }.joinToString("")
                 }
         ) {
@@ -212,7 +212,7 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
             val pad = 12.dp.toPx(); val padTop = 26.dp.toPx(); val padBottom = 26.dp.toPx()
             val t0 = ReadingTrends.dayStart(pts.last().timestamp); val span = (pts.last().timestamp - t0).coerceAtLeast(1L).toFloat()
             // Room at the right for the averages' figures.
-            val end = if (drawn) 26.dp.toPx() else 0f
+            val end = if (drawn) 52.dp.toPx() else 0f
             fun x(i: Int) = pad + (pts[i].timestamp - t0) / span * (size.width - 2 * pad - end)
             fun y(k: Float) = size.height - padBottom - (k - mn) / (mx - mn).coerceAtLeast(0.1f) * (size.height - padTop - padBottom)
             xs = pts.indices.map(::x)
@@ -226,7 +226,7 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
                 drawPath(path, colors[n], style = Stroke(2.dp.toPx(), pathEffect = dash))
             }
             usual.mapIndexedNotNull { n, l -> l.lastOrNull()?.let { n to it } }.sortedByDescending { it.second }.forEach { (n, k) ->
-                val t = measurer.measure(num(k), TextStyle(color = colors[n], fontSize = 12.sp))
+                val t = measurer.measure("${averages[n].short} ${num(k)}", TextStyle(color = colors[n], fontSize = 14.sp))
                 val top = maxOf(y(k) - t.size.height / 2f, labelFree).coerceIn(0f, size.height - t.size.height)
                 drawText(t, topLeft = Offset(size.width - t.size.width, top))
                 labelFree = top + t.size.height
@@ -251,7 +251,10 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
                 val left = (x(i) - t.size.width / 2).coerceIn(0f, size.width - t.size.width)
                 if (left < free) return@forEach
                 val off = 7.dp.toPx()
-                drawText(t, topLeft = Offset(left, (if (dip) y(k) + off else y(k) - off - t.size.height).coerceIn(0f, size.height - t.size.height)))
+                val top = (if (dip) y(k) + off else y(k) - off - t.size.height).coerceIn(0f, size.height - t.size.height)
+                // On its own ground, so a dashed line never crosses the number.
+                if (drawn) drawRect(bg, Offset(left, top), Size(t.size.width.toFloat(), t.size.height.toFloat()))
+                drawText(t, topLeft = Offset(left, top))
                 free = left + t.size.width + 4.dp.toPx()
             }
         }

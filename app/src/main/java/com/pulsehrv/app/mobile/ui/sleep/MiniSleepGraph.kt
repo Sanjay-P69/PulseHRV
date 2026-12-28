@@ -47,7 +47,7 @@ internal fun MiniSleepGraph(from: Long, to: Long, stages: List<HealthConnectRepo
         inside.takeIf { it.isNotEmpty() }?.let { s -> "Sleep stages: " + s.groupBy { it.name }.map { (n, v) -> "$n ${v.sumOf { it.to - it.from } / 60_000} minutes" }.joinToString() },
         beats.takeIf { it.size > 1 }?.let { b -> "Heart rate ${b.minOf { it.second }} to ${b.maxOf { it.second }}" }).joinToString(". ")
     Canvas(Modifier.fillMaxWidth().height(112.dp).padding(top = 8.dp).semantics { contentDescription = said }) {
-        val left = if (inside.isEmpty()) 0f else 44.dp.toPx()
+        val left = if (inside.isEmpty()) 0f else lanes.maxOf { text.measure(it, small).size.width } + 8.dp.toPx()
         val laneH = size.height / 4
         fun x(t: Long) = left + ((t - from).toFloat() / span).coerceIn(0f, 1f) * (size.width - left)
         fun y(bpm: Int) = size.height - (bpm - lo).toFloat() / (hi - lo) * size.height

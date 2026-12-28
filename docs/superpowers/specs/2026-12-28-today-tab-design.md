@@ -3,8 +3,7 @@
 **Story:** As Dad, when I open the app I want to see how I am doing and what to do now,
 so that I don't have to hunt through boxes.
 
-**Status:** design agreed on mocks. App code not yet approved. The earlier `wip:` commit
-on this branch predates this design and does not match it.
+**Status:** agreed and built on 28 Dec 2026; History Day view redesigned to match (approved "B"); Week/Month to be mocked.
 
 ## Boxes, in base order
 1. **Latest reading**: state, one sentence, HRV, Energy, range line, then 3/7/30-day columns
@@ -28,7 +27,7 @@ One-sentence advice sits above box 1. Boxes not needed at that time fold to one 
 | 5-10 pm | 1, 6 (if HRV low), 4 | 5, 2, 3 |
 | 10 pm-4 am | 1, "wind down" line, strap night status | the rest |
 
-**Low HRV** = at least 3 ms below the 7-day average for that hour, resting. The breathing
+**Low HRV** = more than 3 ms below the 7-day average for that hour, resting. The breathing
 card can appear any time after 1 pm. Not during or just after exercise.
 
 ## Other situations

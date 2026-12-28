@@ -16,6 +16,9 @@ object TodayLayout {
 
     fun low(value: Int, usual7: Int?): Boolean = usual7 != null && usual7 - value > SAME_MS
 
+    /** A box open for the hour stays; one the user opened stays open too. So none can vanish when the hour moves on. */
+    fun isOpen(place: Place, opened: List<String>): Boolean = place.open || place.box.name in opened
+
     /** [low] brings the breathing box up, any time from 1 pm. */
     fun of(part: Part, low: Boolean): List<Place> {
         fun open(b: Box) = Place(b, true)
@@ -31,14 +34,15 @@ object TodayLayout {
     }
 
     /** The one sentence at the top. [advice]: the exercise advice, 0 easy, 1 normal, 2 hard. */
-    fun headline(part: Part, low: Boolean, busy: Boolean, advice: Int?): String = when (part) {
-        Part.MORNING -> when (advice) { 0 -> "Take it easy today."; 1 -> "A normal day."; 2 -> "Good to go today."; else -> if (low || busy) "Go gently this morning." else "A steady start." }
+    fun headline(part: Part, low: Boolean, busy: Boolean, advice: Int?, readToday: Boolean = true): String = if (!readToday) "No reading yet today. Tap Measure below." else when (part) {
+        // A low or busy reading wins over advice to do more.
+        Part.MORNING -> when (if ((low || busy) && advice != 0) null else advice) { 0 -> "Take it easy today."; 1 -> "A normal day."; 2 -> "Good to go today."; else -> if (low || busy) "Go gently this morning." else "A steady start." }
         Part.AFTERNOON -> if (low) "A few slow minutes would help." else if (busy) "Go gently for a while." else "You are holding steady."
         Part.EVENING -> if (low) "Time to slow down." else "Time to wind down."
         Part.NIGHT -> "Time to sleep."
     }
 
-    fun greeting(hour: Int): String = when (hour) { in 4..11 -> "Good morning"; in 12..16 -> "Good afternoon"; in 17..21 -> "Good evening"; else -> "Good night" }
+    fun greeting(hour: Int): String = when (hour) { in 4..12 -> "Good morning"; in 13..16 -> "Good afternoon"; in 17..21 -> "Good evening"; else -> "Good night" }
 
     /** True when the three latest mornings were all clearly under their weekday's usual. [days]: oldest first. */
     fun lowRun(days: List<Pair<Float?, Float?>>): Boolean =

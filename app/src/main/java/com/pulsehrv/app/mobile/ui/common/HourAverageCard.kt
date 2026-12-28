@@ -35,7 +35,7 @@ internal fun rememberHourAverages(all: List<MeasurementSession>, during: Set<Str
 
 /** Three columns of equal width: HRV around this time of day over the last 3, 7 and 30 days. */
 @Composable
-internal fun HourAverageColumns(a: HourAverages.At, modifier: Modifier = Modifier) {
+internal fun HourAverageColumns(a: HourAverages.At, modifier: Modifier = Modifier, caption: String = "Average HRV around this time") {
     val columns = listOf("3 days" to a.d3, "7 days" to a.d7, "30 days" to a.d30)
     val top = columns.maxOf { it.second ?: 0 }.coerceAtLeast(1)
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -51,7 +51,7 @@ internal fun HourAverageColumns(a: HourAverages.At, modifier: Modifier = Modifie
                 }
             }
         }
-        Text("Average HRV around this time", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = Space.s))
+        Text(caption, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = Space.s))
         if (a.d30 == null) Text("Not enough days yet for every column.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
     }
 }

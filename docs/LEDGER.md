@@ -6,6 +6,15 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-28 · Today tab by time of day (built; not yet tried on the phone)
+- Owner approved mocks: see `docs/superpowers/specs/2026-12-28-today-tab-design.md`. Boxes open or fold by hour, the rest
+  under "More"; 3/7/30-day averages at the same hour; weekday usual on Last 7 mornings; reading button uses what is connected.
+- Removed with its behaviour: `TodayPlacesTest` (the question cards now live under More; rules tested in `TodayLayoutTest`).
+- Reading rows no longer show source/signal in the table; both are in the opened reading.
+- Owner then approved (B) the same layout for History's Day view, in this build; sleep report, workout report and heart
+  graph kept. `DayCards.order` and its test removed (order is now fixed). Week/Month unchanged, to be mocked next.
+- Unverified on device: everything here.
+
 ## 2026-12-28 — Today and History: hour averages, one small night graph, one-tap reading without strap
 - Type: feat/fix. Owner's choices: averages graph all day; averages under every reading; Last night under the latest
   reading until 1 pm. `insights/HourAverages.kt`: ±2 h, per-day mean, 3/7/30 days need 2/4/15 days.
