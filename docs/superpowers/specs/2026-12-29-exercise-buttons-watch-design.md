@@ -36,3 +36,6 @@ ways of measuring, and one watch screen for every reading, so that I don't have 
 ## Build order
 Phone (1-5), then watch (6-7). Unit tests for the "which box, which order" rules.
 On-device checks: exercise appears after sync; watch screens.
+
+## Agreed, not yet built (29 Dec 2026)
+- A "Measure HRV" switch above Start on the exercise page (ExerciseInfoScreen), the same remembered setting as the Recent card and the settings page. Owner: add it, do not build yet.
