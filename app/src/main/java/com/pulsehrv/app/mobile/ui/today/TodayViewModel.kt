@@ -78,9 +78,10 @@ class TodayViewModel(
         val allEnds = ends + workouts.map { it.end }
         // The day's list still shows every reading; only the figures leave the breathing ones out.
         val listed = TodaySummary.of(sessions, baseline, sleep, workouts, now(), handled, skips, allEnds)
-        val summary = TodaySummary.of(counted, baseline, sleep, workouts, now(), handled, skips, allEnds)
-            // The top card shows the newest clear reading, breathing or not; it is only the figures that leave it out.
-            .copy(main = listed.main, readings = listed.readings, notTaken = listed.notTaken, afterWorkout = listed.afterWorkout)
+        val rest = TodaySummary.of(counted, baseline, sleep, workouts, now(), handled, skips, allEnds)
+        val summary = rest
+            // The top card shows the newest clear reading outside breathing; a breathing one stands in only when there is no other at all.
+            .copy(main = rest.main ?: listed.main, readings = listed.readings, notTaken = listed.notTaken, afterWorkout = listed.afterWorkout)
         val today = ReadingTrends.dayStart(now())
         return TodayUiState(baseline, summary, sessions,
             history.filter { ReadingTrends.dayStart(it.timestamp) == today }.sortedBy { it.timestamp },

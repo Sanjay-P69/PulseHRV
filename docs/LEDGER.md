@@ -6,6 +6,13 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-29 - Today: figures on the page, words behind marks (owner approved the drawing)
+- `ui/today/Marks.kt`: amber "!" (something happened) and grey "i" (how to read) open a sheet. Used on the latest
+  reading, Progress of the day, the readings heading (not-taken row removed) and next to "Time".
+- Latest reading card: newest clear reading not taken during breathing; breathing one only if there is no other.
+- Automated: phone tests and debug build; ui-reviewer must-fix applied. Installed; screen was off, not seen on device.
+- Left open: graph end labels can overlap at 1.3x text (older fault); "Last 7 mornings" still shows its caption.
+
 ## 2026-12-29 - Breathing: nose and mouth drawings, bell for fast breaths, HRV dots on the watch
 - Cue: thin ring and thin drawings (`CueIcons.kt`), one per mouth shape, thumb or ring finger on a closed nostril. Breath line thickness unchanged (owner).
 - Breaths of 1 s or less: one bell on each out-breath (`res/raw/breath_bell.wav`, made by script) instead of words.

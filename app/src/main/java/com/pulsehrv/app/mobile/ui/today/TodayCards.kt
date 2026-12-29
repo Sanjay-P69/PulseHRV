@@ -100,10 +100,21 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
         Column(Modifier.padding(20.dp)) {
             val newer = NewerReading.note(s, state.allSessions, state.summary.notTaken.filter { it.why != TodaySummary.Why.POOR }.map { it.timestamp to it.why.word },
                 now, ReadingTrends.dayStart(now)) { fmt("h:mm a", it) }
-            Text(mainResultTime(s, now) + (newer?.let { " ($it)" } ?: ""), color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp)
-            com.pulsehrv.app.mobile.ui.common.rememberReadingNote()(s)?.let { Text(it.full, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp) }
+            val note = com.pulsehrv.app.mobile.ui.common.rememberReadingNote()(s)
+            // A newer reading taken while breathing is in the list below, not up here.
+            val skipped = state.summary.readings.firstOrNull { it.id in state.during && it.timestamp > s.timestamp }
+            val words = listOfNotNull(
+                skipped?.let { "The ${fmt("h:mm a", it.timestamp)} reading was taken during breathing, which raises HRV, so it is not judged. The one before it is shown." },
+                // "Nothing newer" would contradict the breathing line above it.
+                newer?.takeUnless { skipped != null && it.startsWith("nothing newer") }?.let { it.replaceFirstChar(Char::uppercase) + "." },
+                note?.full,
+                if (during) PracticeReadings.NO_VERDICT else ReadingInsights.sentence(s, b)
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(mainResultTime(s, now), color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+                Mark("About this reading", alert = skipped != null || note != null || newer?.startsWith("nothing newer") == false) { words.forEach { MarkLine(it) } }
+            }
             Text(if (during) "During breathing" else st.title, color = if (during) HealthColors.titleColor else stateColor(st), fontSize = TypeScale.display, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Space.xs))
-            Text(if (during) PracticeReadings.NO_VERDICT else ReadingInsights.sentence(s, b), color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 23.sp, modifier = Modifier.padding(top = Space.xs))
             Row(Modifier.fillMaxWidth().padding(top = Space.m), verticalAlignment = Alignment.Bottom) {
                 Text("${s.rmssdStandard.roundToInt()}", color = HealthColors.titleColor, fontSize = 36.sp, fontWeight = FontWeight.Medium, style = tabular, modifier = Modifier.alignByBaseline())
                 Text(" ms HRV", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.alignByBaseline().weight(1f))

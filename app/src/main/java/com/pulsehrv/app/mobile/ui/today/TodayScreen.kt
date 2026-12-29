@@ -291,24 +291,29 @@ fun TodayContent(
                 }) { WeekCard(t.week) }
                 TodayLayout.Box.PROGRESS -> if (dayPoints >= 2) box("Progress of the day", latest?.let { "${it.rmssdStandard.roundToInt()} ms now" } ?: "") {
                     Column {
-                        Heading("Progress of the day", Modifier.padding(start = 20.dp, top = Space.l, bottom = Space.s))
-                        DayProgressCard(counted, state.baseline, recorded = points, history = history)
+                        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = Space.l, top = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                            Heading("Progress of the day", Modifier.weight(1f))
+                            Mark("About the graphs") { DayProgressKey((counted + points).distinctBy { it.id }) }
+                        }
+                        DayProgressCard(counted, state.baseline, recorded = points, history = history, keys = false)
                     }
                 }
                 TodayLayout.Box.READINGS -> if (t.readings.isNotEmpty() || t.notTaken.isNotEmpty()) box("Today's readings", "${t.readings.size} so far") {
                     Column {
                         BoxCard {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Heading("Today's readings", Modifier.weight(1f))
-                                if (t.readings.isNotEmpty()) TextButton(onClick = { picked = if (picked == null) emptySet() else null }) {
+                                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                    Heading("Today's readings", Modifier.weight(1f, fill = false))
+                                    NotTakenMark(t.notTaken)
+                                }
+                                if (t.readings.isNotEmpty()) TextButton(onClick = { picked = if (picked == null) emptySet() else null }, contentPadding = PaddingValues(horizontal = Space.s)) {
                                     Text(if (picked == null) "Select" else "Done", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
                                 }
-                                TextButton(onClick = onOpenHistory) { Text("History", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
+                                TextButton(onClick = onOpenHistory, contentPadding = PaddingValues(horizontal = Space.s)) { Text("History", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
                             }
-                            ReadingTable(t.readings, state.baseline, usual, onOpenReading, t.afterWorkout, state.during, picked) { picked = it }
+                            ReadingTable(t.readings, state.baseline, usual, onOpenReading, t.afterWorkout, state.during, picked, keyBehindMark = true) { picked = it }
                             picked?.let { p -> DeletePicked(p, sure, { sure = it }) { ids -> picked = null; onDeleteReadings(ids) } }
                         }
-                        NotTakenRow(t.notTaken)
                     }
                 }
                 TodayLayout.Box.BREATHING -> box("Breathing", if (state.practices.isEmpty()) "Not yet today" else "${state.practices.size} ${if (state.practices.size == 1) "time" else "times"} today") {

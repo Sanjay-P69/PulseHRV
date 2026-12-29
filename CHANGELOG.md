@@ -15,6 +15,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Today
+- Explanations are behind small marks, so the page is mostly figures. The top card skips readings taken during breathing.
+
 ### Breathing
 - New thin drawings in the circle show the nose (with thumb or finger for one side) and each shape of the mouth.
 - Very fast breaths ring a soft bell instead of saying words.

@@ -28,12 +28,15 @@ import kotlin.math.roundToInt
 
 private val tabular = TextStyle(fontFeatureSettings = "tnum")
 private const val FIRST = 5
+private const val TABLE_KEY = "HRV in ms. 3d, 7d, 30d: your average around that time.\n▲ higher · ● about the same · ▼ lower than your 7-day average"
 
 /** Readings newest first: now against the 3, 7 and 30-day figures for the same time of day. Tap opens a reading. */
 @Composable
 internal fun ReadingTable(
     readings: List<MeasurementSession>, b: ReadingInsights.Baseline, usual: HourAverages, onOpen: (MeasurementSession) -> Unit,
-    afterWorkout: Set<String> = emptySet(), during: Set<String> = emptySet(), picked: Set<String>? = null, onPick: (Set<String>) -> Unit = {}
+    afterWorkout: Set<String> = emptySet(), during: Set<String> = emptySet(), picked: Set<String>? = null,
+    /** True keeps the key to the columns behind a mark by "Time" instead of under the table. */ keyBehindMark: Boolean = false,
+    onPick: (Set<String>) -> Unit = {}
 ) {
     if (readings.isEmpty()) {
         Text("No readings yet.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(vertical = Space.m))
@@ -46,7 +49,12 @@ internal fun ReadingTable(
     val shown = if (all || more <= 0 || picked != null) readings else readings.take(FIRST)
     Column {
         Cells(Modifier.padding(bottom = 6.dp), leading = if (picked == null) null else ({ Spacer(Modifier.width(48.dp)) }),
-            first = { Head("Time", TextAlign.Start) }, now = { Head("Now") }, d3 = { Head("3d") }, d7 = { Head("7d") }, d30 = { Head("30d") })
+            first = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Head("Time", TextAlign.Start)
+                    if (keyBehindMark) Mark("How to read the table") { MarkLine(TABLE_KEY) }
+                }
+            }, now = { Head("Now") }, d3 = { Head("3d") }, d7 = { Head("7d") }, d30 = { Head("30d") })
         shown.forEach { s ->
             HorizontalDivider(color = HealthColors.divider)
             val poor = s.isLowQuality
@@ -94,7 +102,7 @@ internal fun ReadingTable(
         if (more > 0 && picked == null) TextButton(onClick = { all = !all }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(if (all) "Show less" else "Show $more more", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
         }
-        Text("HRV in ms. 3d, 7d, 30d: your average around that time.\n▲ higher · ● about the same · ▼ lower than your 7-day average",
+        if (!keyBehindMark) Text(TABLE_KEY,
             color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp, modifier = Modifier.padding(top = Space.s))
     }
 }

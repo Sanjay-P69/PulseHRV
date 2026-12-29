@@ -56,7 +56,8 @@ private val pairs = listOf(
 @Composable
 fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseline, /** False inside a card of its own. */ framed: Boolean = true,
     /** Strap breathing and exercise recordings, as points. */ recorded: List<MeasurementSession> = emptyList(),
-    /** Counted rest readings of all days: draws the 3, 7 and 30-day lines by hour. */ history: List<MeasurementSession> = emptyList(), /** What the solid line is called in the key. */ dayWord: String = "Today") {
+    /** Counted rest readings of all days: draws the 3, 7 and 30-day lines by hour. */ history: List<MeasurementSession> = emptyList(), /** What the solid line is called in the key. */ dayWord: String = "Today",
+    /** False when the keys stand behind a mark by the heading, see [DayProgressKey]. */ keys: Boolean = true) {
     val readings = remember(counted, recorded) { (counted + recorded).distinctBy { it.id } }
     val beside = com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()
     val pts = remember(readings) { readings.filter { !it.isLowQuality && it.rmssdStandard > 0f }.sortedBy { it.timestamp } }
@@ -67,7 +68,7 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
     val tab = TextStyle(fontFeatureSettings = "tnum")
     Surface(Modifier.padding(horizontal = if (framed) Space.l else 0.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = if (framed) HealthColors.cardBackground else androidx.compose.ui.graphics.Color.Transparent) {
         Column(Modifier.padding(if (framed) Space.l else 0.dp)) {
-            if (pts.any(ReadingSource::isStrap)) DeviceKey(pts, pts.any { it.id in beside })
+            if (keys && pts.any(ReadingSource::isStrap)) DeviceKey(pts, pts.any { it.id in beside })
             PairButtons(pair) { pair = it }
             if (pts.size < 2) {
                 Text("The charts start after two clear readings today.", color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp,
@@ -75,7 +76,7 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
                 return@Column
             }
             val at = mark.coerceIn(0, pts.lastIndex)
-            if (past.isNotEmpty()) AverageKey(dayWord)
+            if (keys && past.isNotEmpty()) AverageKey(dayWord)
             listOf(pairs[pair].a, pairs[pair].b).forEach { s ->
                 val usual = remember(past, pts, s.name) {
                     val h = HourAverages(past.mapNotNull { r -> s.value(r).takeIf { it > 0f }?.let { r.timestamp to it } })
@@ -84,7 +85,8 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
                 val lines = listOf(usual.map { it.d3 }, usual.map { it.d7 }, usual.map { it.d30 })
                 DayChart(s, pts, at, b, lines, split = pts.any(ReadingSource::isStrap), pts.map { beside[it.id] }) { mark = it }
             }
-            Text("Slide to see another time", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.m))
+            if (keys) Text("Slide to see another time", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.m))
+            else Spacer(Modifier.height(Space.m))
             // The time rides above the knob.
             BoxWithConstraints(Modifier.fillMaxWidth().padding(top = Space.s).height(34.dp)) {
                 val frac = if (pts.size > 1) at / pts.lastIndex.toFloat() else 1f
@@ -105,6 +107,15 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
             }
         }
     }
+}
+
+/** The keys to the day's graphs, for the mark by their heading. */
+@Composable
+internal fun DayProgressKey(readings: List<MeasurementSession>) {
+    val beside = com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()
+    if (readings.any(ReadingSource::isStrap)) DeviceKey(readings, readings.any { it.id in beside })
+    AverageKey("Today")
+    MarkLine("Slide under the graphs to see another time.")
 }
 
 /** What each mark on the graphs stands for, on a day with strap readings. */
