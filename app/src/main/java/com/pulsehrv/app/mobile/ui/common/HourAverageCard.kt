@@ -22,7 +22,7 @@ import com.pulsehrv.app.mobile.insights.HourAverages
 /** The averages over the readings that count, without the ones taken during breathing. */
 @Composable
 internal fun rememberHourAverages(during: Set<String>): HourAverages {
-    val all by MeasurementHistoryRepository.allSessions.collectAsState()
+    val all by MeasurementHistoryRepository.sessions.collectAsState()
     return rememberHourAverages(all, during)
 }
 

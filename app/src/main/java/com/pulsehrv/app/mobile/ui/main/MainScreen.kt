@@ -345,6 +345,12 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
             val timeStr = remember(targetSession.id) {
                 SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(targetSession.timestamp))
             }
+            // A strap reading takes the watch reading of the same moment with it; Undo brings both back.
+            val stored by com.pulsehrv.app.mobile.MeasurementHistoryRepository.allSessions.collectAsState()
+            val gone = remember(targetSession.id, stored) {
+                val ids = com.pulsehrv.app.mobile.strap.StrapPairs.deleteTogether(setOf(targetSession.id), stored)
+                listOf(targetSession) + stored.filter { it.id in ids && it.id != targetSession.id }
+            }
             AlertDialog(
                 onDismissRequest = { sessionPendingDelete = null },
                 containerColor = HealthColors.cardBackground,
@@ -357,7 +363,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                 },
                 text = {
                     Text(
-                        text = "Your normal range and charts are worked out again without it.",
+                        text = (if (gone.size > 1) "The watch reading taken at the same time is deleted too. " else "") + "Your normal range and charts are worked out again without it.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = HealthColors.bodyColor
                     )
@@ -365,7 +371,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            viewModel.deleteReading(targetSession)
+                            val removed = gone
+                            removed.forEach(viewModel::deleteReading)
                             sessionPendingDelete = null
                             coroutineScope.launch {
                                 snackbarHostState.currentSnackbarData?.dismiss()
@@ -375,7 +382,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                                     duration = SnackbarDuration.Short
                                 )
                                 if (result == SnackbarResult.ActionPerformed) {
-                                    viewModel.undoDelete(targetSession)
+                                    removed.forEach(viewModel::undoDelete)
                                 }
                             }
                         }

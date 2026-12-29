@@ -183,9 +183,10 @@ internal fun StressDial(percent: Int) {
 internal fun HrvWeek(bars: List<NightInsight.NightBar>) {
     val t = rememberTextMeasurer(); val small = axisStyle()
     val g = good; val f = fair; val p = poor
-    val top = bars.maxOf { it.rmssd ?: 0f }.coerceAtLeast(1f)
+    val top = bars.maxOf { maxOf(it.rmssd ?: 0f, it.watch ?: 0f) }.coerceAtLeast(1f)
+    val ring = HealthColors.titleColor
     Canvas(Modifier.fillMaxWidth().height(150.dp).padding(top = 12.dp)
-        .semantics { contentDescription = "Night HRV: " + bars.joinToString { "${dayName(it.day)} ${it.rmssd?.roundToInt() ?: "none"}" } }) {
+        .semantics { contentDescription = "Night HRV: " + bars.joinToString { "${dayName(it.day)} ${it.rmssd?.roundToInt() ?: "none"}" + (if (it.strap) " strap" else "") + (it.watch?.let { w -> ", watch ${w.roundToInt()}" } ?: "") } }) {
         val bottom = size.height - 18.dp.toPx(); val col = size.width / bars.size
         bars.forEachIndexed { i, b ->
             val x = col * i + col / 2; val w = col * 0.55f
@@ -195,6 +196,7 @@ internal fun HrvWeek(bars: List<NightInsight.NightBar>) {
                 drawRoundRect(c, Offset(x - w / 2, y), Size(w, bottom - y), CornerRadius(6.dp.toPx()))
                 label(t, "${v.roundToInt()}", x, y - 16.dp.toPx(), small)
             }
+            b.watch?.let { drawCircle(ring, 5.dp.toPx(), Offset(x, bottom - it / top * (bottom - 18.dp.toPx())), style = Stroke(2.dp.toPx())) }
             label(t, dayName(b.day), x, bottom + 3.dp.toPx(), small)
         }
     }

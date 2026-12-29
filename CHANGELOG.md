@@ -15,6 +15,13 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### The chest strap leads
+- When strap and watch measured together, the strap figure is large and counted; the watch figure sits small beside it and is shown in graphs as a hollow circle.
+- The Both / Strap / Watch buttons are gone. Every reading says Strap, Watch or Camera.
+- Sleep shows the strap's night HRV and lowest heart rate when it heard at least 80% of the night.
+- Deleting a strap reading also deletes the watch reading taken with it, after telling you.
+- The breathing exercise page has a "Measure HRV" switch above Start.
+
 ### Exercise, reading button and watch screen
 - After you exercise, its report is at the top of Today, under your latest reading, and "Ready for exercise?" waits until the next morning.
 - A line at the bottom of Today says when data last came in from the watch, strap or another app.

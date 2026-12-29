@@ -1,6 +1,7 @@
 package com.pulsehrv.app.mobile.ui.pranayama
 
 import android.content.Context
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,7 +29,8 @@ import com.pulsehrv.app.mobile.ui.common.*
 
 /** A breathing exercise's own page: Start and "Change time or speed" on top, then rows that open and close. */
 @Composable
-fun ExerciseInfoScreen(modifier: Modifier, practiceId: String, onBack: () -> Unit, onStart: () -> Unit, onSettings: () -> Unit = onStart) {
+fun ExerciseInfoScreen(modifier: Modifier, practiceId: String, onBack: () -> Unit, onStart: () -> Unit, onSettings: () -> Unit = onStart,
+    /** Null while the saved settings load. */ measureHrv: Boolean? = null, onMeasureHrv: (Boolean) -> Unit = {}) {
     val p = PranayamaCatalog.byId(practiceId) ?: return
     val info = ExerciseInfos.of(practiceId) ?: return
     val links = LocalUriHandler.current
@@ -53,6 +55,13 @@ fun ExerciseInfoScreen(modifier: Modifier, practiceId: String, onBack: () -> Uni
                 Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         BreathLine(p, Modifier.fillMaxWidth().height(64.dp))
+                        if (measureHrv != null) Row(
+                            Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp).toggleable(measureHrv, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onMeasureHrv),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Measure HRV", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+                            androidx.compose.material3.Switch(checked = measureHrv, onCheckedChange = null)
+                        }
                         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(practiceTime(p), color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)

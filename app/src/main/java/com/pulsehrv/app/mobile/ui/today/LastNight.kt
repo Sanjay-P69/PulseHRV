@@ -19,6 +19,7 @@ import com.pulsehrv.app.mobile.Space
 import com.pulsehrv.app.mobile.TypeScale
 import com.pulsehrv.app.mobile.insights.NightInsight
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import com.pulsehrv.app.mobile.HealthConnectRepository
@@ -36,7 +37,9 @@ private fun fmt(pattern: String, t: Long): String = SimpleDateFormat(pattern, Lo
 private fun hm(min: Long) = if (min < 60) "${min}m" else "${min / 60}h ${"%02d".format(min % 60)}"
 
 /** Last night's figures for Today; worked out with the sleep report so they agree. */
-data class NightGist(val score: Int?, val heart: Int?, val hrv: Int?, val wakeUps: Int?, /** The day it was worked out for. */ val day: Long = 0L)
+data class NightGist(val score: Int?, val heart: Int?, val hrv: Int?, val wakeUps: Int?, /** The day it was worked out for. */ val day: Long = 0L,
+    /** True when [heart] and [hrv] are the strap's. */ val strap: Boolean = false,
+    val watch: String? = null)
 
 /** Last night in four figures and the stages. A tap opens the full report. */
 @Composable
@@ -58,6 +61,8 @@ internal fun LastNight(n: NightInsight.SleepInfo, gist: NightGist?, onOpen: () -
                 }
             }
         }
+        if (gist?.strap == true) com.pulsehrv.app.mobile.ui.common.StrapStamp("Strap: night HRV and low heart", Modifier.padding(top = Space.s))
+        gist?.watch?.let { com.pulsehrv.app.mobile.ui.common.WatchBeside(it, Modifier.padding(top = Space.xs)) }
         val stages = listOfNotNull("Deep", "REM", "Light").mapNotNull { k -> n.stages[k]?.takeIf { it > 0 }?.let { "$k ${hm(it)}" } }
         val second = stages + listOfNotNull(gist?.wakeUps?.let { "Woke $it×" })
         if (second.isNotEmpty()) Text(second.joinToString(" · "), color = HealthColors.titleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = Space.s))
@@ -70,12 +75,15 @@ internal fun LastNight(n: NightInsight.SleepInfo, gist: NightGist?, onOpen: () -
 internal fun rememberNightGist(day: Long, night: HealthConnectRepository.Sleep?, sessions: List<MeasurementSession>, during: Set<String>, baseline: ReadingInsights.Baseline,
     onScore: (com.pulsehrv.app.mobile.insights.SleepScore.Score?) -> Unit = {}): NightGist? {
     val context = LocalContext.current
-    val gist by produceState<NightGist?>(null, day, night, sessions, during) {
+    val strapPieces by com.pulsehrv.app.mobile.strap.StrapNights.pieces.collectAsState()
+    val gist by produceState<NightGist?>(null, day, night, sessions, during, strapPieces) {
         value = night?.let {
             val report = loadSleepReport(context, day, HealthConnectRepository.sleep.value)
             onScore(report?.score)
             val summary = nightSummary(sessions.filterNot { s -> s.id in during }, baseline, listOf(it), day)
-            NightGist(report?.score?.total, report?.lowest, summary.avgRmssd?.roundToInt(), NightShape.wakeUps(it).size.takeIf { _ -> NightShape.hasStages(it) }, day)
+            val watch = if (!summary.strapLed) null else listOfNotNull(summary.watchRmssd?.let { v -> "HRV ${v.roundToInt()} ms" }, (report?.lowest ?: summary.watchLowestHr)?.let { v -> "low heart $v bpm" })
+                .takeIf { w -> w.isNotEmpty() }?.joinToString(", ", prefix = "Watch: ")
+            NightGist(report?.score?.total, if (summary.strapLed) summary.lowestHr else report?.lowest, summary.avgRmssd?.roundToInt(), NightShape.wakeUps(it).size.takeIf { _ -> NightShape.hasStages(it) }, day, summary.strapLed, watch)
         }
     }
     return gist

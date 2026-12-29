@@ -6,6 +6,16 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-29 - Strap leads in Sleep, History and Today; Measure HRV on the exercise page (built; not tried on the phone)
+- Owner: no Both/Strap/Watch filter; stamp every reading; the watch is shown beside a paired strap reading but never
+  averaged; explain it once in How PulseHRV works, not on the cards.
+- `ui/common/SourceStamp.kt`, `strap/StrapPairs.companions/deleteTogether` (deleting a strap reading takes its watch
+  reading too, said in the dialog; proposed, not separately confirmed by the owner).
+- Night: `strap/StrapNights.kt`; strap night HRV and heart lead at 80% of the night captured; stages, time, score from the
+  watch; "your normal" stays watch-with-watch until 14 strap nights. "Ready for exercise?" still judges the night by watch.
+- Fixed on the way: paired watch readings were counted in the 3/7/30-day hour averages.
+- Automated: phone unit tests (incl. `StrapLeadTest`), debug build, screenshots. On device: nothing yet.
+
 ## 2026-12-29 · Exercise on Today, one reading button, one watch reading screen (built; not yet tried on the devices)
 - Owner agreed the mocks. Spec: `docs/superpowers/specs/2026-12-29-exercise-buttons-watch-design.md`.
 - Today: report under the latest reading, "Ready for exercise?" hidden once exercised, "Updated:" line (`data/Received.kt`),

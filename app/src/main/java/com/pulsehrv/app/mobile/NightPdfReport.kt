@@ -73,8 +73,8 @@ object NightPdfReport {
 
         y = g.tileRow(c, p, listOf(
             Tile("Asleep", n.sleep?.let { NightInsight.hm(it.asleepMinutes) } ?: "–", if (n.sleep != null) "Samsung Health" else "no sleep data"),
-            Tile("Night HRV", n.avgRmssd?.let { "${it.roundToInt()} ms" } ?: "–", n.pctVsNormal?.let { "${if (it >= 0) "+$it" else "$it"}% vs normal night" } ?: "normal after 3 nights"),
-            Tile("Lowest HR", n.lowestHr?.let { "$it bpm" } ?: "–", "during the night"),
+            Tile("Night HRV", n.avgRmssd?.let { "${it.roundToInt()} ms" } ?: "–", (if (n.strapLed) listOfNotNull("strap", n.watchRmssd?.let { "watch ${it.roundToInt()}" }).joinToString(", ") else n.pctVsNormal?.let { "${if (it >= 0) "+$it" else "$it"}% vs normal night" } ?: "normal after 3 nights")),
+            Tile("Lowest HR", n.lowestHr?.let { "$it bpm" } ?: "–", if (n.strapLed) listOfNotNull("strap", n.watchLowestHr?.let { "watch $it" }).joinToString(", ") else "during the night"),
             Tile("HRV score", n.avgRmssd?.let { ReadingScores.hrvScore(it) }?.let { "$it / 100" } ?: "–", "0–100 scale")
         ), y) + 16f
 
@@ -125,11 +125,11 @@ object NightPdfReport {
             c.drawText("No night readings to chart.", plot.left, plot.centerY(), p)
             return box.bottom
         }
-        val vals = good.map { it.rmssd } + listOfNotNull(n.normalNightRmssd?.times(1.1f), n.normalNightRmssd?.times(0.9f))
+        val vals = good.map { it.rmssd } + listOfNotNull(n.watchNormal?.times(1.1f), n.watchNormal?.times(0.9f))
         val lo = (vals.min() * 0.85f); val hi = vals.max() * 1.15f
         fun x(t: Long) = plot.left + ((t - n.windowStart).toFloat() / (n.windowEnd - n.windowStart)).coerceIn(0f, 1f) * plot.width()
         fun yv(v: Float) = plot.bottom - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * plot.height()
-        n.normalNightRmssd?.let { nv ->
+        n.watchNormal?.let { nv ->
             p.color = PdfReportGenerator.BAND
             c.drawRect(plot.left, yv(nv * 1.1f), plot.right, yv(nv * 0.9f), p)
         }

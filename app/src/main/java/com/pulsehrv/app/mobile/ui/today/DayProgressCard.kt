@@ -32,7 +32,6 @@ import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.ui.charts.scrub
 import com.pulsehrv.app.mobile.ui.common.SlimSlider
 import com.pulsehrv.app.mobile.strap.ReadingSource
-import com.pulsehrv.app.mobile.ui.common.SourceChips
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -56,34 +55,19 @@ private val pairs = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseline, /** False inside a card of its own. */ framed: Boolean = true,
-    /** Every watch reading of the day, those only compared with the strap included. */ watch: List<MeasurementSession> = emptyList(),
-    /** Strap breathing and exercise recordings, as points. */ recorded: List<MeasurementSession> = emptyList(), /** False where the page has its own filter. */ chips: Boolean = true,
+    /** Strap breathing and exercise recordings, as points. */ recorded: List<MeasurementSession> = emptyList(),
     /** Counted rest readings of all days: draws the 3, 7 and 30-day lines by hour. */ history: List<MeasurementSession> = emptyList(), /** What the solid line is called in the key. */ dayWord: String = "Today") {
-    var source by rememberSaveable { mutableStateOf(ReadingSource.BOTH) }
-    val strapDay = recorded.isNotEmpty() || counted.any(ReadingSource::isStrap)
-    val shown = if (!strapDay || !chips) ReadingSource.BOTH else source
-    val readings = remember(counted, watch, recorded, shown) {
-        when (shown) {
-            ReadingSource.BOTH -> (counted + watch + recorded).distinctBy { it.id }
-            ReadingSource.STRAP -> counted.filter(ReadingSource::isStrap) + recorded
-            ReadingSource.WATCH -> (counted + watch).filter(ReadingSource::isWatch).distinctBy { it.id }
-        }
-    }
+    val readings = remember(counted, recorded) { (counted + recorded).distinctBy { it.id } }
+    val beside = com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()
     val pts = remember(readings) { readings.filter { !it.isLowQuality && it.rmssdStandard > 0f }.sortedBy { it.timestamp } }
     var pair by rememberSaveable { mutableIntStateOf(0) }
-    val past = remember(history, shown) {
-        history.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f && (shown == ReadingSource.BOTH || (if (shown == ReadingSource.STRAP) ReadingSource.isStrap(it) else ReadingSource.isWatch(it))) }
-    }
+    val past = remember(history) { history.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f } }
     var mark by remember(pts.lastOrNull()?.id) { mutableIntStateOf(pts.lastIndex) }
     val time = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val tab = TextStyle(fontFeatureSettings = "tnum")
     Surface(Modifier.padding(horizontal = if (framed) Space.l else 0.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = if (framed) HealthColors.cardBackground else androidx.compose.ui.graphics.Color.Transparent) {
         Column(Modifier.padding(if (framed) Space.l else 0.dp)) {
-            if (strapDay) {
-                if (chips) SourceChips(source, { source = it })
-                if (shown == ReadingSource.BOTH && pts.any(ReadingSource::isStrap) && pts.any(ReadingSource::isWatch))
-                    Text("Coloured line: strap. Grey line: watch.", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(bottom = Space.xs))
-            }
+            if (pts.any(ReadingSource::isStrap)) DeviceKey(pts, pts.any { it.id in beside })
             PairButtons(pair) { pair = it }
             if (pts.size < 2) {
                 Text("The charts start after two clear readings today.", color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp,
@@ -98,7 +82,7 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
                     pts.map { h.exact(it.timestamp) }
                 }
                 val lines = listOf(usual.map { it.d3 }, usual.map { it.d7 }, usual.map { it.d30 })
-                DayChart(s, pts, at, b, lines, split = shown == ReadingSource.BOTH && pts.any(ReadingSource::isStrap)) { mark = it }
+                DayChart(s, pts, at, b, lines, split = pts.any(ReadingSource::isStrap), pts.map { beside[it.id] }) { mark = it }
             }
             Text("Slide to see another time", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.m))
             // The time rides above the knob.
@@ -121,6 +105,16 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
             }
         }
     }
+}
+
+/** What each mark on the graphs stands for, on a day with strap readings. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DeviceKey(pts: List<MeasurementSession>, paired: Boolean) = FlowRow(Modifier.padding(bottom = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+    Text("■ Strap", color = HealthColors.teal, fontSize = 14.sp)
+    if (pts.any { ReadingSource.isWatch(it) }) Text("● Watch", color = HealthColors.titleColor, fontSize = 14.sp)
+    if (paired) Text("○ Watch beside the strap", color = HealthColors.titleColor, fontSize = 14.sp)
+    if (pts.any { it.isCamera }) Text("△ Camera", color = HealthColors.titleColor, fontSize = 14.sp)
 }
 
 /** Connected buttons: the two main pairs, and More for the other three. */
@@ -179,8 +173,9 @@ private fun KeyItem(name: String, color: androidx.compose.ui.graphics.Color, das
 private fun num(v: Float) = if (v < 10f) "%.1f".format(v) else "${v.roundToInt()}"
 
 @Composable
-private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: ReadingInsights.Baseline, usual: List<List<Float?>>, split: Boolean, onMark: (Int) -> Unit) {
+private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: ReadingInsights.Baseline, usual: List<List<Float?>>, split: Boolean, beside: List<MeasurementSession?>, onMark: (Int) -> Unit) {
     val v = pts.map(s.value)
+    val w = beside.map { r -> r?.let(s.value)?.takeIf { it > 0f } }
     val (lo, hi) = ReadingInsights.normalBand(s.name, s.base(b), b)
     val drawn = usual.any { l -> l.any { it != null } }
     val hasBand = hi > 0f && !drawn
@@ -197,16 +192,17 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
             Text(s.name, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             Text(if (now > 0f) num(now) + unit else "No data", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, style = TextStyle(fontFeatureSettings = "tnum"))
         }
+        w.getOrNull(mark)?.let { com.pulsehrv.app.mobile.ui.common.WatchBeside("Watch ${num(it)}$unit", Modifier.align(Alignment.End)) }
         Canvas(
             Modifier.fillMaxWidth().padding(top = Space.xs).height(120.dp).scrub({ xs }) { i -> if (i >= 0) current(i) }
                 .semantics {
-                    contentDescription = "${s.name}: " + v.filter { it > 0f }.joinToString { num(it) } + unit +
+                    contentDescription = "${s.name}: " + v.filter { it > 0f }.joinToString { num(it) } + unit + (w.getOrNull(mark)?.let { ". Watch at the same time ${num(it)}" } ?: "") +
                         averages.mapIndexedNotNull { k, a -> usual[k].getOrNull(mark)?.let { ". ${a.name} average at this hour ${num(it)}" } }.joinToString("")
                 }
         ) {
             val have = v.filter { it > 0f }
             if (have.isEmpty()) return@Canvas
-            val others = usual.flatten().filterNotNull()
+            val others = usual.flatten().filterNotNull() + w.filterNotNull()
             val mn = minOf(have.min(), if (hasBand) lo else have.min(), others.minOrNull() ?: have.min())
             val mx = maxOf(have.max(), if (hasBand) hi else have.max(), others.maxOrNull() ?: have.max())
             val pad = 12.dp.toPx(); val padTop = 26.dp.toPx(); val padBottom = 26.dp.toPx()
@@ -231,14 +227,24 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
                 drawText(t, topLeft = Offset(size.width - t.size.width, top))
                 labelFree = top + t.size.height
             }
-            // In Both, the strap and the watch each have their own line.
+            // The strap and the watch each have their own line.
             fun grey(i: Int) = split && !ReadingSource.isStrap(pts[i])
             listOf(false, true).forEach { other ->
                 val path = Path(); var first = true
                 v.forEachIndexed { i, k -> if (k > 0f && grey(i) == other) { if (first) path.moveTo(x(i), y(k)) else path.lineTo(x(i), y(k)); first = false } }
                 drawPath(path, if (other) sub else line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
-            v.forEachIndexed { i, k -> if (k > 0f) drawCircle(if (grey(i)) sub else line, 4.dp.toPx(), Offset(x(i), y(k))) }
+            w.forEachIndexed { i, k -> if (k != null) drawCircle(sub, 5.dp.toPx(), Offset(x(i), y(k)), style = Stroke(2.dp.toPx())) }
+            v.forEachIndexed { i, k ->
+                if (k <= 0f) return@forEachIndexed
+                val at = Offset(x(i), y(k)); val r = 4.5.dp.toPx()
+                when {
+                    !split -> drawCircle(line, 4.dp.toPx(), at)
+                    ReadingSource.isStrap(pts[i]) -> drawRect(line, Offset(at.x - r, at.y - r), Size(2 * r, 2 * r))
+                    pts[i].isCamera -> drawPath(Path().apply { moveTo(at.x, at.y - r * 1.3f); lineTo(at.x + r * 1.2f, at.y + r); lineTo(at.x - r * 1.2f, at.y + r); close() }, sub, style = Stroke(2.dp.toPx()))
+                    else -> drawCircle(sub, 4.dp.toPx(), at)
+                }
+            }
             if (now > 0f) { drawCircle(bg, 9.5.dp.toPx(), Offset(x(mark), y(now))); drawCircle(line, 6.5.dp.toPx(), Offset(x(mark), y(now))) }
             // Numbers on the dots (every one up to 14, else highest and lowest); under the dot at the bottom of a dip.
             var free = 0f

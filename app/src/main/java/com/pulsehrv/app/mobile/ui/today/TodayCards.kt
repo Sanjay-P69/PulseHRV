@@ -109,15 +109,13 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
                 Text(" ms HRV", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.alignByBaseline().weight(1f))
                 if (!during) Text("Energy ${s.energyWelltory}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.alignByBaseline())
             }
+            com.pulsehrv.app.mobile.ui.common.SourceStamp(s)
+            // Both devices read at once: the watch's figure sits under the strap's.
+            com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()[s.id]?.let { w ->
+                com.pulsehrv.app.mobile.ui.common.WatchBeside("Watch ${w.rmssdStandard.roundToInt()} ms", Modifier.padding(top = Space.xs))
+            }
             if (!during) NormalStrip(s.rmssdStandard, b.referenceFor(s).range, stateColor(st), HealthColors.cardBackground, Modifier.fillMaxWidth().padding(top = Space.s))
             if (!during) com.pulsehrv.app.mobile.ui.common.HourAverageColumns(com.pulsehrv.app.mobile.ui.common.rememberHourAverages(state.allSessions, state.during).at(s.timestamp), Modifier.padding(top = Space.m))
-            // Both devices read at once: show the watch's figure with the strap's.
-            if (s.sensorSource == com.pulsehrv.app.mobile.strap.StrapPairs.SOURCE) {
-                val everything by com.pulsehrv.app.mobile.MeasurementHistoryRepository.allSessions.collectAsState()
-                com.pulsehrv.app.mobile.strap.StrapPairs.watchFor(s, everything)?.takeIf { !it.isLowQuality && it.rmssdStandard > 0f }?.let { w ->
-                    Text("Strap ${s.rmssdStandard.roundToInt()} ms · watch ${w.rmssdStandard.roundToInt()} ms at the same time", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 6.dp))
-                }
-            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.ui.today
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Checkbox
@@ -41,6 +42,7 @@ internal fun ReadingTable(
     var all by rememberSaveable { mutableStateOf(false) }
     val note = com.pulsehrv.app.mobile.ui.common.rememberReadingNote()
     val more = readings.size - FIRST
+    val beside = com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()
     val shown = if (all || more <= 0 || picked != null) readings else readings.take(FIRST)
     Column {
         Cells(Modifier.padding(bottom = 6.dp), leading = if (picked == null) null else ({ Spacer(Modifier.width(48.dp)) }),
@@ -61,13 +63,16 @@ internal fun ReadingTable(
             val word = when { poor -> "Not clear"; s.id in during -> "During breathing"; else -> st.title }
             val extra = if (poor) null else note(s)?.short ?: "After workout".takeIf { s.id in afterWorkout }
             val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(s.timestamp))
+            val watch = beside[s.id]
+            val device = com.pulsehrv.app.mobile.ui.common.sourceWord(s)
             Cells(
                 Modifier.clickable { if (picked == null) onOpen(s) else onPick(if (s.id in picked) picked - s.id else picked + s.id) }.heightIn(min = 56.dp).padding(vertical = 6.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = "$time, $word, ${if (poor) "no value" else "$value milliseconds"} $said. 3 days ${a.d3 ?: "none"}, 7 days ${a.d7 ?: "none"}, 30 days ${a.d30 ?: "none"}." },
+                    .semantics(mergeDescendants = true) { contentDescription = "$time, $device, $word, ${if (poor) "no value" else "$value milliseconds"} $said. ${watch?.let { "Watch at the same time ${it.rmssdStandard.roundToInt()}. " }.orEmpty()}3 days ${a.d3 ?: "none"}, 7 days ${a.d7 ?: "none"}, 30 days ${a.d30 ?: "none"}." },
                 leading = if (picked == null) null else ({ Checkbox(checked = s.id in picked, onCheckedChange = null, modifier = Modifier.width(48.dp)) }),
                 first = {
                     Column {
                         Text(time, color = HealthColors.titleColor, fontSize = TypeScale.body, style = tabular, maxLines = 1)
+                        com.pulsehrv.app.mobile.ui.common.SourceStamp(s)
                         Text(listOfNotNull(word, extra).joinToString(" · "), color = if (plain) HealthColors.subtitleColor else stateColor(st), fontSize = TypeScale.caption, lineHeight = 17.sp)
                     }
                 },
@@ -79,6 +84,11 @@ internal fun ReadingTable(
                 },
                 d3 = { Figure(a.d3) }, d7 = { Figure(a.d7) }, d30 = { Figure(a.d30) }
             )
+            // The watch at the same moment: shown, with no averages of its own.
+            if (watch != null) Cells(Modifier.clearAndSetSemantics {}.padding(bottom = 6.dp).clickable { if (picked == null) onOpen(s) }, leading = if (picked == null) null else ({ Spacer(Modifier.width(48.dp)) }),
+                first = { com.pulsehrv.app.mobile.ui.common.WatchBeside("Watch") },
+                now = { Text("${watch.rmssdStandard.roundToInt()}", color = HealthColors.subtitleColor, fontSize = TypeScale.title, style = tabular, maxLines = 1) },
+                d3 = {}, d7 = {}, d30 = {})
         }
         HorizontalDivider(color = HealthColors.divider)
         if (more > 0 && picked == null) TextButton(onClick = { all = !all }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

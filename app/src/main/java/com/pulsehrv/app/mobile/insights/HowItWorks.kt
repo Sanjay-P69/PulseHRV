@@ -14,8 +14,8 @@ import kotlin.math.roundToInt
  * the sums use, so the page cannot say something else than the app does. Change a rule: change [CHANGED] and [WHAT] too.
  */
 object HowItWorks {
-    const val CHANGED = "27 December 2026"
-    const val WHAT = "Readings for two hours after exercise no longer change the advice."
+    const val CHANGED = "29 December 2026"
+    const val WHAT = "A chest strap now leads, with the watch shown beside it."
 
     /** [research]: a published source supports it; otherwise PulseHRV set the value itself and says so. */
     data class Rule(val text: String, val research: Boolean, val why: String, val link: String? = null)
@@ -65,6 +65,11 @@ object HowItWorks {
         GRAPH("The heart rate graph", listOf(
             Rule("A walk is marked where you took at least ${Movement.WALK_STEPS} steps in ${Movement.SLICE_MIN} minutes.", false, "Studies count about 100 steps a minute as brisk walking, so this is walking for half of the time.", CADENCE),
             Rule("Where heart rate is missing for over 20 minutes, the graph says Charging or Off wrist if the watch reported it at its hourly check.", false, "The exact minute is not known. Without a report it says No heart data.")
+        )),
+        STRAP("Strap and watch together", listOf(
+            Rule("When both measure at the same time, you see both. The strap is used for your averages and advice. The watch is shown only for comparison. When there is no good strap reading, the watch reading is used.", false, "The strap times each heartbeat more directly than the wrist."),
+            Rule("At night the strap leads for HRV and heart rate when it heard at least 80% of the night. Sleep stages, sleep time and the sleep score stay with the watch.", false, "A patchy recording is not relied on."),
+            Rule("Your normal night compares watch with watch until there are ${NightInsight.STRAP_NORMAL_NIGHTS} strap nights, then strap with strap.", false, "The two read a little differently, so switching must not look like a change in you.")
         )),
         LEFT_OUT("What is not counted", listOf(
             Rule("Readings during a breathing practice.", true, "Slow breathing raises RMSSD while you do it.", BREATHING),

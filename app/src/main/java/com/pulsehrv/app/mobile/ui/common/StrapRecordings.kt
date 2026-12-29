@@ -59,7 +59,6 @@ internal fun StrapRecordingList(day: Long, modifier: Modifier = Modifier) {
                 Text("${time.format(Date(s.start))} · ${s.kind}, ${maxOf(1, (s.end - s.start) / 60_000)} min" +
                     (f?.let { " · heart ${it.average}" + (it.rmssd?.let { r -> " · HRV $r ms" } ?: "") } ?: ""), color = HealthColors.titleColor, fontSize = TypeScale.body)
             }
-            Text("Not counted in your averages.", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
         }
     }
 }

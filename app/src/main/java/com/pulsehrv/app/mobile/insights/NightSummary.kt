@@ -20,5 +20,6 @@ fun nightSummary(
         NightInsight.Point(it.timestamp, it.rmssdStandard, it.heartRateAvg, it.baevskySi, it.stressBaevsky, it.isLowQuality)
     },
     { d -> sleepFor(sleep, d) },
-    baseline.hr, baseline.si
+    baseline.hr, baseline.si,
+    strapFor = com.pulsehrv.app.mobile.strap.StrapNights::figures
 )

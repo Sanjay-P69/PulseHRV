@@ -74,7 +74,9 @@ fun PranayamaPages(pages: List<PranayamaRoute>, onPages: (List<PranayamaRoute>) 
 private fun PracticeRoute(modifier: Modifier, practiceId: String, onBack: () -> Unit, open: (PranayamaRoute) -> Unit) {
     val setup: PranayamaSetupViewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = PranayamaSetupViewModel.Factory)
     LaunchedEffect(practiceId) { setup.load(practiceId) }
-    ExerciseInfoScreen(modifier, practiceId, onBack, onSettings = { open(PranayamaRoute.Setup(practiceId)) }, onStart = {
+    val loaded by setup.state.collectAsState()
+    ExerciseInfoScreen(modifier, practiceId, onBack, onSettings = { open(PranayamaRoute.Setup(practiceId)) },
+        measureHrv = loaded?.takeIf { it.practice.id == practiceId }?.config?.measureHrv, onMeasureHrv = setup::setMeasureHrv, onStart = {
         val s = setup.state.value?.takeIf { it.practice.id == practiceId }
         if (s == null || s.practice.advanced || s.caution != null) open(PranayamaRoute.Setup(practiceId))
         else { setup.rememberCurrent(); open(PranayamaRoute.Pacer(s.config, s.mudras, s.selectedMudra)) }

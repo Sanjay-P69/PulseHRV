@@ -244,11 +244,10 @@ fun TodayContent(
         (usual.at(latest.timestamp).d7?.let { TodayLayout.low(latest.rmssdStandard.roundToInt(), it) } ?: (low?.id == latest.id))
     val busy = latest != null && ReadingInsights.state(latest, state.baseline).let { it == ReadingInsights.State.BUSY || it == ReadingInsights.State.STRAINED }
 
-    val watchToday = remember(state.allSessions, today, state.during) { state.allSessions.filter { it.timestamp >= today && !it.isExercise && it.id !in state.during && com.pulsehrv.app.mobile.strap.ReadingSource.isWatch(it) } }
     val recorded = com.pulsehrv.app.mobile.ui.common.strapRecordings(today)
     val points = remember(recorded) { recorded.mapNotNull { it.asPoint() } }
     val history = remember(state.allSessions, state.during) { state.allSessions.filterNot { it.id in state.during } }
-    val dayPoints = (counted + watchToday + points).distinctBy { it.id }.count { !it.isLowQuality && it.rmssdStandard > 0f }
+    val dayPoints = (counted + points).distinctBy { it.id }.count { !it.isLowQuality && it.rmssdStandard > 0f }
 
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
         item(key = "header") { TodayHeader(now, watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch, strap, onStrapSetUp) }
@@ -293,7 +292,7 @@ fun TodayContent(
                 TodayLayout.Box.PROGRESS -> if (dayPoints >= 2) box("Progress of the day", latest?.let { "${it.rmssdStandard.roundToInt()} ms now" } ?: "") {
                     Column {
                         Heading("Progress of the day", Modifier.padding(start = 20.dp, top = Space.l, bottom = Space.s))
-                        DayProgressCard(counted, state.baseline, watch = watchToday, recorded = points, history = history)
+                        DayProgressCard(counted, state.baseline, recorded = points, history = history)
                     }
                 }
                 TodayLayout.Box.READINGS -> if (t.readings.isNotEmpty() || t.notTaken.isNotEmpty()) box("Today's readings", "${t.readings.size} so far") {
@@ -307,7 +306,7 @@ fun TodayContent(
                                 TextButton(onClick = onOpenHistory) { Text("History", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
                             }
                             ReadingTable(t.readings, state.baseline, usual, onOpenReading, t.afterWorkout, state.during, picked) { picked = it }
-                            picked?.let { p -> DeletePicked(p, sure, { sure = it }) { picked = null; onDeleteReadings(p) } }
+                            picked?.let { p -> DeletePicked(p, sure, { sure = it }) { ids -> picked = null; onDeleteReadings(ids) } }
                         }
                         NotTakenRow(t.notTaken)
                     }

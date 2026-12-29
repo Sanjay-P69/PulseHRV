@@ -20,10 +20,16 @@ object NightInsight {
         val asleepMinutes: Long get() = (minutes - (stages["Awake"] ?: 0L)).coerceAtLeast(0)
     }
 
+    /** The chest strap's figures for one night; it leads over the watch. */
+    data class Strap(val hrv: Int, val average: Int, val lowest: Int)
+
+    /** Strap nights needed before "your normal night" is worked out from the strap itself. */
+    const val STRAP_NORMAL_NIGHTS = 14
+
     enum class Trend { RISING, FLAT, FALLING, UNKNOWN }
     enum class Tone { GOOD, MID, LOW, NONE }
 
-    data class NightBar(val day: Long, val rmssd: Float?, val sleepMin: Long?, val tone: Tone)
+    data class NightBar(val day: Long, val rmssd: Float?, val sleepMin: Long?, val tone: Tone, /** Set when [rmssd] is the strap's. */ val watch: Float? = null, val strap: Boolean = false)
 
     /** One column of the 7-night dot grid. NONE = no data for that pillar. */
     data class NightDots(val day: Long, val length: Tone, val schedule: Tone, val recovery: Tone, val stability: Tone)
@@ -54,7 +60,13 @@ object NightInsight {
         val last7: List<NightBar>,
         val dots: List<NightDots> = emptyList(),
         val heart: HeartNight? = null,
-        val tonight: Tonight? = null
+        val tonight: Tonight? = null,
+        /** Set when [avgRmssd] and [lowestHr] are the strap's; the watch's are then shown beside them. */
+        val strapLed: Boolean = false,
+        val watchRmssd: Float? = null,
+        val watchLowestHr: Int? = null,
+        /** The watch's normal night, for graphs of watch readings. */
+        val watchNormal: Float? = null
     )
 
     /** Default sleep target until the user sets one. */
@@ -128,13 +140,18 @@ object NightInsight {
         sleepFor: (Long) -> SleepInfo?,
         normHr: Float,
         normSi: Float,
-        targetMin: Long = DEFAULT_TARGET_MIN
+        targetMin: Long = DEFAULT_TARGET_MIN,
+        strapFor: (Long, Pair<Long, Long>) -> Strap? = { _, _ -> null }
     ): Summary {
         val sleep = sleepFor(day)
         val (start, end) = window(day, sleep)
         val points = all.filter { it.time in start until end }.sortedBy { it.time }
         val good = points.filter { !it.lowQuality && it.rmssd > 0f }
-        val avg = good.map { it.rmssd }.takeIf { it.isNotEmpty() }?.average()?.toFloat()
+        val watchAvg = good.map { it.rmssd }.takeIf { it.isNotEmpty() }?.average()?.toFloat()
+        val strapNights = HashMap<Long, Strap?>()
+        fun strapOn(d: Long): Strap? = if (d in strapNights) strapNights[d] else strapFor(d, window(d, sleepFor(d))).also { strapNights[d] = it }
+        val strap = strapOn(day)
+        val avg = strap?.hrv?.toFloat() ?: watchAvg
 
         // Normal night = median of the previous 7 nights' averages (needs at least 3).
         val prev = (1..7).mapNotNull { k ->
@@ -142,27 +159,38 @@ object NightInsight {
             val (s, e) = window(d, sleepFor(d))
             nightAvg(all, s, e)
         }.sorted()
-        val normal = if (prev.size >= 3) prev[prev.size / 2] else null
-        val pct = if (avg != null && normal != null && normal > 0f) ((avg - normal) / normal * 100f).roundToInt() else null
+        val watchNormal = if (prev.size >= 3) prev[prev.size / 2] else null
+        // The two devices read a little differently, so until there are enough strap nights "normal" is watch against watch.
+        val before = if (strap == null) emptyList() else (1..30).mapNotNull { k -> strapOn(day - k * 24 * HOUR)?.hrv?.toFloat() }
+        val byStrap = before.size >= STRAP_NORMAL_NIGHTS
+        val strapNormal = if (byStrap) before.take(STRAP_NORMAL_NIGHTS).sorted()[STRAP_NORMAL_NIGHTS / 2] else null
+        val normal = strapNormal ?: watchNormal
+        fun against(value: Float?, usual: Float?): Int? = if (value != null && usual != null && usual > 0f) ((value - usual) / usual * 100f).roundToInt() else null
+        /** Night [d]'s difference from normal, comparing like with like. */
+        fun pctOn(d: Long, watch: Float?): Int? = if (byStrap) strapOn(d)?.let { against(it.hrv.toFloat(), strapNormal) } ?: against(watch, watchNormal) else against(watch, watchNormal)
+        val pct = pctOn(day, watchAvg)
 
-        val lowestHr = good.map { it.hr }.filter { it > 0 }.minOrNull()
+        val watchLowest = good.map { it.hr }.filter { it > 0 }.minOrNull()
+        val lowestHr = strap?.lowest ?: watchLowest
         val avgStress = good.map { it.stress }.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
         val tr = trend(good)
         val nightHr = good.map { it.hr.toFloat() }.filter { it > 0f }.takeIf { it.isNotEmpty() }?.average()?.toFloat()
         val nightSi = good.map { it.si }.filter { it > 0f }.takeIf { it.isNotEmpty() }?.average()?.toFloat() ?: 0f
-        val rest = if (avg != null && nightHr != null && normal != null)
-            ReadingScores.restSharePct(avg, nightHr, nightSi, normal, normHr, normSi) else null
+        val rest = if (watchAvg != null && nightHr != null && watchNormal != null)
+            ReadingScores.restSharePct(watchAvg, nightHr, nightSi, watchNormal, normHr, normSi) else null
 
         val tone = toneFor(pct)
-        val (title, text) = words(avg, pct, tr, sleep, good.size)
+        val (title, text) = words(avg, pct, tr, sleep, good.size, strap != null)
 
         val last7 = (6 downTo 0).map { k ->
             val d = day - k * 24 * HOUR
             val sl = sleepFor(d)
             val (s, e) = window(d, sl)
             val a = nightAvg(all, s, e)
-            val p = if (a != null && normal != null && normal > 0f) ((a - normal) / normal * 100f).roundToInt() else null
-            NightBar(d, a, sl?.asleepMinutes, if (a == null) Tone.NONE else if (p == null) Tone.GOOD else toneFor(p))
+            val led = strapOn(d)?.hrv?.toFloat()
+            val value = led ?: a
+            val p = pctOn(d, a)
+            NightBar(d, value, sl?.asleepMinutes, if (value == null) Tone.NONE else if (p == null) Tone.GOOD else toneFor(p), watch = a.takeIf { led != null }, strap = led != null)
         }
 
         // 7-night dot grid, sleep debt and tonight's window (14 nights of history for "usual" times).
@@ -174,13 +202,13 @@ object NightInsight {
             val sl = sleepFor(d)
             val (s0, e0) = window(d, sl)
             val a = nightAvg(all, s0, e0)
-            val p = if (a != null && normal != null && normal > 0f) ((a - normal) / normal * 100f).roundToInt() else null
+            val p = pctOn(d, a)
             NightDots(
                 d,
                 sl?.let { lengthTone(it.asleepMinutes, targetMin) } ?: Tone.NONE,
                 if (sl != null && usualBed != null) kotlin.math.abs(eveningMinutes(sl.start, d) - usualBed).let { m ->
                     if (m <= 30) Tone.GOOD else if (m <= 60) Tone.MID else Tone.LOW } else Tone.NONE,
-                if (a == null) Tone.NONE else toneFor(p),
+                if (a == null && strapOn(d) == null) Tone.NONE else toneFor(p),
                 sl?.let { stabilityTone(it) } ?: Tone.NONE
             )
         }
@@ -201,13 +229,13 @@ object NightInsight {
         val heart = avgHr?.let { HeartNight(it, prevHr, prevHr?.let { p -> it - p }, earlyDip(good)) }
 
         return Summary(day, start, end, points, good.size, avg, normal, pct, lowestHr, avgStress, tr, rest, sleep, tone, title, text, last7,
-            dots, heart, tonight)
+            dots, heart, tonight, strapLed = strap != null, watchRmssd = watchAvg, watchLowestHr = watchLowest, watchNormal = watchNormal)
     }
 
     fun hm(min: Long): String = "${min / 60}h ${min % 60}m"
 
     /** Verdict line and two plain sentences about the night only; advice for the day comes from the day's main reading. */
-    fun words(avg: Float?, pct: Int?, trend: Trend, sleep: SleepInfo?, goodCount: Int): Pair<String, String> {
+    fun words(avg: Float?, pct: Int?, trend: Trend, sleep: SleepInfo?, goodCount: Int, strapLed: Boolean = false): Pair<String, String> {
         val slept = sleep?.let { "You slept ${hm(it.asleepMinutes)}. " } ?: ""
         if (avg == null) {
             return "No night readings" to slept +
@@ -217,7 +245,7 @@ object NightInsight {
             Trend.RISING -> "Your HRV rose through the night, a sign your body switched into repair mode."
             Trend.FALLING -> "Your HRV fell through the night; a late meal, alcohol or worry can do this."
             Trend.FLAT -> "Your HRV stayed steady through the night."
-            Trend.UNKNOWN -> if (goodCount < 3) "Only $goodCount clean night reading${if (goodCount == 1) "" else "s"}, so the trend is not clear." else ""
+            Trend.UNKNOWN -> if (goodCount < 3 && !strapLed) "Only $goodCount clean night reading${if (goodCount == 1) "" else "s"}, so the trend is not clear." else ""
         }
         val short = sleep != null && sleep.asleepMinutes < 6 * 60
         val title = when {
@@ -227,7 +255,7 @@ object NightInsight {
             pct >= -20 -> "Recovery a little low"
             else -> "Poor recovery last night"
         }
-        val vs = pct?.let { when { it > 0 -> " Your night HRV was $it% above your normal night."; it < 0 -> " Your night HRV was ${-it}% below your normal night."; else -> " Your night HRV was the same as your normal night." } } ?: " Your normal night is set after 3 nights of readings."
+        val vs = pct?.let { when { it > 0 -> " Your night HRV was $it% above your normal night."; it < 0 -> " Your night HRV was ${-it}% below your normal night."; else -> " Your night HRV was the same as your normal night." } } ?: if (strapLed) "" else " Your normal night is set after 3 nights of readings."
         return title to (slept + trendText + vs).trim()
     }
 }

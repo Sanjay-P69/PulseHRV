@@ -1,6 +1,5 @@
 package com.pulsehrv.app.mobile.ui.insight
 
-import com.pulsehrv.app.mobile.strap.ReadingSource
 import com.pulsehrv.app.mobile.ui.common.asPoint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -40,7 +39,7 @@ import java.util.Locale
 @Composable
 internal fun DayCardList(
     state: InsightUiState, day: Long, now: Long, kind: HistoryKind,
-    onOpen: (MeasurementSession) -> Unit, onDelete: (Set<String>) -> Unit, source: ReadingSource, onSleep: () -> Unit
+    onOpen: (MeasurementSession) -> Unit, onDelete: (Set<String>) -> Unit, onSleep: () -> Unit
 ) = Column {
     val context = LocalContext.current
     val b = state.baseline
@@ -79,14 +78,11 @@ internal fun DayCardList(
         RecoveryCard(day, night, gist, setup.hasWatch, onSleep, title = "Recovery and sleep", today = day == ReadingTrends.dayStart(now))
     }
     if (hrvShown) {
-        val everything by com.pulsehrv.app.mobile.MeasurementHistoryRepository.allSessions.collectAsState()
-        val recorded = if (source == ReadingSource.WATCH) emptyList() else strapRecordings(day).mapNotNull { it.asPoint() }
-        // In Both, the watch readings that only compare with a strap one are drawn too.
-        val watch = if (source != ReadingSource.BOTH) emptyList() else everything.filter { it.timestamp in day until end && !it.isExercise && it.id !in during && ReadingSource.isWatch(it) }
+        val recorded = strapRecordings(day).mapNotNull { it.asPoint() }
         val counted = readings.filter { it.id !in during }
-        if ((counted + watch + recorded).distinctBy { it.id }.count { !it.isLowQuality && it.rmssdStandard > 0f } >= 2) {
+        if ((counted + recorded).distinctBy { it.id }.count { !it.isLowQuality && it.rmssdStandard > 0f } >= 2) {
             Text("Progress of the day", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp))
-            DayProgressCard(counted, b, watch = watch, recorded = recorded, chips = false, history = everything.filter { it.id !in during && it.timestamp < end && (source == ReadingSource.BOTH || (source == ReadingSource.STRAP) == ReadingSource.isStrap(it)) }, dayWord = if (day == ReadingTrends.dayStart(now)) "Today" else "This day")
+            DayProgressCard(counted, b, recorded = recorded, history = state.sessions.filter { it.id !in during && it.timestamp < end }, dayWord = if (day == ReadingTrends.dayStart(now)) "Today" else "This day")
         }
         // The same figures as on Today, so a reading never gets two different marks.
         val usual = com.pulsehrv.app.mobile.ui.common.rememberHourAverages(during)
@@ -121,7 +117,7 @@ internal fun DayCardList(
     @Composable
     fun Missed() {
         if (skipped.isNotEmpty()) Column(side.padding(top = 8.dp)) { ClosedReadings("Skipped readings", emptyList(), skipped, b, onOpen, null, during = during) }
-        if (source != ReadingSource.WATCH) StrapRecordingList(day, side.padding(top = 12.dp))
+        StrapRecordingList(day, side.padding(top = 12.dp))
     }
     // Under the HRV filter these stay in sight; in All they are under More.
     if (kind == HistoryKind.HRV) {
@@ -150,7 +146,7 @@ private fun DayTable(readings: List<MeasurementSession>, b: ReadingInsights.Base
     androidx.activity.compose.BackHandler(picked != null) { picked = null }
     SectionHead("Recent readings", action = if (readings.isEmpty()) null else if (picked == null) "Select" else "Done", onAction = { picked = if (picked == null) emptySet() else null })
     com.pulsehrv.app.mobile.ui.today.ReadingTable(readings, b, usual, onOpen, during = during, picked = picked) { picked = it }
-    picked?.let { p -> DeletePicked(p, sure, { sure = it }) { picked = null; onDelete(p) } }
+    picked?.let { p -> DeletePicked(p, sure, { sure = it }) { ids -> picked = null; onDelete(ids) } }
 }
 
 /** That day's workouts: totals and names first, muscles and the report behind "Read more". */

@@ -29,6 +29,19 @@ object StrapPairs {
     fun watchFor(strap: MeasurementSession, all: List<MeasurementSession>): MeasurementSession? =
         all.filter { isWatch(it) && same(strap, it) }.minByOrNull { abs(it.timestamp - strap.timestamp) }
 
+    /** For each good strap reading, the watch reading of the same moment, shown beside it and never counted. */
+    fun companions(all: List<MeasurementSession>): Map<String, MeasurementSession> {
+        val watch = all.filter { isWatch(it) && !it.isLowQuality && it.rmssdStandard > 0f }
+        if (watch.isEmpty()) return emptyMap()
+        return all.filter(::good).mapNotNull { s -> watchFor(s, watch)?.let { s.id to it } }.toMap()
+    }
+
+    /** [ids] plus the watch readings that would start to count once these strap readings are gone. */
+    fun deleteTogether(ids: Set<String>, all: List<MeasurementSession>): Set<String> {
+        val before = counted(all).mapTo(HashSet()) { it.id }
+        return ids + counted(all.filterNot { it.id in ids }).filter { it.id !in before }.map { it.id }
+    }
+
     data class Difference(val pairs: Int, /** Strap minus watch, average RMSSD in ms. */ val rmssdMs: Int)
 
     fun difference(all: List<MeasurementSession>): Difference? {

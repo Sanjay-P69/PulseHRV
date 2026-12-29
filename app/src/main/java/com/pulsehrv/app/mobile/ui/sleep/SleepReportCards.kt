@@ -5,6 +5,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,8 +37,12 @@ internal fun SleepReportCards(r: SleepReport, summary: NightInsight.Summary, str
         }
         Text(summary.title, color = HealthColors.teal, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
         Words(summary.text)
-        Tiles(listOf("Sleep time" to hm(r.asleepMin), "Heart range" to (r.lowest?.let { "$it–${r.highest}" } ?: "–"),
-            "Night HRV" to (summary.avgRmssd?.let { "${it.roundToInt()} ms" } ?: "–")))
+        Tiles(listOfNotNull("Sleep time" to hm(r.asleepMin), (if (summary.strapLed) "Heart range (watch)" else "Heart range") to (r.lowest?.let { "$it–${r.highest}" } ?: "–"),
+            if (summary.strapLed) null else "Night HRV" to (summary.avgRmssd?.let { "${it.roundToInt()} ms" } ?: "–")))
+        if (summary.strapLed) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StrapTile("Night HRV", summary.avgRmssd?.let { "${it.roundToInt()} ms" } ?: "–", summary.watchRmssd?.let { "Watch ${it.roundToInt()} ms" }, Modifier.weight(1f))
+            StrapTile("Lowest heart", summary.lowestHr?.let { "$it bpm" } ?: "–", (r.lowest ?: summary.watchLowestHr)?.let { "Watch $it bpm" }, Modifier.weight(1f))
+        }
         Tiles(r.score.parts.take(3).map { "${it.name} /25" to (it.points?.toString() ?: "–") })
         Tiles(listOf("Heart /25" to (r.score.parts[3].points?.toString() ?: "–"), "In bed" to hm(r.night.durationMin), "Wake-ups" to (if (NightShape.hasStages(r.night)) "${wakes.size}" else "–")))
         OutlinedButton(onClick = onMorning, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp)) {
@@ -51,10 +56,10 @@ internal fun SleepReportCards(r: SleepReport, summary: NightInsight.Summary, str
     }
     if (r.heart.size >= 2) SleepCard("Heart rate wave", if (r.usualCurve.size >= 2) "Shaded: your usual night." else null) {
         HeartWave(r)
-        Tiles(listOf("Lowest" to "${r.lowest} bpm", "Usual lowest" to (r.usualLowest?.let { "$it bpm" } ?: "–"), "Average" to "${r.average} bpm"))
+        Tiles(listOf((if (summary.strapLed) "Lowest (watch)" else "Lowest") to "${r.lowest} bpm", "Usual lowest" to (r.usualLowest?.let { "$it bpm" } ?: "–"), "Average" to "${r.average} bpm"))
     }
     summary.heart?.let { SleepCard("Heart in your night readings", "From your HRV readings, so it can differ from the graph above.") { Words(heartSentence(it)) } }
-    if (summary.last7.any { it.rmssd != null }) SleepCard("Night HRV, last 7 nights", "Green at or above your normal.") { HrvWeek(summary.last7) }
+    if (summary.last7.any { it.rmssd != null }) SleepCard("Night HRV, last 7 nights", "Green at or above your normal." + if (summary.last7.any { it.watch != null }) " Bars are the strap where worn; circles are the watch." else "") { HrvWeek(summary.last7) }
     SleepCard("Week of scores", "Circle good, diamond fair, triangle poor.") { WeekDots(r) }
     SleepCard("Did you sleep enough?", "Shaded: normal for your age, ${r.needMin / 60} to ${r.needMaxMin / 60} hours.") {
         SleepBalance(r)
@@ -86,6 +91,18 @@ internal fun SleepReportCards(r: SleepReport, summary: NightInsight.Summary, str
     Words("Sleep and heart rate from Samsung Health. Guidance, not a medical device.", quiet = true)
 }
 
+
+/** A figure from the strap, with the watch's under it. */
+@Composable
+private fun StrapTile(name: String, value: String, watch: String?, modifier: Modifier) =
+    androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = HealthColors.row, modifier = modifier.semantics(mergeDescendants = true) {}) {
+        Column(Modifier.padding(12.dp)) {
+            Text(name, color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+            Text(value, color = HealthColors.titleColor, fontSize = TypeScale.headline, fontWeight = FontWeight.SemiBold)
+            com.pulsehrv.app.mobile.ui.common.StrapStamp("Strap")
+            watch?.let { com.pulsehrv.app.mobile.ui.common.WatchBeside(it) }
+        }
+    }
 
 internal fun heartSentence(h: NightInsight.HeartNight): String {
     val diff = h.diffBpm

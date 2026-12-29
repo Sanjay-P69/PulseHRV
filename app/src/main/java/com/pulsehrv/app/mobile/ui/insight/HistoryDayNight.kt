@@ -20,6 +20,7 @@ import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.insights.HistoryMetric
 import com.pulsehrv.app.mobile.ui.common.*
 import com.pulsehrv.app.mobile.ui.today.stateColor
+import kotlin.math.roundToInt
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -95,6 +96,7 @@ internal fun ReadingList(title: String, readings: List<MeasurementSession>, skip
     if (sure && picked.isNullOrEmpty()) sure = false
     BackHandler(picked != null) { picked = null } // Back leaves Select first
     val note = com.pulsehrv.app.mobile.ui.common.rememberReadingNote()
+    val beside = com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()
     SectionHead(title, action = if (readings.isEmpty() || onDelete == null) null else if (picked == null) "Select" else "Done", onAction = { picked = if (picked == null) emptySet() else null })
     val every: List<Any> = (readings + skips).sortedByDescending { if (it is MeasurementSession) it.timestamp else (it as SkippedReadings.Skip).timestamp }
     val rows = if (limit == null || all || picked != null) every else every.take(limit)
@@ -105,30 +107,34 @@ internal fun ReadingList(title: String, readings: List<MeasurementSession>, skip
             val s = r as MeasurementSession; val st = ReadingInsights.state(s, b); val p = picked
             HistoryRow(f("h:mm a", s.timestamp), if (s.isLowQuality) "Not clear" else if (s.id in during) "During breathing" else listOfNotNull("${toneSymbol(st.tone)} ${st.title}", note(s)?.short).joinToString(" · "), if (s.isLowQuality || s.id in during) HealthColors.subtitleColor else stateColor(st),
                 if (s.isLowQuality) "–" else HistoryMetric.HRV.show(s.rmssdStandard), i, rows.size, onClick = { if (p == null) onOpen(s) else picked = if (s.id in p) p - s.id else p + s.id },
-                leading = if (p == null) null else ({ Checkbox(checked = s.id in p, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp)) }))
+                leading = if (p == null) null else ({ Checkbox(checked = s.id in p, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp)) }),
+                sub = listOfNotNull(sourceWord(s), beside[s.id]?.let { "watch ${it.rmssdStandard.roundToInt()} ms" }).joinToString(" · "))
         }
     }
     if (limit != null && every.size > limit && picked == null) TextButton(onClick = { all = !all }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(if (all) "Show less" else "Read more (${every.size - limit})", color = HealthColors.teal, fontSize = TypeScale.body)
     }
-    picked?.let { p -> DeletePicked(p, sure, { sure = it }) { picked = null; onDelete?.invoke(p) } }
+    picked?.let { p -> DeletePicked(p, sure, { sure = it }) { ids -> picked = null; onDelete?.invoke(ids) } }
 }
 
 /** The delete button under a list with readings marked, and the question before anything is removed. Today uses it too. */
 @Composable
-internal fun DeletePicked(p: Set<String>, sure: Boolean, onSure: (Boolean) -> Unit, onDelete: () -> Unit) {
+internal fun DeletePicked(p: Set<String>, sure: Boolean, onSure: (Boolean) -> Unit, onDelete: (Set<String>) -> Unit) {
+    val all by com.pulsehrv.app.mobile.MeasurementHistoryRepository.allSessions.collectAsState()
+    val together = remember(p, all) { com.pulsehrv.app.mobile.strap.StrapPairs.deleteTogether(p, all) }
     val words = "Delete ${p.size} ${if (p.size == 1) "reading" else "readings"}"
     Button(onClick = { onSure(true) }, enabled = p.isNotEmpty(), modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 52.dp),
         colors = ButtonDefaults.buttonColors(containerColor = HealthColors.danger, contentColor = HealthColors.onAccent)) { Text(words, fontSize = TypeScale.body) }
     if (sure) AlertDialog(onDismissRequest = { onSure(false) }, title = { Text("$words?") },
-        text = { Text("They will be removed from your charts and averages. This cannot be undone.") },
-        confirmButton = { TextButton(onClick = { onSure(false); onDelete() }) { Text("Delete", color = HealthColors.danger) } },
+        text = { Text((if (together.size > p.size) "The watch readings taken at the same time as the strap are deleted too. " else "") + "They will be removed from your charts and averages. This cannot be undone.") },
+        confirmButton = { TextButton(onClick = { onSure(false); onDelete(together) }) { Text("Delete", color = HealthColors.danger) } },
         dismissButton = { TextButton(onClick = { onSure(false) }) { Text("Keep") } })
 }
 
 @Composable
 internal fun NightView(state: InsightUiState, day: Long, onOpen: (MeasurementSession) -> Unit, onDelete: ((Set<String>) -> Unit)? = null) = Column {
-    val n = remember(state, day) { nightSummary(state, day) }
+    val strapPieces by com.pulsehrv.app.mobile.strap.StrapNights.pieces.collectAsState()
+    val n = remember(state, day, strapPieces) { nightSummary(state, day) }
     val good = n.points.filter { !it.lowQuality && it.rmssd > 0f }.sortedBy { it.time }
     val b = state.baseline
     val band = PersonalNormal.reference(PersonalNormal.Kind.NIGHT, b.normal).range
