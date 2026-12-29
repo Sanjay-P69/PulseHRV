@@ -31,26 +31,34 @@ internal data class Doing(val from: Long, val to: Long, val name: String)
 
 /** The chosen day's heart rate, read from Health Connect, with sleep, exercise, breathing and HRV readings on it. */
 @Composable
-internal fun DayHeart(state: InsightUiState, day: Long, now: Long, compact: Boolean = false, bare: Boolean = false, title: String? = null) {
+internal fun DayHeart(state: InsightUiState, day: Long, now: Long, compact: Boolean = false, bare: Boolean = false, title: String? = null) =
+    DayHeart(state.sessions, state.sleep, state.workouts, state.skips, state.baseline, day, now, compact, bare, title)
+
+/** The same from the readings themselves, for Today. */
+@Composable
+internal fun DayHeart(
+    sessions: List<MeasurementSession>, nights: List<HealthConnectRepository.Sleep>, workouts: List<HealthConnectRepository.Workout>,
+    skipped: List<SkippedReadings.Skip>, baseline: ReadingInsights.Baseline, day: Long, now: Long, compact: Boolean = false, bare: Boolean = false, title: String? = null
+) {
     val context = LocalContext.current
     val samples by produceState<List<Pair<Long, Int>>?>(null, day) { value = null; value = HealthConnectRepository.heartRate(context, day, day + DAY_MS - 1) }
     val practices by remember { PracticeStore(context).data }.collectAsState()
     val fitify by remember { FitifyStore(context).data }.collectAsState()
-    val sleep = remember(state, day) {
-        state.sleep.filter { it.end > day && it.start < day + DAY_MS }.map { Doing(maxOf(it.start, day), minOf(it.end, day + DAY_MS), "Sleep") }
+    val sleep = remember(nights, day) {
+        nights.filter { it.end > day && it.start < day + DAY_MS }.map { Doing(maxOf(it.start, day), minOf(it.end, day + DAY_MS), "Sleep") }
     }
-    val exercise = remember(state, fitify, day) {
+    val exercise = remember(workouts, fitify, day) {
         val mine = fitify.workouts.filter { it.start in day until day + DAY_MS }.map { Doing(it.start, it.start + it.minutes * MIN, it.name) }
-        mine + com.pulsehrv.app.mobile.insights.HistoryActivity.others(fitify.workouts, state.workouts)
+        mine + com.pulsehrv.app.mobile.insights.HistoryActivity.others(fitify.workouts, workouts)
             .filter { it.start in day until day + DAY_MS }.map { Doing(it.start, it.end, it.title ?: it.type) }
     }
     val breathing = remember(practices, day) {
         practices.history.filter { it.timestamp in day until day + DAY_MS }.map { Doing(it.timestamp, it.endTs, it.name ?: "Breathing practice") }
     }
     val moved by produceState<Movement.Day?>(null, day) { value = null; value = HealthConnectRepository.movement(context, day, minOf(day + DAY_MS, System.currentTimeMillis())) }
-    val skips = remember(state, day) { SkippedReadings.inRange(state.skips, day, day + DAY_MS).map { it.timestamp to it.reason } }
-    val readings = remember(state, day) { state.sessions.filter { it.timestamp in day until day + DAY_MS && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f } }
-    DayHeartCard(samples, day, now, sleep, exercise, breathing, readings, state.baseline, compact, bare, title, moved, skips)
+    val skips = remember(skipped, day) { SkippedReadings.inRange(skipped, day, day + DAY_MS).map { it.timestamp to it.reason } }
+    val readings = remember(sessions, day) { sessions.filter { it.timestamp in day until day + DAY_MS && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f } }
+    DayHeartCard(samples, day, now, sleep, exercise, breathing, readings, baseline, compact, bare, title, moved, skips)
 }
 
 /** [samples] is null while they are being read. */

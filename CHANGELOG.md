@@ -15,6 +15,10 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Today through the day
+- The page order now follows the time of day and your exercise, and your evening stays until 1 am.
+- Tick 3, 7 or 30 days to show those average lines on the graphs.
+
 ### Today
 - Explanations are behind small marks, so the page is mostly figures. The top card skips readings taken during breathing.
 

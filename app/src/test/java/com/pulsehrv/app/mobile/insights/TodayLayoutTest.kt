@@ -1,6 +1,7 @@
 package com.pulsehrv.app.mobile.insights
 
 import com.pulsehrv.app.mobile.insights.TodayLayout.Box
+import com.pulsehrv.app.mobile.insights.TodayLayout.Page
 import com.pulsehrv.app.mobile.insights.TodayLayout.Part
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,22 +9,36 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TodayLayoutTest {
-    private fun open(part: Part, low: Boolean = false) = TodayLayout.of(part, low).filter { it.open }.map { it.box }
+    private fun order(page: Page, breathe: Boolean = false) = TodayLayout.of(page, breathe).map { it.box }
 
-    @Test fun eachPartOfTheDayOpensItsOwnBoxes() {
-        assertEquals(listOf(Box.LATEST, Box.RECOVERY, Box.MORNINGS), open(Part.MORNING))
-        assertEquals(listOf(Box.LATEST, Box.PROGRESS, Box.READINGS), open(Part.AFTERNOON))
-        assertEquals(listOf(Box.LATEST, Box.PROGRESS), open(Part.EVENING))
-        assertEquals(listOf(Box.LATEST), open(Part.NIGHT))
+    @Test fun theThreeOrdersOfThePage() {
+        assertEquals(listOf(Box.LATEST, Box.EXERCISE, Box.RECOVERY, Box.MORNINGS, Box.PROGRESS, Box.HEART, Box.READINGS), order(Page.MORNING))
+        assertEquals(listOf(Box.LATEST, Box.PROGRESS, Box.EXERCISE, Box.HEART, Box.READINGS, Box.RECOVERY, Box.MORNINGS), order(Page.DAY))
+        assertEquals(listOf(Box.LATEST, Box.PROGRESS, Box.HEART, Box.EXERCISE, Box.READINGS, Box.RECOVERY, Box.MORNINGS), order(Page.EVENING))
     }
 
-    @Test fun lowHrvBringsBreathingUpAfterOnePm() {
-        assertEquals(listOf(Box.LATEST, Box.BREATHING, Box.PROGRESS), open(Part.EVENING, low = true))
-        assertEquals(open(Part.MORNING), open(Part.MORNING, low = true))
+    @Test fun breathingIsOfferedFromFiveOnlyFifthAndClosed() {
+        val evening = TodayLayout.of(Page.EVENING, true)
+        assertEquals(TodayLayout.Place(Box.BREATHING, false), evening[4])
+        assertFalse(Box.BREATHING in order(Page.MORNING, true))
+        assertFalse(Box.BREATHING in order(Page.DAY, true))
     }
 
-    @Test fun everyBoxIsThereOnceWhateverTheHour() {
-        Part.entries.forEach { p -> listOf(false, true).forEach { low -> assertEquals(Box.entries.toSet(), TodayLayout.of(p, low).map { it.box }.toSet()); assertEquals(Box.entries.size, TodayLayout.of(p, low).size) } }
+    @Test fun thePageTurnsAtTenOrExerciseFiveAndOne() {
+        assertEquals(listOf(Page.EVENING, Page.MORNING, Page.MORNING, Page.DAY, Page.DAY, Page.EVENING, Page.EVENING), listOf(0, 1, 9, 10, 16, 17, 23).map { TodayLayout.page(it, false) })
+        assertEquals(Page.DAY, TodayLayout.page(7, true))
+        assertEquals(Page.EVENING, TodayLayout.page(18, true))
+    }
+
+    @Test fun beforeOneThePageIsStillYesterday() {
+        val utc = java.time.ZoneOffset.UTC
+        val midnight = 40 * 86_400_000L
+        assertEquals(midnight - 1, TodayLayout.pageTime(midnight + 30 * 60_000L, utc))
+        assertEquals(midnight + 3_600_000L, TodayLayout.pageTime(midnight + 3_600_000L, utc))
+    }
+
+    @Test fun noExerciseSuggestionFromNine() {
+        assertEquals(listOf(false, true, true, false, false), listOf(0, 1, 20, 21, 23).map(TodayLayout::adviceTime))
     }
 
     @Test fun partsChangeAtFourOneFiveAndTen() {
@@ -42,7 +57,7 @@ class TodayLayoutTest {
     }
 
     @Test fun aBoxTheUserOpenedNeverVanishesWhenTheHourOpensIt() {
-        Part.entries.forEach { p -> TodayLayout.of(p, false).forEach { assertTrue(TodayLayout.isOpen(it, listOf(it.box.name))) } }
+        Page.entries.forEach { p -> TodayLayout.of(p, false).forEach { assertTrue(TodayLayout.isOpen(it, listOf(it.box.name))) } }
     }
 
     @Test fun theSentenceNeverCheersALowReading() {

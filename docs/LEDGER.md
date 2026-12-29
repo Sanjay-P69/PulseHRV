@@ -6,6 +6,14 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-29 - Today: three orders through the day, tick boxes for the average lines (owner approved)
+- `TodayLayout`: morning (until exercise or 10 am), day, evening (5 pm to 1 am; heart above exercise). Page day turns at 1 am.
+- Exercise suggestion until 9 pm, then report. Breathing suggestion from 5 pm on a low reading, closed, gone once opened and left.
+- "Heart, today" closed box; breathing done moved under More.
+- `AverageTicks`: 3/7/30-day ticks (default 7d, one shared choice) on day graphs and the sleep heart wave (now reads 31 nights).
+- Automated: phone tests and debug build; ui-reviewer must-fixes applied. Installed; owner to check the page at different hours.
+- Not covered by test pictures: exercise done, heart box, 00:30 page. Exercise graphs have no average lines (by choice).
+
 ## 2026-12-29 - Today: figures on the page, words behind marks (owner approved the drawing)
 - `ui/today/Marks.kt`: amber "!" (something happened) and grey "i" (how to read) open a sheet. Used on the latest
   reading, Progress of the day, the readings heading (not-taken row removed) and next to "Time".

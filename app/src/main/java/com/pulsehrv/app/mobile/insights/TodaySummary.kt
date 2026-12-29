@@ -60,7 +60,7 @@ data class TodaySummary(
             workoutEnds: List<Long> = emptyList()
         ): TodaySummary {
             val dayStart = ReadingTrends.dayStart(now)
-            val dayEnd = addDays(dayStart, 1)
+            val dayEnd = addDays(dayStart, 1) + TodayLayout.DAY_TURNS_H * HOUR // the page stays up until 1 am
             val all = sessions.filter { !it.isExercise && it.timestamp in dayStart until dayEnd }.sortedByDescending { it.timestamp }
             val today = all.filter(::isClean)
             val clean = sessions.filter(::isClean)

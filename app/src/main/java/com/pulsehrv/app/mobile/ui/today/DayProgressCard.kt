@@ -30,7 +30,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.ui.charts.scrub
+import com.pulsehrv.app.mobile.ui.common.AverageTicks
 import com.pulsehrv.app.mobile.ui.common.SlimSlider
+import com.pulsehrv.app.mobile.ui.common.averages
+import com.pulsehrv.app.mobile.ui.common.shownAverages
 import com.pulsehrv.app.mobile.strap.ReadingSource
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -76,7 +79,7 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
                 return@Column
             }
             val at = mark.coerceIn(0, pts.lastIndex)
-            if (keys && past.isNotEmpty()) AverageKey(dayWord)
+            if (keys && past.isNotEmpty()) Box(Modifier.padding(top = Space.m)) { KeyItem(dayWord, HealthColors.teal, emptyList(), 3.5f) }
             listOf(pairs[pair].a, pairs[pair].b).forEach { s ->
                 val usual = remember(past, pts, s.name) {
                     val h = HourAverages(past.mapNotNull { r -> s.value(r).takeIf { it > 0f }?.let { r.timestamp to it } })
@@ -157,14 +160,6 @@ private fun PairButtons(selected: Int, onPick: (Int) -> Unit) {
     }
 }
 
-/** The averages' line styles, the same in the key and on the graphs. */
-private class Average(val name: String, val short: String, val color: @Composable () -> androidx.compose.ui.graphics.Color, val dash: List<Float>)
-private val averages = listOf(
-    Average("3 days", "3d", { HealthColors.moderate }, listOf(12f, 4f, 3f, 4f)),
-    Average("7 days", "7d", { HealthColors.zones[0] }, listOf(8f, 5f)),
-    Average("30 days", "30d", { HealthColors.subtitleColor }, listOf(2f, 4f))
-)
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AverageKey(dayWord: String) = FlowRow(Modifier.padding(top = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
@@ -191,6 +186,7 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
     val drawn = usual.any { l -> l.any { it != null } }
     val hasBand = hi > 0f && !drawn
     val colors = averages.map { it.color() }
+    val shown = shownAverages()
     val now = v[mark]
     val unit = if (s.unit.isEmpty()) "" else " ${s.unit}"
     val line = HealthColors.teal; val sub = HealthColors.subtitleColor; val bg = HealthColors.cardBackground
@@ -203,6 +199,7 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
             Text(s.name, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             Text(if (now > 0f) num(now) + unit else "No data", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, style = TextStyle(fontFeatureSettings = "tnum"))
         }
+        if (drawn) AverageTicks(usual.map { l -> l.getOrNull(mark)?.let(::num) }, Modifier.padding(top = Space.xs))
         w.getOrNull(mark)?.let { com.pulsehrv.app.mobile.ui.common.WatchBeside("Watch ${num(it)}$unit", Modifier.align(Alignment.End)) }
         Canvas(
             Modifier.fillMaxWidth().padding(top = Space.xs).height(120.dp).scrub({ xs }) { i -> if (i >= 0) current(i) }
@@ -213,30 +210,22 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
         ) {
             val have = v.filter { it > 0f }
             if (have.isEmpty()) return@Canvas
-            val others = usual.flatten().filterNotNull() + w.filterNotNull()
+            val others = usual.filterIndexed { n, _ -> averages[n].short in shown }.flatten().filterNotNull() + w.filterNotNull()
             val mn = minOf(have.min(), if (hasBand) lo else have.min(), others.minOrNull() ?: have.min())
             val mx = maxOf(have.max(), if (hasBand) hi else have.max(), others.maxOrNull() ?: have.max())
             val pad = 12.dp.toPx(); val padTop = 26.dp.toPx(); val padBottom = 26.dp.toPx()
-            val t0 = ReadingTrends.dayStart(pts.last().timestamp); val span = (pts.last().timestamp - t0).coerceAtLeast(1L).toFloat()
-            // Room at the right for the averages' figures.
-            val end = if (drawn) 52.dp.toPx() else 0f
-            fun x(i: Int) = pad + (pts[i].timestamp - t0) / span * (size.width - 2 * pad - end)
+            val t0 = ReadingTrends.dayStart(pts.first().timestamp); val span = (pts.last().timestamp - t0).coerceAtLeast(1L).toFloat()
+            fun x(i: Int) = pad + (pts[i].timestamp - t0) / span * (size.width - 2 * pad)
             fun y(k: Float) = size.height - padBottom - (k - mn) / (mx - mn).coerceAtLeast(0.1f) * (size.height - padTop - padBottom)
             xs = pts.indices.map(::x)
             if (hasBand) drawRect(line.copy(alpha = 0.16f), Offset(0f, y(hi)), Size(size.width, y(lo) - y(hi)))
             drawLine(sub, Offset(x(mark), 0f), Offset(x(mark), size.height), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())))
-            var labelFree = 0f
             usual.forEachIndexed { n, line0 ->
+                if (averages[n].short !in shown) return@forEachIndexed
                 val dash = PathEffect.dashPathEffect(averages[n].dash.map { it.dp.toPx() }.toFloatArray())
                 val path = Path(); var on = false
                 line0.forEachIndexed { i, k -> if (k == null) on = false else { if (on) path.lineTo(x(i), y(k)) else path.moveTo(x(i), y(k)); on = true } }
                 drawPath(path, colors[n], style = Stroke(2.dp.toPx(), pathEffect = dash))
-            }
-            usual.mapIndexedNotNull { n, l -> l.lastOrNull()?.let { n to it } }.sortedByDescending { it.second }.forEach { (n, k) ->
-                val t = measurer.measure("${averages[n].short} ${num(k)}", TextStyle(color = colors[n], fontSize = 14.sp))
-                val top = maxOf(y(k) - t.size.height / 2f, labelFree).coerceIn(0f, size.height - t.size.height)
-                drawText(t, topLeft = Offset(size.width - t.size.width, top))
-                labelFree = top + t.size.height
             }
             // The strap and the watch each have their own line.
             fun grey(i: Int) = split && !ReadingSource.isStrap(pts[i])

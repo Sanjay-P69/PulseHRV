@@ -26,6 +26,9 @@ import com.pulsehrv.app.mobile.insights.NightInsight
 import com.pulsehrv.app.mobile.insights.NightShape
 import com.pulsehrv.app.mobile.insights.SleepReport
 import com.pulsehrv.app.mobile.insights.SleepTrend
+import com.pulsehrv.app.mobile.ui.common.AverageTicks
+import com.pulsehrv.app.mobile.ui.common.averages
+import com.pulsehrv.app.mobile.ui.common.shownAverages
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -53,14 +56,20 @@ internal fun HeartWave(r: SleepReport) {
         val near = r.heart.filter { kotlin.math.abs((it.first - from) / 60_000L - m) <= 30 }
         if (near.isEmpty()) null else m to near.map { it.second }.average().roundToInt()
     }
-    val lo = minOf(r.heart.minOf { it.second }, r.usualCurve.minOfOrNull { it.second } ?: 999) - 3
-    val hi = maxOf(r.heart.maxOf { it.second }, lo + 15) + 3
+    val shown = shownAverages(); val lineColors = averages.map { it.color() }
+    val past = r.pastAverages.mapIndexed { i, v -> v?.takeIf { averages[i].short in shown } }
+    if (r.pastAverages.any { it != null }) AverageTicks(r.pastAverages.map { it?.toString() }, Modifier.padding(top = 8.dp))
+    val lo = minOf(r.heart.minOf { it.second }, r.usualCurve.minOfOrNull { it.second } ?: 999, past.filterNotNull().minOrNull() ?: 999) - 3
+    val hi = maxOf(r.heart.maxOf { it.second }, past.filterNotNull().maxOrNull() ?: 0, lo + 15) + 3
     Canvas(Modifier.fillMaxWidth().height(170.dp).padding(top = 8.dp).semantics { contentDescription = "Heart rate wave through the night" }) {
         val left = 28.dp.toPx(); val bottom = size.height - 18.dp.toPx(); val minutes = span / 60_000f
         fun x(m: Float) = left + (m / minutes).coerceIn(0f, 1f) * (size.width - left)
         fun y(v: Int) = bottom - (v - lo).toFloat() / (hi - lo) * bottom
         r.usualCurve.zipWithNext().forEach { (a, b) -> drawLine(bandColor.copy(alpha = 0.25f), Offset(x(a.first.toFloat()), y(a.second)), Offset(x(b.first.toFloat()), y(b.second)), 18.dp.toPx()) }
         r.heart.filterIndexed { i, _ -> i % maxOf(1, r.heart.size / 120) == 0 }.forEach { (at, v) -> drawCircle(tone(v), 2.dp.toPx(), Offset(x((at - from) / 60_000f), y(v))) }
+        past.forEachIndexed { i, v ->
+            if (v != null) drawLine(lineColors[i], Offset(left, y(v)), Offset(size.width, y(v)), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(averages[i].dash.map { it.dp.toPx() }.toFloatArray()))
+        }
         smooth.zipWithNext().forEach { (a, b) -> drawLine(tone(a.second), Offset(x(a.first.toFloat()), y(a.second)), Offset(x(b.first.toFloat()), y(b.second)), 6.dp.toPx(), cap = StrokeCap.Round) }
         listOf(lo + 3, hi - 3).forEach { drawText(t, "$it", Offset(0f, y(it) - 8.dp.toPx()), small) }
         label(t, clock(r.night.start), left, bottom + 3.dp.toPx(), small)
