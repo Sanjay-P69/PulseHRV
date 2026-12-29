@@ -162,7 +162,7 @@ object PranayamaCatalog {
             listOf("Quick Reset", "Office Break"), guide = g("Habit breaker",
                 listOf("Stop what you are doing and sit back.", "Breathe in, a short hold, a longer out through the mouth, a short rest."),
                 "May clear the head between tasks.", SAFE_CARE, "break", "office", "quick", "reset", "tired")),
-        single("simha", "Lion's Release", "Mouth wide, tongue out, \"haaa\"", FOCUS, r(1.0, 0.0, 1.5, 0.0), 2.0, 8, listOf(N, H, mouth("Haaa"), E),
+        single("simha", "Lion's Release", "Mouth wide, tongue out, \"haaa\"", FOCUS, r(1.0, 0.0, 1.5, 0.0), 2.0, 8, listOf(N, H, BreathCue(MOUTH, "Haaa", tongueOut = true), E),
             listOf("Morning Rest"), avoidAtNight = true, guide = g("Simha",
                 listOf("Sit, hands on knees, fingers spread.", "Breathe in through the nose.", "Open the mouth wide, stick the tongue out and breathe out with a strong \"haaa\"."),
                 "May release jaw and face tension and lift a low mood.", SAFE_CARE, "jaw", "tension", "low mood", "feeling low", "lion", "simha")),

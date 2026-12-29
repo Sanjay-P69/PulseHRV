@@ -49,22 +49,28 @@ internal fun heightAt(phases: List<BreathPhase>, t: Double): Double {
 internal fun lineCorners(phases: List<BreathPhase>, a: Double, b: Double): List<Double> =
     (listOf(a, 0.0) + phases.map { it.endSec } + b).filter { it in a..b }.distinct().sorted()
 
-/** What the cue shows: one word, a picture of nose, mouth or mouth wide open, and the sound (Hmm, Haa) if there is one. */
+/** What the cue shows: one word, a picture of the nostrils or of the mouth's shape, and the sound (Hmm, Haa) if there is one. */
 internal data class Cue(val word: String, val sound: String?, val icon: ImageVector, val spoken: String)
 
 internal fun cueOf(p: BreathPhase): Cue {
     val side = when (p.cue.route) { CueRoute.LEFT_NOSTRIL -> "left"; CueRoute.RIGHT_NOSTRIL -> "right"; else -> null }
-    val icon = when {
-        p.type == BreathPhaseType.HOLD_IN || p.type == BreathPhaseType.HOLD_OUT || p.type == BreathPhaseType.REST -> AppIcons.hold
-        p.cue.route == CueRoute.MOUTH && p.cue.sound?.startsWith("Ha", true) == true -> AppIcons.mouthWide
-        p.cue.route == CueRoute.MOUTH -> AppIcons.mouth
-        else -> AppIcons.nose
+    val sound = p.cue.sound.orEmpty()
+    val (icon, how) = when {
+        p.type == BreathPhaseType.HOLD_IN || p.type == BreathPhaseType.HOLD_OUT || p.type == BreathPhaseType.REST -> AppIcons.hold to ""
+        side == "left" -> CueIcons.noseLeft to " through the left nostril, right one closed with the thumb"
+        side == "right" -> CueIcons.noseRight to " through the right nostril, left one closed with the ring finger"
+        sound.startsWith("Hm") -> CueIcons.hum to " humming with the lips closed"
+        p.cue.route != CueRoute.MOUTH -> CueIcons.nose to " through the nose"
+        p.cue.tongueOut -> CueIcons.lion to " with the mouth wide open and tongue out"
+        sound.startsWith("Om") -> CueIcons.om to " with a round mouth"
+        sound.startsWith("Ss") -> CueIcons.curledTongue to " through a curled tongue"
+        sound.startsWith("Whoosh") -> CueIcons.blow to " blowing through pursed lips"
+        sound.startsWith("Ha") || sound.startsWith("Hh") -> CueIcons.sigh to " with the mouth open"
+        else -> CueIcons.mouth to " through softly parted lips"
     }
-    val how = when (icon) { AppIcons.mouthWide -> " with the mouth wide open"; AppIcons.mouth -> " through the mouth"; AppIcons.nose -> " through the ${side?.let { "$it nostril" } ?: "nose"}"; else -> "" }
-    val sound = side ?: p.cue.sound?.takeIf { it != "In" && it != "Out" }
-    return Cue(p.type.label, sound, icon, p.type.label + how + (p.cue.sound?.let { ", $it" } ?: ""))
+    val shown = side ?: p.cue.sound?.takeIf { it != "In" && it != "Out" }
+    return Cue(p.type.label, shown, icon, p.type.label + how + (p.cue.sound?.let { ", $it" } ?: ""))
 }
-
 /**
  * The breath line moves slowly from right to left under a dot that rides it: up is in, flat is a hold, down
  * is out. The cue sits on the dot and goes up and down with it, always naming the present action.
@@ -81,8 +87,10 @@ fun BreathWave(phases: List<BreathPhase>, elapsedSec: Double, paused: Boolean, m
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val w = with(density) { maxWidth.toPx() }; val h = with(density) { maxHeight.toPx() }
-        val pill = with(density) { 64.dp.toPx() }; val gap = with(density) { 20.dp.toPx() }
-        val top = pill + gap; val bottom = h - with(density) { 14.dp.toPx() }
+        val pill = with(density) { 76.dp.toPx() }; val gap = with(density) { 20.dp.toPx() }
+        val bottom = h - with(density) { 14.dp.toPx() }
+        // On a short screen the line keeps room to move rather than turning flat or upside down.
+        val top = (pill + gap).coerceAtMost(bottom - with(density) { 48.dp.toPx() })
         val anchor = w * ANCHOR; val pps = w / SECONDS_ACROSS
         fun x(t: Double) = anchor + ((t - elapsedSec) * pps).toFloat()
         fun y(level: Double) = (bottom - level * (bottom - top)).toFloat()
@@ -106,9 +114,9 @@ fun BreathWave(phases: List<BreathPhase>, elapsedSec: Double, paused: Boolean, m
         Layout(content = {
             Surface(shape = CircleShape, color = done, contentColor = HealthColors.onAccent, modifier = Modifier.clearAndSetSemantics { contentDescription = if (paused || elapsedSec < 0) word else cue?.spoken ?: "" }) {
                 val sound = cue?.sound?.takeIf { !paused && elapsedSec >= 0 }
-                Row(Modifier.height(64.dp).padding(start = 8.dp, end = if (showWord || sound != null) 20.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(48.dp).clip(CircleShape).background(HealthColors.onAccent), contentAlignment = Alignment.Center) {
-                        Icon(if (paused || cue == null) AppIcons.hold else cue.icon, null, tint = done, modifier = Modifier.size(30.dp))
+                Row(Modifier.height(76.dp).padding(start = 3.dp, end = if (showWord || sound != null) 20.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(70.dp).clip(CircleShape).background(HealthColors.onAccent), contentAlignment = Alignment.Center) {
+                        Icon(if (paused || cue == null) AppIcons.hold else cue.icon, null, tint = done, modifier = Modifier.size(58.dp))
                     }
                     if (showWord) Text(word, fontSize = TypeScale.headline, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
                     sound?.let { Text(it, fontSize = TypeScale.headline, maxLines = 1, modifier = Modifier.padding(start = if (showWord) 8.dp else 10.dp)) }
@@ -117,7 +125,7 @@ fun BreathWave(phases: List<BreathPhase>, elapsedSec: Double, paused: Boolean, m
         }) { items, limits ->
             val p = items.first().measure(limits.copy(minWidth = 0, minHeight = 0))
             layout(limits.maxWidth, limits.maxHeight) {
-                val left = (anchor - 34.dp.toPx()).coerceIn(8.dp.toPx(), (w - p.width - 8.dp.toPx()).coerceAtLeast(8.dp.toPx()))
+                val left = (anchor - 38.dp.toPx()).coerceIn(8.dp.toPx(), (w - p.width - 8.dp.toPx()).coerceAtLeast(8.dp.toPx()))
                 p.place(left.toInt(), (dotY - gap - p.height).coerceAtLeast(0f).toInt())
             }
         }

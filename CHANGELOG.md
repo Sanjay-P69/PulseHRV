@@ -15,6 +15,11 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Breathing
+- New thin drawings in the circle show the nose (with thumb or finger for one side) and each shape of the mouth.
+- Very fast breaths ring a soft bell instead of saying words.
+- On the watch, HRV shows as a white dotted line across the breath line.
+
 ### Watch: Last readings
 - Shows your 6 newest readings. A skipped reading is at the top only until a newer reading is taken, then it moves to the bottom.
 

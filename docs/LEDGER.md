@@ -6,6 +6,13 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-29 - Breathing: nose and mouth drawings, bell for fast breaths, HRV dots on the watch
+- Cue: thin ring and thin drawings (`CueIcons.kt`), one per mouth shape, thumb or ring finger on a closed nostril. Breath line thickness unchanged (owner).
+- Breaths of 1 s or less: one bell on each out-breath (`res/raw/breath_bell.wav`, made by script) instead of words.
+- Watch practice screen: HRV as a white dotted line, strap first while it is arriving.
+- Automated: phone and watch tests, three debug builds; ui-reviewer "ship", its three should-fixes applied. Installed on phone and watch.
+- Owner to check: bell loudness, pictures at real size, watch dots during a practice with HRV on.
+
 ## 2026-12-29 - Watch "Last readings": 6 readings, old skip note goes to the bottom (owner asked)
 - Skip note leads only while no reading is newer than it. 20 readings are still kept, 6 shown.
 - Automated: watch tests and build. Installed on the watch; not yet seen on it.
