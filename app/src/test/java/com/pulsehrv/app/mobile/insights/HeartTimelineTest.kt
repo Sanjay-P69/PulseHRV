@@ -98,6 +98,12 @@ class HeartTimelineTest {
         assertEquals(2 * min..21 * min, HeartTimeline.sessionFor(w, listOf(-5 * min..4 * min, 2 * min..21 * min)))
     }
 
+    @Test fun oneWatchSessionOverWarmUpMainAndStretchStretchesNone() {
+        fun w(start: Long, minutes: Int, name: String, exercise: String) = FitifyWorkout(start, name, minutes, 0, listOf(FitifyExercise(exercise, listOf(FitifySet(30, true)))), 1)
+        val spans = HeartTimeline.exercises(listOf(w(0, 3, "Warm Up", "March"), w(3 * min, 26, "Strength", "Squats"), w(29 * min, 12, "Stretch", "Fold")), listOf(0L..43 * min))
+        assertEquals(listOf(0L to 3 * min, 3 * min to 29 * min, 29 * min to 41 * min), spans.map { it.from to it.to })
+    }
+
     @Test fun aRepSetCountsItsRest() {
         // 10 reps (30 s + 20 s rest) against a 50 s timed set: equal halves.
         val w = FitifyWorkout(0L, "A", 10, 0, listOf(FitifyExercise("Squats", listOf(FitifySet(10, false))), FitifyExercise("Plank", listOf(FitifySet(50, true)))), 2)

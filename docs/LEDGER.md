@@ -6,6 +6,16 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-29 - Workout report: warm-up names covered the whole morning; strap section added
+- Cause (his video, then the phone's own data): one watch session covered warm-up, main and stretch, and
+  `HeartTimeline.exercises` gave it to each. A shared session now stretches none. Sets Fitify never gave us now repeat
+  with the rounds beside them.
+- New `insights/StrapWorkout.kt` + `ui/workout/StrapCard.kt`: average/highest/lowest, each workout apart, one-minute
+  recovery, watch beside; also in the PDF. Recovery words as the watch's exercise summary.
+- Still open: Fitify sets were read for only 3 of 11 strength exercises that day; two HRV figures can overlap on the
+  before/after chart.
+- Automated: unit tests, phone and watch builds, the card drawn from that day's recording. Installed on phone and watch.
+
 ## 2026-12-29 - Strap leads in Sleep, History and Today; Measure HRV on the exercise page (built; not tried on the phone)
 - Owner: no Both/Strap/Watch filter; stamp every reading; the watch is shown beside a paired strap reading but never
   averaged; explain it once in How PulseHRV works, not on the cards.

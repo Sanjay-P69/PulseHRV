@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.core.graphics.PathParser
 import com.pulsehrv.app.mobile.PdfReportGenerator
 import com.pulsehrv.app.mobile.fitify.Muscles
+import com.pulsehrv.app.mobile.insights.StrapWorkout
 import com.pulsehrv.app.mobile.workout.ExerciseKind
 import com.pulsehrv.app.mobile.workout.WorkoutDay
 import com.pulsehrv.app.mobile.workout.Vo2Max
@@ -31,8 +32,8 @@ object WorkoutPdf {
     private val KIND_BG = mapOf(ExerciseKind.STRETCH to 0xFF7FC0B6.toInt(), ExerciseKind.CARDIO to 0xFFD2691E.toInt(), ExerciseKind.PUSH to 0xFF4F6BB5.toInt(),
         ExerciseKind.LEGS to 0xFF2E8540.toInt(), ExerciseKind.GLUTES to 0xFF8E5BB5.toInt(), ExerciseKind.CORE to 0xFFB48600.toInt(), ExerciseKind.BACK to 0xFF3D8BC0.toInt())
 
-    fun share(context: Context, day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, vo2: Vo2Max? = null) {
-        try { PdfReportGenerator.sharePdfFile(context, make(context, day, muscles, age, vo2)) }
+    fun share(context: Context, day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, vo2: Vo2Max? = null, strap: StrapWorkout? = null) {
+        try { PdfReportGenerator.sharePdfFile(context, make(context, day, muscles, age, vo2, strap)) }
         catch (e: Exception) { Toast.makeText(context, "Could not make the PDF.", Toast.LENGTH_LONG).show() }
     }
 
@@ -55,11 +56,11 @@ object WorkoutPdf {
         }
     }
 
-    fun make(context: Context, day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, vo2: Vo2Max? = null): File {
+    fun make(context: Context, day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, vo2: Vo2Max? = null, strap: StrapWorkout? = null): File {
         com.pulsehrv.app.mobile.PdfReportGenerator.loadLogo(context)
         val doc = PdfDocument()
         var page: PdfDocument.Page? = null; var no = 0
-        draw(day, muscles, age, vo2, newPage = {
+        draw(day, muscles, age, vo2, strap, newPage = {
             page?.let { doc.finishPage(it) }
             doc.startPage(PdfDocument.PageInfo.Builder(595, 842, ++no).create()).also { page = it }.canvas
         })
@@ -72,7 +73,7 @@ object WorkoutPdf {
     }
 
     /** Draws the report on A4 pages (595 × 842 points); [newPage] gives the canvas of the next page. */
-    fun draw(day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, vo2: Vo2Max? = null, newPage: () -> Canvas) {
+    fun draw(day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, vo2: Vo2Max? = null, strap: StrapWorkout? = null, newPage: () -> Canvas) {
         val w = 595f; val h = 842f; val m = 40f
         var c = newPage()
         var y = 0f
@@ -127,6 +128,8 @@ object WorkoutPdf {
             need(130f); card(y, 116f)
             c.symbol("M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z", m + 16f, y + 12f, 16f, 0xFFC0283E.toInt())
             c.drawText("Heart rate", m + 38f, y + 25f, paint(INK, 14f, true))
+            val source = when { strap == null -> "From Samsung"; strap.mostlyStrap -> "From the strap"; else -> "Strap and watch" }
+            c.drawText(source, w - m - 16f - paint(SUB, 10f).measureText(source), y + 25f, paint(SUB, 10f))
             c.drawText("average ${hr.average} bpm · highest ${hr.highest} bpm · zones for age ${age ?: 40}", m + 16f, y + 46f, paint(SUB, 10.5f))
             val total = hr.zones.sumOf { it.minutes }.coerceAtLeast(1); var x = m + 16f; val bw = w - 2 * m - 32f
             hr.zones.forEachIndexed { i, z -> if (z.minutes > 0) { val zw = bw * z.minutes / total; c.drawRoundRect(RectF(x, y + 56f, x + zw - 2f, y + 68f), 3f, 3f, paint(ZONES[i])); x += zw } }
@@ -136,6 +139,22 @@ object WorkoutPdf {
                 c.drawText("${z.name} ${z.fromBpm}–${z.toBpm}: ${z.minutes} min", lx + 12f, lyy, paint(INK, 10f))
             }
             y += 132f
+        }
+
+        // Chest strap, part by part
+        strap?.let { s ->
+            val height = 56f + s.parts.size * 16f + (if (s.watchAverage != null) 16f else 0f) + (if (s.recovery != null) 18f else 0f)
+            need(height + 16f); card(y, height)
+            c.drawText("Chest strap", m + 16f, y + 25f, paint(INK, 14f, true))
+            c.drawText("recorded ${s.heardMin} of ${s.totalMin} min · average ${s.average} · highest ${s.highest} · lowest ${s.lowest} bpm", m + 16f, y + 44f, paint(SUB, 10.5f))
+            var line = y + 60f
+            s.parts.forEach { part ->
+                c.drawText("${part.name}, ${part.minutes} min: " + (if (part.average == null) "strap heard none" else "average ${part.average}, highest ${part.highest} bpm" + if (part.heardMin < part.minutes) " (strap heard ${part.heardMin} min)" else ""), m + 16f, line, paint(INK, 10.5f))
+                line += 16f
+            }
+            s.watchAverage?.let { c.drawText("Watch, for comparison: average $it, highest ${s.watchHighest} bpm", m + 16f, line, paint(SUB, 10f)); line += 16f }
+            s.recovery?.let { c.drawText("Heart rate fell $it bpm in the first minute after finishing: ${if (it >= 20) "quick" else if (it >= 12) "normal" else "slow"} recovery.", m + 16f, line + 2f, paint(INK, 10.5f)) }
+            y += height + 16f
         }
 
         // Fitness
@@ -173,6 +192,6 @@ object WorkoutPdf {
             y += 6f
         }
         need(24f)
-        c.drawText("From Fitify and Samsung Health · made by PulseHRV, for your own records, not for diagnosis.", m, h - 24f, paint(SUB, 8.5f))
+        c.drawText("From Fitify, Samsung Health${if (strap != null) " and your chest strap" else ""} · made by PulseHRV, for your own records, not for diagnosis.", m, h - 24f, paint(SUB, 8.5f))
     }
 }

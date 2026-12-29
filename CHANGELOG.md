@@ -15,6 +15,10 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Workout report
+- Exercise names on the heart graph now follow warm-up, main workout and stretching.
+- A new "Chest strap" section, also in the PDF: heart rate for each part, and how fast it came down afterwards.
+
 ### The chest strap leads
 - When strap and watch measured together, the strap figure is large and counted; the watch figure sits small beside it and is shown in graphs as a hollow circle.
 - The Both / Strap / Watch buttons are gone. Every reading says Strap, Watch or Camera.

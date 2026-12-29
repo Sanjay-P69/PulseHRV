@@ -63,10 +63,14 @@ object HeartTimeline {
      * come together (owner, 23 Dec). Exercises with a single set, such as a warm-up or a stretch, stay where
      * they are in the list, before or after the rounds. When the watch recorded the same workout as a session
      * ([sessions], start and end from Health Connect), the sets fill that session's real time instead of Fitify's
-     * rounded minutes, so the bands line up with the heart rate (owner, 22 Dec, point 3).
+     * rounded minutes, so the bands line up with the heart rate (owner, 22 Dec, point 3). Not when that one
+     * session also covers another of the workouts.
      */
     fun exercises(workouts: List<FitifyWorkout>, sessions: List<LongRange> = emptyList()): List<Span> {
         var before = 0
+        // A watch session covering several workouts (warm-up, main, stretch in one) fits none of them:
+        // each then keeps Fitify's own start and minutes, or the warm-up would be stretched over everything.
+        val shared = workouts.mapNotNull { sessionFor(it, sessions) }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
         return workouts.sortedBy { it.start }.flatMap { w ->
             val backToBack = w.name.contains("tabata", ignoreCase = true)
             val turns = turns(w.exercises).let { t -> if (backToBack) t.sortedWith(compareBy({ it.index }, { it.round })) else t }
@@ -75,7 +79,7 @@ object HeartTimeline {
                 if (set == null) UNKNOWN_SEC else (if (set.seconds) set.amount else set.amount * REP_SEC + REP_REST_SEC).coerceAtLeast(1)
             }
             val total = seconds.sum().toDouble()
-            val window = sessionFor(w, sessions)
+            val window = sessionFor(w, sessions)?.takeIf { it !in shared }
             val start = window?.first ?: w.start
             val length = window?.let { it.last - it.first } ?: (w.minutes * MIN)
             var done = 0
@@ -110,7 +114,8 @@ object HeartTimeline {
         var repeated: Boolean? = null
         exercises.forEachIndexed { i, e ->
             // An exercise whose sets could not be read goes along with the one before it.
-            val kind = if (e.setsRead && e.sets.isNotEmpty()) e.sets.size > 1 else repeated ?: false
+            fun read(x: FitifyExercise) = x.setsRead && x.sets.isNotEmpty()
+            val kind = if (read(e)) e.sets.size > 1 else repeated ?: exercises.drop(i + 1).firstOrNull(::read)?.let { it.sets.size > 1 } ?: false
             if (kind != repeated) groups += mutableListOf<Int>()
             groups.last() += i
             repeated = kind

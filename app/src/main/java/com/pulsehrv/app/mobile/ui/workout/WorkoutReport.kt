@@ -37,6 +37,8 @@ import com.pulsehrv.app.mobile.data.WorkoutExtrasLoader
 import com.pulsehrv.app.mobile.fitify.FitifyStore
 import com.pulsehrv.app.mobile.insights.Days
 import com.pulsehrv.app.mobile.insights.PracticeReadings
+import com.pulsehrv.app.mobile.insights.StrapWorkout
+import com.pulsehrv.app.mobile.strap.StrapExercises
 import com.pulsehrv.app.mobile.pranayama.PracticeStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,6 +63,10 @@ fun WorkoutReportDialog(workouts: List<FitifyWorkout>, muscles: Map<String, Musc
     val sessions by MeasurementHistoryRepository.sessions.collectAsState()
     val age = remember { UserProfile.load(context, HealthConnectRepository.profile.value).ageYears }
     val day = remember(workouts, muscles, samples) { WorkoutDay.of(workouts, muscles, samples, age) }
+    val strap by produceState<StrapWorkout?>(null, workouts) {
+        val watch = HealthConnectRepository.watchHeart(context, from - 60_000L, to + 120_000L)
+        value = withContext(Dispatchers.Default) { StrapWorkout.of(workouts, StrapExercises.read(context), watch) }
+    }
     val vo2 by produceState<Vo2Max?>(null) {
         val mornings = MeasurementHistoryRepository.sessions.value.filter { it.isMorning && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }.map { it.timestamp to it.heartRateAvg }
         value = Vo2Max.pick(HealthConnectRepository.latestVo2Max(context), Vo2Max.estimate(age, mornings, System.currentTimeMillis()))
@@ -76,14 +82,15 @@ fun WorkoutReportDialog(workouts: List<FitifyWorkout>, muscles: Map<String, Musc
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
-            WorkoutReport(day, muscles, backTo, onClose, onPdf = { WorkoutPdf.share(context, day, muscles, age, vo2) }, ageKnown = age != null, vo2 = vo2, extras = extras)
+            WorkoutReport(day, muscles, backTo, onClose, onPdf = { WorkoutPdf.share(context, day, muscles, age, vo2, strap) }, ageKnown = age != null, vo2 = vo2, extras = extras, strap = strap)
         }
     }
 }
 
 @Composable
 fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String, onBack: () -> Unit, onPdf: () -> Unit, ageKnown: Boolean = true, vo2: Vo2Max? = null,
-                  /** Effort, the week and what the workout did; null while it is read. */ extras: WorkoutExtras? = null) {
+                  /** Effort, the week and what the workout did; null while it is read. */ extras: WorkoutExtras? = null,
+                  /** What the chest strap heard; null when it was not worn. */ strap: StrapWorkout? = null) {
     // The way back stays put while the report scrolls.
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
     TextButton(onClick = onBack, modifier = Modifier.padding(start = Space.s, top = Space.s).heightIn(min = 48.dp)) {
@@ -119,12 +126,16 @@ fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String
             }
         }
         item {
-            Head("Heart rate", "From Samsung")
+            Head("Heart rate", when { strap == null -> "From Samsung"; strap.mostlyStrap -> "From the strap"; else -> "Strap and watch" })
             Card {
                 val h = day.heart
                 if (h == null) Text("No heart rate for this time. Wear the watch during workouts, and allow heart rate in Settings, Health Connect.", color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 22.sp)
                 else HeartPart(h, ageKnown, day.workouts)
             }
+        }
+        if (strap != null) item {
+            Head("Chest strap", "")
+            Card { StrapCardContent(strap) }
         }
         item {
             Head("Effort", "")
