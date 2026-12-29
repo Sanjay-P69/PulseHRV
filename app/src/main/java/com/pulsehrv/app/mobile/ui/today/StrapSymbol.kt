@@ -29,6 +29,11 @@ import kotlinx.coroutines.delay
 /** [touching]: the strap says it feels skin. Null [bpm] = nothing is arriving. */
 data class StrapShown(val bpm: Int?, val touching: Boolean = true, val connecting: Boolean = false, val setUp: Boolean = true)
 
+private var seenAt = 0L
+
+/** The strap sent a heart beat in the last minute, so it is on and near. */
+fun strapSeenLately(now: Long = System.currentTimeMillis()) = now - seenAt < 60_000
+
 /** The strap's state while Today is in front. The link is let go when it is not. */
 @Composable
 fun rememberStrapShown(): StrapShown {
@@ -49,6 +54,7 @@ fun rememberStrapShown(): StrapShown {
         since = System.currentTimeMillis()
         val made = if (!front) null else StrapLink(context.applicationContext) { p ->
             last = StrapShown(p.bpm.takeIf { it > 0 && p.contact }, p.contact) to System.currentTimeMillis()
+            if (p.bpm > 0 && p.contact) seenAt = System.currentTimeMillis()
         }.also { it.connect(address) }
         link = made
         onDispose { made?.close(); link = null }

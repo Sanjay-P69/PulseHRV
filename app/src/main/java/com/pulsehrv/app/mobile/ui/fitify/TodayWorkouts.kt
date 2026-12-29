@@ -22,7 +22,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** End of Today: only today's workouts. Earlier ones are in History; importing is in Settings. Nothing when there are none. */
+/** Today: only today's workouts. Earlier ones are in History; importing is in Settings. Nothing when there are none. */
 @Composable
 fun TodayWorkouts(viewModel: FitifyViewModel = viewModel(), now: Long = System.currentTimeMillis()) {
     val data by viewModel.data.collectAsState()
@@ -37,9 +37,9 @@ fun TodayWorkouts(viewModel: FitifyViewModel = viewModel(), now: Long = System.c
         hc.filter { it.source in pk && ReadingTrends.dayStart(it.start) == ReadingTrends.dayStart(now) }.map { it to pk.getValue(it.source).name }
     }
     if (today.isEmpty() && others.isEmpty()) return
-    if (today.isNotEmpty()) WorkoutsCard("Today's workouts", today, data.muscles) { report = true }
+    if (today.isNotEmpty()) WorkoutsCard("Today's exercise", today, data.muscles) { report = true }
     if (others.isNotEmpty()) {
-        if (today.isEmpty()) Text("Today's workouts", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 20.dp, top = Space.xl, bottom = Space.s))
+        if (today.isEmpty()) Text("Today's exercise", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 20.dp, top = Space.xl, bottom = Space.s))
         val time = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
         Surface(Modifier.padding(start = Space.l, end = Space.l, top = Space.s).fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = HealthColors.cardBackground) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

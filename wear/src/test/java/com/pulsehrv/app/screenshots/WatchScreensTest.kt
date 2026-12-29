@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.wear.compose.material.MaterialTheme
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.pulsehrv.app.ActiveMeasurementScreen
+import com.pulsehrv.app.ReadingScreen
 import com.pulsehrv.app.ExerciseScreen
 import com.pulsehrv.app.IdleWatchHomeScreen
 import com.pulsehrv.app.LastReadingsScreen
@@ -61,25 +61,26 @@ class WatchScreensTest {
         IdleWatchHomeScreen(connected, hardwareState, onNewReading = {}, onLastReadings = {})
     private val practice = com.pulsehrv.app.PracticeMirror.Practice("Long Out-breath", 0L, true, 220)
 
-    @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
-    fun bothChooser() = shot("both_chooser") { com.pulsehrv.app.RunningChooser("2:40 left · 72 bpm", practice) {} }
-    @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
-    fun bothBreathing() = shot("both_breathing") { com.pulsehrv.app.PracticeMirror.phaseReceived("Exhale|3.0|8.0|1|1|0|0"); com.pulsehrv.app.PracticeMirrorScreen(practice.copy(paused = false, endMs = System.currentTimeMillis() + 220_000, totalSec = 600), null, {}, {}) }
-    @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
-    fun bothLines() = shot("both_lines") {
-        val t = System.currentTimeMillis()
-        val lines = com.pulsehrv.app.HrvLines.State((0..5).map { t - 30_000L + it * 6_000 to 40 + it * 3 }, (0..5).map { t - 30_000L + it * 6_000 to 36 + it * 4 }, 64, t)
-        com.pulsehrv.app.PracticeLinesScreen(practice.copy(paused = false), "Exhale", 220, t, 66, lines, {}, {})
-    }
+    private fun line(at: Long, start: Int, step: Int) = (0..7).map { at - 28_000L + it * 4_000 to start + (it % 4) * step }
+    private val watchLine = line(now, 38, 3)
+    private val strapLine = line(now, 42, 2)
+    private fun breathing(beside: Boolean = true, paused: Boolean = false) = com.pulsehrv.app.Breathing("Exhale", 370, 600, paused, {}, {}, beside)
 
     @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
-    fun bothPaused() = shot("both_paused") { com.pulsehrv.app.PracticeMirrorScreen(practice, null, {}, {}) }
+    fun breathingLine() = shot("breathing_line") { com.pulsehrv.app.PracticeMirror.phaseReceived("Exhale|3.0|8.0|1|1|0|0"); com.pulsehrv.app.PracticeMirrorScreen(practice.copy(paused = false, endMs = System.currentTimeMillis() + 220_000, totalSec = 600), null, {}, {}) }
     @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
-    fun bothReadingHrv() = shot("both_reading_hrv") { com.pulsehrv.app.PracticeReadingScreen(com.pulsehrv.app.LiveHrv.Values(72, 49)) {} }
+    fun breathingPaused() = shot("breathing_paused") { com.pulsehrv.app.PracticeMirrorScreen(practice, null, {}, {}) }
     @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
-    fun bothReading() = shot("both_reading") {
-        ActiveMeasurementScreen(bpm = 72, remainingSec = 160, onStop = {}, other = { com.pulsehrv.app.SwitchChip(com.pulsehrv.app.Both.PRACTICE, practice, 160) {} })
+    fun breathingHrv() = shot("breathing_hrv") { ReadingScreen(0.38f, "6:10", "Exhale", 66, watchLine, strapLine, now, breathing = breathing(beside = false)) }
+    @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
+    fun measuringWithBreathing() = shot("measuring_with_breathing") { ReadingScreen(0.4f, "1:48", "Sit still", 72, watchLine, strapLine, now, breathing = breathing(), onStop = {}) }
+    @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
+    fun measuringSmall() = shot("measuring_small") { ReadingScreen(0.4f, "1:48", "Sit still", 72, watchLine, now = now, onStop = {}) }
+    @Test @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi-keyshidden-nonav", sdk = [34])
+    fun measuringWithBreathing_largeText() = shot("measuring_with_breathing_large_text") {
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.3f)) { ReadingScreen(0.4f, "1:48", "Sit still", 72, watchLine, strapLine, now, breathing = breathing(), onStop = {}) }
     }
+
     @Test fun home() = shot("home") { homeScreen() }
     @Test fun home_charging() = shot("home_charging") { homeScreen(hardwareState = "CHARGING") }
     @Test fun home_offWrist() = shot("home_off_wrist") { homeScreen(hardwareState = "OFF_BODY") }
@@ -89,10 +90,10 @@ class WatchScreensTest {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.3f)) { homeScreen(connected = false) }
     }
     @Test fun newReading() = shot("new_reading") { NewReadingScreen({}, {}, {}, {}) }
-    @Test fun measuring() = shot("measuring") { ActiveMeasurementScreen(bpm = 64, remainingSec = 95, onStop = {}) }
-    @Test fun measuring_beats() = shot("measuring_beats") { ActiveMeasurementScreen(bpm = 62, remainingSec = 300, onStop = {}, beatTarget = 300, beats = 142) }
-    @Test fun measuring_weakSignal() = shot("measuring_weak_signal") { ActiveMeasurementScreen(bpm = 0, remainingSec = 150, onStop = {}, signalWeak = true) }
-
+    @Test fun measuring() = shot("measuring") { ReadingScreen(0.47f, "1:35", "Sit still", 64, watchLine, now = now, onStop = {}) }
+    @Test fun measuring_start() = shot("measuring_start") { ReadingScreen(0f, "3:00", "Sit still", 0, emptyList(), now = now, onStop = {}) }
+    @Test fun measuring_beats() = shot("measuring_beats") { ReadingScreen(0.47f, "142", "of 300 beats", 62, watchLine, now = now, onStop = {}) }
+    @Test fun measuring_weakSignal() = shot("measuring_weak_signal") { ReadingScreen(0.17f, "2:30", "Sit still", 0, emptyList(), now = now, signalWeak = true, onStop = {}) }
     @Test fun refused_charging() = shot("refused_charging") { RefusedScreen(charging = true) }
     @Test fun refused_offWrist() = shot("refused_off_wrist") { RefusedScreen(charging = false) }
 

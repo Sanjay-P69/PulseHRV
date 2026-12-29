@@ -398,3 +398,11 @@ As Dad, I want Today to open with my latest reading and show only what already h
 As Dad, I want to see what the reading button is doing when my strap is not there, so that I know a reading is coming.
 - A 10 second count while it looks for the strap, then "Strap not found" and a second 10 second count, then the watch starts.
 - Cancel records nothing. Start now skips the count.
+
+## Exercise on Today, one button, one watch screen (29 December)
+
+As Dad, I want my exercise report on top of Today, all ways of measuring under one button and one watch screen for every reading, so that I don't have to hunt.
+- After a workout reaches the phone, its report is under the latest reading and "Ready for exercise?" is gone for the day.
+- The round button lists Reading, Exercise, ECG and Camera.
+- Tapping New reading, 3 minutes on the watch shows the reading screen at once.
+- "Measure HRV" off on a recent card starts that breathing exercise without HRV.

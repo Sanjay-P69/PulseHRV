@@ -64,6 +64,7 @@ class MobileWearableListenerService : WearableListenerService() {
                 MeasurementHistoryRepository.saveIbis(received.id, received.ibiRaw, received.ibiTotalBeats, received.ibiSensorHr)
             }
             MeasurementHistoryRepository.addFromWatch(TelemetryRepository.applyPending(received.copy(ibiRaw = "")), hasBeats = received.ibiRaw.isNotEmpty())
+            com.pulsehrv.app.mobile.data.Received.note(this, com.pulsehrv.app.mobile.data.Received.WATCH)
             runCatching { WeeklyDigest.maybeNotify(applicationContext) }
             runCatching { MonthlyNote.maybeNotify(applicationContext) }
         }

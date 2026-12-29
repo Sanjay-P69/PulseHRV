@@ -60,6 +60,14 @@ internal fun SettingsList(
         }
     }
     item {
+        GroupHead("Chest strap")
+        var polar by rememberSaveable { mutableStateOf(false) }
+        ListRow("Polar data", "Recordings and figures from the strap", 0, 1, icon = AppIcons.pulse, onClick = { polar = true })
+        if (polar) androidx.compose.ui.window.Dialog(onDismissRequest = { polar = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = HealthColors.background) { com.pulsehrv.app.mobile.ui.strap.PolarDataScreen { polar = false } }
+        }
+    }
+    item {
         GroupHead("Workouts and health")
         ListRow("Workout apps", if (!setup.workouts) "Off" else (listOf("Fitify") + setup.apps.map { it.name }).joinToString(), 0, 2, icon = AppIcons.run, onClick = { onOpen(10) })
         ListRow("Sleep and workouts", if (healthConnected) "Connected to Samsung Health" else "Not connected", 1, 2, icon = AppIcons.heart, onClick = { onOpen(2) })

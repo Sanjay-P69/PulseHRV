@@ -11,12 +11,14 @@ import java.io.File
  * [exportJson] / [importJson]. One shared state, so the importer and every screen see the same list.
  */
 class FitifyStore(context: Context) {
+    private val app = context.applicationContext
     private val file = AtomicFile(File(context.applicationContext.filesDir, "fitify_workouts.json"))
 
     val data: StateFlow<FitifyData> get() = shared(file)
 
-    fun save(workout: FitifyWorkout) = update { it.with(workout) }
-    fun save(workouts: List<FitifyWorkout>, muscles: Map<String, Muscles>) = update { it.withAll(workouts).copy(muscles = it.muscles + muscles) }
+    fun save(workout: FitifyWorkout) { update { it.with(workout) }; noteReceived() }
+    fun save(workouts: List<FitifyWorkout>, muscles: Map<String, Muscles>) { update { it.withAll(workouts).copy(muscles = it.muscles + muscles) }; noteReceived() }
+    private fun noteReceived() = com.pulsehrv.app.mobile.data.Received.note(app, com.pulsehrv.app.mobile.data.Received.FITIFY)
     fun exportJson(): String = data.value.toJson()
     fun importJson(json: String, merge: Boolean) = update { it.mergedWith(FitifyData.fromJson(json), merge) }
 

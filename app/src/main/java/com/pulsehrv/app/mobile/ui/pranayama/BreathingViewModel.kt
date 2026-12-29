@@ -79,6 +79,14 @@ class BreathingViewModel(private val readings: ReadingsRepository, private val s
 
     fun search(q: String) { query.value = q }
 
+    /** The switch on a recent card: kept with the practice's other settings. */
+    fun setMeasureHrv(r: com.pulsehrv.app.mobile.pranayama.PracticeStats.Recent, on: Boolean) {
+        val c = r.config
+        val saved = storeRef.settings(r.practice.id) ?: com.pulsehrv.app.mobile.pranayama.SavedSettings(c.baseInhaleSec, c.cycles, c.difficulty.name, c.grow, null, c.stageCycles, c.restSec,
+            c.parts, c.ramp?.let { listOf(it.startSec, it.stepSec, it.stopSec) }, on, c.build)
+        storeRef.remember(r.practice.id, saved.copy(hrv = on))
+    }
+
     /** Start without the setup page: the user's own settings and mudra, else the best mudras for now. */
     fun startNow(r: com.pulsehrv.app.mobile.pranayama.PracticeStats.Recent): PranayamaRoute {
         val t = System.currentTimeMillis()

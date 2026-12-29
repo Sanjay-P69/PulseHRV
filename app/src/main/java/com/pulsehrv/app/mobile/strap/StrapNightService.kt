@@ -133,7 +133,7 @@ class StrapNightReceiver : BroadcastReceiver() {
                 channel(context)
                 context.getSystemService(NotificationManager::class.java).notify(4715, NotificationCompat.Builder(context, CHANNEL)
                     .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Night recording did not start")
-                    .setContentText("Tap, then start it from More, Polar data.").setContentIntent(openApp(context)).setAutoCancel(true).build())
+                    .setContentText("Tap, then start it from Settings, Polar data.").setContentIntent(openApp(context)).setAutoCancel(true).build())
             }
         }
         NightAlarm.arm(context)

@@ -89,55 +89,53 @@ fun WearAppScreen(viewModel: WearMainViewModel, opened: Int = 0) {
         }
     }
 
-    // A reading and a practice at once, or a practice that measures HRV: two parts, each with its own screen.
+    // One screen for every reading, and for breathing that measures HRV (see [ReadingScreen]).
     val practice by PracticeMirror.now.collectAsState()
     val live by LiveHrv.now.collectAsState()
-    var pick by remember { mutableStateOf<Both?>(null) }
+    val lines by HrvLines.now.collectAsState()
+    val phase by PracticeMirror.phase.collectAsState()
     val reading = state.screen == WearScreen.MEASURING
-    // Breathing alone is one screen; two parts only while a 3-minute reading also runs.
-    val both = practice != null && reading
-    LaunchedEffect(opened, both) { pick = null }
-    if (both) {
-        val p = practice!!
-        BackHandler(enabled = pick != null) { pick = null }
-        val onBreathe = { pick = Both.PRACTICE }
-        when (pick) {
-            null -> {
-                val sub = if (reading) "${mmss(service.remainingSec)} left" + (if (service.packet.heartRate > 0) " · ${service.packet.heartRate} bpm" else "")
-                else live?.rmssd?.let { "HRV $it ms" } ?: "Measuring HRV"
-                RunningChooser(sub, p, onPick = { pick = it })
-            }
-            Both.PRACTICE -> PracticeMirrorScreen(p, live,
-                onPause = { PracticeMirror.send(context, PracticeMirror.PATH_PAUSE) }, onStop = { PracticeMirror.send(context, PracticeMirror.PATH_STOP) })
-            Both.READING -> if (reading) {
-                ActiveMeasurementScreen(bpm = service.packet.heartRate, remainingSec = service.remainingSec, onStop = viewModel::cancelReading, totalSec = service.measurementTotalSec,
-                    signalWeak = service.packet.signalWeak, kind = WatchState.triggerLabel(service.activeTrigger), beatTarget = service.beatTarget, beats = service.beatsCounted,
-                    other = { SwitchChip(Both.PRACTICE, p, service.remainingSec, onClick = onBreathe) })
-            } else PracticeReadingScreen(live, onBreathe)
-        }
-        return
-    }
-    // Breathing only (no HRV asked, no reading): the watch still shows the practice, with Pause. Back leaves it.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    if (reading || practice != null) LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(500) } }
+    // The reading's own HRV line, started afresh for each reading.
+    var own by remember { mutableStateOf(emptyList<Pair<Long, Int>>()) }
+    LaunchedEffect(reading) { if (!reading) own = emptyList() }
+    val elapsed = service.measurementTotalSec - service.remainingSec
+    LaunchedEffect(reading, now) { if (reading) own = ReadingLine.add(own, now, service.packet.rmssd, elapsed) }
+
+    // Breathing without a reading: Back leaves the screen.
     var left by remember(opened, practice?.name) { mutableStateOf(false) }
     val running = practice
-    if (running != null && state.screen == WearScreen.HOME && !left) {
-        BackHandler { left = true }
-        PracticeMirrorScreen(running, live,
+    val breathing = running?.let {
+        Breathing(phase?.word, PracticeMirror.leftSec(it, now), it.totalSec, it.paused,
             onPause = { PracticeMirror.send(context, PracticeMirror.PATH_PAUSE) }, onStop = { PracticeMirror.send(context, PracticeMirror.PATH_STOP) })
+    }
+    if (breathing != null && state.screen == WearScreen.HOME && !left) {
+        BackHandler { left = true }
+        if (live != null || lines.strapAt > 0L) {
+            val done = if (breathing.totalSec > 0) 1f - breathing.leftSec.toFloat() / breathing.totalSec else 0f
+            ReadingScreen(done, mmss(breathing.leftSec), if (breathing.paused) "Paused" else breathing.word ?: "Breathe",
+                lines.bpm(now) ?: live?.bpm ?: 0, lines.watch, lines.strap, now, breathing = breathing.copy(beside = false))
+        } else PracticeMirrorScreen(running, live, onPause = breathing.onPause, onStop = breathing.onStop)
         return
     }
     when (state.screen) {
         WearScreen.REFUSED -> RefusedScreen(charging = state.refusedCharging, onOk = viewModel::dismissRefusal)
-        WearScreen.MEASURING -> ActiveMeasurementScreen(
-            bpm = service.packet.heartRate,
-            remainingSec = service.remainingSec,
-            onStop = viewModel::cancelReading,
-            totalSec = service.measurementTotalSec,
-            signalWeak = service.packet.signalWeak,
-            kind = WatchState.triggerLabel(service.activeTrigger),
-            beatTarget = service.beatTarget,
-            beats = service.beatsCounted
-        )
+        WearScreen.MEASURING -> {
+            val beats = service.beatTarget > 0
+            ReadingScreen(
+                progress = if (beats) service.beatsCounted / service.beatTarget.toFloat() else elapsed / service.measurementTotalSec.coerceAtLeast(1).toFloat(),
+                time = if (beats) "${service.beatsCounted}" else mmss(service.remainingSec),
+                status = if (beats) "of ${service.beatTarget} beats" else WatchState.triggerLabel(service.activeTrigger).let { if (it == "Manual reading") "Sit still" else it },
+                bpm = service.packet.heartRate,
+                watch = own,
+                strap = lines.strap,
+                now = now,
+                signalWeak = service.packet.signalWeak,
+                breathing = breathing,
+                onStop = viewModel::cancelReading
+            )
+        }
         WearScreen.EXERCISE -> ExerciseScreen(
             coolDown = service.exerciseCoolDown,
             bpm = service.packet.heartRate,

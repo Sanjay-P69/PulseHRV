@@ -96,7 +96,7 @@ object StrapBeats {
         val s = StrapSession(start, endAt, kind, beats.mapIndexed { i, b -> listOfNotNull(b.seq, b.ibiMs, seconds.getOrNull(i)) }, breaks, ended)
         val file = android.util.AtomicFile(File(dir(context), "$start.json"))
         var out: java.io.FileOutputStream? = null
-        try { out = file.startWrite(); out.write(Gson().toJson(s).toByteArray()); file.finishWrite(out); changes.value++ } catch (e: Exception) { out?.let(file::failWrite) }
+        try { out = file.startWrite(); out.write(Gson().toJson(s).toByteArray()); file.finishWrite(out); changes.value++; com.pulsehrv.app.mobile.data.Received.note(context, com.pulsehrv.app.mobile.data.Received.STRAP) } catch (e: Exception) { out?.let(file::failWrite) }
     }
 
     /** Goes up with every save, for screens that list recordings. */

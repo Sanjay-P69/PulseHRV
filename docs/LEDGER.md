@@ -6,6 +6,15 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-29 · Exercise on Today, one reading button, one watch reading screen (built; not yet tried on the devices)
+- Owner agreed the mocks. Spec: `docs/superpowers/specs/2026-12-29-exercise-buttons-watch-design.md`.
+- Today: report under the latest reading, "Ready for exercise?" hidden once exercised, "Updated:" line (`data/Received.kt`),
+  re-read once a minute while in front. Polar data moved to Settings. "Measure HRV" switch on recent breathing cards.
+- Watch: `WatchReading.kt` is the only HRV reading screen; the two-screen chooser and `WatchBreathingLines.kt` are gone.
+  `startingSnapshot` shows it for up to 4 s before the service reports, so no old screen flashes (cause not confirmed).
+- The watch's strap line only exists while the phone sends it, which today is during breathing.
+- Automated: phone and watch unit tests, debug builds, screenshots. On device: nothing yet.
+
 ## 2026-12-28 · Countdown before the watch takes over from the strap (owner agreed the flow)
 - Type: fix. He reported that a manual reading from the phone did not get through; the one-tap button waited silently for
   the strap for 10 s, and Back dropped the request. Now two 10 s countdowns (`ui/strap/StrapFallback.kt`), Start now,

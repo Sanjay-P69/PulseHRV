@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.roundToInt
 import com.pulsehrv.app.mobile.insights.Movement
 import com.pulsehrv.app.mobile.*
@@ -75,7 +76,9 @@ fun TodayScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current // the PDF's Open / Share dialog needs the screen
-    LaunchedEffect(Unit) { viewModel.onShown() }
+    // Read again while Today is in front, so a workout or sleep that syncs late moves the screen by itself.
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner) { owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { while (true) { viewModel.onShown(); kotlinx.coroutines.delay(60_000) } } }
     var openId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(openReading) { if (openReading != null) { openId = openReading; onReadingOpened() } }
     val night = state.nightSleep
@@ -111,7 +114,6 @@ fun TodayScreen(
     val ready = readyInput?.takeIf { it.first == today }?.second?.let { ReadyCheck.of(it.copy(unwell = DayNotes.UNWELL in log.day(Days.key(today)).notes.orEmpty())) }
     LaunchedEffect(ready, today) { (ready as? Ready.Verdict)?.let { v -> DailyLog.change(context) { it.fill(DayEntry(Days.key(today), ready = v.level.ordinal)) } } }
     val late = remember(sleep, today) { LateSleep.of(sleep, today) }
-    LaunchedEffect(ready) { GuideNow.figures.update { it.copy(ready = ready) } }
     LaunchedEffect(today, state.allSessions.size, sleep, setup.hasWatch) {
         if (setup.hasWatch) withContext(Dispatchers.Default) {
             val c = DayGuide.compare(state.allSessions.filterNot { it.id in state.during }, state.baseline, sleep, EffortBook.of(context, fitify.workouts), today)
@@ -122,6 +124,15 @@ fun TodayScreen(
     val clock by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(60_000) } }
     val exercised = remember(workouts, fitify, today, setup.workouts) { if (setup.workouts) EffortBook.of(context, fitify.workouts).spans(today) else emptyList() }
     var page by remember { mutableStateOf<GuidePage?>(null) }
+    val strapRun by com.pulsehrv.app.mobile.strap.StrapExerciseService.run.collectAsState()
+    val strapStarts = remember(today, strapRun.done) { com.pulsehrv.app.mobile.strap.StrapExercises.read(context).map { it.start } }
+    // Once exercised, the report takes the place of "Ready for exercise?" until the next morning (owner, 29 Dec 2026).
+    val done = com.pulsehrv.app.mobile.insights.ExerciseReport.has(today, setup.workouts, fitify.workouts.map { it.start },
+        workouts.map { it.source to it.start }, setup.apps.map { it.pkg }.toSet(), strapStarts)
+    // The How PulseHRV works page shows the same answer as Today: none once exercised.
+    LaunchedEffect(ready, done) { GuideNow.figures.update { it.copy(ready = ready.takeUnless { r -> done && r is Ready.Verdict }) } }
+    val arrived by com.pulsehrv.app.mobile.data.Received.changes.collectAsState()
+    val updated = remember(arrived, clock) { com.pulsehrv.app.mobile.data.Received.line(com.pulsehrv.app.mobile.data.Received.all(context), System.currentTimeMillis()) }
     // Asked again every five minutes while Today is open.
     val moved by produceState<Movement.Day?>(null, today, state.allSessions.size, clock / 300_000L) { value = HealthConnectRepository.movement(context, today, System.currentTimeMillis(), walks = false) }
     TodayContent(
@@ -134,9 +145,15 @@ fun TodayScreen(
         onDeleteReadings = viewModel::deleteReadings,
         onStopMeasuring = onStopMeasuring, onReconnect = onReconnect, onOpenSettings = onOpenSettings, onOpenHistory = onOpenHistory, onOpenNight = onOpenNight,
         onStartPractice = onStartPractice, onNextStepHandled = viewModel::nextStepHandled,
-        foot = { if (setup.workouts) com.pulsehrv.app.mobile.ui.fitify.TodayWorkouts() },
+        report = if (!done) null else ({
+            Column {
+                if (setup.workouts) com.pulsehrv.app.mobile.ui.fitify.TodayWorkouts()
+                com.pulsehrv.app.mobile.ui.common.StrapExerciseCard(today)
+            }
+        }),
+        updated = updated,
         showWatch = setup.hasWatch,
-        now = clock, ready = ready as? Ready.Verdict, movement = moved, strap = rememberStrapShown(), hasWatch = setup.hasWatch, onStrapSetUp = onStrapSetUp,
+        now = clock, ready = (ready as? Ready.Verdict)?.takeIf { !done }, movement = moved, strap = rememberStrapShown(), hasWatch = setup.hasWatch, onStrapSetUp = onStrapSetUp,
         notes = {
             NotesCard(log.day(yesterdayKey), log.day(Days.key(today)), late, { how -> DailyLog.change(context) { it.put(how(it.day(yesterdayKey))) } },
                 { how -> DailyLog.change(context) { it.put(how(it.day(Days.key(today)))) } }, onMore = { page = GuidePage.NOTES }, onOpen = {}, modifier = Modifier.padding(horizontal = Space.l, vertical = Space.s))
@@ -175,8 +192,10 @@ fun TodayContent(
     onStartPractice: (String) -> Unit = {},
     onNextStepHandled: (readingId: String) -> Unit = {},
     onOpenNight: () -> Unit = {},
-    /** Fitify workouts in the app. */
-    foot: @Composable () -> Unit = {},
+    /** Today's exercise, shown right under the latest reading; null on a day without any. */
+    report: (@Composable () -> Unit)? = null,
+    /** "Updated: Watch 7:42 PM"; null when nothing came today. */
+    updated: String? = null,
     /** False when no watch is set up: no watch symbol. */
     showWatch: Boolean = true,
     /** The watch's battery when the evening check found it low; a card until it charges. */
@@ -247,6 +266,8 @@ fun TodayContent(
             TodayLayout.Box.BREATHING -> state.practices.isNotEmpty()
             else -> false
         } }
+        // With no reading yet there is no latest box to sit under.
+        if (report != null && places.none { it.box == TodayLayout.Box.LATEST }) item(key = "exercise") { report() }
         places.forEach { place ->
             val name = place.box.name
             val open = TodayLayout.isOpen(place, opened)
@@ -256,7 +277,10 @@ fun TodayContent(
                 if (open) item(key = "box-$name") { content() }
             }
             when (place.box) {
-                TodayLayout.Box.LATEST -> item(key = "main") { MainResultCard(state, now, onOpenReading) }
+                TodayLayout.Box.LATEST -> {
+                    item(key = "main") { MainResultCard(state, now, onOpenReading) }
+                    if (report != null) item(key = "exercise") { report() }
+                }
                 TodayLayout.Box.RECOVERY -> box("Recovery and sleep", gist?.score?.let { "Score $it" } ?: t.asleepMin?.let { "Slept ${it / 60} h ${it % 60} m" } ?: "No sleep yet") {
                     com.pulsehrv.app.mobile.ui.common.RecoveryCard(today, t.night, gist, hasWatch, onOpenNight) {
                         // Workout advice is for the morning only.
@@ -303,13 +327,11 @@ fun TodayContent(
         val more = "MORE" in opened
         item(key = "more") {
             val asks = exercise == ExerciseQuestion.Show.QUESTION || day != null && day.feel == null && part == TodayLayout.Part.MORNING
-            FoldRow("More", if (asks) "A question for you" else "How you felt, notes, exercise", more) { flip("MORE") }
+            FoldRow("More", if (asks) "A question for you" else "How you felt, notes", more) { flip("MORE") }
         }
         if (more) {
             if (day != null) item(key = "day") { DayCheckCard(day, exercise, onFeel, onEffort, editing) { editing = it } }
             if (t.main != null) item(key = "notes") { notes() }
-            item(key = "foot") { foot() }
-            item(key = "strap-exercise") { com.pulsehrv.app.mobile.ui.common.StrapExerciseCard(today) }
             item(key = "recordings") { com.pulsehrv.app.mobile.ui.common.StrapRecordingList(today, Modifier.padding(start = Space.l, end = Space.l, top = Space.s)) }
             val line = sleepAndWalk(t.asleepMin.takeIf { t.night == null }, t.walkedMin, movement?.text)
             if (line != null) item(key = "walk") {
@@ -317,6 +339,9 @@ fun TodayContent(
                     Text(line, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = Space.l, vertical = 14.dp))
                 }
             }
+        }
+        if (updated != null) item(key = "updated") {
+            Text(updated, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.m))
         }
     }
 }

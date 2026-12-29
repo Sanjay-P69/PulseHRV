@@ -69,7 +69,6 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     var showStrapExercise by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(com.pulsehrv.app.mobile.strap.StrapExerciseService.run.value.running) }
     var quickStrap by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var startWatchNow by remember { mutableStateOf(false) }
-    var showPolarData by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showEcg by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // "Pulse Reading" icon or voice: the same as one tap on the measure button.
     val asked by com.pulsehrv.app.mobile.ReadingRequest.asked.collectAsState()
@@ -180,7 +179,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
             com.pulsehrv.app.mobile.strap.StrapExerciseService.run.value.running -> showMessage("An exercise is being recorded. Finish it first.")
             isMeasuring || strapScreen.state.value.secondsLeft != null -> showMessage("A reading is already running.")
             else -> {
-                showPolarData = false; showEcg = false; showSettings = false; showCameraReading = false; showStrapExercise = false
+                showEcg = false; showSettings = false; showCameraReading = false; showStrapExercise = false
                 when {
                     // A fresh strap screen, also when an earlier result is still showing.
                     com.pulsehrv.app.mobile.strap.savedStrap(context) != null -> { strapRun++; quickStrap = true; showStrapReading = true }
@@ -229,11 +228,6 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
             watchBlocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody)
         )
         }
-        return
-    }
-
-    if (showPolarData) {
-        com.pulsehrv.app.mobile.ui.strap.PolarDataScreen { showPolarData = false }
         return
     }
 
@@ -327,24 +321,21 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
             MeasureTap.ASK_ACTIVITY -> showActivityPromptDialog = true
         }
             }
+            val strapSaved = com.pulsehrv.app.mobile.strap.savedStrap(context) != null
+            val blocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody)
             FloatingNav(
                 tab = activeTab, onTab = { activeTab = it },
                 // A 300-beat reading (started on the watch) counts beats instead of time.
                 measuring = if (!isMeasuring || remainingSeconds <= 0) null else if (packet.beatTarget > 0) "${packet.ibiCount}/${packet.beatTarget}"
                     else "${remainingSeconds / 60}:${"%02d".format(remainingSeconds % 60)}",
-                watchBlocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody),
+                watchBlocker = blocker,
                 hasWatch = setup.hasWatch, small = smallBar,
+                hasStrap = strapSaved,
+                cameraFirst = !com.pulsehrv.app.mobile.ui.today.strapSeenLately() && (!setup.hasWatch || !isConnected),
                 onStop = ::stopReading,
-                onMeasureWatch = measureWatch,
-                onPolarData = { showPolarData = true },
+                onReading = { if (strapSaved) { quickStrap = true; showStrapReading = true } else measureWatch() },
                 onEcg = { showEcg = true },
-                onQuick = when {
-                    com.pulsehrv.app.mobile.strap.savedStrap(context) != null -> { { quickStrap = true; showStrapReading = true } }
-                    setup.hasWatch -> measureWatch
-                    else -> null
-                },
                 onMeasureCamera = { showCameraReading = true },
-                onMeasureStrap = { showStrapReading = true },
                 onExerciseStrap = { showStrapExercise = true }
             )
         }

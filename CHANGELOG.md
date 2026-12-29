@@ -15,6 +15,13 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Exercise, reading button and watch screen
+- After you exercise, its report is at the top of Today, under your latest reading, and "Ready for exercise?" waits until the next morning.
+- A line at the bottom of Today says when data last came in from the watch, strap or another app.
+- One round button with all the ways to measure; the camera comes first when neither watch nor strap is connected. "Polar data" is now in Settings.
+- Recent breathing cards have a "Measure HRV" switch.
+- On the watch, every reading uses one screen with the time left, heart rate and an HRV line. Breathing during a reading adds a purple ring for the breathing time.
+
 ### Reading button with the chest strap
 - The button counts 10 seconds while it looks for the strap. If there is none, it says so, counts 10 more, and measures with the watch only. Start now and Cancel are on both.
 - If the watch is not ready it says why, with Try again.

@@ -145,6 +145,14 @@ object HealthConnectRepository {
         _workouts.value = (shared + mine).sortedByDescending { it.start }
     }
 
+    /** Notes when something new came from another app, for the line at the bottom of Today. */
+    private fun noteReceived(context: Context, sleep: List<Sleep>) {
+        val newest = (shared.map { it.source to it.end } + listOfNotNull(sleep.maxOfOrNull { it.end }?.let { "" to it })).maxByOrNull { it.second } ?: return
+        val samsung = newest.first == "com.sec.android.app.shealth" || newest.first.isEmpty() && shared.any { it.source == "com.sec.android.app.shealth" }
+        val received = com.pulsehrv.app.mobile.data.Received
+        received.noteIfNewer(context, if (samsung) received.SAMSUNG else received.OTHER, newest.second)
+    }
+
     /** Refreshes the last 30 days of sleep and workouts (for Trends) when permission is granted. */
     suspend fun refresh(context: Context) {
         // What was kept earlier (or restored from a backup) shows even when Health Connect has nothing.
@@ -179,6 +187,7 @@ object HealthConnectRepository {
                 Workout(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), exerciseName(r.exerciseType), r.title, r.metadata.dataOrigin.packageName)
             }
             showStrapWorkouts(context)
+            noteReceived(context, fresh)
             readProfile(client, granted)
             _bloodPressure.value = if (bloodPressurePermission !in granted) null else
                 client.readRecords(ReadRecordsRequest(BloodPressureRecord::class, TimeRangeFilter.between(end.minusSeconds(7L * 24 * 3600), end))).records

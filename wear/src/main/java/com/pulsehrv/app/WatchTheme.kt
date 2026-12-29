@@ -24,6 +24,8 @@ object WatchTheme {
     val onPrimaryContainer = Color(0xFFBFF1E9)
     /** Heart icon next to live heart rate. */
     val heart = Color(0xFFFF7A59)
+    /** The breathing ring and words, beside a reading. */
+    val breath = Color(0xFFB7A6F5)
 
     // State colours: same word, shape and colour as the phone.
     val stateCalm = Color(0xFF86E3D3)
