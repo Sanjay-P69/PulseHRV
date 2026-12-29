@@ -15,6 +15,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Watch
+- A finished breathing exercise no longer stays on the watch's reading screen.
+
 ### Workout report
 - Exercise names on the heart graph now follow warm-up, main workout and stretching.
 - A new "Chest strap" section, also in the PDF: heart rate for each part, and how fast it came down afterwards.

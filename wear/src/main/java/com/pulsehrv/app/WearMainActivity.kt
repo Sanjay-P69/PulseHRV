@@ -105,7 +105,9 @@ fun WearAppScreen(viewModel: WearMainViewModel, opened: Int = 0) {
 
     // Breathing without a reading: Back leaves the screen.
     var left by remember(opened, practice?.name) { mutableStateOf(false) }
-    val running = practice
+    // A practice whose time is over was not told to end; drop it rather than show "Inhale 0:00" on every reading.
+    val running = practice?.takeIf { !PracticeMirror.over(it, now) }
+    LaunchedEffect(practice, running) { if (practice != null && running == null) PracticeMirror.current(now) }
     val breathing = running?.let {
         Breathing(phase?.word, PracticeMirror.leftSec(it, now), it.totalSec, it.paused,
             onPause = { PracticeMirror.send(context, PracticeMirror.PATH_PAUSE) }, onStop = { PracticeMirror.send(context, PracticeMirror.PATH_STOP) })

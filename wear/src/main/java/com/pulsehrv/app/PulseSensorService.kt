@@ -1100,7 +1100,7 @@ class PulseSensorService : Service(), SensorEventListener {
             try {
                 val now = android.os.SystemClock.elapsedRealtime()
                 // A practice running on the phone at the same time shows beside the reading on the watch face.
-                val practice = PracticeMirror.now.value?.takeIf { !isExercising }
+                val practice = PracticeMirror.current()?.takeIf { !isExercising }
                 val status = androidx.wear.ongoing.Status.Builder()
                     .addTemplate(if (isExercising) "Exercise #t#" else if (practice != null) "HRV #t# · Breathe #b#" else "HRV #t#")
                     .addPart("t", if (isExercising)

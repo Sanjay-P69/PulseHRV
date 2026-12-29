@@ -6,6 +6,11 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-29 - Watch showed "Inhale 0" and two rings on a plain reading
+- The watch kept a breathing practice whose "ended" message never arrived (phone had none running, seen with dumpsys).
+  `PracticeMirror.over/current` now drops it 15 s after its end, or after 30 min paused.
+- Why the message was lost is not known. Automated: watch tests and build. Installed on the watch; not yet seen on it.
+
 ## 2026-12-29 - Workout report: warm-up names covered the whole morning; strap section added
 - Cause (his video, then the phone's own data): one watch session covered warm-up, main and stretch, and
   `HeartTimeline.exercises` gave it to each. A shared session now stretches none. Sets Fitify never gave us now repeat
