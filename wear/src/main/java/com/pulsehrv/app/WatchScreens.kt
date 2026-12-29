@@ -173,10 +173,13 @@ internal fun LastReadingsScreen(readings: List<LatestScore.Reading>, lastSkip: P
         WatchList {
             item { Body("Last readings") }
             if (readings.isNotEmpty()) item { Body("HRV in ms") }
-            if (lastSkip != null) item { Body("Skipped at ${clock(lastSkip.first)}. ${WatchState.skipSentence(lastSkip.second)}", color = WatchTheme.onSurface) }
+            val skipped = lastSkip?.let { "Skipped at ${clock(it.first)}. ${WatchState.skipSentence(it.second)}" }
+            val onTop = lastSkip != null && LatestScore.skipOnTop(readings, lastSkip.first)
+            val shown = readings.take(LatestScore.SHOWN)
+            if (skipped != null && onTop) item { Body(skipped, color = WatchTheme.onSurface) }
             if (readings.isEmpty()) item { Body("No reading yet") }
-            items(readings.size) { i ->
-                val r = readings[i]
+            items(shown.size) { i ->
+                val r = shown[i]
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(WatchTheme.surfaceContainerLow)
                         .padding(horizontal = 13.dp, vertical = 10.dp),
@@ -187,5 +190,6 @@ internal fun LastReadingsScreen(readings: List<LatestScore.Reading>, lastSkip: P
                     Text("${r.rmssd} ms", style = WatchTheme.titleMedium, color = WatchTheme.onSurface)
                 }
             }
+            if (skipped != null && !onTop) item { Body(skipped) }
         }
     }

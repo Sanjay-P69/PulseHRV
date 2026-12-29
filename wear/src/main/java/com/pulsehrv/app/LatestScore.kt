@@ -16,6 +16,12 @@ object LatestScore {
     /** How many past readings the watch lists. */
     const val KEPT = 20
 
+    /** How many of them the Last readings screen shows. */
+    const val SHOWN = 6
+
+    /** A skipped reading leads the screen only until a reading has been taken after it. */
+    fun skipOnTop(list: List<Reading>, skippedAt: Long): Boolean = list.none { it.timestamp > skippedAt }
+
     fun addReading(list: List<Reading>, r: Reading): List<Reading> =
         (listOf(r) + list.filter { it.timestamp != r.timestamp }).sortedByDescending { it.timestamp }.take(KEPT)
 

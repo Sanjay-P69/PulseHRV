@@ -15,6 +15,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Watch: Last readings
+- Shows your 6 newest readings. A skipped reading is at the top only until a newer reading is taken, then it moves to the bottom.
+
 ### Watch
 - A finished breathing exercise no longer stays on the watch's reading screen.
 

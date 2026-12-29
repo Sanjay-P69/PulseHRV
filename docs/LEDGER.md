@@ -6,6 +6,10 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-29 - Watch "Last readings": 6 readings, old skip note goes to the bottom (owner asked)
+- Skip note leads only while no reading is newer than it. 20 readings are still kept, 6 shown.
+- Automated: watch tests and build. Installed on the watch; not yet seen on it.
+
 ## 2026-12-29 - Watch showed "Inhale 0" and two rings on a plain reading
 - The watch kept a breathing practice whose "ended" message never arrived (phone had none running, seen with dumpsys).
   `PracticeMirror.over/current` now drops it 15 s after its end, or after 30 min paused.
