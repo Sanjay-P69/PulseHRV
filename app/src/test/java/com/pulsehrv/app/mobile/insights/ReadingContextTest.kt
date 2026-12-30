@@ -24,6 +24,21 @@ class ReadingContextTest {
         assertFalse(w.heartOnly(40_000, 0, 0))
     }
 
+    @Test fun aRecordingFromTheStrapStandsForTheLivePieces() {
+        val m = com.pulsehrv.app.mobile.strap.StrapMemory
+        assertEquals(1_700_000_000_000L, m.startOf(m.idFor(1_700_000_000_123L)))
+        assertEquals(1_700_000_000_000L, m.startOf("/PHRV1700000000/SAMPLES.BPB"))
+        assertNull(m.startOf("/20261230/E/101010/SAMPLES.BPB"))
+        assertEquals(listOf(0, 1, 2), m.beats(listOf(900, 900, 900)).second)
+        val evening = com.pulsehrv.app.mobile.strap.NightPlan.nextStart(0)
+        assertEquals("Night", m.kindFor(evening, evening + 7 * h))
+        assertEquals("Memory", m.kindFor(evening, evening + h))
+        assertEquals("Memory", m.kindFor(evening - 12 * h, evening - 9 * h))
+        fun night(from: Long, to: Long, memory: Boolean) = com.pulsehrv.app.mobile.strap.StrapSession(from, to, "Night", emptyList(), memory = memory)
+        val live = night(0, h, false); val later = night(3 * h, 4 * h, false); val whole = night(0, 2 * h, true)
+        assertEquals(listOf(later, whole), com.pulsehrv.app.mobile.strap.preferMemory(listOf(live, later, whole)))
+    }
+
     @Test fun nightEndsInTheMorningOrWhenTheStrapComesOff() {
         val start = NightPlan.nextStart(0)
         assertFalse(NightPlan.over(start, start + h, start + h))

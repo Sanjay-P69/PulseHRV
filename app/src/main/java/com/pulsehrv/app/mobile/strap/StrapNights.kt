@@ -25,7 +25,7 @@ object StrapNights {
     @Synchronized
     fun set(all: List<StrapSession>) {
         done.clear()
-        _pieces.value = all.filter { it.kind == "Night" }
+        _pieces.value = preferMemory(all).filter { it.kind == "Night" }
     }
 
     @Synchronized
@@ -42,7 +42,7 @@ object StrapNights {
     /** The night that ended on [day] (a midnight), cut to [window]. Pure. */
     fun figures(all: List<StrapSession>, day: Long, window: Pair<Long, Long>): NightInsight.Strap? {
         val (from, to) = window
-        val parts = all.filter { it.kind == "Night" && it.end > at(day, 0) && it.start < at(day, 10) && it.start >= at(day, 17, -1) }
+        val parts = preferMemory(all).filter { it.kind == "Night" && it.end > at(day, 0) && it.start < at(day, 10) && it.start >= at(day, 17, -1) }
             .map { it.between(from, to) }.filter { it.beats.isNotEmpty() }.sortedBy { it.start }
         if (parts.isEmpty()) return null
         val night = parts.first().joined(parts.drop(1))

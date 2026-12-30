@@ -15,6 +15,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Recording inside the strap
+- Settings, Polar data: the H10 can keep a recording itself, to be collected later.
+
 ### Chest strap
 - Recording keeps trying instead of giving up, and starts again if Android closes it.
 

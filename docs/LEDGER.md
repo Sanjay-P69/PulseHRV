@@ -6,6 +6,15 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-30 - Recording inside the H10's memory (owner accepted the Polar SDK licence)
+- Found: the 29-30 Dec night stopped at 00:53; the app was killed at 00:56 and was never restarted (fixed in the entry below).
+- `strap/StrapMemory.kt`: start / stop-and-collect through polar-ble-sdk 9.1.0 (JitPack), RR intervals. Only our
+  recordings (PHRV id) are removed, after the beats are written to the phone. Polar data page has the card and notice.
+- Licence: app must stay free; not for medical use; keep Polar's copyright notice; no Polar name in advertising.
+  https://github.com/polarofficial/polar-ble-sdk/blob/master/Polar_SDK_License.txt
+- Companion-device permissions from the SDK are removed in the manifest.
+- Automated: phone tests, debug build, review findings applied. NOT yet tried on the strap. Night does not use it by itself yet.
+
 ## 2026-12-30 - Strap recording no longer gives up or waits on a stuck link
 - `StrapLink.revive`: a link off, stuck or silent for 30 s is remade (backs off to 5 min with no strap).
 - Night: waits till 2 am for the first beat; silence ends it only 5-10 am (manual day starts: after 1 h); restarted if Android closes it; saved every minute.

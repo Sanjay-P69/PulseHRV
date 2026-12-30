@@ -86,6 +86,7 @@ dependencies {
     implementation(libs.play.services.wearable)
     implementation(libs.play.services.auth)
     implementation(libs.google.gson)
+    implementation(libs.polar.ble.sdk)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

@@ -10,6 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Polar's own kit for the chest strap is published only here.
+        maven("https://jitpack.io") { content { includeGroup("com.github.polarofficial") } }
     }
 }
 

@@ -34,7 +34,7 @@ private fun strapNight(day: Long, watch: Pair<Long, Long>?): Night? {
     val running by StrapNightService.on.collectAsState()
     val night by produceState<Night?>(null, day, watch, running) {
         value = withContext(Dispatchers.IO) {
-            val pieces = StrapBeats.all(context).filter { it.kind == "Night" && it.end > at(day, 0) && it.start < at(day, 10) && it.start >= at(day, 17, -1) }
+            val pieces = com.pulsehrv.app.mobile.strap.preferMemory(StrapBeats.all(context)).filter { it.kind == "Night" && it.end > at(day, 0) && it.start < at(day, 10) && it.start >= at(day, 17, -1) }
                 .map { n -> watch?.let { n.between(it.first, it.second) } ?: n }.filter { it.beats.isNotEmpty() }.sortedBy { it.start }
             val part = pieces.takeIf { it.isNotEmpty() }?.let { p -> p.first().joined(p.drop(1)) }
             part?.let { n ->
