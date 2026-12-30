@@ -15,6 +15,12 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+### Make Today your own
+- Settings, Customise Today: order the cards by dragging, and open, close or hide them, for four times of day.
+- Settings, Average lines: choose the 3, 7 and 30-day lines for Today and for History.
+- The latest reading shows three small usual figures; graphs show a smooth trend with your readings as dots.
+- New Fitness card: VO2 max, how it compares for your age, and workout calories.
+
 ### Recording inside the strap
 - Settings, Polar data: the H10 can keep a recording itself, to be collected later.
 

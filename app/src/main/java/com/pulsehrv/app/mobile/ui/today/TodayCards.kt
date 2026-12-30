@@ -126,7 +126,7 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
                 com.pulsehrv.app.mobile.ui.common.WatchBeside("Watch ${w.rmssdStandard.roundToInt()} ms", Modifier.padding(top = Space.xs))
             }
             if (!during) NormalStrip(s.rmssdStandard, b.referenceFor(s).range, stateColor(st), HealthColors.cardBackground, Modifier.fillMaxWidth().padding(top = Space.s))
-            if (!during) com.pulsehrv.app.mobile.ui.common.HourAverageColumns(com.pulsehrv.app.mobile.ui.common.rememberHourAverages(state.allSessions, state.during).at(s.timestamp), Modifier.padding(top = Space.m))
+            if (!during) com.pulsehrv.app.mobile.ui.common.HourAverageColumns(com.pulsehrv.app.mobile.ui.common.rememberHourAverages(state.allSessions, state.during).at(s.timestamp), Modifier.padding(top = Space.m), now = s.rmssdStandard.roundToInt())
         }
     }
 }

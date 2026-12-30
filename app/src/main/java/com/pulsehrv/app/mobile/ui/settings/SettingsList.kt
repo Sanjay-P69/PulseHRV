@@ -42,6 +42,11 @@ internal fun SettingsList(
         SwitchRow("Charts use morning readings only", "For Week and Month. Day shows every reading", s.chartsMorningOnly, 3, 4, icon = AppIcons.chart, onChange = onMorningCharts)
     }
     item {
+        GroupHead("Today and graphs")
+        ListRow("Customise Today", "Which cards show at each time, and their order", 0, 2, icon = AppIcons.sliders, onClick = { onOpen(11) })
+        ListRow("Average lines", "3, 7 and 30-day lines on Today and History", 1, 2, icon = AppIcons.chart, onClick = { onOpen(12) })
+    }
+    item {
         GroupHead("Breathing practice"); MusicChoice()
         val ctx = LocalContext.current
         var bell by remember { mutableStateOf(com.pulsehrv.app.mobile.PracticeEndFeedback.bellOn(ctx)) }

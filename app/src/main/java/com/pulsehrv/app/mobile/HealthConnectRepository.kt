@@ -247,14 +247,18 @@ object HealthConnectRepository {
     }
 
     /** The newest VO2 max any app shared in the last 180 days (Samsung Health may keep its own to itself). */
-    suspend fun latestVo2Max(context: Context, now: Long = System.currentTimeMillis()): com.pulsehrv.app.mobile.workout.Vo2Max? {
-        if (!isAvailable(context)) return null
+    suspend fun latestVo2Max(context: Context, now: Long = System.currentTimeMillis()): com.pulsehrv.app.mobile.workout.Vo2Max? = vo2History(context, now).lastOrNull()
+
+    /** Every VO2 max shared in the last 180 days, oldest first. */
+    suspend fun vo2History(context: Context, now: Long = System.currentTimeMillis()): List<com.pulsehrv.app.mobile.workout.Vo2Max> {
+        if (!isAvailable(context)) return emptyList()
         return try {
             val client = HealthConnectClient.getOrCreate(context)
-            if (vo2Permission !in client.permissionController.getGrantedPermissions()) return null
+            if (vo2Permission !in client.permissionController.getGrantedPermissions()) return emptyList()
             client.readRecords(ReadRecordsRequest(Vo2MaxRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(now - 180 * 86_400_000L), Instant.ofEpochMilli(now))))
-                .records.maxByOrNull { it.time }?.let { com.pulsehrv.app.mobile.workout.Vo2Max(it.vo2MillilitersPerMinuteKilogram, measured = true, date = it.time.toEpochMilli()) }
-        } catch (e: Exception) { Log.w(TAG, "VO2 max read failed", e); null }
+                .records.sortedBy { it.time }.map { com.pulsehrv.app.mobile.workout.Vo2Max(it.vo2MillilitersPerMinuteKilogram, measured = true, date = it.time.toEpochMilli()) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: Exception) { Log.w(TAG, "VO2 max read failed", e); emptyList() }
     }
 
     /** True when the app [pkg] has shared any workout with Health Connect in the last year (needs the workout permission). */

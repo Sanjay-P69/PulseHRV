@@ -41,7 +41,7 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
     LaunchedEffect(today) { if (day == shownToday) day = today; shownToday = today }
     LaunchedEffect(openNight) { if (openNight) { view = HistoryView.DAY; kind = HistoryKind.SLEEP; day = today; onNightOpened() } }
     var openId by remember { mutableStateOf<String?>(null) }
-    HistoryContent(
+    androidx.compose.runtime.CompositionLocalProvider(com.pulsehrv.app.mobile.ui.common.LocalHistoryLines provides true) { HistoryContent(
         state, view, day, chartSettings.chartsMorningOnly, now, modifier, onView = { view = it }, onDay = { day = it }, onOpen = { openId = it.id },
         onDelete = viewModel::deleteReadings, kind = kind, onKind = { kind = it },
         onPdf = {
@@ -52,7 +52,7 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
                 HistoryView.MONTH -> viewModel.sharePeriodPdf(context, 30)
             }
         }
-    )
+    ) }
     state.listed.firstOrNull { it.id == openId }?.let { s ->
         ReadingDetailDialog(s, state.baseline, backTo = "History", onViewPdf = { viewModel.viewReadingPdf(context, s) }, onDownloadPdf = { viewModel.shareReadingPdf(context, s) },
             onDelete = { openId = null; onDeleteSession(s) }, onClose = { openId = null }, duringBreathing = s in state.during)

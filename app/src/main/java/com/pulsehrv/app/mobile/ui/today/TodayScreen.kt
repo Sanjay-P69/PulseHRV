@@ -272,6 +272,7 @@ fun TodayContent(
     }
     val advice = ready?.takeIf { report == null && TodayLayout.adviceTime(hour) }
 
+    val mine = com.pulsehrv.app.mobile.ui.common.todayRows(androidx.compose.ui.platform.LocalContext.current, com.pulsehrv.app.mobile.insights.TodayCustom.slot(order, hour))
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
         item(key = "header") { TodayHeader(TodayLayout.pageTime(now), watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch, strap, onStrapSetUp) }
         if (battery != null) item(key = "battery") { BatteryCard(battery) }
@@ -281,13 +282,14 @@ fun TodayContent(
             Text(if (on) "The strap is recording your night." else "Wear the strap tonight for the night record.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = 20.dp))
         }
         // Before any reading was ever taken the main card explains how to begin; more boxes would only distract.
-        val places = TodayLayout.of(order, isLow && latest?.id != state.handledLow).filter { t.main != null || when (it.box) {
+        val due = TodayLayout.of(order, isLow && latest?.id != state.handledLow).filter { t.main != null || when (it.box) {
             TodayLayout.Box.LATEST, TodayLayout.Box.EXERCISE -> true
             TodayLayout.Box.RECOVERY -> t.night != null
             TodayLayout.Box.READINGS -> t.notTaken.isNotEmpty()
             TodayLayout.Box.BREATHING -> state.practices.isNotEmpty()
             else -> false
         } }
+        val places = com.pulsehrv.app.mobile.insights.TodayCustom.apply(due, mine)
         places.forEach { place ->
             val name = place.box.name
             val open = TodayLayout.isOpen(place, opened)
@@ -298,7 +300,7 @@ fun TodayContent(
             }
             when (place.box) {
                 TodayLayout.Box.LATEST -> item(key = "main") { MainResultCard(state, now, onOpenReading) }
-                TodayLayout.Box.EXERCISE -> if (report != null) item(key = "exercise") { report() } else if (advice != null) item(key = "advice") {
+                TodayLayout.Box.EXERCISE -> if (report != null) box("Exercise", "Today's report") { report() } else if (advice != null) box("Exercise", "Ready for exercise?") {
                     Box(Modifier.padding(horizontal = Space.l, vertical = Space.s)) { ReadyCard(advice) }
                 }
                 TodayLayout.Box.HEART -> if (heart != null) box("Heart, today", "Through the day") { heart() }
@@ -335,6 +337,7 @@ fun TodayContent(
                         }
                     }
                 }
+                TodayLayout.Box.FITNESS -> box("Fitness", "VO2 max") { FitnessCard(today) }
                 TodayLayout.Box.BREATHING -> box("Breathing", "Low reading") {
                     NextStepCard(state.allSessions, now, isLow) { id -> latest?.let { onNextStepHandled(it.id) }; onStartPractice(id) }
                 }

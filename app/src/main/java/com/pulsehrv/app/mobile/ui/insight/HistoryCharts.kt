@@ -42,7 +42,9 @@ internal fun DotChart(dots: List<Dot>, band: PersonalNormal.Range?, name: String
     val words = name + ": " + have.joinToString { "${it.label} ${it.value!!.roundToInt()}" } + (band?.let { ". Normal ${it.low.roundToInt()} to ${it.high.roundToInt()}" } ?: "") +
         dots.indices.mapNotNull { i -> beside.getOrNull(i)?.let { ". Watch ${dots[i].label} ${it.roundToInt()}" } }.joinToString("")
     val numbered = GraphNumbers.which(have.map { it.value })
-    Canvas(modifier.fillMaxWidth().height(if (big) 212.dp else 150.dp).semantics { contentDescription = words }) {
+    val smooth = have.size >= 8
+    Column(modifier) {
+    Canvas(Modifier.fillMaxWidth().height(if (big) 212.dp else 150.dp).semantics { contentDescription = words }) {
         if (have.isEmpty()) return@Canvas
         val v = have.map { it.value!! }
         val others = beside.filterNotNull()
@@ -60,7 +62,8 @@ internal fun DotChart(dots: List<Dot>, band: PersonalNormal.Range?, name: String
             if (big) listOf(b.low, b.high).forEach { drawLine(line, Offset(0f, y(it)), Offset(size.width, y(it)), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))) }
         }
         mark?.let { m -> val mx = pad + m * (size.width - 2 * pad); drawLine(sub, Offset(mx, 0f), Offset(mx, bottom), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx()))) }
-        drawPath(Path().apply { have.forEachIndexed { i, d -> if (i == 0) moveTo(x(d), y(d.value!!)) else lineTo(x(d), y(d.value!!)) } }, line,
+        val trail = have.map { x(it) to it.value!! }.let { if (smooth) com.pulsehrv.app.mobile.insights.Trend.line(it) else it }
+        drawPath(Path().apply { trail.forEachIndexed { i, (across, k) -> if (i == 0) moveTo(across, y(k)) else lineTo(across, y(k)) } }, line,
             style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         have.forEachIndexed { i, d -> drawCircle(line, (if (i == have.lastIndex && big) 6.5f else 4.5f).dp.toPx(), Offset(x(d), y(d.value!!))) }
         dots.forEachIndexed { i, d -> beside.getOrNull(i)?.let { drawCircle(ink, 5.dp.toPx(), Offset(x(d), y(it)), style = Stroke(2.dp.toPx())) } }
@@ -90,6 +93,8 @@ internal fun DotChart(dots: List<Dot>, band: PersonalNormal.Range?, name: String
                 if (dip && !crosses) below = write("${k.roundToInt()}", x(d), y(k) + 7.dp.toPx(), strong, below) else above = write("${k.roundToInt()}", x(d), y(k) - 28.dp.toPx(), strong, above)
             }
         }
+    }
+    if (smooth) Text("Line: the trend. Dots: your readings.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
     }
 }
 

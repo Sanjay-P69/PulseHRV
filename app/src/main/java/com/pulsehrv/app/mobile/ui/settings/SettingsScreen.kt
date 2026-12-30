@@ -22,7 +22,8 @@ import kotlinx.coroutines.launch
 
 
 private enum class Page(val title: String) { MORNING("Morning reading"), WATCH("Galaxy Watch"), HEALTH("Sleep and workouts"), DRIVE("Google Drive"), COPY("A copy on this phone"), PROFILE("Age and sex"), NUMBERS("Beat settings"), ABOUT("PulseHRV"),
-    MY_WATCH("My watch"), BATTERY("Watch battery"), WORKOUTS("Workout apps") }
+    MY_WATCH("My watch"), BATTERY("Watch battery"), WORKOUTS("Workout apps"),
+    TODAY("Customise Today"), LINES("Average lines") }
 
 /**
  * Settings: one grouped list in plain words; details open on their own page. The cards of each page live in their own files.
@@ -127,7 +128,8 @@ fun SettingsScreen(
     ) else Column(modifier.fillMaxSize()) {
         androidx.activity.compose.BackHandler { page = null }
         BackBar("Settings", { page = null })
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val scrolled = androidx.compose.foundation.lazy.rememberLazyListState()
+        LazyColumn(state = scrolled, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { BigTitle(open.title, Modifier.padding(start = 4.dp, bottom = 4.dp)) }
             when (open) {
                 Page.MORNING -> item { MorningReadingCard(
@@ -231,6 +233,8 @@ fun SettingsScreen(
                     item { BeatFilterCard(watchSettings.beatFilterTolerancePct, watchSettings.beatFilterCapMs, viewModel::setBeatFilter) }
                 }
                 Page.ABOUT -> item { AboutCard() }
+                Page.TODAY -> item { CustomiseTodayPage { scrolled.dispatchRawDelta(it) } }
+                Page.LINES -> item { AverageLinesPage() }
                 Page.MY_WATCH -> item { MyWatchPage(setup, isConnected) }
                 Page.BATTERY -> item { BatteryPage(setup) }
                 Page.WORKOUTS -> item { WorkoutAppsPage(setup, onAllowHealth = { healthPermissionLauncher.launch(viewModel.healthPermissions) }) }

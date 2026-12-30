@@ -26,7 +26,7 @@ import com.pulsehrv.app.mobile.insights.NightInsight
 import com.pulsehrv.app.mobile.insights.NightShape
 import com.pulsehrv.app.mobile.insights.SleepReport
 import com.pulsehrv.app.mobile.insights.SleepTrend
-import com.pulsehrv.app.mobile.ui.common.AverageTicks
+import com.pulsehrv.app.mobile.ui.common.AverageLegend
 import com.pulsehrv.app.mobile.ui.common.averages
 import com.pulsehrv.app.mobile.ui.common.shownAverages
 import kotlin.math.PI
@@ -58,7 +58,7 @@ internal fun HeartWave(r: SleepReport) {
     }
     val shown = shownAverages(); val lineColors = averages.map { it.color() }
     val past = r.pastAverages.mapIndexed { i, v -> v?.takeIf { averages[i].short in shown } }
-    if (r.pastAverages.any { it != null }) AverageTicks(r.pastAverages.map { it?.toString() }, Modifier.padding(top = 8.dp))
+    if (r.pastAverages.any { it != null }) AverageLegend(r.pastAverages.map { it?.toString() }, Modifier.padding(top = 8.dp))
     val lo = minOf(r.heart.minOf { it.second }, r.usualCurve.minOfOrNull { it.second } ?: 999, past.filterNotNull().minOrNull() ?: 999) - 3
     val hi = maxOf(r.heart.maxOf { it.second }, past.filterNotNull().maxOrNull() ?: 0, lo + 15) + 3
     Canvas(Modifier.fillMaxWidth().height(170.dp).padding(top = 8.dp).semantics { contentDescription = "Heart rate wave through the night" }) {

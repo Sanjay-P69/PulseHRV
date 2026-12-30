@@ -12,9 +12,9 @@ class TodayLayoutTest {
     private fun order(page: Page, breathe: Boolean = false) = TodayLayout.of(page, breathe).map { it.box }
 
     @Test fun theThreeOrdersOfThePage() {
-        assertEquals(listOf(Box.LATEST, Box.EXERCISE, Box.RECOVERY, Box.MORNINGS, Box.PROGRESS, Box.HEART, Box.READINGS), order(Page.MORNING))
-        assertEquals(listOf(Box.LATEST, Box.PROGRESS, Box.EXERCISE, Box.HEART, Box.READINGS, Box.RECOVERY, Box.MORNINGS), order(Page.DAY))
-        assertEquals(listOf(Box.LATEST, Box.PROGRESS, Box.HEART, Box.EXERCISE, Box.READINGS, Box.RECOVERY, Box.MORNINGS), order(Page.EVENING))
+        assertEquals(listOf(Box.LATEST, Box.EXERCISE, Box.RECOVERY, Box.MORNINGS, Box.PROGRESS, Box.HEART, Box.READINGS, Box.FITNESS), order(Page.MORNING))
+        assertEquals(listOf(Box.LATEST, Box.PROGRESS, Box.EXERCISE, Box.HEART, Box.READINGS, Box.RECOVERY, Box.MORNINGS, Box.FITNESS), order(Page.DAY))
+        assertEquals(listOf(Box.LATEST, Box.PROGRESS, Box.HEART, Box.EXERCISE, Box.READINGS, Box.RECOVERY, Box.MORNINGS, Box.FITNESS), order(Page.EVENING))
     }
 
     @Test fun breathingIsOfferedFromFiveOnlyFifthAndClosed() {

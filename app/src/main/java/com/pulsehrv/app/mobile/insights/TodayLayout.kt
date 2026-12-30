@@ -8,7 +8,7 @@ object TodayLayout {
     enum class Part { MORNING, AFTERNOON, EVENING, NIGHT }
     /** The three orders of the page: until exercise or 10 am, then by day, then from 5 pm to 1 am. */
     enum class Page { MORNING, DAY, EVENING }
-    enum class Box { LATEST, EXERCISE, RECOVERY, MORNINGS, PROGRESS, HEART, READINGS, BREATHING }
+    enum class Box { LATEST, EXERCISE, RECOVERY, MORNINGS, PROGRESS, HEART, READINGS, BREATHING, FITNESS }
     data class Place(val box: Box, val open: Boolean)
 
     /** A reading is low when it is more than this far under the 7-day figure for its hour. */
@@ -46,10 +46,10 @@ object TodayLayout {
         fun open(b: Box) = Place(b, true)
         fun shut(b: Box) = Place(b, false)
         return listOf(open(Box.LATEST)) + when (page) {
-            Page.MORNING -> listOf(open(Box.EXERCISE), open(Box.RECOVERY), open(Box.MORNINGS), shut(Box.PROGRESS), shut(Box.HEART), shut(Box.READINGS))
-            Page.DAY -> listOf(open(Box.PROGRESS), open(Box.EXERCISE), shut(Box.HEART), shut(Box.READINGS), shut(Box.RECOVERY), shut(Box.MORNINGS))
+            Page.MORNING -> listOf(open(Box.EXERCISE), open(Box.RECOVERY), open(Box.MORNINGS), shut(Box.PROGRESS), shut(Box.HEART), shut(Box.READINGS), shut(Box.FITNESS))
+            Page.DAY -> listOf(open(Box.PROGRESS), open(Box.EXERCISE), shut(Box.HEART), shut(Box.READINGS), shut(Box.RECOVERY), shut(Box.MORNINGS), shut(Box.FITNESS))
             Page.EVENING -> listOf(open(Box.PROGRESS), shut(Box.HEART), open(Box.EXERCISE)) + (if (breathe) listOf(shut(Box.BREATHING)) else emptyList()) +
-                listOf(shut(Box.READINGS), shut(Box.RECOVERY), shut(Box.MORNINGS))
+                listOf(shut(Box.READINGS), shut(Box.RECOVERY), shut(Box.MORNINGS), shut(Box.FITNESS))
         }
     }
 

@@ -414,3 +414,8 @@ As Dad, I want my exercise report on top of Today, all ways of measuring under o
 - The round button lists Reading, Exercise, ECG and Camera.
 - Tapping New reading, 3 minutes on the watch shows the reading screen at once.
 - "Measure HRV" off on a recent card starts that breathing exercise without HRV.
+
+## Make Today my own (30 Dec 2026)
+As Dad, I want to choose which cards Today shows at each time of day, and which average lines the graphs carry, so that the page is clean.
+- A card dragged or hidden in Settings shows that way on Today and stays until changed.
+- An average line switched off for Today still shows in History if it is on there.

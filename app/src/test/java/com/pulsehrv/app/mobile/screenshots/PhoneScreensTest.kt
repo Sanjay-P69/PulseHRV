@@ -107,6 +107,12 @@ class PhoneScreensTest {
     private val lowDay get() = SampleSessions.todayState(upToHour = 14)
     private val offline = watchOk.copy(connected = false)
 
+    @Test @Config(qualifiers = "w390dp-h1300dp-notnight") fun customiseToday() = screen("customise_today") { com.pulsehrv.app.mobile.ui.settings.CustomiseTodayPage() }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-notnight") fun averageLines() = screen("average_lines") { com.pulsehrv.app.mobile.ui.settings.AverageLinesPage() }
+
+    @Test @Config(qualifiers = "w390dp-h900dp-night") fun fitness() = screen("fitness_card") { com.pulsehrv.app.mobile.ui.today.FitnessCard(com.pulsehrv.app.mobile.ReadingTrends.dayStart(SampleSessions.at(10))) }
+
     @Test @Config(qualifiers = "w390dp-h1620dp-notnight") fun today_normal() = today("today", normalDay, SampleSessions.at(10))
     @Test @Config(qualifiers = "w390dp-h1620dp-night") fun today_normal_dark() = today("today_dark", normalDay, SampleSessions.at(10))
     @Test @Config(qualifiers = "w390dp-h1760dp-notnight") fun today_low() = today("today_low", lowDay, SampleSessions.at(14), offline)

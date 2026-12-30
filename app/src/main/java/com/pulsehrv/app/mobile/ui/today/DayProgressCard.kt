@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pulsehrv.app.mobile.*
 import com.pulsehrv.app.mobile.ui.charts.scrub
-import com.pulsehrv.app.mobile.ui.common.AverageTicks
+import com.pulsehrv.app.mobile.ui.common.AverageLegend
 import com.pulsehrv.app.mobile.ui.common.SlimSlider
 import com.pulsehrv.app.mobile.ui.common.averages
 import com.pulsehrv.app.mobile.ui.common.shownAverages
@@ -88,6 +88,7 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
                 val lines = listOf(usual.map { it.d3 }, usual.map { it.d7 }, usual.map { it.d30 })
                 DayChart(s, pts, at, b, lines, split = pts.any(ReadingSource::isStrap), pts.map { beside[it.id] }) { mark = it }
             }
+            if (keys && pts.size >= com.pulsehrv.app.mobile.insights.Trend.FROM) Text("Line: the general trend. Dots: your readings.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.m))
             if (keys) Text("Slide to see another time", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.m))
             else Spacer(Modifier.height(Space.m))
             // The time rides above the knob.
@@ -118,6 +119,7 @@ internal fun DayProgressKey(readings: List<MeasurementSession>) {
     val beside = com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()
     if (readings.any(ReadingSource::isStrap)) DeviceKey(readings, readings.any { it.id in beside })
     AverageKey("Today")
+    MarkLine("Line: the general trend. Dots: your actual readings.")
     MarkLine("Slide under the graphs to see another time.")
 }
 
@@ -164,7 +166,7 @@ private fun PairButtons(selected: Int, onPick: (Int) -> Unit) {
 @Composable
 private fun AverageKey(dayWord: String) = FlowRow(Modifier.padding(top = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
     KeyItem(dayWord, HealthColors.teal, emptyList(), 3.5f)
-    averages.forEach { KeyItem(it.name, it.color(), it.dash, 2.5f) }
+    shownAverages().let { on -> averages.filter { it.short in on } }.forEach { KeyItem(it.name, it.color(), it.dash, 2.5f) }
 }
 
 @Composable
@@ -183,10 +185,10 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
     val v = pts.map(s.value)
     val w = beside.map { r -> r?.let(s.value)?.takeIf { it > 0f } }
     val (lo, hi) = ReadingInsights.normalBand(s.name, s.base(b), b)
-    val drawn = usual.any { l -> l.any { it != null } }
-    val hasBand = hi > 0f && !drawn
     val colors = averages.map { it.color() }
     val shown = shownAverages()
+    val drawn = usual.filterIndexed { n, _ -> averages[n].short in shown }.any { l -> l.any { it != null } }
+    val hasBand = hi > 0f && !drawn
     val now = v[mark]
     val unit = if (s.unit.isEmpty()) "" else " ${s.unit}"
     val line = HealthColors.teal; val sub = HealthColors.subtitleColor; val bg = HealthColors.cardBackground
@@ -199,7 +201,7 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
             Text(s.name, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             Text(if (now > 0f) num(now) + unit else "No data", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, style = TextStyle(fontFeatureSettings = "tnum"))
         }
-        if (drawn) AverageTicks(usual.map { l -> l.getOrNull(mark)?.let(::num) }, Modifier.padding(top = Space.xs))
+        if (drawn) AverageLegend(usual.map { l -> l.getOrNull(mark)?.let(::num) }, Modifier.padding(top = Space.xs))
         w.getOrNull(mark)?.let { com.pulsehrv.app.mobile.ui.common.WatchBeside("Watch ${num(it)}$unit", Modifier.align(Alignment.End)) }
         Canvas(
             Modifier.fillMaxWidth().padding(top = Space.xs).height(120.dp).scrub({ xs }) { i -> if (i >= 0) current(i) }
@@ -230,8 +232,9 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
             // The strap and the watch each have their own line.
             fun grey(i: Int) = split && !ReadingSource.isStrap(pts[i])
             listOf(false, true).forEach { other ->
-                val path = Path(); var first = true
-                v.forEachIndexed { i, k -> if (k > 0f && grey(i) == other) { if (first) path.moveTo(x(i), y(k)) else path.lineTo(x(i), y(k)); first = false } }
+                val path = Path()
+                com.pulsehrv.app.mobile.insights.Trend.line(v.indices.filter { v[it] > 0f && grey(it) == other }.map { x(it) to v[it] })
+                    .forEachIndexed { n, (across, k) -> if (n == 0) path.moveTo(across, y(k)) else path.lineTo(across, y(k)) }
                 drawPath(path, if (other) sub else line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             w.forEachIndexed { i, k -> if (k != null) drawCircle(sub, 5.dp.toPx(), Offset(x(i), y(k)), style = Stroke(2.dp.toPx())) }

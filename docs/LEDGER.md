@@ -6,6 +6,15 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-30 - Today made the owner's own: customise, average lines, trend line, fitness
+- Settings: Customise Today (four times of day; drag, Open/Closed/Hide) and Average lines (Today and History apart).
+- Latest reading: tall 3/7/30 columns replaced by three small figures with the difference from now.
+- Day and month graphs: a smooth trend line, readings stay as dots (`insights/Trend.kt`, from 5 readings; 8 in month).
+- Fitness card: VO2 max (measured from Health Connect, else Uth 2004 estimate), class by age and sex, history, Fitify calories.
+  Classes: Shvartz & Reibold 1990 as printed by Polar
+  https://support.polar.com/e_manuals/vantage-v2/polar-vantage-v2-user-manual-english/fitness-test.htm
+- Automated: phone tests, debug build, screenshots, review findings applied. Dragging NOT yet tried on the phone.
+
 ## 2026-12-30 - Recording inside the H10's memory (owner accepted the Polar SDK licence)
 - Found: the 29-30 Dec night stopped at 00:53; the app was killed at 00:56 and was never restarted (fixed in the entry below).
 - `strap/StrapMemory.kt`: start / stop-and-collect through polar-ble-sdk 9.1.0 (JitPack), RR intervals. Only our
