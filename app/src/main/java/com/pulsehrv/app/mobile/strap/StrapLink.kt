@@ -30,6 +30,10 @@ class StrapLink(private val context: Context, private val onPacket: (HeartRatePa
     private val adapter: BluetoothAdapter? get() = context.getSystemService(BluetoothManager::class.java)?.adapter
     private var gatt: BluetoothGatt? = null
     private var scanning = false
+    private var wanted: String? = null
+    private var heardAt = 0L
+    private var triedAt = 0L
+    private var fails = 0
 
     private val scan = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
@@ -74,11 +78,20 @@ class StrapLink(private val context: Context, private val onPacket: (HeartRatePa
     fun connect(address: String) {
         watchPower()
         stopSearch()
+        // Remembered first, so revive() can try again when Bluetooth comes on later.
+        wanted = address
         val device = runCatching { adapter?.takeIf { it.isEnabled }?.getRemoteDevice(address) }.getOrNull()
         if (device == null) { _state.value = State.BLUETOOTH_OFF; return }
         gatt?.close()
+        triedAt = System.currentTimeMillis()
         _state.value = State.CONNECTING
         gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
+    }
+
+    /** Called now and then by a recording: a link that is off, stuck or silent is made again from the start. */
+    fun revive(now: Long = System.currentTimeMillis()) {
+        val address = wanted ?: return
+        if (_state.value == State.BLUETOOTH_OFF || _state.value == State.IDLE || StrapWatch.stale(now, heardAt, triedAt, fails)) { fails++; connect(address) }
     }
 
     /** Lets the strap go for good, and stops listening for Bluetooth being switched. */
@@ -128,6 +141,8 @@ class StrapLink(private val context: Context, private val onPacket: (HeartRatePa
             if (g !== gatt) return
             val packet = HeartRatePacket.parse(value) ?: return
             _state.value = State.CONNECTED
+            heardAt = System.currentTimeMillis()
+            fails = 0
             onPacket(packet)
         }
     }

@@ -53,8 +53,10 @@ class StrapNightService : Service() {
             ServiceCompat.startForeground(this, ID, notice("Waiting for the strap…"),
                 if (android.os.Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)
         }.isSuccess
-        if (!ok || address == null) stopSelf() else if (start == 0L) begin(address)
-        return START_NOT_STICKY
+        // No intent: Android closed the recording and is starting it again.
+        if (!ok || address == null || intent == null && !NightPlan.nightHours(System.currentTimeMillis())) { stopSelf(); return START_NOT_STICKY }
+        if (start == 0L) begin(address)
+        return START_STICKY
     }
 
     private fun notice(text: String): Notification = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.mipmap.ic_launcher)
@@ -81,15 +83,15 @@ class StrapNightService : Service() {
             while (isActive) {
                 delay(30_000)
                 ticks++
-                if (ticks % 10 == 0) withContext(Dispatchers.IO) { save() }
-                if (strap.state.value == StrapLink.State.BLUETOOTH_OFF || strap.state.value == StrapLink.State.IDLE) strap.connect(address)
+                if (ticks % 2 == 0) withContext(Dispatchers.IO) { save() }
+                strap.revive()
                 val now = System.currentTimeMillis()
                 getSystemService(NotificationManager::class.java).notify(ID, notice(if (now - lastBeat < 60_000) "Recording. Put the phone on charge nearby." else "No signal from the strap."))
                 if (NightPlan.over(start, lastBeat, now)) {
                     val off = lastBeat > 0L && now - lastBeat > NightPlan.OFF_MS
                     offAt = lastBeat.takeIf { off }
                     ended = if (off) "Ended after an hour with no heartbeat." else "Ended at 10 am."
-                    if (lastBeat == 0L) getSystemService(NotificationManager::class.java).notify(4715, NotificationCompat.Builder(this@StrapNightService, CHANNEL)
+                    if (lastBeat == 0L && !StrapBeats.nightSince(this@StrapNightService, start - 12 * 3_600_000L)) getSystemService(NotificationManager::class.java).notify(4715, NotificationCompat.Builder(this@StrapNightService, CHANNEL)
                         .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("No strap found").setContentText("Last night was not recorded from the strap.")
                         .setContentIntent(openApp(this@StrapNightService)).setAutoCancel(true).build())
                     stopSelf(); break

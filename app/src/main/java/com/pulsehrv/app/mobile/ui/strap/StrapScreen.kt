@@ -152,6 +152,8 @@ internal fun Reading(state: StrapUiState, hasWatch: Boolean, onSearch: () -> Uni
     if (state.link == StrapLink.State.CONNECTED) {
         Text(state.bpm?.let { "$it bpm" } ?: "– bpm", color = HealthColors.titleColor, fontSize = TypeScale.display, fontWeight = FontWeight.SemiBold)
     }
+    if (state.link == StrapLink.State.CONNECTED && state.heartOnly) Text("Only heart rate is coming through, so HRV cannot be measured. With a Polar H10, wet the pads and wear it snugly. Many wrist bands never send the beat timing.",
+        color = HealthColors.moderate, fontSize = TypeScale.body)
     state.failReason?.let { Text(it, color = HealthColors.strained, fontSize = TypeScale.body) }
     if (left != null) {
         Text("%d:%02d left".format(left / 60, left % 60), color = HealthColors.titleColor, fontSize = TypeScale.headline)
@@ -164,7 +166,7 @@ internal fun Reading(state: StrapUiState, hasWatch: Boolean, onSearch: () -> Uni
             Text("This is my morning reading", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
             Switch(state.morning, null)
         }
-        Big("Start 3-minute reading", onStart)
+        if (!state.heartOnly) Big("Start 3-minute reading", onStart)
         if (hasWatch) Say("The watch starts at the same moment, to compare. Only the strap reading counts.", small = true)
     } else {
         if (state.link == StrapLink.State.SEARCHING) state.found.forEach { f -> Big(f.name) { onChoose(f.address) } }

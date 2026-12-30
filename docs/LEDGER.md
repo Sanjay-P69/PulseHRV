@@ -6,6 +6,15 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-30 - Strap recording no longer gives up or waits on a stuck link
+- `StrapLink.revive`: a link off, stuck or silent for 30 s is remade (backs off to 5 min with no strap).
+- Night: waits till 2 am for the first beat; silence ends it only 5-10 am (manual day starts: after 1 h); restarted if Android closes it; saved every minute.
+- Exercise: restarted if closed, unless Finish was pressed. Strap screen says when a device sends heart rate only.
+- Automated: phone tests and debug build; ui-reviewer findings applied. NOT proven on the phone or strap.
+- Next: record in the H10's own memory (Polar BLE SDK 9.1.0 has RR; licence needs the owner's yes).
+- Fitbit Air: a public lab test found no RR over Bluetooth; Google Health API (cloud, 5-minute HRV) is the other route.
+  https://github.com/Tommycode3/fitbit-air-lab
+
 ## 2026-12-29 - Today: three orders through the day, tick boxes for the average lines (owner approved)
 - `TodayLayout`: morning (until exercise or 10 am), day, evening (5 pm to 1 am; heart above exercise). Page day turns at 1 am.
 - Exercise suggestion until 9 pm, then report. Breathing suggestion from 5 pm on a low reading, closed, gone once opened and left.
