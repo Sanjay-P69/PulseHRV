@@ -255,7 +255,18 @@ fun HeartCard(
             SlimSlider(share(cursor), 0f..1f, Modifier.semantics { contentDescription = "Slide along the graph"; stateDescription = spoken }) { choose(from + (span * it.toDouble()).toLong()) }
         }
     }
-    legend.forEach { l ->
+    // Names alone sit side by side; names with figures keep a row each.
+    if (legend.isNotEmpty() && legend.all { it.value.isEmpty() }) @OptIn(ExperimentalLayoutApi::class) FlowRow(
+        Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        legend.forEach { l ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).background(l.color, CircleShape))
+                Text(l.name, color = ink, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp))
+            }
+        }
+    }
+    else legend.forEach { l ->
         Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(12.dp).background(l.color, CircleShape))
             Text(l.name, color = ink, fontSize = TypeScale.body, modifier = Modifier.padding(start = 10.dp).weight(1f))

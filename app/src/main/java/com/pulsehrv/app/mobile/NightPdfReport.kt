@@ -72,7 +72,7 @@ object NightPdfReport {
         y = g.paragraph(c, p, n.text, M, y, CW, 10f, BODY) + 10f
 
         y = g.tileRow(c, p, listOf(
-            Tile("Asleep", n.sleep?.let { NightInsight.hm(it.asleepMinutes) } ?: "–", if (n.sleep != null) "Samsung Health" else "no sleep data"),
+            Tile("Asleep", n.sleep?.let { NightInsight.hm(it.asleepMinutes) } ?: "–", if (n.sleep != null) "from watch" else "no sleep data"),
             Tile("Night HRV", n.avgRmssd?.let { "${it.roundToInt()} ms" } ?: "–", (if (n.strapLed) listOfNotNull("strap", n.watchRmssd?.let { "watch ${it.roundToInt()}" }).joinToString(", ") else n.pctVsNormal?.let { "${if (it >= 0) "+$it" else "$it"}% vs normal night" } ?: "normal after 3 nights")),
             Tile("Lowest HR", n.lowestHr?.let { "$it bpm" } ?: "–", if (n.strapLed) listOfNotNull("strap", n.watchLowestHr?.let { "watch $it" }).joinToString(", ") else "during the night"),
             Tile("HRV score", n.avgRmssd?.let { ReadingScores.hrvScore(it) }?.let { "$it / 100" } ?: "–", "0–100 scale")
@@ -88,7 +88,7 @@ object NightPdfReport {
         } + if (n.normalNightRmssd != null) " Shaded band: your normal night (±10%)." else "", M, y, CW, 9.5f, BODY) + 10f
 
         n.sleep?.let { sl ->
-            y = g.sectionTitle(c, p, "Sleep · Samsung Health", y)
+            y = g.sectionTitle(c, p, "Sleep · from watch", y)
             val stages = listOf("Deep", "REM", "Light", "Awake").mapNotNull { k -> sl.stages[k]?.let { "$k ${NightInsight.hm(it)}" } }.joinToString(" · ")
             y = g.paragraph(c, p, "In bed ${hourFmt.format(Date(sl.start))} – ${hourFmt.format(Date(sl.end))}, asleep ${NightInsight.hm(sl.asleepMinutes)}." +
                 if (stages.isNotEmpty()) " $stages." else "", M, y, CW, 10f, BODY) + 2f

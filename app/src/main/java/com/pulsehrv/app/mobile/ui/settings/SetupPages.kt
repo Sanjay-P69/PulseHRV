@@ -85,7 +85,7 @@ internal fun WorkoutAppsPage(s: Setup, onAllowHealth: () -> Unit) = Column(verti
             ListRow("Fetch from ${a.name}", if (a.shares) "Name, time, calories and heart rate, through Health Connect" else "Not shared yet; open it and turn on Health Connect", i, rows.size, icon = AppIcons.run,
                 color = HealthColors.cardBackground, trailing = { TextButton(onClick = { AppSetup.update(context) { st -> st.copy(apps = st.apps - a) } }) { Text("Remove") } })
         }
-        ListRow("Heart rate during workouts", "From Samsung Health, for the workout report", 0, 1, icon = AppIcons.heart, color = HealthColors.cardBackground,
+        ListRow("Heart rate during workouts", "From Health Connect, for the workout report", 0, 1, icon = AppIcons.heart, color = HealthColors.cardBackground,
             trailing = { TextButton(onClick = onAllowHealth) { Text("Allow") } })
         ListRow("Add a workout app", "Paste its Play Store link", 0, 1, icon = AppIcons.plus, color = HealthColors.cardBackground, onClick = { adding = true })
         Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.innerSurface) {

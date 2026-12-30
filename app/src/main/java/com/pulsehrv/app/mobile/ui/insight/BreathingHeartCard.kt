@@ -93,7 +93,7 @@ private fun Panel(r: PracticeRecord, samples: List<Pair<Long, Int>>, open: Boole
                 if (!full) points.forEach { drawCircle(colour, 3.dp.toPx(), it) }
             }
             Text("$lo bpm lowest", color = HealthColors.subtitleColor, fontSize = 14.sp)
-            Text(if (full) "Full heart rate" else "Samsung, few points", color = HealthColors.subtitleColor, fontSize = 14.sp)
+            Text(if (full) "Full heart rate" else "From watch, few points", color = HealthColors.subtitleColor, fontSize = 14.sp)
         }
     }
 }
@@ -130,7 +130,7 @@ internal fun BreathingHeartCard(record: PracticeRecord, samples: List<Pair<Long,
                     CardLegend("Out-breath", out, record.outSec?.let { mmss(it) } ?: "")),
                 totals = listOf("Before" to (record.hrBefore?.let { "$it bpm" } ?: "–"), "After" to (record.hrAfter?.let { "$it bpm" } ?: "–"), "Breaths" to "${record.completedCycles}"),
                 note = if (!sparse) "Heart rate usually rises a little on each in-breath and falls on each out-breath."
-                    else "From Samsung Health, which measures only now and then, so single breaths do not show.",
+                    else "From Health Connect, which has a figure only now and then, so single breaths do not show.",
                 dashed = sparse
             )
         }

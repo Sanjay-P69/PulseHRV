@@ -39,6 +39,7 @@ object Received {
         val start = Calendar.getInstance().apply { timeInMillis = now; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
         val format = SimpleDateFormat("h:mm a", locale)
         val today = times.entries.filter { it.value >= start }.sortedByDescending { it.value }
-        return if (today.isEmpty()) null else "Updated: " + today.joinToString(" · ") { "${it.key} ${format.format(Date(it.value))}" }
+            .map { (if (it.key == SAMSUNG) OTHER else it.key) to it.value }.distinctBy { it.first }
+        return if (today.isEmpty()) null else "Updated: " + today.joinToString(" · ") { "${it.first} ${format.format(Date(it.second))}" }
     }
 }

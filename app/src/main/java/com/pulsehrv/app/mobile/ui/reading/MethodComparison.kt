@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
 fun MethodComparison(results: List<MethodResult>, beatSource: String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Compare methods", color = HealthColors.titleColor, fontWeight = FontWeight.Bold, fontSize = TypeScale.body)
-        val used = if (beatSource == HrvMethods.SOURCE_PULSE) "our beat finder" else "Samsung's beats"
+        val used = if (beatSource == HrvMethods.SOURCE_PULSE) "our beat finder" else "the watch's own beats"
         Text("The same reading, worked out two ways. This reading's numbers come from $used.",
             color = HealthColors.captionColor, fontSize = TypeScale.caption)
         Row(Modifier.fillMaxWidth()) {

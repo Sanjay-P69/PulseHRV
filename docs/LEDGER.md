@@ -6,6 +6,11 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-30 - Today: device key, exercise graphs, pull to refresh, bottom bar, plain source names
+- Changed: device key shown on the day graphs; compact heart-card key; reading table and latest card follow the Average lines choice; ExerciseGraphs on Today; heart and week-effort graphs in the workout PDF; PullToRefreshBox (Health Connect re-read, watch reconnect); bar modes shrink/hide/stay and tab animation; 'Samsung' data labels now 'watch' / 'Health Connect'.
+- Verified (automated): :app unit tests and debug build.
+- Owner to check on the phone: pull down, bar modes, exercise graphs, PDF. Screenshot pictures not reviewed (run was stopped).
+
 ## 2026-12-30 - Today made the owner's own: customise, average lines, trend line, fitness
 - Settings: Customise Today (four times of day; drag, Open/Closed/Hide) and Average lines (Today and History apart).
 - Latest reading: tall 3/7/30 columns replaced by three small figures with the difference from now.

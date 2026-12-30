@@ -32,7 +32,8 @@ private class Night(val words: String?, val windows: List<StrapSession.Window>, 
 private fun strapNight(day: Long, watch: Pair<Long, Long>?): Night? {
     val context = LocalContext.current
     val running by StrapNightService.on.collectAsState()
-    val night by produceState<Night?>(null, day, watch, running) {
+    val pulled by com.pulsehrv.app.mobile.data.Refresh.tick.collectAsState()
+    val night by produceState<Night?>(null, day, watch, running, pulled) {
         value = withContext(Dispatchers.IO) {
             val pieces = com.pulsehrv.app.mobile.strap.preferMemory(StrapBeats.all(context)).filter { it.kind == "Night" && it.end > at(day, 0) && it.start < at(day, 10) && it.start >= at(day, 17, -1) }
                 .map { n -> watch?.let { n.between(it.first, it.second) } ?: n }.filter { it.beats.isNotEmpty() }.sortedBy { it.start }
@@ -111,7 +112,8 @@ internal fun StrapExerciseCard(day: Long) {
     val run by StrapExerciseService.run.collectAsState()
     val mine = remember(day, run.done) { StrapExercises.read(context).filter { it.start in at(day, 0) until at(day, 0, 1) } }
     mine.forEach { e ->
-        val watch by produceState<List<Pair<Long, Int>>?>(null, e) { value = HealthConnectRepository.watchHeart(context, e.start, e.end) }
+        val pulled by com.pulsehrv.app.mobile.data.Refresh.tick.collectAsState()
+        val watch by produceState<List<Pair<Long, Int>>?>(null, e, pulled) { value = HealthConnectRepository.watchHeart(context, e.start, e.end) }
         val strap = e.samples.map { it[1] }
         CardBox {
             Text("Exercise, ${maxOf(1, (e.end - e.start) / 60_000)} min", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium)

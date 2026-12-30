@@ -34,13 +34,16 @@ internal fun rememberHourAverages(all: List<MeasurementSession>, during: Set<Str
     }
 }
 
-/** Three small figures: your usual HRV around this time over 3, 7 and 30 days, and how far [now] is from each. */
+/** Small figures: your usual HRV around this time over the averages chosen in Settings, and how far [now] is from each. */
 @Composable
 internal fun HourAverageColumns(a: HourAverages.At, modifier: Modifier = Modifier, caption: String = "Usual at this time", now: Int? = null) {
+    val on = shownAverages()
+    val figures = listOf(Triple("3d", "3 days", a.d3), Triple("7d", "7 days", a.d7), Triple("30d", "30 days", a.d30)).filter { it.first in on }
+    if (figures.isEmpty()) return
     Column(modifier.fillMaxWidth()) {
         Text(caption, color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            listOf("3 days" to a.d3, "7 days" to a.d7, "30 days" to a.d30).forEach { (name, value) ->
+            figures.forEach { (_, name, value) ->
                 val off = if (now != null && value != null) now - value else null
                 val said = off?.let { if (it > 0) ", now $it higher" else if (it < 0) ", now ${-it} lower" else ", now the same" }.orEmpty()
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(HealthColors.innerSurface).padding(Space.s)
@@ -54,6 +57,6 @@ internal fun HourAverageColumns(a: HourAverages.At, modifier: Modifier = Modifie
                 }
             }
         }
-        if (a.d30 == null) Text("Not enough days yet for every figure.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+        if (figures.any { it.third == null }) Text("Not enough days yet for every figure.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
     }
 }

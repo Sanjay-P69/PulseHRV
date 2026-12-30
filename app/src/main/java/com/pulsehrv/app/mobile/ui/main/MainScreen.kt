@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -277,7 +278,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         } else {
             // Back from Breathe or History returns to Today before it leaves the app
             if (activeTab != MainTab.TODAY) androidx.activity.compose.BackHandler { activeTab = MainTab.TODAY }
-            // Scrolling down makes the bar small, scrolling up or changing place brings it back.
+            // Reading further down makes the bar small or hides it; going back up or changing place brings it back.
             var smallBar by remember(activeTab) { mutableStateOf(false) }
             val watchScroll = remember(activeTab) {
                 object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
@@ -287,7 +288,12 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                     }
                 }
             }
-            places.SaveableStateProvider("tabs") { HorizontalPager(pager, Modifier.fillMaxSize().nestedScroll(watchScroll)) { i -> when (MainTab.entries[i]) {
+            places.SaveableStateProvider("tabs") { HorizontalPager(pager, Modifier.fillMaxSize().nestedScroll(watchScroll)) { i ->
+                // The page coming in grows and brightens as the one leaving falls back.
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().graphicsLayer {
+                    val away = kotlin.math.abs(pager.currentPage - i + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                    alpha = 1f - 0.7f * away; scaleX = 1f - 0.08f * away; scaleY = scaleX
+                }) { when (MainTab.entries[i]) {
                 MainTab.TODAY -> TodayScreen(
                     modifier = content,
                     listState = todayListState,
@@ -312,7 +318,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                 )
                 MainTab.HISTORY -> HistoryScreen(modifier = content, packet = packet, onDeleteSession = { session -> sessionPendingDelete = session },
                     active = activeTab == MainTab.HISTORY, openNight = openNight, onNightOpened = { openNight = false })
-            } } }
+            } } } }
             val measureWatch: () -> Unit = {
         when (viewModel.onMeasureButtonTapped()) {
             MeasureTap.CANCELLED -> { waiting = false; known = null; showMessage("Reading stopped. Nothing was saved.") }
@@ -323,13 +329,17 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
             }
             val strapSaved = com.pulsehrv.app.mobile.strap.savedStrap(context) != null
             val blocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody)
+            val barMode = com.pulsehrv.app.mobile.ui.common.BarChoice.read(context)
             FloatingNav(
                 tab = activeTab, onTab = { activeTab = it },
                 // A 300-beat reading (started on the watch) counts beats instead of time.
                 measuring = if (!isMeasuring || remainingSeconds <= 0) null else if (packet.beatTarget > 0) "${packet.ibiCount}/${packet.beatTarget}"
                     else "${remainingSeconds / 60}:${"%02d".format(remainingSeconds % 60)}",
                 watchBlocker = blocker,
-                hasWatch = setup.hasWatch, small = smallBar,
+                hasWatch = setup.hasWatch,
+                small = smallBar && barMode == com.pulsehrv.app.mobile.ui.common.BarChoice.SHRINK,
+                hidden = smallBar && barMode == com.pulsehrv.app.mobile.ui.common.BarChoice.HIDE,
+                onExpand = { smallBar = false },
                 hasStrap = strapSaved,
                 cameraFirst = !com.pulsehrv.app.mobile.ui.today.strapSeenLately() && (!setup.hasWatch || !isConnected),
                 onStop = ::stopReading,

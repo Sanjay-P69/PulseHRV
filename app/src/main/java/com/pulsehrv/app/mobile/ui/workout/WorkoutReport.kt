@@ -82,7 +82,7 @@ fun WorkoutReportDialog(workouts: List<FitifyWorkout>, muscles: Map<String, Musc
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
-            WorkoutReport(day, muscles, backTo, onClose, onPdf = { WorkoutPdf.share(context, day, muscles, age, vo2, strap) }, ageKnown = age != null, vo2 = vo2, extras = extras, strap = strap)
+            WorkoutReport(day, muscles, backTo, onClose, onPdf = { WorkoutPdf.share(context, day, muscles, age, vo2, strap, shared.map { it.start..it.end }, extras?.week.orEmpty()) }, ageKnown = age != null, vo2 = vo2, extras = extras, strap = strap)
         }
     }
 }
@@ -126,7 +126,7 @@ fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String
             }
         }
         item {
-            Head("Heart rate", when { strap == null -> "From Samsung"; strap.mostlyStrap -> "From the strap"; else -> "Strap and watch" })
+            Head("Heart rate", when { strap == null -> "From watch"; strap.mostlyStrap -> "From the strap"; else -> "Strap and watch" })
             Card {
                 val h = day.heart
                 if (h == null) Text("No heart rate for this time. Wear the watch during workouts, and allow heart rate in Settings, Health Connect.", color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 22.sp)

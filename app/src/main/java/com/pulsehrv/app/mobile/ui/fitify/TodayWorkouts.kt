@@ -69,7 +69,8 @@ fun WorkoutsCard(title: String, workouts: List<FitifyWorkout>, muscles: Map<Stri
     val time = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val sorted = workouts.sortedBy { it.start }
     val from = sorted.first().start; val to = sorted.last().start + sorted.last().minutes * 60_000L
-    val bpm by produceState<Int?>(null, from, to) { value = HealthConnectRepository.heartRate(context, from, to).takeIf { it.size > 2 }?.map { it.second }?.average()?.toInt() }
+    val pulled by com.pulsehrv.app.mobile.data.Refresh.tick.collectAsState()
+    val bpm by produceState<Int?>(null, from, to, pulled) { value = HealthConnectRepository.heartRate(context, from, to).takeIf { it.size > 2 }?.map { it.second }?.average()?.toInt() }
     val top = remember(workouts, muscles) { com.pulsehrv.app.mobile.workout.WorkoutDay.muscleLevels(workouts, muscles).take(3) }
     val shades = listOf(HealthColors.teal, HealthColors.muscle(2), HealthColors.zones[0], HealthColors.muscle(4), HealthColors.zones[1])
     if (!compact) Text(title, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = modifier.padding(start = Space.xs, bottom = Space.s).semantics { heading() })

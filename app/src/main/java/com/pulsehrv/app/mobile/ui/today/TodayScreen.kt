@@ -23,6 +23,7 @@ import com.pulsehrv.app.mobile.ui.notes.NotesContent
 import com.pulsehrv.app.mobile.ui.guide.GuideNow
 import com.pulsehrv.app.mobile.ui.ready.ReadyCard
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.activity.compose.BackHandler
@@ -132,15 +133,27 @@ fun TodayScreen(
     // The How PulseHRV works page shows the same answer as Today: none once exercised.
     LaunchedEffect(ready, done) { GuideNow.figures.update { it.copy(ready = ready.takeUnless { r -> done && r is Ready.Verdict }) } }
     val arrived by com.pulsehrv.app.mobile.data.Received.changes.collectAsState()
+    val pulled by com.pulsehrv.app.mobile.data.Refresh.tick.collectAsState()
     val updated = remember(arrived, clock) { com.pulsehrv.app.mobile.data.Received.line(com.pulsehrv.app.mobile.data.Received.all(context), System.currentTimeMillis()) }
     // Asked again every five minutes while Today is open.
-    val moved by produceState<Movement.Day?>(null, today, state.allSessions.size, clock / 300_000L) { value = HealthConnectRepository.movement(context, today, System.currentTimeMillis(), walks = false) }
+    val moved by produceState<Movement.Day?>(null, today, state.allSessions.size, clock / 300_000L, pulled) { value = HealthConnectRepository.movement(context, today, System.currentTimeMillis(), walks = false) }
+    var refreshing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = refreshing, modifier = modifier, onRefresh = {
+        refreshing = true
+        if (setup.hasWatch && !isConnected) onReconnect()
+        scope.launch {
+            try { kotlinx.coroutines.coroutineScope { launch { kotlinx.coroutines.delay(600) }; com.pulsehrv.app.mobile.data.Refresh.all(context) } }
+            finally { refreshing = false }
+        }
+    }) {
     TodayContent(
         state = state, gist = gist, day = log.day(dayKey),
         exercise = ExerciseQuestion.of(exercised, today, clock, log.day(dayKey).effort),
         onFeel = { v -> answer { it.copy(feel = v) } }, onEffort = { v -> answer { it.copy(effort = v) } },
         watch = WatchStatus(isConnected, packet.isWatchCharging, packet.isOnBody, remainingSeconds.takeIf { isMeasuring }),
-        modifier = modifier, listState = listState,
+        listState = listState,
         onOpenReading = { openId = it.id },
         onDeleteReadings = viewModel::deleteReadings,
         onStopMeasuring = onStopMeasuring, onReconnect = onReconnect, onOpenSettings = onOpenSettings, onOpenHistory = onOpenHistory, onOpenNight = onOpenNight,
@@ -154,6 +167,7 @@ fun TodayScreen(
             Column {
                 if (setup.workouts) com.pulsehrv.app.mobile.ui.fitify.TodayWorkouts(now = today)
                 com.pulsehrv.app.mobile.ui.common.StrapExerciseCard(today)
+                com.pulsehrv.app.mobile.ui.workout.ExerciseGraphs(today)
             }
         }),
         updated = updated,
@@ -165,6 +179,7 @@ fun TodayScreen(
         },
         battery = setup.lowBattery?.takeIf { setup.hasWatch && System.currentTimeMillis() - setup.lowBatteryAt < 12 * 3_600_000L && !packet.isWatchCharging }
     )
+    }
     if (page != null) FullPage("Notes", { page = null }) {
         val helps = rememberHelps()?.hasResult == true
         NotesContent(log, today, { d -> LateSleep.of(sleep, Days.plus(d, 1)) }, { key, how -> DailyLog.change(context) { it.put(how(it.day(key))) } }, onHelps = if (helps) ({ page = GuidePage.HELPS }) else null)

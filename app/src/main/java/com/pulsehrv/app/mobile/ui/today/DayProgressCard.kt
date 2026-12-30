@@ -71,7 +71,7 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
     val tab = TextStyle(fontFeatureSettings = "tnum")
     Surface(Modifier.padding(horizontal = if (framed) Space.l else 0.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = if (framed) HealthColors.cardBackground else androidx.compose.ui.graphics.Color.Transparent) {
         Column(Modifier.padding(if (framed) Space.l else 0.dp)) {
-            if (keys && pts.any(ReadingSource::isStrap)) DeviceKey(pts, pts.any { it.id in beside })
+            if (pts.isNotEmpty()) DeviceKey(pts, pts.any { it.id in beside })
             PairButtons(pair) { pair = it }
             if (pts.size < 2) {
                 Text("The charts start after two clear readings today.", color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp,
@@ -116,23 +116,21 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
 /** The keys to the day's graphs, for the mark by their heading. */
 @Composable
 internal fun DayProgressKey(readings: List<MeasurementSession>) {
-    val beside = com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()
-    if (readings.any(ReadingSource::isStrap)) DeviceKey(readings, readings.any { it.id in beside })
     AverageKey("Today")
     MarkLine("Line: the general trend. Dots: your actual readings.")
     MarkLine("Slide under the graphs to see another time.")
 }
 
-/** What each mark on the graphs stands for, on a day with strap readings. */
+/** Which mark is which device, for the devices that have a reading on the graphs. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DeviceKey(pts: List<MeasurementSession>, paired: Boolean) = FlowRow(Modifier.padding(bottom = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-    Text("■ Strap", color = HealthColors.teal, fontSize = 14.sp)
-    if (pts.any { ReadingSource.isWatch(it) }) Text("● Watch", color = HealthColors.titleColor, fontSize = 14.sp)
-    if (paired) Text("○ Watch beside the strap", color = HealthColors.titleColor, fontSize = 14.sp)
-    if (pts.any { it.isCamera }) Text("△ Camera", color = HealthColors.titleColor, fontSize = 14.sp)
+    val strap = pts.any(ReadingSource::isStrap)
+    if (strap) Text("\u25A0 Strap", color = HealthColors.teal, fontSize = 14.sp)
+    if (pts.any { ReadingSource.isWatch(it) }) Text("\u25CF Watch", color = if (strap) HealthColors.subtitleColor else HealthColors.teal, fontSize = 14.sp)
+    if (paired) Text("\u25CB Watch beside the strap", color = HealthColors.subtitleColor, fontSize = 14.sp)
+    if (pts.any { it.isCamera }) Text("\u25B3 Camera", color = HealthColors.subtitleColor, fontSize = 14.sp)
 }
-
 /** Connected buttons: the two main pairs, and More for the other three. */
 @Composable
 private fun PairButtons(selected: Int, onPick: (Int) -> Unit) {
@@ -242,10 +240,9 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
                 if (k <= 0f) return@forEachIndexed
                 val at = Offset(x(i), y(k)); val r = 4.5.dp.toPx()
                 when {
-                    !split -> drawCircle(line, 4.dp.toPx(), at)
                     ReadingSource.isStrap(pts[i]) -> drawRect(line, Offset(at.x - r, at.y - r), Size(2 * r, 2 * r))
                     pts[i].isCamera -> drawPath(Path().apply { moveTo(at.x, at.y - r * 1.3f); lineTo(at.x + r * 1.2f, at.y + r); lineTo(at.x - r * 1.2f, at.y + r); close() }, sub, style = Stroke(2.dp.toPx()))
-                    else -> drawCircle(sub, 4.dp.toPx(), at)
+                    else -> drawCircle(if (split) sub else line, 4.dp.toPx(), at)
                 }
             }
             if (now > 0f) { drawCircle(bg, 9.5.dp.toPx(), Offset(x(mark), y(now))); drawCircle(line, 6.5.dp.toPx(), Offset(x(mark), y(now))) }

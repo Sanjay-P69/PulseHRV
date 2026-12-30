@@ -31,7 +31,8 @@ internal fun strapRecordings(day: Long): List<StrapSession> {
     val sessions by MeasurementHistoryRepository.allSessions.collectAsState()
     val next = remember(day) { Calendar.getInstance().apply { timeInMillis = day; add(Calendar.DAY_OF_YEAR, 1); add(Calendar.HOUR_OF_DAY, com.pulsehrv.app.mobile.insights.TodayLayout.DAY_TURNS_H) }.timeInMillis }
     val saved by StrapBeats.changes.collectAsState()
-    val list by produceState(emptyList<StrapSession>(), day, sessions.size, saved) {
+    val pulled by com.pulsehrv.app.mobile.data.Refresh.tick.collectAsState()
+    val list by produceState(emptyList<StrapSession>(), day, sessions.size, saved, pulled) {
         value = withContext(Dispatchers.IO) { StrapBeats.all(context).filter { it.start in day until next && (it.kind == "Breathing" || it.kind == "Exercise") }.sortedBy { it.start } }
     }
     return list

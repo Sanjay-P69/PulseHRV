@@ -31,10 +31,10 @@ internal fun BeatSourceCard(source: String, onPick: (String) -> Unit) {
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("How beats are found", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = HealthColors.titleColor)
-            val options = listOf("PULSE" to "Our beat finder (default)", "SAMSUNG" to "Samsung's beats")
+            val options = listOf("PULSE" to "Our beat finder (default)", "SAMSUNG" to "Watch's own beats")
             BeatFilterChipRow(options.indices.map { it to options[it].second }, options.indexOfFirst { it.first == source }.coerceAtLeast(0)) { onPick(options[it].first) }
             Text("Our beat finder reads the raw pulse signal and matched Welltory closely in tests. " +
-                "If its signal is poor on a reading, Samsung's beats are used for that reading. Applies to new readings.",
+                "If its signal is poor on a reading, the watch's own beats are used for that reading. Applies to new readings.",
                 color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
         }
     }

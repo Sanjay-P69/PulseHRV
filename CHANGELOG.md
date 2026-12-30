@@ -15,6 +15,14 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+- Progress of the day says which mark is watch, strap or camera.
+- The key under Your heart today takes less room.
+- Today's readings and the latest reading show only the averages you switched on.
+- Today's exercise shows sideways heart-rate graphs; the workout PDF now has heart and weekly effort graphs.
+- Pull Today down to read the latest data again.
+- Bottom bar: choose Shrink, Hide or Stay in Settings; changing tabs is livelier.
+- Data is named as from your watch or Health Connect instead of Samsung.
+
 ### Make Today your own
 - Settings, Customise Today: order the cards by dragging, and open, close or hide them, for four times of day.
 - Settings, Average lines: choose the 3, 7 and 30-day lines for Today and for History.

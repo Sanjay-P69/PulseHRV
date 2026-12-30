@@ -23,7 +23,7 @@ data class WorkoutDay(
     companion object {
         val FRONT = listOf("Chest", "Shoulders", "Front of arms", "Abs", "Side waist", "Front thighs", "Shins")
         val BACK = listOf("Upper back", "Back", "Back of arms", "Lower back", "Glutes", "Hamstrings", "Calves")
-        private val ZONE_NAMES = listOf("Light", "Moderate", "Vigorous", "Hard", "Very hard")
+        val ZONE_NAMES = listOf("Light", "Moderate", "Vigorous", "Hard", "Very hard")
 
         fun of(workouts: List<FitifyWorkout>, muscles: Map<String, Muscles>, heartSamples: List<kotlin.Pair<Long, Int>>, age: Int?): WorkoutDay =
             WorkoutDay(workouts.sortedBy { it.start }, workouts.sumOf { it.minutes }, workouts.sumOf { it.calories }, muscleLevels(workouts, muscles), heart(heartSamples, age))

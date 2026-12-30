@@ -88,7 +88,7 @@ internal fun SleepReportCards(r: SleepReport, summary: NightInsight.Summary, str
             Words("To sleep ${hm(n.needMin)}, which includes some catch-up, and wake at your usual ${eveningClock(n.wakeMin)}.")
         }
     }
-    Words("Sleep and heart rate from Samsung Health. Guidance, not a medical device.", quiet = true)
+    Words("Sleep and heart rate from your watch. Guidance, not a medical device.", quiet = true)
 }
 
 

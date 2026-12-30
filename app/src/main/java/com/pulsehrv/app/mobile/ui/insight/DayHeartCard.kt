@@ -41,7 +41,9 @@ internal fun DayHeart(
     skipped: List<SkippedReadings.Skip>, baseline: ReadingInsights.Baseline, day: Long, now: Long, compact: Boolean = false, bare: Boolean = false, title: String? = null
 ) {
     val context = LocalContext.current
-    val samples by produceState<List<Pair<Long, Int>>?>(null, day) { value = null; value = HealthConnectRepository.heartRate(context, day, day + DAY_MS - 1) }
+    val pulled by com.pulsehrv.app.mobile.data.Refresh.tick.collectAsState()
+    // A new day starts blank; a pull to refresh keeps the graph up while it reads again.
+    val samples by key(day) { produceState<List<Pair<Long, Int>>?>(null, pulled) { value = HealthConnectRepository.heartRate(context, day, day + DAY_MS - 1) } }
     val practices by remember { PracticeStore(context).data }.collectAsState()
     val fitify by remember { FitifyStore(context).data }.collectAsState()
     val sleep = remember(nights, day) {
@@ -55,7 +57,7 @@ internal fun DayHeart(
     val breathing = remember(practices, day) {
         practices.history.filter { it.timestamp in day until day + DAY_MS }.map { Doing(it.timestamp, it.endTs, it.name ?: "Breathing practice") }
     }
-    val moved by produceState<Movement.Day?>(null, day) { value = null; value = HealthConnectRepository.movement(context, day, minOf(day + DAY_MS, System.currentTimeMillis())) }
+    val moved by key(day) { produceState<Movement.Day?>(null, pulled) { value = HealthConnectRepository.movement(context, day, minOf(day + DAY_MS, System.currentTimeMillis())) } }
     val skips = remember(skipped, day) { SkippedReadings.inRange(skipped, day, day + DAY_MS).map { it.timestamp to it.reason } }
     val readings = remember(sessions, day) { sessions.filter { it.timestamp in day until day + DAY_MS && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f } }
     DayHeartCard(samples, day, now, sleep, exercise, breathing, readings, baseline, compact, bare, title, moved, skips)
@@ -119,7 +121,7 @@ internal fun DayHeartCard(
                 (if (walks.isEmpty()) emptyList() else listOf(CardLegend("Walking", walking))) + (if (quiet.isEmpty()) emptyList() else listOf(CardLegend("No heart rate", none))),
             totals = if (!full) emptyList() else listOf("Lowest" to "${samples.minOf { it.second }} bpm", "Average" to "${samples.map { it.second }.average().roundToInt()} bpm",
                 "Highest" to "${samples.maxOf { it.second }} bpm"),
-            note = if (!full) "" else "Swipe the graph sideways. Boxed numbers are HRV in ms." + if (quiet.any { it.why != QuietTimes.Why.UNKNOWN }) " Why heart rate is missing comes from the watch's hourly check, so the exact minute it was taken off is not known." else "",
+            note = if (!full) "" else "Swipe sideways. Boxed numbers are HRV in ms." + if (quiet.any { it.why != QuietTimes.Why.UNKNOWN }) " Times with no heart rate are approximate." else "",
             head = !compact,
             width = 1200.dp * ((end - day).toFloat() / DAY_MS),
             // Inside the HRV card the graph opens at the latest reading, not at midnight.

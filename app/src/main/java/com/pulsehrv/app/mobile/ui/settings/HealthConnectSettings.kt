@@ -27,7 +27,7 @@ internal fun HealthConnectCard(
 ) {
     Surface(shape = RoundedCornerShape(16.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Sleep and workouts from Samsung Health", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body)
+            Text("Sleep and workouts from Health Connect", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body)
             Text(
                 when {
                     !available -> "Health Connect isn't installed or needs an update on this phone. Install it from the Play Store, then come back."

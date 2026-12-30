@@ -43,8 +43,14 @@ internal fun SettingsList(
     }
     item {
         GroupHead("Today and graphs")
-        ListRow("Customise Today", "Which cards show at each time, and their order", 0, 2, icon = AppIcons.sliders, onClick = { onOpen(11) })
-        ListRow("Average lines", "3, 7 and 30-day lines on Today and History", 1, 2, icon = AppIcons.chart, onClick = { onOpen(12) })
+        ListRow("Customise Today", "Which cards show at each time, and their order", 0, 3, icon = AppIcons.sliders, onClick = { onOpen(11) })
+        ListRow("Average lines", "3, 7 and 30-day figures and lines on Today and History", 1, 3, icon = AppIcons.chart, onClick = { onOpen(12) })
+        val ctx = LocalContext.current
+        val bar = BarChoice.read(ctx)
+        val does = when (bar) { BarChoice.HIDE -> "Hides while you scroll down"; BarChoice.STAY -> "Always stays as it is"; else -> "Shrinks while you scroll down" }
+        ListRow("Bottom bar", does, 2, 3, icon = AppIcons.home, below = {
+            Segments(listOf(BarChoice.SHRINK to "Shrink", BarChoice.HIDE to "Hide", BarChoice.STAY to "Stay"), bar, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) { BarChoice.save(ctx, it) }
+        })
     }
     item {
         GroupHead("Breathing practice"); MusicChoice()
@@ -75,7 +81,7 @@ internal fun SettingsList(
     item {
         GroupHead("Workouts and health")
         ListRow("Workout apps", if (!setup.workouts) "Off" else (listOf("Fitify") + setup.apps.map { it.name }).joinToString(), 0, 2, icon = AppIcons.run, onClick = { onOpen(10) })
-        ListRow("Sleep and workouts", if (healthConnected) "Connected to Samsung Health" else "Not connected", 1, 2, icon = AppIcons.heart, onClick = { onOpen(2) })
+        ListRow("Sleep and workouts", if (healthConnected) "Connected to Health Connect" else "Not connected", 1, 2, icon = AppIcons.heart, onClick = { onOpen(2) })
     }
     item {
         GroupHead("Backup")

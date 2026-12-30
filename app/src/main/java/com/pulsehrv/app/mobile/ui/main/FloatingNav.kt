@@ -2,6 +2,14 @@ package com.pulsehrv.app.mobile.ui.main
 
 import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,18 +76,24 @@ fun FloatingNav(
     modifier: Modifier = Modifier, startOpen: Boolean = false,
     /** Without a supported watch or a strap there is no "Reading" choice, only the camera for a reading. */
     hasWatch: Boolean = true,
-    /** Lower and without words while the page is scrolled down. */
-    small: Boolean = false
+    /** Only the current place and the button, while the page is scrolled down. */
+    small: Boolean = false,
+    /** Slid out of sight while the page is scrolled down. */
+    hidden: Boolean = false,
+    /** A tap on the small bar brings the whole bar back. */
+    onExpand: () -> Unit = {}
 ) {
     var open by remember { mutableStateOf(startOpen) }
     if (open) androidx.activity.compose.BackHandler { open = false }
     LaunchedEffect(measuring != null) { if (measuring != null) open = false }
     val tall by animateDpAsState(if (small && !open && measuring == null) 48.dp else 64.dp, label = "bar")
-    val low = tall < 60.dp
+    val low = small && !open && measuring == null
+    // Never out of sight while a reading runs or the menu is open.
+    val down by animateDpAsState(if (hidden && !open && measuring == null) 160.dp else 0.dp, label = "hide")
     Box(modifier.fillMaxSize()) {
         if (open) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close menu") { open = false })
-        else Fade(Modifier.align(Alignment.BottomCenter), tall + 72.dp)
+        else if (!hidden || measuring != null) Fade(Modifier.align(Alignment.BottomCenter), tall + 72.dp)
         if (open) Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 100.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s)
@@ -91,20 +105,25 @@ fun FloatingNav(
             Choice(AppIcons.heart, "ECG from the strap", null) { open = false; onEcg() }
             if (!cameraFirst) camera()
         }
-        Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (low) Space.s else Space.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        Row(Modifier.align(Alignment.BottomCenter).offset { androidx.compose.ui.unit.IntOffset(0, down.roundToPx()) }.navigationBarsPadding().padding(bottom = if (low) Space.s else Space.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             Surface(shape = CircleShape, color = HealthColors.teal, shadowElevation = 3.dp) {
                 Row(Modifier.height(tall).padding(if (low) 0.dp else 4.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     MainTab.entries.forEach { t ->
                         val on = t == tab
                         val pill by animateColorAsState(if (on) HealthColors.background else HealthColors.teal, label = "tab")
                         val ink = if (on) HealthColors.teal else HealthColors.onAccent
-                        Row(
-                            Modifier.fillMaxHeight().clip(CircleShape).background(pill).selectable(on, role = Role.Tab) { open = false; onTab(t) }
-                                .semantics { contentDescription = t.label }.widthIn(min = 56.dp).padding(start = 16.dp, end = if (on && !low) 20.dp else 16.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally)
-                        ) {
-                            Icon(t.icon, null, tint = ink)
-                            if (on && !low) Text(t.label, color = ink, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, maxLines = 1)
+                        val grow by animateFloatAsState(if (on) 1.15f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "icon")
+                        AnimatedVisibility(visible = on || !low, modifier = Modifier.fillMaxHeight()) {
+                            Row(
+                                Modifier.fillMaxHeight().clip(CircleShape).background(pill).selectable(on, role = Role.Tab) { open = false; if (low) onExpand() else onTab(t) }
+                                    .semantics { contentDescription = t.label }.widthIn(min = 56.dp).padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(t.icon, null, Modifier.graphicsLayer { scaleX = grow; scaleY = grow }, tint = ink)
+                                AnimatedVisibility(visible = on && !low, enter = expandHorizontally(spring(dampingRatio = 0.7f)) + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                                    Text(t.label, color = ink, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = Space.s))
+                                }
+                            }
                         }
                     }
                 }
