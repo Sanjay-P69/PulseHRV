@@ -98,12 +98,15 @@ fun FloatingNav(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 100.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s)
         ) {
+            val first = remember { cameraFirst } // as it was when the menu opened
             val camera = @Composable { Choice(Icons.Outlined.PhotoCamera, "Camera reading", null) { open = false; onMeasureCamera() } }
-            if (cameraFirst) camera()
+            // Offered only while the strap answers, or while an exercise is already being recorded.
+            val recording by com.pulsehrv.app.mobile.strap.StrapExerciseService.run.collectAsState()
+            if (com.pulsehrv.app.mobile.ui.today.rememberStrapHere() || recording.running) Choice(Icons.Outlined.DirectionsRun, "Exercise with the strap", null) { open = false; onExerciseStrap() }
+            if (first) camera()
             if (hasStrap || hasWatch) Choice(AppIcons.pulse, "Reading, 3 min", watchBlocker.takeUnless { hasStrap }) { open = false; onReading() }
-            Choice(Icons.Outlined.DirectionsRun, "Exercise with the strap", null) { open = false; onExerciseStrap() }
             Choice(AppIcons.heart, "ECG from the strap", null) { open = false; onEcg() }
-            if (!cameraFirst) camera()
+            if (!first) camera()
         }
         Row(Modifier.align(Alignment.BottomCenter).offset { androidx.compose.ui.unit.IntOffset(0, down.roundToPx()) }.navigationBarsPadding().padding(bottom = if (low) Space.s else Space.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             Surface(shape = CircleShape, color = HealthColors.teal, shadowElevation = 3.dp) {

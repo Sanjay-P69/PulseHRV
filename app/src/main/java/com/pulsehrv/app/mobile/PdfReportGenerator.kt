@@ -825,7 +825,7 @@ object PdfReportGenerator {
         if (activity != null) {
             activity.runOnUiThread {
                 try {
-                    AlertDialog.Builder(activity)
+                    AlertDialog.Builder(activity, if (HealthColors.isDark) android.R.style.Theme_DeviceDefault_Dialog_Alert else android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                         .setTitle(dialogTitle)
                         .setMessage(dialogMessage)
                         .setPositiveButton("Open") { _, _ -> viewPdfFile(activity, file) }

@@ -3,8 +3,8 @@ package com.pulsehrv.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.PhonelinkOff
@@ -60,13 +60,12 @@ private fun Notice(icon: androidx.compose.ui.graphics.vector.ImageVector, title:
 
 /** Which reading to take. */
 @Composable
-internal fun NewReadingScreen(onThreeMinutes: () -> Unit, onBeats: () -> Unit, onExercise: () -> Unit, onBack: () -> Unit) =
+internal fun NewReadingScreen(onThreeMinutes: () -> Unit, onBeats: () -> Unit, onBack: () -> Unit) =
     SwipeBack(onBack) {
         WatchList {
             item { Body("New reading") }
             item { RowButton("3 minutes", "Sit still", icon = Icons.Outlined.FavoriteBorder, onClick = onThreeMinutes) }
             item { RowButton("300 beats", "Stops at 300 clean beats", icon = Icons.Outlined.FavoriteBorder, onClick = onBeats) }
-            item { RowButton("Exercise", "Start a workout", icon = Icons.AutoMirrored.Rounded.DirectionsRun, onClick = onExercise) }
         }
     }
 /** A scaling list with the bezel/crown wired up and a position indicator at the right edge. */

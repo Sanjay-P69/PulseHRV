@@ -15,6 +15,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+- Choose Light or Dark in Settings, whatever the phone is set to. New welcome cards. A bell for both halves of very quick breaths. Exercise is offered only with the chest strap on. The watch no longer shows an old screen before a reading starts.
 - PDF reports: PulseHRV's symbol on every page, your day or week for comparison, and two new ones: sleep over 30 or 60 nights and exercise over 5 weeks (History, then Sleep or Exercise, then the PDF button).
 - Today is simpler: your reading in a ring, three tiles for sleep, exercise and breathing, what to do next, and one graph. Everything else opens with one tap.
 - Progress of the day says which mark is watch, strap or camera.

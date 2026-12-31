@@ -7,7 +7,7 @@ object SessionCues {
     /** Between the two, the short words "In" and "Out" fit (the fast part of Sudarshan Kriya). */
     const val FULL_WORD_SEC = 2.0
 
-    /** A breath in or out this short is too quick for words: one bell marks each breath, on the way out. */
+    /** A breath in or out this short is too quick for words: a bell marks the breath in and the breath out. */
     const val FAST_SEC = 1.0
     fun isFast(phase: BreathPhase) = (phase.type == BreathPhaseType.INHALE || phase.type == BreathPhaseType.EXHALE) && phase.durationSec <= FAST_SEC
 

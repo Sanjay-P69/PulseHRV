@@ -53,7 +53,7 @@ internal fun EffortCard(x: WorkoutExtras, dayIndex: Int, modifier: Modifier = Mo
             Line("Total", "${e.result.minutes.sum()}", "", "${e.result.points}", HealthColors.titleColor)
             Small("Harder minutes count for more. The zones are those of the graph above." + if (x.also.isEmpty()) "" else " Also counted: ${x.also.joinToString(", ")}.", Modifier.padding(top = Space.s))
         }
-        else -> Body("Effort needs heart rate for at least half of the workout. Start the exercise on your watch too, so it measures all the time.")
+        else -> Body("Effort needs heart rate for at least half of the workout. Wear the chest strap during the exercise, so your heart is measured all the time.")
     }
     HorizontalDivider(Modifier.padding(top = Space.l, bottom = Space.m), color = HealthColors.divider)
     Row {

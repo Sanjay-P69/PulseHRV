@@ -214,7 +214,9 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
 
     private fun onPhase(p: BreathPhase, run: BreathingRun) {
         if (!run.muted && SessionCues.isFast(p)) {
-            if (p.type == com.pulsehrv.app.mobile.pranayama.BreathPhaseType.EXHALE) bellId?.let { bell?.play(it, 0.8f, 0.8f, 1, 0, 1f) }
+            // Too quick for words: a bell each way, higher going in and lower going out.
+            val pitch = if (p.type == com.pulsehrv.app.mobile.pranayama.BreathPhaseType.INHALE) 1.26f else 1f
+            bellId?.let { bell?.play(it, 0.8f, 0.8f, 1, 0, pitch) }
         } else if (!run.muted) {
             val words = SessionCues.voiceFor(p)
             tts?.setSpeechRate(if (p.durationSec < SessionCues.FULL_WORD_SEC) 1.2f else 0.85f)

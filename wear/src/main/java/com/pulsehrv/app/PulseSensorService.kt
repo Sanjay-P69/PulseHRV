@@ -536,6 +536,9 @@ class PulseSensorService : Service(), SensorEventListener {
         hrvEngine.clear()
         ibiTracker.acceptFrom(System.currentTimeMillis())
         sessionHeartRates.clear()
+        // The screen must not show the last reading's figures or its weak-signal note while this one starts.
+        signalWeak = false
+        lastPacket = lastPacket.copy(signalWeak = false, rmssd = 0f)
         isMeasuring180s = true
         measurementLengthSec = when {
             target > 0 -> BEAT_READING_MAX_SEC

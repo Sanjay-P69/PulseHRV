@@ -6,6 +6,13 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-31 - Watch start flash, fast-breath bells, strap-only exercise, light/dark choice, new welcome cards
+- Owner: old screen flashed before a manual reading after a weak one; bell only on the fast out-breath; watch Exercise not useful, offer exercise only with the strap; redo intro cards; force light or dark.
+- Flash causes: the "starting" flag was cleared a moment before the new service snapshot arrived; the chooser closed before the next screen; the last reading's weak-signal packet stayed until the first tick.
+- Changed: those three; bell on both fast breaths (higher in); Exercise row removed from the watch; phone menu offers strap exercise only while beats arrive; Settings "Light or dark" (ThemeChoice); five welcome cards.
+- Verified (automated): :app and :wear unit tests, debug builds incl. watchface; reviewer findings fixed. Lint not run.
+- Owner to check on device: no flash after a failed reading; both bells; Exercise appears a few seconds after opening the round button with the strap on; forced Light/Dark, including the clock and battery icons.
+
 ## 2026-12-31 - PDF reports: one title and footer, new comparisons, two long reports
 - Owner asked for presentable, detailed reports with PulseHRV and its symbol in the title and footer, and nothing removed.
 - Changed (`report/` package): shared title band and footer; reading report is 2 pages with "Your day up to this reading"; night report adds sleep length against the 6 nights before and paginates all readings; day chart shows sleep, exercise and breathing blocks; week/month start with a verdict and a line per day, and "learned about you" has its own page; workout report adds 4 weeks and HRV before/after. New: sleep report for 30 or 60 nights and a 5-week exercise report, from History > Sleep or Exercise > PDF. Health Connect is now read 36 days back.

@@ -43,12 +43,17 @@ internal fun SettingsList(
     }
     item {
         GroupHead("Today and graphs")
-        ListRow("Customise Today", "Which cards show at each time, and their order", 0, 3, icon = AppIcons.sliders, onClick = { onOpen(11) })
-        ListRow("Average lines", "3, 7 and 30-day figures and lines on Today and History", 1, 3, icon = AppIcons.chart, onClick = { onOpen(12) })
+        val look = LocalContext.current
+        val theme = com.pulsehrv.app.mobile.ThemeChoice.read(look)
+        ListRow("Light or dark", when (theme) { "LIGHT" -> "Always light"; "DARK" -> "Always dark"; else -> "The same as your phone" }, 0, 4, icon = AppIcons.sun, below = {
+            Segments(listOf("PHONE" to "As phone", "LIGHT" to "Light", "DARK" to "Dark"), theme, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) { com.pulsehrv.app.mobile.ThemeChoice.save(look, it) }
+        })
+        ListRow("Customise Today", "Which cards show at each time, and their order", 1, 4, icon = AppIcons.sliders, onClick = { onOpen(11) })
+        ListRow("Average lines", "3, 7 and 30-day figures and lines on Today and History", 2, 4, icon = AppIcons.chart, onClick = { onOpen(12) })
         val ctx = LocalContext.current
         val bar = BarChoice.read(ctx)
         val does = when (bar) { BarChoice.HIDE -> "Hides while you scroll down"; BarChoice.STAY -> "Always stays as it is"; else -> "Shrinks while you scroll down" }
-        ListRow("Bottom bar", does, 2, 3, icon = AppIcons.home, below = {
+        ListRow("Bottom bar", does, 3, 4, icon = AppIcons.home, below = {
             Segments(listOf(BarChoice.SHRINK to "Shrink", BarChoice.HIDE to "Hide", BarChoice.STAY to "Stay"), bar, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) { BarChoice.save(ctx, it) }
         })
     }
@@ -96,7 +101,7 @@ internal fun SettingsList(
         var works by rememberSaveable { mutableStateOf(false) }
         ListRow("How PulseHRV works", "Every rule behind the advice, with its source", 0, 4, icon = AppIcons.note, onClick = { works = true })
         if (works) com.pulsehrv.app.mobile.ui.guide.HowItWorksDialog(null) { works = false }
-        ListRow("How to use PulseHRV", "Four short cards", 1, 4, icon = AppIcons.info, onClick = { intro = true })
+        ListRow("How to use PulseHRV", "Five short cards", 1, 4, icon = AppIcons.info, onClick = { intro = true })
         if (intro) androidx.compose.ui.window.Dialog(onDismissRequest = { intro = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             com.pulsehrv.app.mobile.ui.main.HowToUse { intro = false }
         }

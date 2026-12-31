@@ -56,6 +56,7 @@ import androidx.compose.ui.zIndex
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.sin
+import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -70,6 +71,10 @@ class MainActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 33 && savedInstanceState == null &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        // The first picture is already in the chosen colours.
+        val phoneDark = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        HealthColors.isDark = ThemeChoice.dark(ThemeChoice.read(this), phoneDark)
+        window.decorView.setBackgroundColor(HealthColors.background.toArgb())
         setContent {
             PulseHrvTheme {
                 Surface(

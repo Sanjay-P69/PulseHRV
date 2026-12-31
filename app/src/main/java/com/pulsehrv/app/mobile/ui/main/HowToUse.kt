@@ -6,6 +6,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,17 +26,32 @@ import com.pulsehrv.app.mobile.ui.common.AppIcons
 import com.pulsehrv.app.mobile.ui.common.MainButton
 import kotlinx.coroutines.launch
 
-private data class Card(val icon: ImageVector, val title: String, val lines: List<String>)
+private data class Card(val icon: ImageVector, val title: String, val points: List<Pair<ImageVector, String>>)
 
 private val cards
     get() = listOf(
-        Card(AppIcons.heart, "What HRV tells you", listOf("HRV is the small change in time between heartbeats.", "Higher than your own usual often means rested. Lower often means busy or tired.", "It is a wellness guide, not a diagnosis.")),
-        Card(AppIcons.watch, "Take a reading", listOf("On a Galaxy Watch, tap New reading, then 3 minutes.", "Sit still, with the strap snug. It comes to this phone by itself.", "No Galaxy Watch? Tap the round button at the bottom, then Camera reading.")),
-        Card(AppIcons.note, "Breathe", listOf("Open Breathe for an exercise that suits this moment.", "Tap Start and follow the line: up is in, down is out.")),
-        Card(AppIcons.chart, "History and report", listOf("Today shows your latest reading and last night.", "History shows days, weeks and months, and makes a PDF for your doctor."))
+        Card(AppIcons.heart, "What HRV tells you", listOf(
+            AppIcons.pulse to "The small change in time between heartbeats.",
+            AppIcons.chart to "Above your own usual often means rested. Below often means busy or tired.",
+            AppIcons.info to "A wellness guide, not a diagnosis.")),
+        Card(AppIcons.watch, "Take a reading", listOf(
+            AppIcons.watch to "Galaxy Watch: New reading, then 3 minutes. It comes to this phone by itself.",
+            AppIcons.pulse to "Chest strap: on Today, tap the round button at the bottom, then Reading.",
+            AppIcons.phone to "Neither? Tap that button, then Camera reading.")),
+        Card(AppIcons.sun, "Your day", listOf(
+            AppIcons.heart to "Today shows your latest reading and how it compares with your usual.",
+            AppIcons.moon to "Last night's sleep, and your exercise.",
+            AppIcons.sliders to "Settings, Customise Today: choose the cards and their order.")),
+        Card(AppIcons.run, "Breathe and exercise", listOf(
+            AppIcons.note to "Breathe suggests an exercise for this moment. Up is in, down is out.",
+            AppIcons.vibrate to "Very quick breaths: a high bell in, a lower bell out.",
+            AppIcons.run to "Wearing the strap? The round button also offers Exercise.")),
+        Card(AppIcons.chart, "History and reports", listOf(
+            AppIcons.chart to "See days, weeks and months.",
+            AppIcons.note to "Tap PDF for a report you can share with your doctor.",
+            AppIcons.moon to "Long reports: sleep over 30 or 60 nights, exercise over 5 weeks."))
     )
-
-/** Four picture cards to swipe through. Shown at the first start, and from Settings. */
+/** Five picture cards to swipe through. Shown at the first start, and from Settings. */
 @Composable
 fun HowToUse(onDone: () -> Unit) {
     val all = cards
@@ -48,11 +64,16 @@ fun HowToUse(onDone: () -> Unit) {
             HorizontalPager(pager, Modifier.weight(1f)) { i ->
                 val c = all[i]
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Box(Modifier.size(160.dp).clip(CircleShape).background(HealthColors.tile), contentAlignment = Alignment.Center) {
-                        Icon(c.icon, null, Modifier.size(80.dp), tint = HealthColors.onTile)
+                    Box(Modifier.size(112.dp).clip(CircleShape).background(HealthColors.tile), contentAlignment = Alignment.Center) {
+                        Icon(c.icon, null, Modifier.size(56.dp), tint = HealthColors.onTile)
                     }
                     Text(c.title, color = HealthColors.titleColor, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
-                    c.lines.forEach { Text(it, color = HealthColors.bodyColor, fontSize = TypeScale.title, lineHeight = 26.sp, textAlign = TextAlign.Center) }
+                    c.points.forEach { (icon, words) ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(HealthColors.cardBackground).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(icon, null, Modifier.size(28.dp), tint = HealthColors.teal)
+                            Text(words, color = HealthColors.bodyColor, fontSize = TypeScale.title, lineHeight = 26.sp)
+                        }
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).semantics { contentDescription = "Card ${pager.currentPage + 1} of ${all.size}" }, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {

@@ -199,14 +199,17 @@ class WearMainViewModel(
     /** A reading asked for on the watch that the service has not begun yet: when, and its beat target. */
     private val starting = MutableStateFlow<Pair<Long, Int>?>(null)
 
+    /** The request the service has taken up. Kept beside each snapshot, so the two never disagree for a moment. */
+    private var taken: Pair<Long, Int>? = null
+
     private val service = flow {
         while (true) {
             val snap = link.snapshot()
             val (w, finished) = watch.next(snap, now())
             watch = w
             if (finished != null) result.value = finished
-            if (snap.isMeasuring) starting.value = null
-            emit(snap)
+            if (snap.isMeasuring) taken = starting.value
+            emit(snap to taken)
             delay(500L)
         }
     }
@@ -219,18 +222,19 @@ class WearMainViewModel(
     }
 
     // No clock in the state itself: an unchanged state is equal, so the screen only redraws on a real change.
-    val state: StateFlow<WearUiState> = combine(service, saved, result, refusalAckAt, starting) { snap, s, res, ack, asked ->
-        wearUiState(startingSnapshot(snap, asked, now()), s.latest, s.skip, res, refusalShown(snap.startRejectedAtMs, ack), s.recent, s.nearby)
+    // Built on first use, so a reading asked for as the app opens is already in the first picture.
+    val state: StateFlow<WearUiState> by lazy { combine(service, saved, result, refusalAckAt, starting) { (snap, done), s, res, ack, asked ->
+        wearUiState(startingSnapshot(snap, asked.takeIf { it !== done }, now()), s.latest, s.skip, res, refusalShown(snap.startRejectedAtMs, ack), s.recent, s.nearby)
     }.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000L),
-        wearUiState(link.snapshot(), link.latestScore(), null, null, refused = false)
-    )
+        wearUiState(startingSnapshot(link.snapshot(), starting.value, now()), link.latestScore(), null, null, refused = false)
+    ) }
 
     fun onSensorPermissionGranted() = link.startServiceIfNeeded()
     fun startReading() = begin(0) { link.startReading() }
     fun startBeatReading() = begin(BEAT_TARGET) { link.startBeatReading() }
     /** The reading screen comes up at once: no old result or Home while the service gets going. */
-    private fun begin(beats: Int, start: () -> Unit) { result.value = null; starting.value = now() to beats; start() }
+    private fun begin(beats: Int, start: () -> Unit) { starting.value = now() to beats; result.value = null; start() }
     fun cancelReading() { watch = ReadingWatch(); starting.value = null; link.cancelReading() }
     fun dismissResult() { result.value = null }
     fun retryReading() { dismissResult(); startReading() }

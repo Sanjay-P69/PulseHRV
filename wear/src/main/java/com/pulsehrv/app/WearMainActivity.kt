@@ -79,6 +79,8 @@ fun WearAppScreen(viewModel: WearMainViewModel, opened: Int = 0) {
     }
 
     val service = state.service
+    // The chooser goes only when another screen is ready, so Home never shows in between.
+    LaunchedEffect(state.screen) { if (state.screen != WearScreen.HOME) choosing = false }
 
     // The watch's back button closes whatever is on top of Home.
     BackHandler(enabled = state.refused || state.result != null || showRecentSheet || choosing) {
@@ -156,9 +158,8 @@ fun WearAppScreen(viewModel: WearMainViewModel, opened: Int = 0) {
                 onBack = { showRecentSheet = false }
             )
             choosing -> NewReadingScreen(
-                onThreeMinutes = { choosing = false; viewModel.startReading() },
-                onBeats = { choosing = false; viewModel.startBeatReading() },
-                onExercise = { choosing = false; viewModel.setExercise(true) },
+                onThreeMinutes = { viewModel.startReading() },
+                onBeats = { viewModel.startBeatReading() },
                 onBack = { choosing = false }
             )
             else -> IdleWatchHomeScreen(
