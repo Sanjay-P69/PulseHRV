@@ -112,7 +112,7 @@ object NightPdfReport {
 
         g.footer(c, p, 1, 2)
         c = newPage()
-        y = g.header(c, p, "Night HRV report", nightName, "continued")
+        y = g.header(c, p, "Night HRV report", nightName, "continued", first = false)
 
         n.restPct?.let { rest ->
             y = g.sectionTitle(c, p, "Rest vs alert balance", y)
@@ -134,7 +134,7 @@ object NightPdfReport {
             if (rows < 1) {
                 g.footer(c, p, no++, total)
                 c = newPage()
-                y = g.header(c, p, "Night HRV report", nightName, "continued")
+                y = g.header(c, p, "Night HRV report", nightName, "continued", first = false)
                 continue
             }
             y = g.sectionTitle(c, p, "Night readings", y)

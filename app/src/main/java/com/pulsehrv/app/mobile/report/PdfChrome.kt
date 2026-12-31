@@ -12,9 +12,21 @@ object PdfChrome {
     private val TEAL = Color.parseColor("#00695C")
     private const val BAND = 76f
 
-    /** Draws the title band and returns the y where the page's content starts. */
-    fun header(c: Canvas, p: Paint, title: String, line1: String, line2: String): Float {
+    /**
+     * Draws the title and returns the y where the page's content starts. Only the [first] page has the large band
+     * with the symbol; later pages have one small line, and the footer carries PulseHRV and its symbol.
+     */
+    fun header(c: Canvas, p: Paint, title: String, line1: String, line2: String, first: Boolean = true): Float {
         val g = PdfReportGenerator
+        if (!first) {
+            p.style = Paint.Style.FILL; p.typeface = g.REG; p.textSize = 9f; p.color = g.MUTED; p.textAlign = Paint.Align.LEFT
+            c.drawText(title, g.M, 30f, p)
+            p.textAlign = Paint.Align.RIGHT
+            c.drawText(line1, g.M + g.CW, 30f, p)
+            p.textAlign = Paint.Align.LEFT; p.color = g.LINE
+            c.drawRect(g.M, 38f, g.M + g.CW, 39f, p)
+            return 52f
+        }
         p.style = Paint.Style.FILL; p.color = TEAL; p.textAlign = Paint.Align.LEFT
         c.drawRect(0f, 0f, g.PAGE_W.toFloat(), BAND, p)
         val left = if (g.drawLogo(c, g.M, 18f, 40f)) g.M + 52f else g.M

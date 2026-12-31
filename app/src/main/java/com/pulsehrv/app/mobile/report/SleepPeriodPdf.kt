@@ -73,7 +73,7 @@ object SleepPeriodPdf {
         // Newest first, as in History.
         list.reversed().chunked(PER_PAGE).forEach { part ->
             val c = newPage(); no++
-            var y = g.header(c, p, title, range, "${list.count { it.asleepMin != null }} nights with sleep recorded")
+            var y = g.header(c, p, title, range, "${list.count { it.asleepMin != null }} nights with sleep recorded", first = no == 1)
             if (no == 1) {
                 val slept = list.mapNotNull { it.asleepMin }; val low = list.mapNotNull { it.low }; val hrv = list.mapNotNull { it.hrv }
                 fun over(n: Int) = "over $n nights"
@@ -122,7 +122,7 @@ object SleepPeriodPdf {
         }
 
         val c = newPage(); no++
-        var y = g.header(c, p, title, range, "Day by day")
+        var y = g.header(c, p, title, range, "Day by day", first = false)
         val first = short.format(Date(list.first().day)); val last = short.format(Date(list.last().day))
         y = TrendGraph.draw(c, p, "Heart rate during sleep, bpm", listOf(
             TrendGraph.Line("Lowest", g.BLUE, list.map { it.low?.toFloat() }),

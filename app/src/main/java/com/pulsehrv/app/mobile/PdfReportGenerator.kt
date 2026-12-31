@@ -176,7 +176,7 @@ object PdfReportGenerator {
 
         footer(c, p, 1, 2)
         c = newPage()
-        y = header(c, p, "HRV reading report", "Reading of ${dayFmt.format(ts)}", timeFmt.format(ts))
+        y = header(c, p, "HRV reading report", "Reading of ${dayFmt.format(ts)}", timeFmt.format(ts), first = false)
 
         // Real beat-to-beat intervals (only for readings stored with their beats).
         if (ibis != null) {
@@ -240,7 +240,7 @@ object PdfReportGenerator {
             page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 3 + i).create())
             val c = page.canvas
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            var y = header(c, p, "Daily HRV report · readings (continued)", dayFmt.format(Date(dayStart)), "")
+            var y = header(c, p, "Daily HRV report · readings (continued)", dayFmt.format(Date(dayStart)), "", first = false)
             val from = LOG_ROWS_PAGE2 + i * LOG_ROWS_MORE
             logTable(c, p, day.subList(from, minOf(day.size, from + LOG_ROWS_MORE)), b, y)
             footer(c, p, 3 + i, total)
@@ -296,7 +296,7 @@ object PdfReportGenerator {
         page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, n).create())
         run {
             val c = page.canvas; val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            var y = header(c, p, title, range, "${rows.size} readings · ${rows.count { !it.isLowQuality && !it.isExercise }} used")
+            var y = header(c, p, title, range, "${rows.size} readings · ${rows.count { !it.isLowQuality && !it.isExercise }} used", first = false)
             y = sectionTitle(c, p, "Summary scores", y)
             if (scores != null) {
                 y = tileRow(c, p, scores.map { Tile(it.name, "${it.value} / 100", when { it.value >= 75 -> "Strong"; it.value >= 55 -> "Fair"; else -> "Low" }) }, y) + 10f
@@ -322,7 +322,7 @@ object PdfReportGenerator {
         page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, n).create())
         run {
             val c = page.canvas; val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            var y = header(c, p, title, range, "")
+            var y = header(c, p, title, range, "", first = false)
             y = sectionTitle(c, p, "What PulseHRV has learned about you", y)
             if (!learned.ready) y = paragraph(c, p, "Still learning: ${learned.daysCollected} of ${PersonalLearning.MIN_DAYS} days collected, ${learned.daysNeeded} more needed.", M, y, CW, 10f, BODY)
             else {
@@ -341,7 +341,7 @@ object PdfReportGenerator {
             n++
             page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, n).create())
             val c = page.canvas; val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            var y = header(c, p, "$title · by measure", range, "")
+            var y = header(c, p, "$title · by measure", range, "", first = false)
             chunk.forEach { st ->
                 y = sectionTitle(c, p, st.metric.label + (st.verdict?.let { " · " + it.word } ?: ""), y)
                 y = paragraph(c, p, st.metric.meaning, M, y, CW, 9f, MUTED)
@@ -359,7 +359,7 @@ object PdfReportGenerator {
             n++
             page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, n).create())
             val c = page.canvas; val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            val y = header(c, p, "$title · all readings" + if (i > 0) " (continued)" else "", range, "")
+            val y = header(c, p, "$title · all readings" + if (i > 0) " (continued)" else "", range, "", first = false)
             logTable(c, p, part, b, y, withDate = true)
             footer(c, p, n, total)
             doc.finishPage(page)
@@ -480,7 +480,7 @@ object PdfReportGenerator {
 
     internal fun drawDayPage2(c: Canvas, day: List<MeasurementSession>, b: ReadingInsights.Baseline, dayStart: Long, total: Int) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        var y = header(c, p, "Daily HRV report · trends and readings", dayFmt.format(Date(dayStart)), "")
+        var y = header(c, p, "Daily HRV report · trends and readings", dayFmt.format(Date(dayStart)), "", first = false)
         val rest = day.filter { !it.isExercise }
         val h = 128f
         val half = (CW - 14f) / 2f
@@ -549,8 +549,8 @@ object PdfReportGenerator {
         return true
     }
 
-    internal fun header(c: Canvas, p: Paint, title: String, line1: String, line2: String): Float =
-        com.pulsehrv.app.mobile.report.PdfChrome.header(c, p, title, line1, line2)
+    internal fun header(c: Canvas, p: Paint, title: String, line1: String, line2: String, first: Boolean = true): Float =
+        com.pulsehrv.app.mobile.report.PdfChrome.header(c, p, title, line1, line2, first)
 
     internal fun footer(c: Canvas, p: Paint, n: Int, total: Int) = com.pulsehrv.app.mobile.report.PdfChrome.footer(c, p, n, total)
     internal fun sectionTitle(c: Canvas, p: Paint, text: String, y: Float): Float {

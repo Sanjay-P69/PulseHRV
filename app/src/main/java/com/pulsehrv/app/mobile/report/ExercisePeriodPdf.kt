@@ -122,7 +122,7 @@ object ExercisePeriodPdf {
         PdfChrome.bars(c, p, RectF(g.M, y, g.M + g.CW, y + 90f), listOf("4 weeks ago", "3 weeks ago", "2 weeks ago", "Week before", "Last 7 days"), weeks.map { it.toFloat() }, 4) { "${it.toInt()}" }
         g.footer(c, p, no, 0)
 
-        fun next(sub: String) { c = newPage(); no++; y = g.header(c, p, title, range, sub) }
+        fun next(sub: String) { c = newPage(); no++; y = g.header(c, p, title, range, sub, first = false) }
         fun need(space: Float, sub: String) { if (y + space > g.FOOTER_Y - 10f) { g.footer(c, p, no, 0); next(sub) } }
 
         next("Each workout")
