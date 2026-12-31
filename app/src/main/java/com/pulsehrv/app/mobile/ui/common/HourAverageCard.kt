@@ -60,3 +60,28 @@ internal fun HourAverageColumns(a: HourAverages.At, modifier: Modifier = Modifie
         if (figures.any { it.third == null }) Text("Not enough days yet for every figure.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
     }
 }
+
+/** The same figures stacked in a narrow column, beside the reading's ring. */
+@Composable
+internal fun HourAverageSide(a: HourAverages.At, now: Int, modifier: Modifier = Modifier) {
+    val on = shownAverages()
+    val figures = listOf(Triple("3d", "3 days", a.d3), Triple("7d", "7 days", a.d7), Triple("30d", "30 days", a.d30)).filter { it.first in on }
+    if (figures.isEmpty()) return
+    Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        Text("Usual", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+        figures.forEach { (_, name, value) ->
+            val off = value?.let { now - it }
+            val said = off?.let { if (it > 0) ", now $it higher" else if (it < 0) ", now ${-it} lower" else ", now the same" }.orEmpty()
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.semantics(mergeDescendants = true) {
+                contentDescription = "Usual at this time, $name: ${value?.let { "$it milliseconds" } ?: "not enough days yet"}$said"
+            }) {
+                Text(name, color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(value?.toString() ?: "-", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.SemiBold)
+                    if (off != null && off != 0) Text((if (off > 0) " \u25B2" else " \u25BC") + kotlin.math.abs(off), fontSize = TypeScale.caption,
+                        color = if (off > TodayLayout.SAME_MS) HealthColors.teal else if (off < -TodayLayout.SAME_MS) HealthColors.moderate else HealthColors.subtitleColor)
+                }
+            }
+        }
+    }
+}

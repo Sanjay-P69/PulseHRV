@@ -53,7 +53,7 @@ private val tabular = TextStyle(fontFeatureSettings = "tnum")
 internal fun ReadingRing(value: Float, range: PersonalNormal.Range?, dot: Color, modifier: Modifier = Modifier) {
     val track = HealthColors.track; val band = HealthColors.normalBand; val ground = HealthColors.cardBackground
     val words = "${value.roundToInt()} ms HRV" + (range?.let { ", usual ${it.low.roundToInt()} to ${it.high.roundToInt()}" } ?: "")
-    Box(modifier.size(176.dp).semantics(mergeDescendants = true) { contentDescription = words }, contentAlignment = Alignment.Center) {
+    Box(modifier.size(152.dp).semantics(mergeDescendants = true) { contentDescription = words }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val wide = 12.dp.toPx()
             val inset = wide
@@ -72,7 +72,7 @@ internal fun ReadingRing(value: Float, range: PersonalNormal.Range?, dot: Color,
             drawCircle(dot, 8.dp.toPx(), c)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${value.roundToInt()}", color = HealthColors.titleColor, fontSize = 48.sp, fontWeight = FontWeight.SemiBold, style = tabular)
+            Text("${value.roundToInt()}", color = HealthColors.titleColor, fontSize = 44.sp, fontWeight = FontWeight.SemiBold, style = tabular)
             Text("ms HRV", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
         }
     }

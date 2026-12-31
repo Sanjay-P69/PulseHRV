@@ -6,6 +6,11 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-31 - Today: compact reading card; Exercise and Fitness joined
+- Owner asked: device labels left of the ring and usual 3/7/30 figures right of it (no separate boxes); one 'Exercise and fitness' box, also opened by the Exercise tile.
+- Verified (automated): :app unit tests and debug build; Today screenshots looked at. Wear not rebuilt (no change).
+- Owner to check on the phone.
+
 ## 2026-12-31 - Today redesigned: summary first, detail one tap deeper
 - Why: owner asked for a clear, crisp Today to the standard of leading health apps (design: docs/superpowers/specs/2026-12-31-today-redesign-design.md).
 - Changed: reading in a ring of the usual range; tiles (sleep, exercise, breathing); "Next for you"; one day graph ("Show ... as well" opens both); other cards are rows or small previews that open their own page (`ui/today/TodaySummaryParts.kt`). Customise Today: Open now shows the card or preview, Closed a row; Exercise advice and breathing stay under "Next for you".

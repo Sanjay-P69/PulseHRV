@@ -114,16 +114,22 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
                 Text(mainResultTime(s, now), color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp, modifier = Modifier.weight(1f))
                 Mark("About this reading", alert = skipped != null || note != null || newer?.startsWith("nothing newer") == false) { words.forEach { MarkLine(it) } }
             }
-            ReadingRing(s.rmssdStandard, if (during) null else b.referenceFor(s).range, stateColor(st), Modifier.align(Alignment.CenterHorizontally).padding(top = Space.s))
+            val usual = com.pulsehrv.app.mobile.ui.common.rememberHourAverages(state.allSessions, state.during).at(s.timestamp)
+            val watch = com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()[s.id]
+            Row(Modifier.fillMaxWidth().padding(top = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                // One under the other: the device the figure came from, then the watch read at the same moment.
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                    com.pulsehrv.app.mobile.ui.common.SourceStamp(s)
+                    watch?.let { com.pulsehrv.app.mobile.ui.common.WatchBeside("${it.rmssdStandard.roundToInt()} ms") }
+                }
+                ReadingRing(s.rmssdStandard, if (during) null else b.referenceFor(s).range, stateColor(st))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    if (!during) com.pulsehrv.app.mobile.ui.common.HourAverageSide(usual, s.rmssdStandard.roundToInt())
+                }
+            }
             Text(if (during) "During breathing" else st.title, color = if (during) HealthColors.titleColor else stateColor(st), fontSize = TypeScale.headline, lineHeight = 30.sp,
                 fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             if (!during) Text("Energy ${s.energyWelltory}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            com.pulsehrv.app.mobile.ui.common.SourceStamp(s)
-            // Both devices read at once: the watch's figure sits under the strap's.
-            com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()[s.id]?.let { w ->
-                com.pulsehrv.app.mobile.ui.common.WatchBeside("Watch ${w.rmssdStandard.roundToInt()} ms", Modifier.padding(top = Space.xs))
-            }
-            if (!during) com.pulsehrv.app.mobile.ui.common.HourAverageColumns(com.pulsehrv.app.mobile.ui.common.rememberHourAverages(state.allSessions, state.during).at(s.timestamp), Modifier.padding(top = Space.m), now = s.rmssdStandard.roundToInt())
         }
     }
 }

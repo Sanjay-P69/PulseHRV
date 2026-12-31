@@ -335,7 +335,7 @@ fun TodayContent(
         if (t.main != null) item(key = "tiles") {
             SummaryTiles(listOf(
                 Tile(gist?.score?.toString() ?: t.asleepMin?.let { "${it / 60}h ${"%02d".format(it % 60)}" } ?: "\u2013", if (gist?.score != null) "Sleep score" else "Slept", onOpenNight),
-                Tile(activeMin?.toString() ?: "\u2013", "Exercise min", if (report != null) ({ sheet = "EXERCISE" }) else null),
+                Tile(activeMin?.toString() ?: "\u2013", "Exercise min", { sheet = "EXERCISE" }),
                 Tile("${state.practices.sumOf { it.durationSec } / 60}", "Breathing min", { sheet = "PRACTICE" })
             ))
         }
@@ -363,7 +363,7 @@ fun TodayContent(
             when (place.box) {
                 TodayLayout.Box.LATEST -> Unit
                 // The advice is above; the report is behind its tile.
-                TodayLayout.Box.EXERCISE -> if (t.main == null && report != null) row("Exercise", "Today's report")
+                TodayLayout.Box.EXERCISE -> row("Exercise and fitness", activeMin?.let { "$it min today" } ?: "None yet today")
                 TodayLayout.Box.BREATHING -> Unit
                 TodayLayout.Box.PROGRESS -> if (dayPoints >= 2) {
                     if (place.open) item(key = "box-$name") {
@@ -392,7 +392,10 @@ fun TodayContent(
                     if (place.open) item(key = "box-$name") { readings() }
                     else row("Today's readings", if (t.notTaken.isEmpty()) "${t.readings.size} so far" else "${t.readings.size}, ${t.notTaken.size} not taken")
                 }
-                TodayLayout.Box.FITNESS -> if (place.open) item(key = "box-$name") { FitnessCard(today) } else row("Fitness", "VO2 max")
+                // Shown with Exercise; on its own only when the owner has hidden that.
+                TodayLayout.Box.FITNESS -> if (places.none { it.box == TodayLayout.Box.EXERCISE }) item(key = "row-$name") {
+                    OpenRow("Exercise and fitness", "VO2 max") { sheet = TodayLayout.Box.EXERCISE.name }
+                }
             }
         }
         // A practice still running is never hidden.
@@ -406,7 +409,11 @@ fun TodayContent(
 
     fun close() { sheet = null; picked = null; sure = false }
     when (sheet) {
-        "EXERCISE" -> BoxPage("Today's exercise", ::close) { report?.invoke() }
+        "EXERCISE" -> BoxPage("Exercise and fitness", ::close) {
+            if (report != null) report()
+            else Text("No exercise recorded yet today.", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(Space.l))
+            FitnessCard(today)
+        }
         "PRACTICE" -> BoxPage("Today's breathing", ::close) {
             if (state.practices.isEmpty()) Text("No breathing practice yet today.", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(Space.l))
             else TodayBreathing(state.practices, state.allSessions, { close(); onOpenHistory() })
@@ -417,7 +424,6 @@ fun TodayContent(
             com.pulsehrv.app.mobile.ui.common.RecoveryCard(today, t.night, gist, hasWatch, { close(); onOpenNight() }) {}
         }
         TodayLayout.Box.MORNINGS.name -> BoxPage("Last 7 mornings", ::close) { WeekCard(t.week) }
-        TodayLayout.Box.FITNESS.name -> BoxPage("Fitness", ::close) { FitnessCard(today) }
         TodayLayout.Box.READINGS.name -> BoxPage("Today's readings", ::close) {
             // Back leaves Select first, as it did on Today.
             BackHandler(picked != null) { picked = null }
