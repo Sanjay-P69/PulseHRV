@@ -89,6 +89,7 @@ class WatchScreensTest {
         // The watch's largest text setting: lines must wrap, not run off the round edge.
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.3f)) { homeScreen(connected = false) }
     }
+    @Test fun readingDetails() = shot("reading_details") { com.pulsehrv.app.ReadingDetails(com.pulsehrv.app.LatestScore.Reading(now, 42, 71, 64, 55, "MANUAL_180S")) {} }
     @Test fun newReading() = shot("new_reading") { NewReadingScreen({}, {}, {}) }
     @Test fun measuring() = shot("measuring") { ReadingScreen(0.47f, "1:35", "Sit still", 64, watchLine, now = now, onStop = {}) }
     @Test fun measuring_start() = shot("measuring_start") { ReadingScreen(0f, "3:00", "Sit still", 0, emptyList(), now = now, onStop = {}) }

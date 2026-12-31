@@ -6,6 +6,12 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-31 - Watch: past readings open; skipped auto reading shown only while current
+- Owner: skipped-reading details on the watch are wrong; Last readings cards do not open.
+- Changed: a tap opens one reading (HRV, energy, heart rate, SDNN, manual or auto); the watch now stores these with each reading (older ones have less). A skip shows only if no reading was taken since, says it was an auto reading, and gives the day if not today.
+- Verified (automated): :wear unit tests and debug build; screen pictures viewed; reviewer "should fix" items done.
+- Not known: exactly which skip detail was wrong. The watch could not be reached to read its skip record. Owner to check on the watch: tap a card, swipe back, and the skip line.
+
 ## 2026-12-31 - Watch start flash, fast-breath bells, strap-only exercise, light/dark choice, new welcome cards
 - Owner: old screen flashed before a manual reading after a weak one; bell only on the fast out-breath; watch Exercise not useful, offer exercise only with the strap; redo intro cards; force light or dark.
 - Flash causes: the "starting" flag was cleared a moment before the new service snapshot arrived; the chooser closed before the next screen; the last reading's weak-signal packet stayed until the first tick.
