@@ -6,6 +6,12 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-31 - Hand drawings readable in Light; smaller "share" build
+- Owner: mudra drawings almost invisible in the light theme; wants the app file in the Claude app (30 MB limit).
+- Cause: the forced Light choice left Android picking the night (pale) drawings on a dark phone. Now the lines are painted by the app's theme (dark ink in Light).
+- New build type "share": debug key, unused library code removed (R8, no renaming or optimising), app/share-rules.pro. About 21 MB against 40.
+- Verified (automated): app unit tests, share build, drawing picture viewed, same signing certificate as debug. The share build has NOT been run on a phone. UI reviewer not run (one colour change).
+
 ## 2026-12-31 - Sliders removed from exercise and sleep graphs
 - Owner: remove both bars. Swipe and tap read the graph; a graph that fits reads on a finger slide. Heart-today and History keep their sliders.
 - Verified (automated): app unit tests and debug build. Not seen on the phone (unplugged).

@@ -60,6 +60,8 @@ object HealthColors {
     val normalBand get() = pick(0xFF3A7D74, 0xFF80B5AD)
     val mudraCard get() = Color.Transparent   // the mudra pictures are lines only, with nothing behind them
     val mudraRing get() = pick(0xFF9EF2E4, 0xFF006A60)
+    /** The hand drawings' lines. Painted here, so they follow the app's light or dark choice and not the phone's. */
+    val mudraLine get() = pick(0xFF9EF2E4, 0xFF00302B)
     /** The Measure button and its two choices. */
     val measure get() = pick(0xFF005048, 0xFF9EF2E4)
     val onMeasure get() = pick(0xFF9EF2E4, 0xFF00201C)

@@ -39,7 +39,7 @@ fun MudraPicture(mudra: Mudra, modifier: Modifier = Modifier, corner: Dp = 24.dp
         t.animateFloat(-TURN_DEG, TURN_DEG, infiniteRepeatable(tween(TURN_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "angle").value
     } else 0f
     Box(modifier.clip(RoundedCornerShape(corner)).background(HealthColors.mudraCard).graphicsLayer { rotationY = angle; cameraDistance = 14f * density }) {
-        if (resId != 0) Image(painterResource(resId), null, Modifier.fillMaxSize())
+        if (resId != 0) Image(painterResource(resId), null, Modifier.fillMaxSize(), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(HealthColors.mudraLine))
         if (ring && touch != null) Canvas(Modifier.fillMaxSize()) {
             drawCircle(ringColor, size.width * (0.055f + 0.02f * lift), Offset(touch.first * size.width, touch.second * size.height),
                 alpha = 0.6f + 0.4f * lift, style = Stroke(2.5.dp.toPx()))

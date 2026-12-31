@@ -44,6 +44,13 @@ android {
     }
 
     buildTypes {
+        // The debug build with unused library code removed (debug key, so it installs over the app).
+        create("share") {
+            initWith(getByName("debug"))
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "share-rules.pro")
+            matchingFallbacks += "debug"
+        }
         release {
             signingConfig = signingConfigs.findByName("upload")
             isMinifyEnabled = false
