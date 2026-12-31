@@ -60,11 +60,14 @@ private val pairs = listOf(
 fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseline, /** False inside a card of its own. */ framed: Boolean = true,
     /** Strap breathing and exercise recordings, as points. */ recorded: List<MeasurementSession> = emptyList(),
     /** Counted rest readings of all days: draws the 3, 7 and 30-day lines by hour. */ history: List<MeasurementSession> = emptyList(), /** What the solid line is called in the key. */ dayWord: String = "Today",
-    /** False when the keys stand behind a mark by the heading, see [DayProgressKey]. */ keys: Boolean = true) {
+    /** False when the keys stand behind a mark by the heading, see [DayProgressKey]. */ keys: Boolean = true,
+    /** Set on Today: one graph, and this opens both of the pair. */ onBoth: (() -> Unit)? = null,
+    /** Which pair is chosen, when the caller keeps it, so the page opened by [onBoth] shows the same one. */ chosen: MutableIntState? = null) {
     val readings = remember(counted, recorded) { (counted + recorded).distinctBy { it.id } }
     val beside = com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()
     val pts = remember(readings) { readings.filter { !it.isLowQuality && it.rmssdStandard > 0f }.sortedBy { it.timestamp } }
-    var pair by rememberSaveable { mutableIntStateOf(0) }
+    val own = rememberSaveable { mutableIntStateOf(0) }
+    var pair by chosen ?: own
     val past = remember(history) { history.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f } }
     var mark by remember(pts.lastOrNull()?.id) { mutableIntStateOf(pts.lastIndex) }
     val time = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
@@ -72,7 +75,7 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
     Surface(Modifier.padding(horizontal = if (framed) Space.l else 0.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = if (framed) HealthColors.cardBackground else androidx.compose.ui.graphics.Color.Transparent) {
         Column(Modifier.padding(if (framed) Space.l else 0.dp)) {
             if (pts.isNotEmpty()) DeviceKey(pts, pts.any { it.id in beside })
-            PairButtons(pair) { pair = it }
+            PairButtons(pair, single = onBoth != null) { pair = it }
             if (pts.size < 2) {
                 Text("The charts start after two clear readings today.", color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp,
                     modifier = Modifier.padding(start = Space.xs, top = 20.dp, bottom = Space.s))
@@ -80,7 +83,7 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
             }
             val at = mark.coerceIn(0, pts.lastIndex)
             if (keys && past.isNotEmpty()) Box(Modifier.padding(top = Space.m)) { KeyItem(dayWord, HealthColors.teal, emptyList(), 3.5f) }
-            listOf(pairs[pair].a, pairs[pair].b).forEach { s ->
+            listOfNotNull(pairs[pair].a, pairs[pair].b.takeIf { onBoth == null }).forEach { s ->
                 val usual = remember(past, pts, s.name) {
                     val h = HourAverages(past.mapNotNull { r -> s.value(r).takeIf { it > 0f }?.let { r.timestamp to it } })
                     pts.map { h.exact(it.timestamp) }
@@ -109,6 +112,9 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
                 Text(time.format(Date(pts.first().timestamp)), color = HealthColors.subtitleColor, fontSize = 14.sp, style = LocalTextStyle.current.merge(tab), modifier = Modifier.weight(1f))
                 Text(time.format(Date(pts.last().timestamp)), color = HealthColors.subtitleColor, fontSize = 14.sp, style = LocalTextStyle.current.merge(tab))
             }
+            if (onBoth != null) TextButton(onClick = onBoth, modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) {
+                Text("Show ${pairs[pair].b.name} as well", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+            }
         }
     }
 }
@@ -133,10 +139,12 @@ private fun DeviceKey(pts: List<MeasurementSession>, paired: Boolean) = FlowRow(
 }
 /** Connected buttons: the two main pairs, and More for the other three. */
 @Composable
-private fun PairButtons(selected: Int, onPick: (Int) -> Unit) {
+private fun PairButtons(selected: Int, single: Boolean, onPick: (Int) -> Unit) {
+    // With one graph a button is named for that graph alone.
+    fun name(i: Int) = if (!single) pairs[i].label else when (i) { 0 -> "HRV"; 1 -> "Heart"; else -> pairs[i].a.name }
     var more by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        listOf(pairs[0].label, pairs[1].label, if (selected >= 2) pairs[selected].label else "More").forEachIndexed { i, label ->
+        listOf(name(0), name(1), if (selected >= 2) name(selected) else "More").forEachIndexed { i, label ->
             val on = if (i == 2) selected >= 2 else selected == i
             val shape = if (on) RoundedCornerShape(24.dp) else when (i) {
                 0 -> RoundedCornerShape(24.dp, 8.dp, 8.dp, 24.dp); 2 -> RoundedCornerShape(8.dp, 24.dp, 24.dp, 8.dp); else -> RoundedCornerShape(8.dp)
@@ -152,7 +160,7 @@ private fun PairButtons(selected: Int, onPick: (Int) -> Unit) {
                 }
                 if (i == 2) DropdownMenu(more, onDismissRequest = { more = false }, containerColor = HealthColors.cardBackground) {
                     (2..pairs.lastIndex).forEach { k ->
-                        DropdownMenuItem(text = { Text(pairs[k].label, fontSize = TypeScale.body, color = HealthColors.titleColor) }, onClick = { more = false; onPick(k) })
+                        DropdownMenuItem(text = { Text(name(k), fontSize = TypeScale.body, color = HealthColors.titleColor) }, onClick = { more = false; onPick(k) })
                     }
                 }
             }

@@ -6,6 +6,13 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-31 - Today redesigned: summary first, detail one tap deeper
+- Why: owner asked for a clear, crisp Today to the standard of leading health apps (design: docs/superpowers/specs/2026-12-31-today-redesign-design.md).
+- Changed: reading in a ring of the usual range; tiles (sleep, exercise, breathing); "Next for you"; one day graph ("Show ... as well" opens both); other cards are rows or small previews that open their own page (`ui/today/TodaySummaryParts.kt`). Customise Today: Open now shows the card or preview, Closed a row; Exercise advice and breathing stay under "Next for you".
+- Verified (automated): :app, :wear unit tests and debug builds, :watchface build; Today screenshots looked at; ui-reviewer findings 1-3 and most should-fix items fixed. Lint not run.
+- Owner to check on the phone: every row and tile opens and closes; Select and delete in Today's readings; a strap-only exercise on the tile.
+- Left as before: reading explanations stay behind the info mark; Exercise and Breathing do not move when reordered.
+
 ## 2026-12-30 - Today: device key, exercise graphs, pull to refresh, bottom bar, plain source names
 - Changed: device key shown on the day graphs; compact heart-card key; reading table and latest card follow the Average lines choice; ExerciseGraphs on Today; heart and week-effort graphs in the workout PDF; PullToRefreshBox (Health Connect re-read, watch reconnect); bar modes shrink/hide/stay and tab animation; 'Samsung' data labels now 'watch' / 'Health Connect'.
 - Verified (automated): :app unit tests and debug build.

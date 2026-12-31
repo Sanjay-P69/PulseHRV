@@ -126,7 +126,8 @@ fun TodayScreen(
     val exercised = remember(workouts, fitify, today, setup.workouts) { if (setup.workouts) EffortBook.of(context, fitify.workouts).spans(today) else emptyList() }
     var page by remember { mutableStateOf<GuidePage?>(null) }
     val strapRun by com.pulsehrv.app.mobile.strap.StrapExerciseService.run.collectAsState()
-    val strapStarts = remember(today, strapRun.done) { com.pulsehrv.app.mobile.strap.StrapExercises.read(context).map { it.start } }
+    val strapDone = remember(today, strapRun.done) { com.pulsehrv.app.mobile.strap.StrapExercises.read(context) }
+    val strapStarts = strapDone.map { it.start }
     // Once exercised, the report takes the place of "Ready for exercise?" until the next morning (owner, 29 Dec 2026).
     val done = com.pulsehrv.app.mobile.insights.ExerciseReport.has(today, setup.workouts, fitify.workouts.map { it.start },
         workouts.map { it.source to it.start }, setup.apps.map { it.pkg }.toSet(), strapStarts)
@@ -171,6 +172,9 @@ fun TodayScreen(
             }
         }),
         updated = updated,
+        activeMin = DailyData.exerciseMinutes(workouts.filter { it.start >= today }.map { it.start to it.end } +
+            strapDone.filter { it.start >= today }.map { it.start to it.end } +
+            fitify.workouts.filter { it.start >= today }.map { it.start to it.start + it.minutes * 60_000L }).takeIf { it > 0 }?.toInt(),
         showWatch = setup.hasWatch,
         now = clock, ready = (ready as? Ready.Verdict)?.takeIf { !done }, movement = moved, strap = rememberStrapShown(), hasWatch = setup.hasWatch, onStrapSetUp = onStrapSetUp,
         notes = {
@@ -237,7 +241,9 @@ fun TodayContent(
     hasWatch: Boolean = true,
     onStrapSetUp: () -> Unit = {},
     /** The day's heart rate graph; null without a watch. */
-    heart: (@Composable () -> Unit)? = null
+    heart: (@Composable () -> Unit)? = null,
+    /** Today's exercise in minutes; null when none. */
+    activeMin: Int? = null
 ) {
     val t = state.summary
     // A practice still going (it runs on with the screen off) is listed before it is saved.
@@ -251,6 +257,8 @@ fun TodayContent(
     if (sure && picked.isNullOrEmpty()) sure = false
     BackHandler(picked != null) { picked = null } // Back leaves Select first
     var editing by remember(day?.date) { mutableStateOf(false) }
+    var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    val graph = rememberSaveable { mutableIntStateOf(0) }
     // Boxes and "More" the user has opened or closed by hand; the rest follow the hour.
     val today = state.day.takeIf { it > 0L } ?: Days.startOf(TodayLayout.pageTime(now))
     val hour = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).hour
@@ -288,6 +296,23 @@ fun TodayContent(
     val advice = ready?.takeIf { report == null && TodayLayout.adviceTime(hour) }
 
     val mine = com.pulsehrv.app.mobile.ui.common.todayRows(androidx.compose.ui.platform.LocalContext.current, com.pulsehrv.app.mobile.insights.TodayCustom.slot(order, hour))
+    // Today's list of readings, on the page or on Today when the owner has set it open.
+    val readings: @Composable () -> Unit = {
+        BoxCard {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Heading("Today's readings", Modifier.weight(1f, fill = false))
+                    NotTakenMark(t.notTaken)
+                }
+                if (t.readings.isNotEmpty()) TextButton(onClick = { picked = if (picked == null) emptySet() else null }, contentPadding = PaddingValues(horizontal = Space.s)) {
+                    Text(if (picked == null) "Select" else "Done", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+                }
+                TextButton(onClick = { sheet = null; picked = null; onOpenHistory() }, contentPadding = PaddingValues(horizontal = Space.s)) { Text("History", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
+            }
+            ReadingTable(t.readings, state.baseline, usual, onOpenReading, t.afterWorkout, state.during, picked, keyBehindMark = true) { picked = it }
+            picked?.let { p -> DeletePicked(p, sure, { sure = it }) { ids -> picked = null; onDeleteReadings(ids) } }
+        }
+    }
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
         item(key = "header") { TodayHeader(TodayLayout.pageTime(now), watch, onStopMeasuring, onReconnect, onOpenSettings, showWatch, strap, onStrapSetUp) }
         if (battery != null) item(key = "battery") { BatteryCard(battery) }
@@ -305,85 +330,107 @@ fun TodayContent(
             else -> false
         } }
         val places = com.pulsehrv.app.mobile.insights.TodayCustom.apply(due, mine)
-        places.forEach { place ->
-            val name = place.box.name
-            val open = TodayLayout.isOpen(place, opened)
-            // A box that is closed by itself gets a line to open it; one opened by the hour needs none.
-            fun box(title: String, summary: String, content: @Composable () -> Unit) {
-                if (!place.open) item(key = "fold-$name") { FoldRow(title, summary, open) { flip(name) } }
-                if (open) item(key = "box-$name") { content() }
-            }
-            when (place.box) {
-                TodayLayout.Box.LATEST -> item(key = "main") { MainResultCard(state, now, onOpenReading) }
-                TodayLayout.Box.EXERCISE -> if (report != null) box("Exercise", "Today's report") { report() } else if (advice != null) box("Exercise", "Ready for exercise?") {
-                    Box(Modifier.padding(horizontal = Space.l, vertical = Space.s)) { ReadyCard(advice) }
-                }
-                TodayLayout.Box.HEART -> if (heart != null) box("Heart, today", "Through the day") { heart() }
-                TodayLayout.Box.RECOVERY -> box("Recovery and sleep", gist?.score?.let { "Score $it" } ?: t.asleepMin?.let { "Slept ${it / 60} h ${it % 60} m" } ?: "No sleep yet") {
-                    com.pulsehrv.app.mobile.ui.common.RecoveryCard(today, t.night, gist, hasWatch, onOpenNight) {}
-                }
-                TodayLayout.Box.MORNINGS -> if (t.week.days.count { it.rmssd != null } >= 2) box("Last 7 mornings", t.week.days.last().let { d ->
-                    listOfNotNull(d.rmssd?.let { "today ${it.roundToInt()}" }, d.usual?.let { "usual ${it.roundToInt()}" }).joinToString(", ")
-                }) { WeekCard(t.week) }
-                TodayLayout.Box.PROGRESS -> if (dayPoints >= 2) box("Progress of the day", latest?.let { "${it.rmssdStandard.roundToInt()} ms now" } ?: "") {
-                    Column {
-                        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = Space.l, top = Space.s), verticalAlignment = Alignment.CenterVertically) {
-                            Heading("Progress of the day", Modifier.weight(1f))
-                            Mark("About the graphs") { DayProgressKey((counted + points).distinctBy { it.id }) }
-                        }
-                        DayProgressCard(counted, state.baseline, recorded = points, history = history, keys = false)
-                    }
-                }
-                TodayLayout.Box.READINGS -> if (t.readings.isNotEmpty() || t.notTaken.isNotEmpty()) box("Today's readings", "${t.readings.size} so far") {
-                    Column {
-                        BoxCard {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                    Heading("Today's readings", Modifier.weight(1f, fill = false))
-                                    NotTakenMark(t.notTaken)
-                                }
-                                if (t.readings.isNotEmpty()) TextButton(onClick = { picked = if (picked == null) emptySet() else null }, contentPadding = PaddingValues(horizontal = Space.s)) {
-                                    Text(if (picked == null) "Select" else "Done", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-                                }
-                                TextButton(onClick = onOpenHistory, contentPadding = PaddingValues(horizontal = Space.s)) { Text("History", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
-                            }
-                            ReadingTable(t.readings, state.baseline, usual, onOpenReading, t.afterWorkout, state.during, picked, keyBehindMark = true) { picked = it }
-                            picked?.let { p -> DeletePicked(p, sure, { sure = it }) { ids -> picked = null; onDeleteReadings(ids) } }
-                        }
-                    }
-                }
-                TodayLayout.Box.FITNESS -> box("Fitness", "VO2 max") { FitnessCard(today) }
-                TodayLayout.Box.BREATHING -> box("Breathing", "Low reading") {
+        // The reading leads; what to do next stands under the tiles, whatever the order of the rest.
+        item(key = "main") { MainResultCard(state, now, onOpenReading) }
+        if (t.main != null) item(key = "tiles") {
+            SummaryTiles(listOf(
+                Tile(gist?.score?.toString() ?: t.asleepMin?.let { "${it / 60}h ${"%02d".format(it % 60)}" } ?: "\u2013", if (gist?.score != null) "Sleep score" else "Slept", onOpenNight),
+                Tile(activeMin?.toString() ?: "\u2013", "Exercise min", if (report != null) ({ sheet = "EXERCISE" }) else null),
+                Tile("${state.practices.sumOf { it.durationSec } / 60}", "Breathing min", { sheet = "PRACTICE" })
+            ))
+        }
+        val next = places.filter { it.box == TodayLayout.Box.BREATHING || it.box == TodayLayout.Box.EXERCISE && advice != null }
+        val asks = day != null && (editing || exercise == ExerciseQuestion.Show.QUESTION || day.feel == null && part == TodayLayout.Part.MORNING)
+        if (next.isNotEmpty() || asks) item(key = "next-head") { Heading("Next for you", Modifier.padding(start = 20.dp, top = Space.l)) }
+        next.forEach { place ->
+            if (place.box == TodayLayout.Box.EXERCISE) {
+                val open = TodayLayout.isOpen(place, opened)
+                if (!place.open) item(key = "fold-advice") { FoldRow("Ready for exercise?", "", open) { flip(place.box.name) } }
+                if (open) item(key = "advice") { Box(Modifier.padding(horizontal = Space.l, vertical = Space.s)) { ReadyCard(advice!!) } }
+            } else {
+                val open = TodayLayout.isOpen(place, opened)
+                if (!place.open) item(key = "fold-breathe") { FoldRow("A few slow breaths", "Low reading", open) { flip(place.box.name) } }
+                if (open) item(key = "box-breathe") {
                     NextStepCard(state.allSessions, now, isLow) { id -> latest?.let { onNextStepHandled(it.id) }; onStartPractice(id) }
                 }
             }
         }
-        // A practice still running is never hidden in a closed box.
-        if (running != null) item(key = "running") { TodayBreathing(emptyList(), state.allSessions, onOpenHistory, running) }
+        if (asks) item(key = "ask") { DayCheckCard(day!!, exercise, onFeel, onEffort, editing) { editing = it } }
 
-        val more = "MORE" in opened
-        item(key = "more") {
-            val asks = exercise == ExerciseQuestion.Show.QUESTION || day != null && day.feel == null && part == TodayLayout.Part.MORNING
-            FoldRow("More", if (asks) "A question for you" else "How you felt, notes", more) { flip("MORE") }
-        }
-        if (more) {
-            if (day != null) item(key = "day") { DayCheckCard(day, exercise, onFeel, onEffort, editing) { editing = it } }
-            if (t.main != null) item(key = "notes") { notes() }
-            if (state.practices.isNotEmpty()) item(key = "breathing-done") { TodayBreathing(state.practices, state.allSessions, onOpenHistory) }
-            item(key = "recordings") { com.pulsehrv.app.mobile.ui.common.StrapRecordingList(today, Modifier.padding(start = Space.l, end = Space.l, top = Space.s)) }
-            val line = sleepAndWalk(t.asleepMin.takeIf { t.night == null }, t.walkedMin, movement?.text)
-            if (line != null) item(key = "walk") {
-                RowSurface(Modifier.padding(start = Space.l, end = Space.l, top = Space.s)) {
-                    Text(line, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = Space.l, vertical = 14.dp))
+        places.forEach { place ->
+            val name = place.box.name
+            fun row(title: String, summary: String) = item(key = "row-$name") { OpenRow(title, summary) { sheet = name } }
+            when (place.box) {
+                TodayLayout.Box.LATEST -> Unit
+                // The advice is above; the report is behind its tile.
+                TodayLayout.Box.EXERCISE -> if (t.main == null && report != null) row("Exercise", "Today's report")
+                TodayLayout.Box.BREATHING -> Unit
+                TodayLayout.Box.PROGRESS -> if (dayPoints >= 2) {
+                    if (place.open) item(key = "box-$name") {
+                        Column {
+                            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = Space.l, top = Space.l, bottom = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                                Heading("Your day", Modifier.weight(1f))
+                                Mark("About the graph") { DayProgressKey((counted + points).distinctBy { it.id }) }
+                            }
+                            DayProgressCard(counted, state.baseline, recorded = points, history = history, keys = false, onBoth = { sheet = name }, chosen = graph)
+                        }
+                    } else row("Your day", latest?.let { "${it.rmssdStandard.roundToInt()} ms now" } ?: "")
                 }
+                TodayLayout.Box.HEART -> if (heart != null) {
+                    if (place.open) item(key = "box-$name") { heart() } else row("Heart, today", "Through the day")
+                }
+                TodayLayout.Box.RECOVERY -> {
+                    val night = t.night
+                    if (place.open && night != null) item(key = "box-$name") { NightPreview(night, gist, slept = gist?.score != null) { sheet = name } }
+                    else if (t.main != null || night != null) row("Recovery and sleep", if (night == null) "Open last night" else "Sleep stages")
+                }
+                TodayLayout.Box.MORNINGS -> if (t.week.days.count { it.rmssd != null } >= 2) {
+                    if (place.open) item(key = "box-$name") { MorningsPreview(t.week) { sheet = name } }
+                    else row("Last 7 mornings", t.week.days.last().rmssd?.let { "today ${it.roundToInt()}" } ?: "")
+                }
+                TodayLayout.Box.READINGS -> if (t.readings.isNotEmpty() || t.notTaken.isNotEmpty()) {
+                    if (place.open) item(key = "box-$name") { readings() }
+                    else row("Today's readings", if (t.notTaken.isEmpty()) "${t.readings.size} so far" else "${t.readings.size}, ${t.notTaken.size} not taken")
+                }
+                TodayLayout.Box.FITNESS -> if (place.open) item(key = "box-$name") { FitnessCard(today) } else row("Fitness", "VO2 max")
             }
         }
-        if (updated != null) item(key = "updated") {
-            Text(updated, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.m))
+        // A practice still running is never hidden.
+        if (running != null) item(key = "running") { TodayBreathing(emptyList(), state.allSessions, onOpenHistory, running) }
+        if (t.main != null || day != null) item(key = "more") { OpenRow("How you felt, notes", "Strap recordings, notes") { sheet = "MORE" } }
+        val foot = listOfNotNull(sleepAndWalk(t.asleepMin.takeIf { t.night == null }, t.walkedMin, movement?.text), updated)
+        if (foot.isNotEmpty()) item(key = "updated") {
+            Text(foot.joinToString("\n"), color = HealthColors.subtitleColor, fontSize = TypeScale.caption, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.m))
+        }
+    }
+
+    fun close() { sheet = null; picked = null; sure = false }
+    when (sheet) {
+        "EXERCISE" -> BoxPage("Today's exercise", ::close) { report?.invoke() }
+        "PRACTICE" -> BoxPage("Today's breathing", ::close) {
+            if (state.practices.isEmpty()) Text("No breathing practice yet today.", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(Space.l))
+            else TodayBreathing(state.practices, state.allSessions, { close(); onOpenHistory() })
+        }
+        TodayLayout.Box.PROGRESS.name -> BoxPage("Your day", ::close) { DayProgressCard(counted, state.baseline, recorded = points, history = history, chosen = graph) }
+        TodayLayout.Box.HEART.name -> BoxPage("Heart, today", ::close) { heart?.invoke() }
+        TodayLayout.Box.RECOVERY.name -> BoxPage("Recovery and sleep", ::close) {
+            com.pulsehrv.app.mobile.ui.common.RecoveryCard(today, t.night, gist, hasWatch, { close(); onOpenNight() }) {}
+        }
+        TodayLayout.Box.MORNINGS.name -> BoxPage("Last 7 mornings", ::close) { WeekCard(t.week) }
+        TodayLayout.Box.FITNESS.name -> BoxPage("Fitness", ::close) { FitnessCard(today) }
+        TodayLayout.Box.READINGS.name -> BoxPage("Today's readings", ::close) {
+            // Back leaves Select first, as it did on Today.
+            BackHandler(picked != null) { picked = null }
+            readings()
+        }
+        "MORE" -> BoxPage("How you felt, notes", ::close) {
+            if (day != null) DayCheckCard(day, exercise, onFeel, onEffort, editing) { editing = it }
+            if (t.main != null) notes()
+            if (state.practices.isNotEmpty()) TodayBreathing(state.practices, state.allSessions, { close(); onOpenHistory() })
+            com.pulsehrv.app.mobile.ui.common.StrapRecordingList(today, Modifier.padding(start = Space.l, end = Space.l, top = Space.s))
         }
     }
 }
-
 /** "Slept 7 h 05 m, walked 32 min, 6,420 steps, 8 floors"; null when nothing is known. */
 internal fun sleepAndWalk(asleepMin: Long?, walkedMin: Long?, moved: String? = null): String? {
     val sleep = asleepMin?.let { "slept ${it / 60} h ${"%02d".format(it % 60)} m" }

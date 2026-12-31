@@ -15,6 +15,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+- Today is simpler: your reading in a ring, three tiles for sleep, exercise and breathing, what to do next, and one graph. Everything else opens with one tap.
 - Progress of the day says which mark is watch, strap or camera.
 - The key under Your heart today takes less room.
 - Today's readings and the latest reading show only the averages you switched on.
