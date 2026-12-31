@@ -88,7 +88,7 @@ private fun OtherGraph(o: Other, tick: Int) {
             },
             description = "${o.name}: heart rate from ${samples.minOf { it.second }} to ${samples.maxOf { it.second }} bpm",
             totals = listOf("Average" to "${samples.map { it.second }.average().roundToInt()} bpm", "Highest" to "${samples.maxOf { it.second }} bpm"),
-            width = width, topReadout = true
+            width = width, topReadout = true, bar = false
         )
     }
 }

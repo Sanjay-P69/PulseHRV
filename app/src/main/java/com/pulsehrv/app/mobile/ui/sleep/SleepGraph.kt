@@ -16,6 +16,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -28,7 +32,6 @@ import com.pulsehrv.app.mobile.HealthConnectRepository
 import com.pulsehrv.app.mobile.insights.HeartTimeline
 import com.pulsehrv.app.mobile.insights.NightInsight
 import com.pulsehrv.app.mobile.insights.NightWindow
-import com.pulsehrv.app.mobile.ui.common.SlimSlider
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -51,7 +54,6 @@ internal fun SleepGraph(night: HealthConnectRepository.Sleep, heart: List<Pair<L
     val hi = maxOf((heart.maxOfOrNull { it.second } ?: 80) / 5 * 5 + 10, lo + 20)
     fun stageAt(t: Long) = night.timeline?.firstOrNull { t >= it.from && t < it.to }?.name
     var chosen by remember(night.start) { mutableStateOf(best?.time) }
-    var slid by remember(night.start) { mutableStateOf<Long?>(null) }
     val text = rememberTextMeasurer()
     val sub = HealthColors.subtitleColor; val ink = HealthColors.titleColor; val teal = HealthColors.teal
     val card = HealthColors.cardBackground; val rule = HealthColors.divider; val amber = fair
@@ -59,7 +61,7 @@ internal fun SleepGraph(night: HealthConnectRepository.Sleep, heart: List<Pair<L
     val small = TextStyle(color = sub, fontSize = 12.sp)
     val height = TAGS + LANE * 4 + AXIS
 
-    Words("Line: heart rate. Green tags: your HRV readings. Yellow: best recovery. Slide sideways.", quiet = true)
+    Words("Line: heart rate. Green tags: your HRV readings. Yellow: best recovery. Swipe to move, tap to read.", quiet = true)
     Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Canvas(Modifier.width(44.dp).height(height)) {
             lanes.forEachIndexed { i, name -> drawText(text, name, Offset(0f, (TAGS + LANE * i).toPx() + 4.dp.toPx()), small.copy(color = colors.getValue(name), fontWeight = FontWeight.SemiBold)) }
@@ -68,14 +70,21 @@ internal fun SleepGraph(night: HealthConnectRepository.Sleep, heart: List<Pair<L
                 drawText(text, "$bpm", Offset(10.dp.toPx(), y - 8.dp.toPx()), small)
             }
         }
-        BoxWithConstraints(Modifier.weight(1f)) {
+        BoxWithConstraints(Modifier.weight(1f).nestedScroll(com.pulsehrv.app.mobile.ui.common.keepSwipe)) {
             val wide = maxOf(maxWidth, (span / 60_000f * DP_PER_MIN).dp)
-            // The graph follows the slider, so the chosen moment stays in view.
             val scroll = rememberScrollState()
+            // Open with the chosen moment (best recovery) in view.
             val widePx = with(LocalDensity.current) { wide.toPx() }; val seenPx = constraints.maxWidth.toFloat()
-            LaunchedEffect(slid) { slid?.let { scroll.scrollTo(((it - from).toFloat() / span * widePx - seenPx / 2).toInt().coerceAtLeast(0)) } }
+            LaunchedEffect(night.start, scroll.maxValue) {
+                if (scroll.maxValue in 1 until Int.MAX_VALUE) chosen?.let { scroll.scrollTo(((it - from).toFloat() / span * widePx - seenPx / 2).toInt().coerceAtLeast(0)) }
+            }
             Canvas(Modifier.horizontalScroll(scroll).width(wide).height(height)
-                .semantics { contentDescription = "Sleep stages, heart rate and HRV through the night" }
+                .semantics {
+                    contentDescription = "Sleep stages, heart rate and HRV through the night"
+                    chosen?.let { stateDescription = listOfNotNull(clock(it), stageAt(it), HeartTimeline.at(heart, it)?.let { b -> "$b bpm" }).joinToString() }
+                    fun step(by: Long): Boolean { chosen = ((chosen ?: from) + by).coerceIn(from, from + span); return true }
+                    customActions = listOf(CustomAccessibilityAction("15 minutes earlier") { step(-15 * 60_000L) }, CustomAccessibilityAction("15 minutes later") { step(15 * 60_000L) })
+                }
                 .pointerInput(night.start) { detectTapGestures { o -> chosen = from + (span * (o.x / size.width).toDouble()).toLong() } }) {
                 val top = TAGS.toPx(); val laneH = LANE.toPx(); val bottom = top + laneH * 4
                 fun x(t: Long) = ((t - from).toFloat() / span).coerceIn(0f, 1f) * size.width
@@ -122,9 +131,6 @@ internal fun SleepGraph(night: HealthConnectRepository.Sleep, heart: List<Pair<L
         val near = hrv.minByOrNull { abs(it.time - t) }?.takeIf { abs(it.time - t) <= 20 * 60_000L }
         val words = (listOfNotNull(clock(t), stageAt(t), HeartTimeline.at(heart, t)?.let { "$it bpm" }, near?.let { "HRV ${it.rmssd.roundToInt()} ms" }).joinToString(" · "))
         Words(words)
-    }
-    SlimSlider(((chosen ?: from) - from).toFloat() / span, 0f..1f, Modifier.semantics { contentDescription = "Slide along the night" }) {
-        val at = from + (span * it.toDouble()).toLong(); chosen = at; slid = at
     }
     best?.let {
         Text("Best recovery: ${clock(it.time)}, HRV ${it.rmssd.roundToInt()} ms" + (stageAt(it.time)?.let { s -> ", in ${if (s == "REM") s else s.lowercase()} sleep" } ?: "") + ".",

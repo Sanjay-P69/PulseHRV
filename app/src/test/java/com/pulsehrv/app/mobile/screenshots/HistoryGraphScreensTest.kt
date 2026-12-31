@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.semantics.SemanticsActions
@@ -108,26 +109,21 @@ class HistoryGraphScreensTest {
         com.pulsehrv.app.mobile.ui.fitify.WorkoutsCard("Exercise", listOf(w), emptyMap(), Modifier, compact = true) {}
     }
 
-    @Test fun graphAndSliderShowTheSameMoment() {
+    @Test fun aSwipeOnTheGraphMovesTheChosenMoment() {
         val start = SampleSessions.at(9)
         val names = listOf("March", "Bridges", "Superman", "Stretch")
         val w = FitifyWorkout(start, "Strength", 20, 120, names.mapIndexed { i, n -> FitifyExercise(n, List(if (i == 0 || i == 3) 1 else 3) { FitifySet(12, false) }) }, 4)
         val heart = WorkoutDay.of(listOf(w), emptyMap(), (0..80).map { start + it * 15_000L to 100 + it / 2 }, 58).heart!!
         compose.setContent { PulseHrvTheme { Column(Modifier.verticalScroll(rememberScrollState())) { WorkoutHeartGraph(heart, listOf(w)) } } }
-        val slider = compose.onNodeWithContentDescription("Slide along the graph")
         val graph = compose.onNodeWithContentDescription("Heart rate from", substring = true)
         fun scrolled() = graph.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value()
-        val atStart = scrolled()
-        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
-        compose.waitForIdle()
-        org.junit.Assert.assertTrue("the graph follows the slider", scrolled() > atStart + 100)
-        compose.onNodeWithText("Stretch", substring = true).assertExists()
-        graph.performTouchInput { swipeRight(startX = right - 600f, endX = right - 10f) }
-        compose.waitForIdle()
-        val value = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
-        org.junit.Assert.assertTrue("the slider follows a swipe: $value", value < 0.99f)
+        fun said() = graph.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+        val atStart = scrolled(); val first = said()
+        repeat(4) { graph.performTouchInput { swipeLeft(startX = right - 10f, endX = right - 600f) }; compose.waitForIdle() }
+        org.junit.Assert.assertTrue("the graph moves with the finger", scrolled() > atStart + 100)
+        org.junit.Assert.assertTrue("the reading follows: ${said()}", said() != first)
+        compose.onNodeWithContentDescription("Slide along the graph").assertDoesNotExist()
     }
-
     private fun sleepReport(): Pair<com.pulsehrv.app.mobile.insights.SleepReport, com.pulsehrv.app.mobile.insights.NightInsight.Summary> {
         val today = com.pulsehrv.app.mobile.ReadingTrends.dayStart(SampleSessions.at(9))
         val names = listOf("Light", "Deep", "Light", "REM", "Awake", "Light", "Deep", "Light", "REM", "Awake", "Light", "REM")

@@ -30,6 +30,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -72,15 +74,15 @@ internal fun twoLines(name: String): String {
 private fun readable(c: Color): Color = if (HealthColors.cardBackground.luminance() > 0.5f) lerp(c, Color.Black, 0.42f) else c
 
 /** What the sideways graph leaves over at its ends stays here, so the page behind does not turn. */
-private val keepSwipe = object : NestedScrollConnection {
+internal val keepSwipe = object : NestedScrollConnection {
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = Offset(available.x, 0f)
     override suspend fun onPostFling(consumed: Velocity, available: Velocity) = Velocity(available.x, 0f)
 }
 
 /**
  * The one heart-rate card used for a day, a night, a workout and a breathing practice: a fixed bpm scale, a line that
- * takes the colour of what was going on, named bands behind it, and one slider below. A graph wider than the card
- * moves sideways, and graph and slider always show the same moment.
+ * takes the colour of what was going on, named bands behind it, and a slider below unless [bar] is false. A graph
+ * wider than the card moves sideways, and the chosen moment moves with it.
  */
 @Composable
 fun HeartCard(
@@ -102,7 +104,9 @@ fun HeartCard(
     /** The chosen moment also in words above the graph. */
     topReadout: Boolean = false,
     /** Few readings: dots joined by a dashed line. */
-    dashed: Boolean = false
+    dashed: Boolean = false,
+    /** False: no slider below; the graph itself is swiped or tapped. */
+    bar: Boolean = true
 ) = Column(modifier.fillMaxWidth()) {
     if (head) Text(pill, color = HealthColors.background, fontSize = 14.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.background(readable(pillColor), CircleShape).padding(horizontal = 14.dp, vertical = 4.dp))
@@ -166,9 +170,20 @@ fun HeartCard(
         }
         BoxWithConstraints(Modifier.weight(1f).then(if (width != null) Modifier.nestedScroll(keepSwipe) else Modifier)) {
             val wide = width?.let { maxOf(it, maxWidth) } ?: maxWidth
-            Canvas(Modifier.horizontalScroll(scroll).width(wide).height(height).semantics { contentDescription = description }
+            Canvas(Modifier.horizontalScroll(scroll).width(wide).height(height).semantics {
+                contentDescription = description
+                if (!bar) {
+                    // Without a slider a screen reader still needs to move in time.
+                    val at = reading(cursor)
+                    stateDescription = listOfNotNull(at.label, at.bpm?.let { "$it bpm" }).joinToString()
+                    customActions = listOf(
+                        CustomAccessibilityAction("Earlier") { choose(cursor - span / 40); true },
+                        CustomAccessibilityAction("Later") { choose(cursor + span / 40); true }
+                    )
+                }
+            }
                 .pointerInput(from, to) { detectTapGestures { o -> choose(from + (span * (o.x / size.width)).toLong()) } }
-                .then(if (width == null) Modifier.pointerInput(from, to) { detectHorizontalDragGestures { change, _ -> choose(from + (span * (change.position.x / size.width).toDouble()).toLong()) } } else Modifier)) {
+                .then(if (width == null || scroll.maxValue == 0) Modifier.pointerInput(from, to) { detectHorizontalDragGestures { change, _ -> choose(from + (span * (change.position.x / size.width).toDouble()).toLong()) } } else Modifier)) {
                 val top = head.toPx(); val bottom = size.height - axisRow.toPx()
                 fun x(t: Long) = share(t) * size.width
                 fun y(v: Int) = bottom - (v - lo).toFloat() / (hi - lo) * (bottom - top)
@@ -243,8 +258,9 @@ fun HeartCard(
     }
 
     val now = reading(cursor)
-    Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.innerSurface, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)) {
+    if (!bar) Text("Swipe or tap the graph to read it.", color = sub, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+    if (bar || !topReadout || now.extra.isNotEmpty()) Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.innerSurface, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = if (bar) 2.dp else 10.dp)) {
             // With the words already above the graph, the box only holds the slider.
             if (!topReadout) {
                 Text(now.label, color = ink, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)
@@ -252,7 +268,7 @@ fun HeartCard(
             }
             if (now.extra.isNotEmpty()) Text(now.extra, color = sub, fontSize = 14.sp)
             val spoken = listOfNotNull(now.label, now.bpm?.let { "$it bpm" } ?: "no heart rate", now.extra.takeIf { it.isNotEmpty() }).joinToString()
-            SlimSlider(share(cursor), 0f..1f, Modifier.semantics { contentDescription = "Slide along the graph"; stateDescription = spoken }) { choose(from + (span * it.toDouble()).toLong()) }
+            if (bar) SlimSlider(share(cursor), 0f..1f, Modifier.semantics { contentDescription = "Slide along the graph"; stateDescription = spoken }) { choose(from + (span * it.toDouble()).toLong()) }
         }
     }
     // Names alone sit side by side; names with figures keep a row each.

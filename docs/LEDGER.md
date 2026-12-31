@@ -6,6 +6,10 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-31 - Sliders removed from exercise and sleep graphs
+- Owner: remove both bars. Swipe and tap read the graph; a graph that fits reads on a finger slide. Heart-today and History keep their sliders.
+- Verified (automated): app unit tests and debug build. Not seen on the phone (unplugged).
+
 ## 2026-12-31 - Short "Your day" card; status bar icons on full-screen pages
 - Owner: the drawing showed the day card without a slider; the installed one had two graphs and a slider.
 - Changed: Today and the "Your day" page use one graph, no slider (slide on the graph), "Both graphs" for the second; History keeps the slider card. Forced Light no longer leaves white clock/battery icons on full-screen pages.
