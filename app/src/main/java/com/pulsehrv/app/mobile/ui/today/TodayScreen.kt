@@ -259,6 +259,7 @@ fun TodayContent(
     var editing by remember(day?.date) { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     val graph = rememberSaveable { mutableIntStateOf(0) }
+    var bothGraphs by rememberSaveable { mutableStateOf(false) } // set when the day page is opened by "Both graphs"
     // Boxes and "More" the user has opened or closed by hand; the rest follow the hour.
     val today = state.day.takeIf { it > 0L } ?: Days.startOf(TodayLayout.pageTime(now))
     val hour = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).hour
@@ -372,7 +373,7 @@ fun TodayContent(
                                 Heading("Your day", Modifier.weight(1f))
                                 Mark("About the graph") { DayProgressKey((counted + points).distinctBy { it.id }) }
                             }
-                            DayProgressCard(counted, state.baseline, recorded = points, history = history, keys = false, onBoth = { sheet = name }, chosen = graph)
+                            DayProgressCard(counted, state.baseline, recorded = points, history = history, keys = false, onBoth = { bothGraphs = true; sheet = name }, chosen = graph)
                         }
                     } else row("Your day", latest?.let { "${it.rmssdStandard.roundToInt()} ms now" } ?: "")
                 }
@@ -407,7 +408,7 @@ fun TodayContent(
         }
     }
 
-    fun close() { sheet = null; picked = null; sure = false }
+    fun close() { sheet = null; picked = null; sure = false; bothGraphs = false }
     when (sheet) {
         "EXERCISE" -> BoxPage("Exercise and fitness", ::close) {
             if (report != null) report()
@@ -418,7 +419,7 @@ fun TodayContent(
             if (state.practices.isEmpty()) Text("No breathing practice yet today.", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(Space.l))
             else TodayBreathing(state.practices, state.allSessions, { close(); onOpenHistory() })
         }
-        TodayLayout.Box.PROGRESS.name -> BoxPage("Your day", ::close) { DayProgressCard(counted, state.baseline, recorded = points, history = history, chosen = graph) }
+        TodayLayout.Box.PROGRESS.name -> BoxPage("Your day", ::close) { DayProgressCard(counted, state.baseline, recorded = points, history = history, chosen = graph, startBoth = bothGraphs) }
         TodayLayout.Box.HEART.name -> BoxPage("Heart, today", ::close) { heart?.invoke() }
         TodayLayout.Box.RECOVERY.name -> BoxPage("Recovery and sleep", ::close) {
             com.pulsehrv.app.mobile.ui.common.RecoveryCard(today, t.night, gist, hasWatch, { close(); onOpenNight() }) {}

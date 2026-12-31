@@ -20,6 +20,7 @@ import com.pulsehrv.app.mobile.TypeScale
 @Composable
 fun FullPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        com.pulsehrv.app.mobile.MatchBars()
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) { PageBody(title, onClose, content) }
     }
 

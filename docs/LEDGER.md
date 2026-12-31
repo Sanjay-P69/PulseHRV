@@ -6,6 +6,12 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-31 - Short "Your day" card; status bar icons on full-screen pages
+- Owner: the drawing showed the day card without a slider; the installed one had two graphs and a slider.
+- Changed: Today and the "Your day" page use one graph, no slider (slide on the graph), "Both graphs" for the second; History keeps the slider card. Forced Light no longer leaves white clock/battery icons on full-screen pages.
+- Verified (automated): app unit tests and debug build; reviewer should-fix items done. On the phone: installed; screenshot of the short card and dark icons seen before the review fixes (number size changed after).
+- Owner to check: the larger number on the card, "Both graphs", sliding a finger along the graph.
+
 ## 2026-12-31 - Watch: past readings open; skipped auto reading shown only while current
 - Owner: skipped-reading details on the watch are wrong; Last readings cards do not open.
 - Changed: a tap opens one reading (HRV, energy, heart rate, SDNN, manual or auto); the watch now stores these with each reading (older ones have less). A skip shows only if no reading was taken since, says it was an auto reading, and gives the day if not today.

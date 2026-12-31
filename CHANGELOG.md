@@ -15,6 +15,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+- A shorter Your day card: one graph and no slider; slide a finger along the graph, or open Both graphs.
 - On the watch, tap a past reading to see it in full. A skipped automatic reading is shown only until another reading is taken.
 - Choose Light or Dark in Settings, whatever the phone is set to. New welcome cards. A bell for both halves of very quick breaths. Exercise is offered only with the chest strap on. The watch no longer shows an old screen before a reading starts.
 - PDF reports: PulseHRV's symbol on every page, your day or week for comparison, and two new ones: sleep over 30 or 60 nights and exercise over 5 weeks (History, then Sleep or Exercise, then the PDF button).

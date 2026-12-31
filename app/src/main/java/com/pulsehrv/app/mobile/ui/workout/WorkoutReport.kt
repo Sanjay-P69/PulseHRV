@@ -81,6 +81,7 @@ fun WorkoutReportDialog(workouts: List<FitifyWorkout>, muscles: Map<String, Musc
         }
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        com.pulsehrv.app.mobile.MatchBars()
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
             WorkoutReport(day, muscles, backTo, onClose, onPdf = { WorkoutPdf.share(context, day, muscles, age, vo2, strap, shared.map { it.start..it.end }, extras?.week.orEmpty(), com.pulsehrv.app.mobile.report.ExerciseContext.of(context, workouts, sessions)) }, ageKnown = age != null, vo2 = vo2, extras = extras, strap = strap)
         }

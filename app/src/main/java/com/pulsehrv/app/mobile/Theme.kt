@@ -201,3 +201,13 @@ fun PulseHrvTheme(content: @Composable () -> Unit) {
     )
 }
 
+/** Inside a full-screen Dialog: clock and battery icons that can be seen on the chosen background. */
+@Composable
+fun MatchBars() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return
+    val light = !HealthColors.isDark
+    androidx.compose.runtime.SideEffect {
+        androidx.core.view.WindowCompat.getInsetsController(window, view).apply { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
+    }
+}

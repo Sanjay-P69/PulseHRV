@@ -62,7 +62,11 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
     /** Counted rest readings of all days: draws the 3, 7 and 30-day lines by hour. */ history: List<MeasurementSession> = emptyList(), /** What the solid line is called in the key. */ dayWord: String = "Today",
     /** False when the keys stand behind a mark by the heading, see [DayProgressKey]. */ keys: Boolean = true,
     /** Set on Today: one graph, and this opens both of the pair. */ onBoth: (() -> Unit)? = null,
-    /** Which pair is chosen, when the caller keeps it, so the page opened by [onBoth] shows the same one. */ chosen: MutableIntState? = null) {
+    /** Which pair is chosen, when the caller keeps it, so the page opened by [onBoth] shows the same one. */ chosen: MutableIntState? = null,
+    /** Non-null on the page opened from Today: the short card, showing both graphs at first when true. */ startBoth: Boolean? = null) {
+    // The short card: one graph, no slider (a finger on the graph moves the time).
+    val compact = onBoth != null || startBoth != null
+    var both by rememberSaveable { mutableStateOf(startBoth == true) }
     val readings = remember(counted, recorded) { (counted + recorded).distinctBy { it.id } }
     val beside = com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()
     val pts = remember(readings) { readings.filter { !it.isLowQuality && it.rmssdStandard > 0f }.sortedBy { it.timestamp } }
@@ -74,24 +78,36 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
     val tab = TextStyle(fontFeatureSettings = "tnum")
     Surface(Modifier.padding(horizontal = if (framed) Space.l else 0.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = if (framed) HealthColors.cardBackground else androidx.compose.ui.graphics.Color.Transparent) {
         Column(Modifier.padding(if (framed) Space.l else 0.dp)) {
-            if (pts.isNotEmpty()) DeviceKey(pts, pts.any { it.id in beside })
-            PairButtons(pair, single = onBoth != null) { pair = it }
+            if (pts.isNotEmpty() && !compact) DeviceKey(pts, pts.any { it.id in beside })
+            PairButtons(pair, single = compact) { pair = it }
             if (pts.size < 2) {
                 Text("The charts start after two clear readings today.", color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp,
                     modifier = Modifier.padding(start = Space.xs, top = 20.dp, bottom = Space.s))
                 return@Column
             }
             val at = mark.coerceIn(0, pts.lastIndex)
-            if (keys && past.isNotEmpty()) Box(Modifier.padding(top = Space.m)) { KeyItem(dayWord, HealthColors.teal, emptyList(), 3.5f) }
-            listOfNotNull(pairs[pair].a, pairs[pair].b.takeIf { onBoth == null }).forEach { s ->
+            if (keys && !compact && past.isNotEmpty()) Box(Modifier.padding(top = Space.m)) { KeyItem(dayWord, HealthColors.teal, emptyList(), 3.5f) }
+            listOfNotNull(pairs[pair].a, pairs[pair].b.takeIf { !compact || both }).forEachIndexed { n, s ->
                 val usual = remember(past, pts, s.name) {
                     val h = HourAverages(past.mapNotNull { r -> s.value(r).takeIf { it > 0f }?.let { r.timestamp to it } })
                     pts.map { h.exact(it.timestamp) }
                 }
                 val lines = listOf(usual.map { it.d3 }, usual.map { it.d7 }, usual.map { it.d30 })
-                DayChart(s, pts, at, b, lines, split = pts.any(ReadingSource::isStrap), pts.map { beside[it.id] }) { mark = it }
+                DayChart(s, pts, at, b, lines, split = pts.any(ReadingSource::isStrap), pts.map { beside[it.id] },
+                    short = if (compact) time.format(Date(pts[at].timestamp)) else null,
+                    about = if (startBoth != null && n == 0) ({ Mark("About the graph") { DayProgressKey(pts) } }) else null) { mark = it }
             }
-            if (keys && pts.size >= com.pulsehrv.app.mobile.insights.Trend.FROM) Text("Line: the general trend. Dots: your readings.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.m))
+            if (compact) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(time.format(Date(pts.first().timestamp)), color = HealthColors.subtitleColor, fontSize = 14.sp, style = LocalTextStyle.current.merge(tab), modifier = Modifier.weight(1f))
+                    TextButton(onClick = { if (onBoth != null) onBoth() else both = !both }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(if (onBoth == null && both) "One graph" else if (onBoth != null) "Both graphs \u203A" else "Both graphs", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+                    }
+                    Text(time.format(Date(pts.last().timestamp)), color = HealthColors.subtitleColor, fontSize = 14.sp, textAlign = TextAlign.End, style = LocalTextStyle.current.merge(tab), modifier = Modifier.weight(1f))
+                }
+                // A key only when there is more than one kind of mark to tell apart.
+                if (pts.any(ReadingSource::isStrap) || pts.any { it.isCamera } || pts.any { it.id in beside }) DeviceKey(pts, pts.any { it.id in beside })
+            } else {            if (keys && pts.size >= com.pulsehrv.app.mobile.insights.Trend.FROM) Text("Line: the general trend. Dots: your readings.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.m))
             if (keys) Text("Slide to see another time", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.m))
             else Spacer(Modifier.height(Space.m))
             // The time rides above the knob.
@@ -112,8 +128,6 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
                 Text(time.format(Date(pts.first().timestamp)), color = HealthColors.subtitleColor, fontSize = 14.sp, style = LocalTextStyle.current.merge(tab), modifier = Modifier.weight(1f))
                 Text(time.format(Date(pts.last().timestamp)), color = HealthColors.subtitleColor, fontSize = 14.sp, style = LocalTextStyle.current.merge(tab))
             }
-            if (onBoth != null) TextButton(onClick = onBoth, modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) {
-                Text("Show ${pairs[pair].b.name} as well", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -124,7 +138,7 @@ fun DayProgressCard(counted: List<MeasurementSession>, b: ReadingInsights.Baseli
 internal fun DayProgressKey(readings: List<MeasurementSession>) {
     AverageKey("Today")
     MarkLine("Line: the general trend. Dots: your actual readings.")
-    MarkLine("Slide under the graphs to see another time.")
+    MarkLine("Touch or slide along a graph to see another time.")
 }
 
 /** Which mark is which device, for the devices that have a reading on the graphs. */
@@ -187,7 +201,8 @@ private fun KeyItem(name: String, color: androidx.compose.ui.graphics.Color, das
 private fun num(v: Float) = if (v < 10f) "%.1f".format(v) else "${v.roundToInt()}"
 
 @Composable
-private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: ReadingInsights.Baseline, usual: List<List<Float?>>, split: Boolean, beside: List<MeasurementSession?>, onMark: (Int) -> Unit) {
+private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: ReadingInsights.Baseline, usual: List<List<Float?>>, split: Boolean, beside: List<MeasurementSession?>,
+    /** The time of the marked reading on the short card; null on the full one. */ short: String? = null, about: (@Composable () -> Unit)? = null, onMark: (Int) -> Unit) {
     val v = pts.map(s.value)
     val w = beside.map { r -> r?.let(s.value)?.takeIf { it > 0f } }
     val (lo, hi) = ReadingInsights.normalBand(s.name, s.base(b), b)
@@ -203,15 +218,30 @@ private fun DayChart(s: Series, pts: List<MeasurementSession>, mark: Int, b: Rea
     val numbered = remember(v) { GraphNumbers.which(v.map { it.takeIf { k -> k > 0f } }) }
     val current by rememberUpdatedState(onMark)
     Column(Modifier.padding(top = 14.dp)) {
+        if (short != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (now > 0f) num(now) + unit else "No data", color = HealthColors.titleColor, fontSize = 32.sp, fontWeight = FontWeight.Medium, style = TextStyle(fontFeatureSettings = "tnum"))
+                Text(short + (w.getOrNull(mark)?.let { " \u00B7 watch ${num(it)}$unit" } ?: ""), color = sub, fontSize = 14.sp)
+            }
+            Text(s.name, color = sub, fontSize = 14.sp)
+            about?.invoke()
+        } else
         Row {
             Text(s.name, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             Text(if (now > 0f) num(now) + unit else "No data", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, style = TextStyle(fontFeatureSettings = "tnum"))
         }
         if (drawn) AverageLegend(usual.map { l -> l.getOrNull(mark)?.let(::num) }, Modifier.padding(top = Space.xs))
-        w.getOrNull(mark)?.let { com.pulsehrv.app.mobile.ui.common.WatchBeside("Watch ${num(it)}$unit", Modifier.align(Alignment.End)) }
+        if (short == null) w.getOrNull(mark)?.let { com.pulsehrv.app.mobile.ui.common.WatchBeside("Watch ${num(it)}$unit", Modifier.align(Alignment.End)) }
         Canvas(
-            Modifier.fillMaxWidth().padding(top = Space.xs).height(120.dp).scrub({ xs }) { i -> if (i >= 0) current(i) }
+            Modifier.fillMaxWidth().padding(top = Space.xs).height(if (short != null) 96.dp else 120.dp).scrub({ xs }) { i -> if (i >= 0) current(i) }
                 .semantics {
+                    if (short != null) {
+                        stateDescription = "$short, " + if (now > 0f) num(now) + unit else "no data"
+                        customActions = listOf(
+                            CustomAccessibilityAction("Earlier reading") { current((mark - 1).coerceAtLeast(0)); true },
+                            CustomAccessibilityAction("Later reading") { current((mark + 1).coerceAtMost(v.lastIndex)); true }
+                        )
+                    }
                     contentDescription = "${s.name}: " + v.filter { it > 0f }.joinToString { num(it) } + unit + (w.getOrNull(mark)?.let { ". Watch at the same time ${num(it)}" } ?: "") +
                         averages.mapIndexedNotNull { k, a -> usual[k].getOrNull(mark)?.let { ". ${a.name} average at this hour ${num(it)}" } }.joinToString("")
                 }

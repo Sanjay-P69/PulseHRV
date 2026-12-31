@@ -52,6 +52,7 @@ fun ReadingDetailDialog(
     val vm: ReadingDetailViewModel = viewModel(viewModelStoreOwner = owner, factory = ReadingDetailViewModel.factory(s, AppReadingsRepository(context)))
     val state by vm.state.collectAsState()
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        com.pulsehrv.app.mobile.MatchBars()
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
             ReadingPage(s, baseline, state, backTo, onClose, onViewPdf, onDownloadPdf, vm::previewRecalc, onDelete, vm::setTags, duringBreathing = duringBreathing)
         }

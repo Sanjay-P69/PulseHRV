@@ -80,6 +80,7 @@ internal fun SettingsList(
         var polar by rememberSaveable { mutableStateOf(false) }
         ListRow("Polar data", "Recordings and figures from the strap", 0, 1, icon = AppIcons.pulse, onClick = { polar = true })
         if (polar) androidx.compose.ui.window.Dialog(onDismissRequest = { polar = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        com.pulsehrv.app.mobile.MatchBars()
             androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = HealthColors.background) { com.pulsehrv.app.mobile.ui.strap.PolarDataScreen { polar = false } }
         }
     }
@@ -103,6 +104,7 @@ internal fun SettingsList(
         if (works) com.pulsehrv.app.mobile.ui.guide.HowItWorksDialog(null) { works = false }
         ListRow("How to use PulseHRV", "Five short cards", 1, 4, icon = AppIcons.info, onClick = { intro = true })
         if (intro) androidx.compose.ui.window.Dialog(onDismissRequest = { intro = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        com.pulsehrv.app.mobile.MatchBars()
             com.pulsehrv.app.mobile.ui.main.HowToUse { intro = false }
         }
         ListRow("PulseHRV", "Wellness guidance, not a medical device", 2, 4, icon = AppIcons.info, onClick = { onOpen(7) })

@@ -163,6 +163,7 @@ internal fun MorningsPreview(week: TodaySummary.Week, onClick: () -> Unit) = Pre
 @Composable
 internal fun BoxPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        com.pulsehrv.app.mobile.MatchBars()
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.systemBarsPadding().imePadding()) {
                 BackBar(title, onClose, strong = true)

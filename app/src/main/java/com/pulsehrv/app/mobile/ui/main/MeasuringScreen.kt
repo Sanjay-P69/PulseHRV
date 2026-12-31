@@ -41,6 +41,7 @@ internal fun MeasuringDialog(state: Measuring, onStop: () -> Unit, onHide: () ->
     var ask by remember { mutableStateOf(false) }
     fun back() { if (state is Measuring.Running) ask = true else onHide() }
     Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, decorFitsSystemWindows = false)) {
+        com.pulsehrv.app.mobile.MatchBars()
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) { MeasuringContent(state, ::back, onSee) }
     }
     if (ask && state is Measuring.Running) StopQuestion(state, onKeep = { ask = false }, onHide = { ask = false; onHide() }, onStop = { ask = false; onStop() })
