@@ -6,6 +6,13 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2026-12-31 - PDF reports: one title and footer, new comparisons, two long reports
+- Owner asked for presentable, detailed reports with PulseHRV and its symbol in the title and footer, and nothing removed.
+- Changed (`report/` package): shared title band and footer; reading report is 2 pages with "Your day up to this reading"; night report adds sleep length against the 6 nights before and paginates all readings; day chart shows sleep, exercise and breathing blocks; week/month start with a verdict and a line per day, and "learned about you" has its own page; workout report adds 4 weeks and HRV before/after. New: sleep report for 30 or 60 nights and a 5-week exercise report, from History > Sleep or Exercise > PDF. Health Connect is now read 36 days back.
+- Verified (automated): :app unit tests (new ReportFactsTest) and debug build, :wear and :watchface builds; page pictures from ReportPagesTest looked at; reviewer's ten findings fixed. Lint not run.
+- Owner to check on the phone: each PDF opens and reads well with real data; long reports take a few seconds.
+- Follow-up: PdfReportGenerator.kt is still over 800 lines; move reading/day/period into `report/`.
+
 ## 2026-12-31 - Today: compact reading card; Exercise and Fitness joined
 - Owner asked: device labels left of the ring and usual 3/7/30 figures right of it (no separate boxes); one 'Exercise and fitness' box, also opened by the Exercise tile.
 - Verified (automated): :app unit tests and debug build; Today screenshots looked at. Wear not rebuilt (no change).

@@ -169,7 +169,7 @@ object HealthConnectRepository {
             _bodyAllowed.value = granted.containsAll(bodyPermissions + historyPermission)
             if (!_connected.value) return
             val end = Instant.now()
-            val start = end.minusSeconds(31L * 24 * 3600)
+            val start = end.minusSeconds(36L * 24 * 3600) // the five-week exercise report
             val range = TimeRangeFilter.between(start, end)
             val fresh = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, range)).records.map { r ->
                 // An awakening = an awake stage between two sleep stages (lying awake before sleep or after waking doesn't count).

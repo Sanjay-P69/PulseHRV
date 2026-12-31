@@ -44,6 +44,7 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
     androidx.compose.runtime.CompositionLocalProvider(com.pulsehrv.app.mobile.ui.common.LocalHistoryLines provides true) { HistoryContent(
         state, view, day, chartSettings.chartsMorningOnly, now, modifier, onView = { view = it }, onDay = { day = it }, onOpen = { openId = it.id },
         onDelete = viewModel::deleteReadings, kind = kind, onKind = { kind = it },
+        onLong = { viewModel.shareLongPdf(context, it) },
         onPdf = {
             if (kind == HistoryKind.SLEEP) viewModel.shareNightPdf(context, nightSummary(state, day))
             else when (view) {
@@ -63,7 +64,7 @@ fun HistoryScreen(modifier: Modifier = Modifier, packet: TelemetryPacket, onDele
 internal fun HistoryContent(
     state: InsightUiState, view: HistoryView, day: Long, morningsOnly: Boolean, now: Long, modifier: Modifier = Modifier,
     onView: (HistoryView) -> Unit = {}, onDay: (Long) -> Unit = {}, onOpen: (MeasurementSession) -> Unit = {}, onDelete: (Set<String>) -> Unit = {}, onPdf: () -> Unit = {},
-    startOpen: HistoryMetric? = null, kind: HistoryKind = HistoryKind.ALL, onKind: (HistoryKind) -> Unit = {}
+    startOpen: HistoryMetric? = null, kind: HistoryKind = HistoryKind.ALL, onKind: (HistoryKind) -> Unit = {}, onLong: (LongReport) -> Unit = {}
 ) {
     val has = state.listed.isNotEmpty()
     // Day, Week and Month lie side by side: a swipe moves between them; from Day a swipe right goes back to Breathe.
@@ -84,9 +85,7 @@ internal fun HistoryContent(
                 TopChoice(HistoryKind.entries.map { it to it.label }, kind, { sleepFrom = null; onKind(it) }, "History shows", before = if (wide) "History: " else "")
                 Spacer(Modifier.weight(1f))
                 TopChoice(HistoryView.entries.map { it to it.label }, HistoryView.entries[pager.targetPage], onView, "Time shown", filled = true)
-                if (kind.showsHrv || kind == HistoryKind.SLEEP && view == HistoryView.DAY) IconButton(onClick = onPdf, enabled = has, modifier = Modifier.size(48.dp)) {
-                    Icon(AppIcons.pdf, "PDF report", tint = if (has) HealthColors.teal else HealthColors.subtitleColor, modifier = Modifier.size(24.dp))
-                }
+                HistoryPdfButton(kind, view, has, onPdf, onLong)
             }
             if (inSleepFromCard) TextButton(onClick = backToDay, modifier = Modifier.heightIn(min = 48.dp)) { Text("‹ Back to the day", color = HealthColors.teal, fontSize = TypeScale.body) }
         }

@@ -1,5 +1,8 @@
 package com.pulsehrv.app.mobile.ui.workout
 
+import com.pulsehrv.app.mobile.report.PdfChrome
+import com.pulsehrv.app.mobile.report.ExerciseContext
+import kotlin.math.roundToInt
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -35,8 +38,8 @@ object WorkoutPdf {
         ExerciseKind.LEGS to 0xFF2E8540.toInt(), ExerciseKind.GLUTES to 0xFF8E5BB5.toInt(), ExerciseKind.CORE to 0xFFB48600.toInt(), ExerciseKind.BACK to 0xFF3D8BC0.toInt())
 
     fun share(context: Context, day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, vo2: Vo2Max? = null, strap: StrapWorkout? = null,
-              recorded: List<LongRange> = emptyList(), week: List<DayEffort?> = emptyList()) {
-        try { PdfReportGenerator.sharePdfFile(context, make(context, day, muscles, age, vo2, strap, recorded, week)) }
+              recorded: List<LongRange> = emptyList(), week: List<DayEffort?> = emptyList(), around: ExerciseContext? = null) {
+        try { PdfReportGenerator.sharePdfFile(context, make(context, day, muscles, age, vo2, strap, recorded, week, around)) }
         catch (e: Exception) { Toast.makeText(context, "Could not make the PDF.", Toast.LENGTH_LONG).show() }
     }
 
@@ -60,11 +63,11 @@ object WorkoutPdf {
     }
 
     fun make(context: Context, day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, vo2: Vo2Max? = null, strap: StrapWorkout? = null,
-             recorded: List<LongRange> = emptyList(), week: List<DayEffort?> = emptyList()): File {
+             recorded: List<LongRange> = emptyList(), week: List<DayEffort?> = emptyList(), around: ExerciseContext? = null): File {
         com.pulsehrv.app.mobile.PdfReportGenerator.loadLogo(context)
         val doc = PdfDocument()
         var page: PdfDocument.Page? = null; var no = 0
-        draw(day, muscles, age, vo2, strap, recorded, week, newPage = {
+        draw(day, muscles, age, vo2, strap, recorded, week, around, newPage = {
             page?.let { doc.finishPage(it) }
             doc.startPage(PdfDocument.PageInfo.Builder(595, 842, ++no).create()).also { page = it }.canvas
         })
@@ -78,25 +81,22 @@ object WorkoutPdf {
 
     /** Draws the report on A4 pages (595 × 842 points); [newPage] gives the canvas of the next page. */
     fun draw(day: WorkoutDay, muscles: Map<String, Muscles>, age: Int?, vo2: Vo2Max? = null, strap: StrapWorkout? = null,
-             recorded: List<LongRange> = emptyList(), week: List<DayEffort?> = emptyList(), newPage: () -> Canvas) {
+             recorded: List<LongRange> = emptyList(), week: List<DayEffort?> = emptyList(), around: ExerciseContext? = null, newPage: () -> Canvas) {
         val w = 595f; val h = 842f; val m = 40f
         var c = newPage()
+        var no = 1
+        val chrome = Paint(Paint.ANTI_ALIAS_FLAG)
         var y = 0f
         val date = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()); val t = SimpleDateFormat("h:mm a", Locale.getDefault())
         val first = day.workouts.first(); val last = day.workouts.last()
         fun card(top: Float, height: Float) = c.drawRoundRect(RectF(m, top, w - m, top + height), 14f, 14f, paint(CARD))
         fun need(space: Float) {
             if (y + space < h - m) return
+            PdfChrome.footer(c, chrome, no++, 0)
             c = newPage(); y = m
         }
 
-        // Title band
-        c.drawRect(0f, 0f, w, 96f, paint(TEAL))
-        c.drawText("Workout report", m, 44f, paint(WHITE, 24f, true))
-        c.drawText("${date.format(Date(first.start))} · ${t.format(Date(first.start))} to ${t.format(Date(last.start + last.minutes * 60_000L))}", m, 70f, paint(WHITE, 12f))
-        com.pulsehrv.app.mobile.PdfReportGenerator.drawLogo(c, w - m - 92f, 28f, 26f)
-        c.drawText("PulseHRV", w - m - 60f, 46f, paint(WHITE, 12f, true))
-        y = 116f
+        y = PdfChrome.header(c, chrome, "Workout report", date.format(Date(first.start)), "${t.format(Date(first.start))} to ${t.format(Date(last.start + last.minutes * 60_000L))}") + 8f
 
         // Three totals with symbols
         val tw = (w - 2 * m - 20f) / 3
@@ -167,6 +167,20 @@ object WorkoutPdf {
             y += 124f
         }
 
+        around?.let { a ->
+            need(118f); card(y, 108f)
+            c.drawText("Against the 3 weeks before, minutes", m + 16f, y + 22f, paint(INK, 14f, true))
+            PdfChrome.bars(c, chrome, RectF(m + 16f, y + 30f, w - m - 16f, y + 102f), listOf("3 weeks before", "2 weeks before", "Week before", "That week"), a.weeks.map { it.toFloat() }, 3) { "${it.toInt()}" }
+            y += 124f
+            if (a.before != null || a.after != null || a.nextMorning != null) {
+                need(70f); card(y, 62f)
+                c.drawText("HRV around this exercise, ms", m + 16f, y + 24f, paint(INK, 14f, true))
+                fun say(v: Float?) = v?.let { "${it.roundToInt()}" } ?: "no reading"
+                c.drawText("Before: ${say(a.before)}     After: ${say(a.after)}     Next morning: ${say(a.nextMorning)}", m + 16f, y + 46f, paint(SUB, 11f))
+                y += 76f
+            }
+        }
+
         // Chest strap, part by part
         strap?.let { s ->
             val height = 56f + s.parts.size * 16f + (if (s.watchAverage != null) 16f else 0f) + (if (s.recovery != null) 18f else 0f)
@@ -218,6 +232,7 @@ object WorkoutPdf {
             y += 6f
         }
         need(24f)
-        c.drawText("From Fitify, your watch${if (strap != null) " and your chest strap" else ""} · made by PulseHRV, for your own records, not for diagnosis.", m, h - 24f, paint(SUB, 8.5f))
+        c.drawText("From Fitify, your watch${if (strap != null) " and your chest strap" else ""} · made by PulseHRV, for your own records, not for diagnosis.", m, y + 16f, paint(SUB, 8.5f))
+        PdfChrome.footer(c, chrome, no, 0)
     }
 }

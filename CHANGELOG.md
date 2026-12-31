@@ -15,6 +15,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+- PDF reports: PulseHRV's symbol on every page, your day or week for comparison, and two new ones: sleep over 30 or 60 nights and exercise over 5 weeks (History, then Sleep or Exercise, then the PDF button).
 - Today is simpler: your reading in a ring, three tiles for sleep, exercise and breathing, what to do next, and one graph. Everything else opens with one tap.
 - Progress of the day says which mark is watch, strap or camera.
 - The key under Your heart today takes less room.

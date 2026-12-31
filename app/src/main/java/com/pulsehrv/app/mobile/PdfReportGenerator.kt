@@ -94,11 +94,16 @@ object PdfReportGenerator {
     ): File? = try {
         loadLogo(context)
         val doc = PdfDocument()
-        val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
+        var page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
         val ibis = kotlinx.coroutines.runBlocking { MeasurementHistoryRepository.loadIbis(session.id) }
         pageNote = com.pulsehrv.app.mobile.ui.common.readingNote(context, session)?.full
         drawReadingPage(page.canvas, session, ReadingInsights.baseline(countedSessions(context), session.timestamp), ibis, ReadingRecalc.currentSetting(context).first,
-            com.pulsehrv.app.mobile.insights.PracticeReadings.isDuring(session, com.pulsehrv.app.mobile.pranayama.PracticeStore(context).data.value.history))
+            com.pulsehrv.app.mobile.insights.PracticeReadings.isDuring(session, com.pulsehrv.app.mobile.pranayama.PracticeStore(context).data.value.history),
+            countedSessions(context)) {
+            doc.finishPage(page)
+            page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 2).create())
+            page.canvas
+        }
         doc.finishPage(page)
         val name = "PulseHRV_Reading_${fileTimeFmt.format(Date(session.timestamp))}.pdf"
         if (viewOnly) File(File(context.filesDir, "reports").apply { mkdirs() }, name).also { f -> FileOutputStream(f).use { doc.writeTo(it) }; doc.close(); viewPdfFile(context, f) }
@@ -111,7 +116,9 @@ object PdfReportGenerator {
 
     private var pageNote: String? = null
 
-    private fun drawReadingPage(c: Canvas, s: MeasurementSession, b: ReadingInsights.Baseline, ibis: SessionIbiEntity?, tolerance: Double, duringBreathing: Boolean) {
+    internal fun drawReadingPage(first: Canvas, s: MeasurementSession, b: ReadingInsights.Baseline, ibis: SessionIbiEntity?, tolerance: Double, duringBreathing: Boolean,
+                                others: List<MeasurementSession>, newPage: () -> Canvas) {
+        var c = first
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val state = ReadingInsights.state(s, b)
         val q = ReadingInsights.quality(s)
@@ -142,6 +149,14 @@ object PdfReportGenerator {
 
         if (!duringBreathing) y = callout(c, p, "Recommended", ReadingInsights.recommendation(state), y) + 14f
 
+        // The day so far, ending at this reading.
+        y = sectionTitle(c, p, "Your day up to this reading", y)
+        val dayStart = startOfDay(s.timestamp)
+        val soFar = others.filter { it.id != s.id && it.timestamp in dayStart..s.timestamp && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }
+        y = com.pulsehrv.app.mobile.report.DayGraph.draw(c, p, RectF(M, y, M + CW, y + 96f), dayStart,
+            (soFar + listOf(s).filter { it.rmssdStandard > 0f }).map { it.timestamp to it.rmssdStandard },
+            if (duringBreathing) 0f to 0f else ref.range.low to ref.range.high, mine = s.timestamp) + 8f
+
         // Metrics vs personal normal.
         y = sectionTitle(c, p, "Your numbers against your normal range", y)
         val rows = listOf(
@@ -158,6 +173,10 @@ object PdfReportGenerator {
             Metric("Poincaré · SD2", sd2(s.sdnnStandard, s.rmssdStandard), sd2(b.sdnn, b.rmssd), "ms", "%.0f")
         )
         y = metricTable(c, p, rows, b, y, judged = !duringBreathing) + 14f
+
+        footer(c, p, 1, 2)
+        c = newPage()
+        y = header(c, p, "HRV reading report", "Reading of ${dayFmt.format(ts)}", timeFmt.format(ts))
 
         // Real beat-to-beat intervals (only for readings stored with their beats).
         if (ibis != null) {
@@ -187,7 +206,7 @@ object PdfReportGenerator {
             c.drawText("Reading quality: ${q.label}", M, y + 9f, p)
             y = paragraph(c, p, q.explain + " " + baselineNote(b), M, y + 13f, CW, 8.5f, MUTED)
         }
-        footer(c, p, 1, 1)
+        footer(c, p, 2, 2)
     }
 
     // ============================================================================ Daily report
@@ -209,7 +228,8 @@ object PdfReportGenerator {
         val total = 2 + logPages
 
         var page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
-        drawDayPage1(page.canvas, day, all, b, dayStart, total)
+        drawDayPage1(page.canvas, day, all, b, dayStart, total,
+            com.pulsehrv.app.mobile.pranayama.PracticeStore(context).data.value.history.map { it.timestamp to it.timestamp + it.durationSec * 1000L })
         doc.finishPage(page)
 
         page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 2).create())
@@ -255,13 +275,25 @@ object PdfReportGenerator {
         val perPage = 3
         val metricPages = (metrics.size + perPage - 1) / perPage
         val logPages = (rows.size + LOG_ROWS_MORE - 1) / LOG_ROWS_MORE
-        val total = 1 + metricPages + logPages
+        val total = 3 + metricPages + logPages
         loadLogo(context)
         val doc = PdfDocument()
         var n = 1
         val title = "$days-day HRV report"
 
         var page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, n).create())
+        run {
+            val c = page.canvas; val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            val list = com.pulsehrv.app.mobile.report.WeekDaysPage.days(context, all, now, days)
+            var y = header(c, p, title, range, "${rows.size} readings")
+            y = paragraph(c, p, com.pulsehrv.app.mobile.report.WeekDaysPage.verdict(list, rows, all.filter { it.timestamp in (start - days * 24 * 3600_000L) until start }), M, y, CW, 14f, INK, bold = true) + 12f
+            y = sectionTitle(c, p, "Each day at a glance", y)
+            com.pulsehrv.app.mobile.report.WeekDaysPage.draw(c, p, list, y)
+            footer(c, p, n, total)
+        }
+        doc.finishPage(page)
+        n++
+        page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, n).create())
         run {
             val c = page.canvas; val p = Paint(Paint.ANTI_ALIAS_FLAG)
             var y = header(c, p, title, range, "${rows.size} readings · ${rows.count { !it.isLowQuality && !it.isExercise }} used")
@@ -283,7 +315,14 @@ object PdfReportGenerator {
                     (st.changePct?.let { "   " + (if (it >= 0) "+$it%" else "$it%") + " vs previous $days days" } ?: ""), M + 210f, y + 10f, p)
                 y += 16f
             }
-            y += 10f
+            footer(c, p, n, total)
+        }
+        doc.finishPage(page)
+        n++
+        page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, n).create())
+        run {
+            val c = page.canvas; val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            var y = header(c, p, title, range, "")
             y = sectionTitle(c, p, "What PulseHRV has learned about you", y)
             if (!learned.ready) y = paragraph(c, p, "Still learning: ${learned.daysCollected} of ${PersonalLearning.MIN_DAYS} days collected, ${learned.daysNeeded} more needed.", M, y, CW, 10f, BODY)
             else {
@@ -372,9 +411,9 @@ object PdfReportGenerator {
     private const val LOG_ROWS_PAGE2 = 22
     private const val LOG_ROWS_MORE = 40
 
-    private fun drawDayPage1(
+    internal fun drawDayPage1(
         c: Canvas, day: List<MeasurementSession>, all: List<MeasurementSession>,
-        b: ReadingInsights.Baseline, dayStart: Long, total: Int
+        b: ReadingInsights.Baseline, dayStart: Long, total: Int, practices: List<Pair<Long, Long>>
     ) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val good = day.filter { !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }
@@ -426,15 +465,20 @@ object PdfReportGenerator {
 
         y = callout(c, p, "Recommended", brief.recommended, y) + 14f
 
-        val chartH = (FOOTER_Y - 16f - y).coerceAtMost(200f)
-        if (chartH >= 110f) {
-            lineChart(c, p, RectF(M, y, M + CW, y + chartH), "Recovery (RMSSD) through the day, ms",
-                day.filter { !it.isExercise }, { it.rmssdStandard }, ReadingInsights.normalBand("RMSSD", b.rmssd, b), ACCENT)
+        val chartH = (FOOTER_Y - 30f - y - 18f).coerceAtMost(190f)
+        if (chartH >= 80f) {
+            y = sectionTitle(c, p, "Your day on one line: HRV (RMSSD), ms", y)
+            val blocks = listOfNotNull(sleep?.let { com.pulsehrv.app.mobile.report.DayGraph.Block(it.start, it.end, com.pulsehrv.app.mobile.report.DayGraph.Kind.SLEEP) }) +
+                workouts.map { com.pulsehrv.app.mobile.report.DayGraph.Block(it.start, it.end, com.pulsehrv.app.mobile.report.DayGraph.Kind.EXERCISE) } +
+                practices.map { com.pulsehrv.app.mobile.report.DayGraph.Block(it.first, it.second, com.pulsehrv.app.mobile.report.DayGraph.Kind.BREATHING) }
+            com.pulsehrv.app.mobile.report.DayGraph.draw(c, p, RectF(M, y, M + CW, y + chartH - 6f), dayStart,
+                day.filter { !it.isExercise && it.rmssdStandard > 0f }.map { it.timestamp to it.rmssdStandard }, ReadingInsights.normalBand("RMSSD", b.rmssd, b), blocks,
+                unclear = day.filter { it.isLowQuality }.map { it.timestamp }.toSet())
         }
         footer(c, p, 1, total)
     }
 
-    private fun drawDayPage2(c: Canvas, day: List<MeasurementSession>, b: ReadingInsights.Baseline, dayStart: Long, total: Int) {
+    internal fun drawDayPage2(c: Canvas, day: List<MeasurementSession>, b: ReadingInsights.Baseline, dayStart: Long, total: Int) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         var y = header(c, p, "Daily HRV report · trends and readings", dayFmt.format(Date(dayStart)), "")
         val rest = day.filter { !it.isExercise }
@@ -505,37 +549,10 @@ object PdfReportGenerator {
         return true
     }
 
-    internal fun header(c: Canvas, p: Paint, title: String, line1: String, line2: String): Float {
-        p.style = Paint.Style.FILL
-        p.color = ACCENT
-        c.drawRect(0f, 0f, PAGE_W.toFloat(), 5f, p)
-        val left = if (drawLogo(c, M, 17f, 40f)) M + 50f else M
-        p.typeface = BOLD; p.textSize = 11f; p.color = ACCENT
-        c.drawText("PulseHRV", left, 30f, p)
-        p.textSize = 18f; p.color = INK
-        c.drawText(title, left, 52f, p)
-        p.typeface = REG; p.textSize = 9.5f; p.color = MUTED; p.textAlign = Paint.Align.RIGHT
-        c.drawText(line1, M + CW, 30f, p)
-        if (line2.isNotEmpty()) c.drawText(line2, M + CW, 44f, p)
-        p.textAlign = Paint.Align.LEFT
-        p.color = LINE; p.strokeWidth = 1f
-        c.drawLine(M, 64f, M + CW, 64f, p)
-        return 80f
-    }
+    internal fun header(c: Canvas, p: Paint, title: String, line1: String, line2: String): Float =
+        com.pulsehrv.app.mobile.report.PdfChrome.header(c, p, title, line1, line2)
 
-    internal fun footer(c: Canvas, p: Paint, n: Int, total: Int) {
-        p.color = LINE; p.strokeWidth = 1f
-        c.drawLine(M, FOOTER_Y, M + CW, FOOTER_Y, p)
-        p.typeface = REG; p.textSize = 7.5f; p.color = MUTED
-        c.drawText("Wellness guidance from your watch's heart-rate sensor, not a medical device. See a doctor about symptoms.", M, FOOTER_Y + 13f, p)
-        if (MeasurementHistoryRepository.allSessions.value.any(com.pulsehrv.app.mobile.strap.ReadingSource::isStrap))
-            c.drawText("Where strap and watch measured together, figures use the strap; the watch is shown in brackets.", M, FOOTER_Y + 23f, p)
-        c.drawText("Generated by PulseHRV · ${timeFmt.format(Date())}", M, FOOTER_Y + 24f, p)
-        p.textAlign = Paint.Align.RIGHT
-        c.drawText("Page $n of $total", M + CW, FOOTER_Y + 13f, p)
-        p.textAlign = Paint.Align.LEFT
-    }
-
+    internal fun footer(c: Canvas, p: Paint, n: Int, total: Int) = com.pulsehrv.app.mobile.report.PdfChrome.footer(c, p, n, total)
     internal fun sectionTitle(c: Canvas, p: Paint, text: String, y: Float): Float {
         p.typeface = BOLD; p.textSize = 11.5f; p.color = INK
         c.drawText(text, M, y + 11f, p)
@@ -764,6 +781,7 @@ object PdfReportGenerator {
         listOf("TIME", "MODE", "QUALITY", "STATE", "HR", "RMSSD", "SDNN", "STRESS", "BREATH").forEachIndexed { i, h -> c.drawText(h, cols[i], y + 12f, p) }
         y += 18f
         val beside = com.pulsehrv.app.mobile.strap.StrapPairs.companions(MeasurementHistoryRepository.allSessions.value)
+        com.pulsehrv.app.mobile.report.PdfChrome.bracketed = rows.any { it.id in beside }
         rows.forEach { s ->
             val watch = beside[s.id]
             val st = ReadingInsights.state(s, b)
