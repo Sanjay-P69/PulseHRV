@@ -20,6 +20,10 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+- Getting ready for Google Play: this version installs as a new app beside the old one. Move your history with a backup before removing the old app.
+- Blood pressure is no longer read. Suggested breathing exercises never include breath holds; you can still choose those yourself.
+- Scheduled readings and the night recording need one permission, Allow alarms, on the phone and on the watch. The app asks for it.
+- Settings, Help and about: the privacy policy.
 - Backups now also hold your chest strap nights and your settings. When restoring, you can choose which backup file to use.
 - "Your heart, today" now shows the whole day at once and holds still; slide a finger on it to read any time. The day's average heart rate is no longer pushed up by exercise.
 - Chest strap: one connection made with Polar's own toolkit; each night is also kept inside the strap; you are told if nothing is heard for 10 minutes; a Polar Sensor Logger beat file can be brought in.

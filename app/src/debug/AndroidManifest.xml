@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in the GitHub version (debug and share builds). Google Play limits apps that read other apps' screens. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <package android:name="com.fitifyworkouts.bodyweight.workoutapp" />
+    </queries>
+
+    <application>
+        <!-- Reads workouts from Fitify's screens; off until the owner turns it on in Accessibility settings -->
+        <service
+            android:name="com.pulsehrv.app.mobile.fitify.FitifyImportService"
+            android:exported="true"
+            android:label="@string/fitify_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/fitify_import_service" />
+        </service>
+    </application>
+
+</manifest>

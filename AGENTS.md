@@ -41,7 +41,8 @@ Known problems & refactor plan: `docs/CODE_REVIEW.md`.
 | `:watchface` | Watch Face Format (XML only, no code) | `com.pulsehrv.watchface` |
 
 Phone and watch apps **must keep the same `applicationId` and signing key** — the Wear
-Data Layer only connects apps that match. Never change it.
+Data Layer only connects apps that match. It is `com.sanjay.pulsehrv` (the Google Play name, since 1 Jan 2027;
+the code packages above keep their old names). Never change it. The watch's `versionCode` is the phone's plus 10000.
 
 ## 3. How to work: outcome-first (not test-first)
 

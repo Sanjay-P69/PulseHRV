@@ -1,0 +1,27 @@
+Effective date: 1 January 2027
+PulseHRV is developed by Sanjay Patel and published on Google Play by Devasy23.
+Contact: tap Open on the web at the bottom of this page to see the address.
+PulseHRV is a wellness app for tracking heart-rate variability (HRV). This policy explains what data it uses and where that data goes.
+# Data the app uses
+• Heart-rate and HRV readings from your phone's camera, a Bluetooth strap or the companion watch app
+• With your permission, Health Connect data: sleep, exercise, heart rate, VO2 max, steps, floors, weight and height
+• Information you enter, such as notes, tags, ratings and profile details
+• Your Google account name, email address and picture, only if you sign in for Drive backup
+# How it is used
+The data is used to show your readings, history, reports, reminders and wellness suggestions. It is not used for advertising.
+# Where it is stored
+Data is stored on your phone, and on your watch if you use the companion app. The developer does not run a server that receives your health data.
+If you turn on Google Drive backup, a copy is sent over an encrypted connection to the app's private area in your own Google Drive. Android's own backup feature may also save app data to your Google account, depending on your phone's settings. Google's privacy policy applies to those services.
+Reports and files you export are saved or shared where you choose. Other apps may be able to read them there.
+# Sharing
+The developer does not sell your data or share it with advertisers or data brokers. If you allow it, PulseHRV saves HRV readings and breathing sessions to Health Connect, where other apps you have approved can read them.
+# Keeping and deleting data
+Data stays until you delete it. You can delete readings in the app, or clear all local data by uninstalling it or clearing its storage. Delete Drive backups from Google Drive's settings under Manage apps. Delete data saved to Health Connect in Health Connect itself.
+# Your choices
+You can refuse or withdraw camera, Bluetooth, notification and Health Connect permissions in Android settings. Features that need them will stop working.
+# Children
+PulseHRV is not intended for anyone under 18.
+# Not medical advice
+PulseHRV is not a medical device and does not diagnose, treat, cure or prevent any medical condition.
+# Changes
+Updates to this policy will be posted on this page with a new effective date.

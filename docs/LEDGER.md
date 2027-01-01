@@ -15,6 +15,14 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2027-01-01 - The app is ready for Google Play, except what needs real devices
+- Type: feat / build (Tasks 2 to 7 of docs/superpowers/plans/2027-01-01-play-release.md)
+- What changed: name `com.sanjay.pulsehrv` (1.4.0; phone 11, watch 10011); targets 36 and 35; blood pressure no longer read; SCHEDULE_EXACT_ALARM only, asked for on phone and watch; Fitify import only in debug and share builds (`app/src/debug`); `PrivacyPolicyActivity`, opened by Health Connect and Settings.
+- Decisions (the owner's family, for the owner): Fitify import stays in the GitHub version only; no blood pressure features.
+- Differs from the plan: no "Avoid breath holds" switch; `ForYouNow` never suggests a hold, and holds stay in the list for whoever chooses them. The night switch shows why before opening Android's page. The policy copy points to the web page for the contact address instead of repeating it.
+- Verified (automated): 698 phone and 70 watch unit tests, debug builds of phone, watch and watch face, release bundle, release manifest free of the three restricted entries, ui-reviewer findings applied. Lint: no new-target errors; 6 MissingPermission and 1 indentation errors were there before this work and remain.
+- NOT proven: anything on a phone or watch, above all scheduled readings overnight with the permission refused, allowed, and after a restart; whether the watch has Android's permission page (the button hides if not).
+- Follow-up: the release app is not shrunk. The share build's rules roughly halve the APK (41 to 22 MB), but that build has never been run on a phone.
 ## 2027-01-01 — The backup is complete: strap recordings and settings
 - Type: feat (Task 1 of docs/superpowers/plans/2027-01-01-play-release.md, needed before the app gets its Play name)
 - What changed: `data/SettingsBackup.kt`; `StrapBeats.exportFiles/importFiles`; snapshot fields `strapFiles`, `settings`; "Choose another file" when restoring (the old app's file could not be picked once the new app had saved its own).

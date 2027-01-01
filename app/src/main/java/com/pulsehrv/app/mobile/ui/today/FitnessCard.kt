@@ -24,7 +24,7 @@ import java.util.Locale
 private const val DAY = 86_400_000L
 private fun date(t: Long) = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(t))
 
-private data class Fitness(val latest: Vo2Max?, val history: List<Vo2Max>, val age: Int?, val male: Boolean?, val today: Int, val week: Int)
+private data class Fitness(val latest: Vo2Max?, val history: List<Vo2Max>, val age: Int?, val male: Boolean?, val today: Int, val week: Int, val showCalories: Boolean)
 
 /** VO2 max with its class for age and sex, how it has moved, and workout calories. */
 @Composable
@@ -39,8 +39,9 @@ internal fun FitnessCard(dayStart: Long) {
         // Without a measured figure: the estimate as it stood at the end of each of the last eight weeks.
         val history = measured.ifEmpty { (7 downTo 0).mapNotNull { w -> Vo2Max.estimate(profile.ageYears, mornings, now - w * 7 * DAY) }.distinctBy { it.date } }
         val workouts = FitifyStore(context).data.value.workouts
+        val showCalories = workouts.isNotEmpty() || com.pulsehrv.app.mobile.fitify.fitifyImportAvailable(context)
         fun burned(from: Long, list: List<FitifyWorkout> = workouts) = list.filter { it.start >= from && it.start < dayStart + DAY }.sumOf { it.calories }
-        value = Fitness(history.lastOrNull(), history, profile.ageYears, profile.male, burned(dayStart), burned(dayStart - 6 * DAY))
+        value = Fitness(history.lastOrNull(), history, profile.ageYears, profile.male, burned(dayStart), burned(dayStart - 6 * DAY), showCalories)
     }
     val f = data ?: return
     BoxCard {
@@ -68,6 +69,6 @@ internal fun FitnessCard(dayStart: Long) {
                 DotChart(f.history.map { Dot((it.date - from).toFloat() / span, it.value.toFloat(), date(it.date)) }, null, "VO2 max", Modifier.padding(top = Space.s))
             }
         }
-        Text("Fitify workout calories: ${f.today} today, ${f.week} in 7 days.", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.s))
+        if (f.showCalories) Text("Fitify workout calories: ${f.today} today, ${f.week} in 7 days.", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = Space.s))
     }
 }

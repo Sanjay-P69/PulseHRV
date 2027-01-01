@@ -35,7 +35,8 @@ fun FirstStart(onDone: () -> Unit) {
     val context = LocalContext.current
     var step by remember { mutableIntStateOf(0) }
     var watch by remember { mutableStateOf(WatchModel.GALAXY) }
-    var workouts by remember { mutableIntStateOf(0) }
+    val canImport = remember { com.pulsehrv.app.mobile.fitify.fitifyImportAvailable(context) }
+    var workouts by remember { mutableIntStateOf(if (canImport) 0 else 1) }
     var age by remember { mutableStateOf("") }
     Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp)) {
@@ -54,7 +55,7 @@ fun FirstStart(onDone: () -> Unit) {
                     }
                     2 -> {
                         Title("Do you track workouts in an app?")
-                        Choices(listOf(0 to ("Fitify" to "Every exercise, its sets and time"), 1 to ("Another app" to "Add it in Settings, Health and profile, Workout apps, with its Play Store link"), 2 to ("No" to "No workout cards")), workouts) { workouts = it }
+                        Choices(listOfNotNull((0 to ("Fitify" to "Every exercise, its sets and time")).takeIf { canImport }, 1 to ((if (canImport) "Another app" else "Yes") to "Add it in Settings, Health and profile, Workout apps, with its Play Store link"), 2 to ("No" to "No workout cards")), workouts) { workouts = it }
                     }
                     else -> {
                         Title("Your age")

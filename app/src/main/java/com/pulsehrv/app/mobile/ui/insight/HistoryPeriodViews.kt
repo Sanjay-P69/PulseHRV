@@ -79,7 +79,7 @@ internal fun PeriodView(
         val from = points.firstOrNull()?.from ?: now; val to = points.lastOrNull()?.to ?: now
         MinutesCard("Exercise", points.map { it.exercise }, labels, HealthColors.zones[3], "kinds and muscles") {
             val done = fitify.workouts.filter { it.start in from until to }
-            if (done.isEmpty()) Plain("No Fitify workouts in this time.")
+            if (done.isEmpty()) Plain("No workout details for this time.")
             done.groupBy { it.name }.forEach { (n, list) -> Amount(n, "${list.sumOf { it.minutes }} min") }
             val muscles = WorkoutDay.muscleLevels(done, fitify.muscles).take(5)
             if (muscles.isNotEmpty()) Plain("Worked most: " + muscles.joinToString { it.first })

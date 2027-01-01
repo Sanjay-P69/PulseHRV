@@ -65,6 +65,10 @@ class PhoneScreensTest {
 
     @Test @Config(qualifiers = "+h1600dp") fun advancedMeasures() = shot("advanced_measures") { AdvancedMeasures(SampleSessions.latest, SampleSessions.baseline) }
 
+    @Test fun privacyPolicy() = screen("privacy_policy") {
+        com.pulsehrv.app.mobile.PrivacyPolicyScreen(androidx.compose.ui.platform.LocalContext.current.resources.openRawResource(com.pulsehrv.app.mobile.R.raw.privacy_policy).bufferedReader().readText(), {}, {})
+    }
+
     @Test fun fitifyPastImports() = shot("fitify_past_imports") {
         com.pulsehrv.app.mobile.ui.fitify.FitifyCardContent(
             emptyList(), com.pulsehrv.app.mobile.fitify.FitifyImportState.Idle,

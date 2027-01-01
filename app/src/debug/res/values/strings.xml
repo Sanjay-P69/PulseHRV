@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fitify_service_label">PulseHRV: import from Fitify</string>
+    <string name="fitify_service_description">Lets PulseHRV read your finished workouts from the Fitify app: exercise names, sets and durations. It reads only Fitify\'s screens, and the data stays on this phone and in your own backup.</string>
+</resources>

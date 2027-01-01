@@ -91,7 +91,7 @@ object ExercisePeriodPdf {
         y = g.tileRow(c, p, listOf(
             Tile("Active days", "${minutes.count { it > 0 }}", "of $DAYS"),
             Tile("Minutes", "${minutes.sum()}", "all workouts"),
-            Tile("Calories", if (calories > 0) "$calories" else "–", "from Fitify only")
+            Tile("Calories", if (calories > 0) "$calories" else "–", if (calories > 0) "from Fitify only" else "none recorded")
         ), y) + 16f
 
         // Calendar, one row a week starting on Monday.

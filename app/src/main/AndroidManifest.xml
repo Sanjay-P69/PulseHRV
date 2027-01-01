@@ -20,7 +20,6 @@
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
-        <package android:name="com.fitifyworkouts.bodyweight.workoutapp" />
         <!-- The phone's own voice for the breathing guide; Android 11+ hides it without this. -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
@@ -36,7 +35,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- The night recording must start on time. The user allows this; Play keeps USE_EXACT_ALARM for alarm clocks. -->
+    <!-- The night recording must start on time. The user allows this once; Play keeps the automatic form for alarm clocks. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.health.WRITE_MINDFULNESS" />
 
@@ -70,17 +69,22 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Health Connect privacy-policy rationale (Android 13 and lower) -->
+        </activity>
+
+        <!-- The privacy policy; Health Connect opens it (Android 13 and lower) -->
+        <activity
+            android:name=".PrivacyPolicyActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
         </activity>
 
-        <!-- Health Connect privacy-policy rationale (Android 14+) -->
+        <!-- The same on Android 14 and later -->
         <activity-alias
             android:name="ViewPermissionUsageActivity"
             android:exported="true"
-            android:targetActivity=".MainActivity"
+            android:targetActivity=".PrivacyPolicyActivity"
             android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
@@ -218,20 +222,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-
-        <!-- Reads workouts from Fitify's screens; off until the owner turns it on in Accessibility settings -->
-        <service
-            android:name=".fitify.FitifyImportService"
-            android:exported="true"
-            android:label="@string/fitify_service_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/fitify_import_service" />
-        </service>
 
         <receiver
             android:name=".PulseWidgetReceiver"

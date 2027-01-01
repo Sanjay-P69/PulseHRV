@@ -75,10 +75,12 @@ internal fun BatteryPage(s: Setup) = Column(verticalArrangement = Arrangement.sp
 @Composable
 internal fun WorkoutAppsPage(s: Setup, onAllowHealth: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     val context = LocalContext.current
+    val canImport = remember { com.pulsehrv.app.mobile.fitify.fitifyImportAvailable(context) }
     var adding by remember { mutableStateOf(false) }
     SwitchRow("Show my workouts", "Today's on Today, earlier ones in History", s.workouts, 0, 1, icon = AppIcons.run) { on -> AppSetup.update(context) { it.copy(workouts = on) } }
     if (s.workouts) {
-        Text("Connected", color = HealthColors.teal, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+        val stored = remember { com.pulsehrv.app.mobile.fitify.FitifyStore(context).data.value.workouts.isNotEmpty() }
+        if (canImport || stored || s.apps.isNotEmpty()) Text("Connected", color = HealthColors.teal, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
         com.pulsehrv.app.mobile.ui.fitify.FitifyCard()
         val rows = s.apps
         rows.forEachIndexed { i, a ->
@@ -89,7 +91,7 @@ internal fun WorkoutAppsPage(s: Setup, onAllowHealth: () -> Unit) = Column(verti
             trailing = { TextButton(onClick = onAllowHealth) { Text("Allow") } })
         ListRow("Add a workout app", "Paste its Play Store link", 0, 1, icon = AppIcons.plus, color = HealthColors.cardBackground, onClick = { adding = true })
         Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.innerSurface) {
-            Text("Fitify: every exercise, its sets and time. Apps that share with Health Connect (most big fitness apps): each workout's name, time, calories and heart rate, not the single exercises. Other apps: not yet; PulseHRV says so when you add them.",
+            Text((if (canImport) "Fitify: every exercise, its sets and time. " else "") + "Apps that share with Health Connect (most big fitness apps): each workout's name, time, calories and heart rate, not the single exercises. Other apps: not yet; PulseHRV says so when you add them.",
                 color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(16.dp))
         }
     }
@@ -128,7 +130,7 @@ private fun AddAppDialog(onClose: () -> Unit) {
                     AppSetup.update(context) { s -> s.copy(apps = s.apps.filter { it.pkg != pkg } + WorkoutApp(pkg, name.ifBlank { nameGuess(pkg) }, true)) }; onClose()
                 }) { Text("Add") }
                 else -> TextButton(onClick = {
-                    if (pkg == FitifyImportService.FITIFY_PACKAGE) { result = "Fitify is already in, with every exercise."; return@TextButton }
+                    if (pkg == FitifyImportService.FITIFY_PACKAGE && com.pulsehrv.app.mobile.fitify.fitifyImportAvailable(context)) { result = "Fitify is already in, with every exercise."; return@TextButton }
                     scope.launch {
                         val r = HealthConnectRepository.sharesWorkouts(context, pkg)
                         shares = r

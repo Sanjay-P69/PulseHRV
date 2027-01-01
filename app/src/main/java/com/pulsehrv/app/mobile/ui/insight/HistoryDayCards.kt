@@ -158,7 +158,7 @@ private fun ExerciseCard(day: Long, alone: Boolean) {
     val list = remember(data, day) { data.workouts.filter { ReadingTrends.dayStart(it.start) == day } }
     var open by remember { mutableStateOf(false) }
     if (!setup.workouts || list.isEmpty()) {
-        if (alone) Box(Modifier.padding(top = 12.dp)) { HistoryNote("No workouts from Fitify on this day.") }
+        if (alone) Box(Modifier.padding(top = 12.dp)) { HistoryNote("No workout details for this day.") }
         return
     }
     WorkoutsCard("Exercise", list, data.muscles, Modifier.padding(top = 12.dp), compact = true) { open = true }

@@ -22,6 +22,7 @@ import com.pulsehrv.app.mobile.Space
 import com.pulsehrv.app.mobile.TypeScale
 import com.pulsehrv.app.mobile.fitify.FitifyImportState
 import com.pulsehrv.app.mobile.fitify.FitifyWorkout
+import com.pulsehrv.app.mobile.fitify.fitifyImportAvailable
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -32,11 +33,13 @@ fun FitifyCard(viewModel: FitifyViewModel = viewModel()) {
     val data by viewModel.data.collectAsState()
     val importState by viewModel.importState.collectAsState()
     val context = LocalContext.current
+    val canImport = remember { fitifyImportAvailable(context) }
+    if (!canImport && data.workouts.isEmpty()) return
     var askPermission by remember { mutableStateOf(false) }
 
     var askAll by remember { mutableStateOf(false) }
     val record by viewModel.record.collectAsState()
-    FitifyCardContent(data.workouts, importState, record = record, onImport = { if (!viewModel.startImport()) askPermission = true }, onImportAll = { askAll = true })
+    FitifyCardContent(data.workouts, importState, record = record, canImport = canImport, onImport = { if (!viewModel.startImport()) askPermission = true }, onImportAll = { askAll = true })
     fun all(minutes: Int?) { askAll = false; if (!viewModel.startFullImport(minutes)) askPermission = true }
     if (askAll) AlertDialog(
         onDismissRequest = { askAll = false },
@@ -64,7 +67,7 @@ fun FitifyCard(viewModel: FitifyViewModel = viewModel()) {
 }
 
 @Composable
-internal fun FitifyCardContent(workouts: List<FitifyWorkout>, state: FitifyImportState, onImportAll: () -> Unit = {}, record: FitifyRecord = FitifyRecord(), showRuns: Boolean = false, onImport: () -> Unit) {
+internal fun FitifyCardContent(workouts: List<FitifyWorkout>, state: FitifyImportState, onImportAll: () -> Unit = {}, record: FitifyRecord = FitifyRecord(), showRuns: Boolean = false, canImport: Boolean = true, onImport: () -> Unit) {
     val dayFormat = remember { SimpleDateFormat("EEE d MMM", Locale.getDefault()) }
     val days = remember(workouts) { workouts.groupBy { dayFormat.format(Date(it.start)) }.toList() }
     var showEarlier by rememberSaveable { mutableStateOf(false) }
@@ -75,14 +78,15 @@ internal fun FitifyCardContent(workouts: List<FitifyWorkout>, state: FitifyImpor
             if (days.isEmpty()) {
                 Text("Bring in your latest Fitify workouts with every exercise, its sets and its time.", color = HealthColors.bodyColor, fontSize = TypeScale.body)
             } else {
-                DayWorkouts(days.first())
+                DayWorkouts(days.first(), canImport)
                 if (days.size > 1) {
-                    if (showEarlier) days.drop(1).take(MAX_EARLIER_DAYS).forEach { DayWorkouts(it) }
+                    if (showEarlier) days.drop(1).take(MAX_EARLIER_DAYS).forEach { DayWorkouts(it, canImport) }
                     TextButton(onClick = { showEarlier = !showEarlier }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(if (showEarlier) "Hide earlier workouts" else "Show earlier workouts", color = HealthColors.teal, fontSize = TypeScale.body)
                     }
                 }
             }
+            if (!canImport) return@Column // the Play version only shows what a backup brought
             importMessage(state)?.let { (text, isProblem) ->
                 Text(text, color = if (isProblem) HealthColors.strained else HealthColors.bodyColor, fontSize = TypeScale.body)
             }
@@ -129,14 +133,14 @@ private fun PastImports(runs: List<Pair<String, String>>, openAtFirst: Boolean) 
 }
 
 @Composable
-private fun DayWorkouts(day: Pair<String, List<FitifyWorkout>>) {
+private fun DayWorkouts(day: Pair<String, List<FitifyWorkout>>, canImport: Boolean) {
     val (label, workouts) = day
     Text("$label · ${workouts.sumOf { it.minutes }} min · ${workouts.sumOf { it.calories }} calories", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
-    workouts.sortedBy { it.start }.forEach { w -> key(w.key) { WorkoutRow(w) } }
+    workouts.sortedBy { it.start }.forEach { w -> key(w.key) { WorkoutRow(w, canImport) } }
 }
 
 @Composable
-private fun WorkoutRow(w: FitifyWorkout) {
+private fun WorkoutRow(w: FitifyWorkout, canImport: Boolean) {
     var open by rememberSaveable(w.key) { mutableStateOf(false) }
     val time = remember(w.start) { SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(w.start)) }
     Column {
@@ -149,7 +153,7 @@ private fun WorkoutRow(w: FitifyWorkout) {
         }
         if (open) Column(Modifier.padding(bottom = Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
             if (w.exercises.size < w.expectedExercises) {
-                Text("Fitify counts ${w.expectedExercises} exercises; ${w.exercises.size} could be read." + if (w.readAgain) " Tap Import to read it again." else "", color = HealthColors.strained, fontSize = TypeScale.caption)
+                Text("Fitify counts ${w.expectedExercises} exercises; ${w.exercises.size} could be read." + if (canImport && w.readAgain) " Tap Import to read it again." else "", color = HealthColors.strained, fontSize = TypeScale.caption)
             }
             w.exercises.forEach { e ->
                 Column {

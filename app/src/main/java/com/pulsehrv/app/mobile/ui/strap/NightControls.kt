@@ -38,7 +38,7 @@ internal fun NightControls() {
     if (savedStrap(context) == null) return
     Surface(color = HealthColors.cardBackground, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Space.l)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(auto, role = Role.Switch) { auto = it; NightAlarm.set(context, it); start = NightAlarm.state(context); if (start == NightStart.NEEDS_PERMISSION) askPermission() }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(auto, role = Role.Switch) { auto = it; NightAlarm.set(context, it); start = NightAlarm.state(context) }, verticalAlignment = Alignment.CenterVertically) {
                 Text("Record my night at 10 pm", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
                 Switch(auto, null)
             }
@@ -47,7 +47,7 @@ internal fun NightControls() {
             else if (auto && until != Long.MAX_VALUE) Text("Trial until ${java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(java.util.Date(until))}. Then you decide.", color = HealthColors.titleColor, fontSize = TypeScale.body)
             Text("Wear the strap, keep the phone on charge nearby with Bluetooth on.", color = HealthColors.subtitleColor, fontSize = TypeScale.body)
             if (start == NightStart.NEEDS_PERMISSION) {
-                Text("Android may not let the recording start by itself. Allow it to start on time.", color = HealthColors.titleColor, fontSize = TypeScale.body)
+                Text("Android may not let the recording start by itself. Tap below, turn on the switch on the next page, then come back.", color = HealthColors.titleColor, fontSize = TypeScale.body)
                 TextButton(onClick = askPermission, modifier = Modifier.heightIn(min = 48.dp)) { Text("Allow it to start on time", color = HealthColors.teal, fontSize = TypeScale.body) }
             }
             OutlinedButton(onClick = { if (running) StrapNightService.stop(context) else StrapNightService.start(context) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.PhonelinkOff
 import androidx.compose.material.icons.rounded.Schedule
@@ -52,7 +53,7 @@ internal fun IdleWatchHomeScreen(
     item { RowButton("New reading", icon = Icons.Outlined.FavoriteBorder, onClick = onNewReading) }
     item { RowButton("Last readings", icon = Icons.Rounded.Schedule, onClick = onLastReadings) }
     // Below the two everyday buttons: a one-time job.
-    if (onAllowAlarms != null) item { RowButton("Allow readings on time", "Android may delay them", icon = Icons.Rounded.Schedule, onClick = onAllowAlarms) }
+    if (onAllowAlarms != null) item { RowButton("Fix late readings", "Allow alarms", icon = Icons.Rounded.Alarm, onClick = onAllowAlarms) }
 }
 
 @Composable

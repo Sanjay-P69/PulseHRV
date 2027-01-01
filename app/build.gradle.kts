@@ -61,6 +61,9 @@ android {
         }
     }
 
+    // The share build is the GitHub version too, so it has the Fitify import like the debug build. Release has none.
+    sourceSets { getByName("share") { manifest.srcFile("src/debug/AndroidManifest.xml"); res.srcDir("src/debug/res") } }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

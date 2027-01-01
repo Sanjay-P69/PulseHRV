@@ -36,11 +36,12 @@ internal fun SettingsList(
     if (group == null) item {
         val ctx = LocalContext.current
         val strap = com.pulsehrv.app.mobile.strap.savedStrap(ctx) != null
+        val canImport = com.pulsehrv.app.mobile.fitify.fitifyImportAvailable(ctx)
         val every = when (s.intervalMode) { "30M" -> "Every 30 minutes"; "2H" -> "Every 2 hours"; "NIGHT" -> "At night only"; "OFF" -> "Automatic readings off"; else -> "Every hour" }
         val lines = listOf(
             if (setup.hasWatch) every + (if (s.silentNight && s.intervalMode != "OFF") " · silent night" else "") else "Beat settings",
             listOfNotNull(if (!setup.hasWatch) setup.watch.label else if (watchConnected) "Watch connected" else "Watch not connected", "strap paired".takeIf { strap }).joinToString(" · "),
-            listOfNotNull(if (healthConnected) "Health Connect" else "Health Connect not connected", "Fitify".takeIf { setup.workouts }, "age and sex").joinToString(" · "),
+            listOfNotNull(if (healthConnected) "Health Connect" else "Health Connect not connected", "Fitify".takeIf { setup.workouts && canImport }, "age and sex").joinToString(" · "),
             "Light or dark · Today · graphs · bottom bar",
             BreathingTune.chosen(ctx).label + " · bell and taps",
             driveText,
@@ -102,7 +103,8 @@ internal fun SettingsList(
         }
     }
     if (group == 2) item {
-        ListRow("Workout apps", if (!setup.workouts) "Off" else (listOf("Fitify") + setup.apps.map { it.name }).joinToString(), 0, 2, icon = AppIcons.run, onClick = { onOpen(10) })
+        val canImport = com.pulsehrv.app.mobile.fitify.fitifyImportAvailable(LocalContext.current)
+        ListRow("Workout apps", if (!setup.workouts) "Off" else (listOfNotNull("Fitify".takeIf { canImport }) + setup.apps.map { it.name }).joinToString().ifEmpty { "On" }, 0, 2, icon = AppIcons.run, onClick = { onOpen(10) })
         ListRow("Sleep and workouts", if (healthConnected) "Connected to Health Connect" else "Not connected", 1, 2, icon = AppIcons.heart, onClick = { onOpen(2) })
     }
     if (group == 5) item {
@@ -114,16 +116,17 @@ internal fun SettingsList(
     if (group == 6) item {
         var intro by rememberSaveable { mutableStateOf(false) }
         var works by rememberSaveable { mutableStateOf(false) }
-        ListRow("How PulseHRV works", "Every rule behind the advice, with its source", 0, 4, icon = AppIcons.note, onClick = { works = true })
+        ListRow("How PulseHRV works", "Every rule behind the advice, with its source", 0, 5, icon = AppIcons.note, onClick = { works = true })
         if (works) com.pulsehrv.app.mobile.ui.guide.HowItWorksDialog(null) { works = false }
-        ListRow("How to use PulseHRV", "Five short cards", 1, 4, icon = AppIcons.info, onClick = { intro = true })
+        ListRow("How to use PulseHRV", "Five short cards", 1, 5, icon = AppIcons.info, onClick = { intro = true })
         if (intro) androidx.compose.ui.window.Dialog(onDismissRequest = { intro = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         com.pulsehrv.app.mobile.MatchBars()
             com.pulsehrv.app.mobile.ui.main.HowToUse { intro = false }
         }
-        ListRow("PulseHRV", "Wellness guidance, not a medical device", 2, 4, icon = AppIcons.info, onClick = { onOpen(7) })
+        ListRow("PulseHRV", "Wellness guidance, not a medical device", 2, 5, icon = AppIcons.info, onClick = { onOpen(7) })
         val ctx = LocalContext.current
-        ListRow("Send feedback", "A short message to the people who make PulseHRV", 3, 4, icon = AppIcons.feedback, onClick = { sendFeedback(ctx) })
+        ListRow("Send feedback", "A short message to the people who make PulseHRV", 3, 5, icon = AppIcons.feedback, onClick = { sendFeedback(ctx) })
+        ListRow("Privacy policy", "What the app reads and where it stays", 4, 5, icon = AppIcons.note, onClick = { ctx.startActivity(android.content.Intent(ctx, com.pulsehrv.app.mobile.PrivacyPolicyActivity::class.java)) })
     }
 }
 

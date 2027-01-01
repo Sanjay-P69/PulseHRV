@@ -157,9 +157,10 @@ class StrapNightReceiver : BroadcastReceiver() {
         if (intent.action == ACTION_NIGHT && NightAlarm.isOn(context)) {
             if (runCatching { StrapNightService.start(context) }.isFailure) runCatching {
                 channel(context)
+                val text = "Tap, then start it from Settings, Watch and strap, Polar data." + if (NightAlarm.exactAllowed(context)) "" else " There, also tap Allow it to start on time."
                 context.getSystemService(NotificationManager::class.java).notify(4715, NotificationCompat.Builder(context, CHANNEL)
                     .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Night recording did not start")
-                    .setContentText("Tap, then start it from Settings, Watch and strap, Polar data.").setContentIntent(openApp(context)).setAutoCancel(true).build())
+                    .setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(openApp(context)).setAutoCancel(true).build())
             }
         }
         NightAlarm.arm(context)
