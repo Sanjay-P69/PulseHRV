@@ -53,7 +53,9 @@ data class WearUiState(
     /** Past readings, newest first. */
     val recent: List<LatestScore.Reading> = emptyList(),
     /** A phone is in reach of the watch. */
-    val phoneNearby: Boolean = true
+    val phoneNearby: Boolean = true,
+    /** Scheduled readings may be late until Android's permission is given. */
+    val needsAlarm: Boolean = false
 ) {
     val refusedCharging get() = service.startRejectedReason == "CHARGING"
     val resultLowQuality get() = result?.isLowQuality == true
@@ -74,8 +76,9 @@ fun wearUiState(
     result: MeasurementSession?,
     refused: Boolean,
     recent: List<LatestScore.Reading> = emptyList(),
-    phoneNearby: Boolean = true
-) = WearUiState(service, latest, lastSkip, result, refused, recent, phoneNearby)
+    phoneNearby: Boolean = true,
+    needsAlarm: Boolean = false
+) = WearUiState(service, latest, lastSkip, result, refused, recent, phoneNearby, needsAlarm)
 
 /** How long the reading screen is held for a reading the service has not reported yet. */
 const val STARTING_MS = 4_000L
@@ -117,6 +120,7 @@ interface WatchServiceLink {
     fun latestScore(): LatestScore.Score?
     fun recentReadings(): List<LatestScore.Reading> = emptyList()
     fun phoneNearby(): Boolean = true
+    fun needsAlarm(): Boolean = false
     fun lastSkip(now: Long): Pair<Long, String>?
     /** Starts the service if it isn't running (after the sensor permission is granted). */
     fun startServiceIfNeeded()
@@ -162,6 +166,8 @@ class ServiceLink(context: Context) : WatchServiceLink {
         com.google.android.gms.wearable.Wearable.getNodeClient(app).connectedNodes.addOnSuccessListener { nearby = it.isNotEmpty() }
         return nearby
     }
+
+    override fun needsAlarm() = HourlyMeasurementReceiver.needsPermission(app)
 
     override fun lastSkip(now: Long) = WatchState.lastSkip(prefs.getString("skip_log", "") ?: "", now)
 
@@ -213,10 +219,10 @@ class WearMainViewModel(
             delay(500L)
         }
     }
-    private data class Saved(val latest: LatestScore.Score?, val skip: Pair<Long, String>?, val recent: List<LatestScore.Reading>, val nearby: Boolean)
+    private data class Saved(val latest: LatestScore.Score?, val skip: Pair<Long, String>?, val recent: List<LatestScore.Reading>, val nearby: Boolean, val needsAlarm: Boolean)
     private val saved = flow {
         while (true) {
-            emit(Saved(link.latestScore(), link.lastSkip(now()), link.recentReadings(), link.phoneNearby()))
+            emit(Saved(link.latestScore(), link.lastSkip(now()), link.recentReadings(), link.phoneNearby(), link.needsAlarm()))
             delay(5000L)
         }
     }
@@ -224,7 +230,7 @@ class WearMainViewModel(
     // No clock in the state itself: an unchanged state is equal, so the screen only redraws on a real change.
     // Built on first use, so a reading asked for as the app opens is already in the first picture.
     val state: StateFlow<WearUiState> by lazy { combine(service, saved, result, refusalAckAt, starting) { (snap, done), s, res, ack, asked ->
-        wearUiState(startingSnapshot(snap, asked.takeIf { it !== done }, now()), s.latest, s.skip, res, refusalShown(snap.startRejectedAtMs, ack), s.recent, s.nearby)
+        wearUiState(startingSnapshot(snap, asked.takeIf { it !== done }, now()), s.latest, s.skip, res, refusalShown(snap.startRejectedAtMs, ack), s.recent, s.nearby, s.needsAlarm)
     }.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000L),
         wearUiState(startingSnapshot(link.snapshot(), starting.value, now()), link.latestScore(), null, null, refused = false)

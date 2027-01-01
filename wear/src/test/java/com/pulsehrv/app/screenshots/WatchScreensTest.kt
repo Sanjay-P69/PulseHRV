@@ -82,6 +82,7 @@ class WatchScreensTest {
     }
 
     @Test fun home() = shot("home") { homeScreen() }
+    @Test fun home_allowAlarms() = shot("home_allow_alarms") { IdleWatchHomeScreen(true, "OK", onAllowAlarms = {}, onNewReading = {}, onLastReadings = {}) }
     @Test fun home_charging() = shot("home_charging") { homeScreen(hardwareState = "CHARGING") }
     @Test fun home_offWrist() = shot("home_off_wrist") { homeScreen(hardwareState = "OFF_BODY") }
     @Test fun home_phoneDisconnected() = shot("home_phone_disconnected") { homeScreen(connected = false) }

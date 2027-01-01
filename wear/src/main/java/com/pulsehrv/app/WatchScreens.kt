@@ -40,6 +40,7 @@ internal fun mmss(sec: Int) = String.format(Locale.US, "%d:%02d", sec.coerceAtLe
 internal fun IdleWatchHomeScreen(
     phoneConnected: Boolean,
     hardwareState: String,
+    onAllowAlarms: (() -> Unit)? = null,
     onNewReading: () -> Unit,
     onLastReadings: () -> Unit
 ) = WatchList {
@@ -50,6 +51,8 @@ internal fun IdleWatchHomeScreen(
     // Always tappable: what the watch last saw can be old, and a reading checks again before it starts.
     item { RowButton("New reading", icon = Icons.Outlined.FavoriteBorder, onClick = onNewReading) }
     item { RowButton("Last readings", icon = Icons.Rounded.Schedule, onClick = onLastReadings) }
+    // Below the two everyday buttons: a one-time job.
+    if (onAllowAlarms != null) item { RowButton("Allow readings on time", "Android may delay them", icon = Icons.Rounded.Schedule, onClick = onAllowAlarms) }
 }
 
 @Composable

@@ -168,6 +168,9 @@ class StrapNightReceiver : BroadcastReceiver() {
     companion object { const val ACTION_NIGHT = "com.pulsehrv.app.STRAP_NIGHT" }
 }
 
+/** Whether tonight starts by itself. Without the permission Android may start it late, or refuse it. */
+enum class NightStart { OFF, ON_TIME, NEEDS_PERMISSION }
+
 /** Whether the night is recorded by itself, and the alarm that does it. */
 object NightAlarm {
     private const val KEY = "strap_night_auto"
@@ -182,6 +185,7 @@ object NightAlarm {
     private const val UNTIL = "strap_night_until"
     private const val TRIAL_MS = 14 * 86_400_000L
     fun exactAllowed(c: Context) = android.os.Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+    fun state(c: Context): NightStart = if (!isOn(c)) NightStart.OFF else if (exactAllowed(c)) NightStart.ON_TIME else NightStart.NEEDS_PERMISSION
 
     fun set(c: Context, on: Boolean) {
         val edit = prefs(c).edit().putBoolean(KEY, on)

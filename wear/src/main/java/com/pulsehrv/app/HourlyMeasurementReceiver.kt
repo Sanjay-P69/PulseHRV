@@ -109,6 +109,21 @@ class HourlyMeasurementReceiver : BroadcastReceiver() {
             return next
         }
 
+        /** Without this Android may take a scheduled reading late, or not let it start. Off after a new install. */
+        fun exactAllowed(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+
+        /** Android's page for it, or null on a watch that has none. */
+        fun exactPage(context: Context): Intent? = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) null
+            else Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.fromParts("package", context.packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).takeIf { it.resolveActivity(context.packageManager) != null }
+
+        private fun scheduled(context: Context) = MorningReading.isOn(context) ||
+            context.getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE).getBoolean("hourly_sync_enabled", true)
+
+        /** Readings are scheduled, the permission is missing, and this watch can give it. */
+        fun needsPermission(context: Context) = scheduled(context) && !exactAllowed(context) && exactPage(context) != null
+
         fun scheduleNextHourlyAlarm(context: Context) {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
             val intent = Intent(context, HourlyMeasurementReceiver::class.java).apply {
@@ -174,8 +189,7 @@ class HourlyMeasurementReceiver : BroadcastReceiver() {
 
         /** Arms the alarm while automatic readings or the morning reading are on, else cancels it. */
         fun applySchedule(context: Context) {
-            val auto = context.getSharedPreferences("pulse_prefs", Context.MODE_PRIVATE).getBoolean("hourly_sync_enabled", true)
-            if (auto || MorningReading.isOn(context)) scheduleNextHourlyAlarm(context) else cancelHourlyAlarm(context)
+            if (scheduled(context)) scheduleNextHourlyAlarm(context) else cancelHourlyAlarm(context)
         }
 
         fun cancelHourlyAlarm(context: Context) {

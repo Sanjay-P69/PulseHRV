@@ -165,6 +165,7 @@ fun WearAppScreen(viewModel: WearMainViewModel, opened: Int = 0) {
             else -> IdleWatchHomeScreen(
                 phoneConnected = state.phoneNearby,
                 hardwareState = service.packet.hardwareState,
+                onAllowAlarms = if (state.needsAlarm) ({ HourlyMeasurementReceiver.exactPage(context)?.let { runCatching { context.startActivity(it) } } }) else null,
                 onNewReading = { choosing = true },
                 onLastReadings = { showRecentSheet = true }
             )
