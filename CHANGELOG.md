@@ -2,6 +2,7 @@
 
 What changed in each version, written for the owner (plain language, what you'll notice).
 Every PR that changes something visible adds a line under `[Unreleased]`.
+- The second "Pulse Reading" icon is gone: PulseHRV now has one icon. Measure from inside the app.
 - Night Insight: Data Insight → Night now explains how you recovered overnight, with charts, Samsung sleep and a downloadable Night PDF.
 - Each reading also shows Energy, an HRV score (0–100) and a rest-vs-alert balance.
 - Breathing: your Stress relief (in 9, quick out 2, rest growing 0 to 8 s) and Relaxation (in 4, out 8, rest 8) practices, a new Lung Builder, an add-cycles button during a session, background sound on by default, a smaller folding Feed card, and a clearer day view in the calendar. A long-pressed reading card now moves to the top.

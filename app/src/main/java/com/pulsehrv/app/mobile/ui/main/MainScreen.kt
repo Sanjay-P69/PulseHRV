@@ -71,8 +71,6 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     var quickStrap by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var startWatchNow by remember { mutableStateOf(false) }
     var showEcg by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    // "Pulse Reading" icon or voice: the same as one tap on the measure button.
-    val asked by com.pulsehrv.app.mobile.ReadingRequest.asked.collectAsState()
     var breathing by remember { mutableStateOf(emptyList<PranayamaRoute>()) }
     // The tabs lie side by side: a swipe or the bar moves between them, and each keeps its place, also while a
     // breathing page, Settings or the camera is open over them.
@@ -170,26 +168,6 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         onDispose { view.keepScreenOn = false }
     }
 
-    val strapScreen: com.pulsehrv.app.mobile.ui.strap.StrapViewModel = viewModel()
-    var strapRun by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(asked) {
-        if (!asked) return@LaunchedEffect
-        com.pulsehrv.app.mobile.ReadingRequest.asked.value = false
-        when {
-            breathing.isNotEmpty() -> showMessage("Finish the breathing exercise first.")
-            com.pulsehrv.app.mobile.strap.StrapExerciseService.run.value.running -> showMessage("An exercise is being recorded. Finish it first.")
-            isMeasuring || strapScreen.state.value.secondsLeft != null -> showMessage("A reading is already running.")
-            else -> {
-                showEcg = false; showSettings = false; showCameraReading = false; showStrapExercise = false
-                when {
-                    // A fresh strap screen, also when an earlier result is still showing.
-                    com.pulsehrv.app.mobile.strap.savedStrap(context) != null -> { strapRun++; quickStrap = true; showStrapReading = true }
-                    setup.hasWatch -> startWatchNow = true
-                }
-            }
-        }
-    }
-
     // Above the full-screen pages, so a request is carried out now and never later when one of them closes.
     val latestConnected by androidx.compose.runtime.rememberUpdatedState(isConnected)
     val latestOnBody by androidx.compose.runtime.rememberUpdatedState(packet.isOnBody)
@@ -218,7 +196,6 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     }
 
     if (showStrapReading) {
-        androidx.compose.runtime.key(strapRun) {
         com.pulsehrv.app.mobile.ui.strap.StrapScreen(
             onStartWatch = { viewModel.startReading("REST", emptySet()) },
             onStopWatch = ::stopReading,
@@ -228,7 +205,6 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
             hasWatch = setup.hasWatch,
             watchBlocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody)
         )
-        }
         return
     }
 
