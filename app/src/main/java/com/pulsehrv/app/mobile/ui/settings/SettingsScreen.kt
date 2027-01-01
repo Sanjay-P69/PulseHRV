@@ -117,17 +117,28 @@ fun SettingsScreen(
     val syncTimeStr = remember(lastSyncedAtMs) { formatLastSynced(lastSyncedAtMs) }
 
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
-    LaunchedEffect(page) { onPageOpen(page != null) }
+    var group by rememberSaveable { mutableStateOf<Int?>(null) }
+    LaunchedEffect(page, group) { onPageOpen(page != null || group != null) }
     val open = page
     val place = androidx.compose.foundation.lazy.rememberLazyListState() // back from a page returns to the same row
     val context = androidx.compose.ui.platform.LocalContext.current
     val setup by remember { com.pulsehrv.app.mobile.data.AppSetup.state(context) }.collectAsState()
-    if (open == null) SettingsList(
-        setup, watchSettings, isConnected, hcConnected, if (user == null) "Not signed in" else if (lastSyncedAtMs > 0L) "Last backup: $syncTimeStr" else "No backup yet", modifier,
-        onInterval = viewModel::setIntervalMode, onSilentNight = viewModel::setSilentNight, onMorningCharts = viewModel::setChartsMorningOnly, onOpen = { page = Page.entries[it] }, place = place
-    ) else Column(modifier.fillMaxSize()) {
+    val groupPlace = key(group) { androidx.compose.foundation.lazy.rememberLazyListState() }
+    val list: @Composable (Modifier) -> Unit = { m ->
+        SettingsList(
+            setup, watchSettings, isConnected, hcConnected, if (user == null) "Not signed in" else if (lastSyncedAtMs > 0L) "Last backup: $syncTimeStr" else "No backup yet", m,
+            onInterval = viewModel::setIntervalMode, onSilentNight = viewModel::setSilentNight, onMorningCharts = viewModel::setChartsMorningOnly, onOpen = { page = Page.entries[it] },
+            place = if (group == null) place else groupPlace, group = group, onGroup = { group = it }
+        )
+    }
+    if (open == null && group == null) list(modifier)
+    else if (open == null) Column(modifier.fillMaxSize()) {
+        androidx.activity.compose.BackHandler { group = null }
+        BackBar("Settings", { group = null })
+        list(Modifier.weight(1f))
+    } else Column(modifier.fillMaxSize()) {
         androidx.activity.compose.BackHandler { page = null }
-        BackBar("Settings", { page = null })
+        BackBar(group?.let { GROUPS[it] } ?: "Settings", { page = null })
         val scrolled = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyColumn(state = scrolled, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { BigTitle(open.title, Modifier.padding(start = 4.dp, bottom = 4.dp)) }

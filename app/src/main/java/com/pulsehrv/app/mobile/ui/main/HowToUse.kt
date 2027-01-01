@@ -41,7 +41,7 @@ private val cards
         Card(AppIcons.sun, "Your day", listOf(
             AppIcons.heart to "Today shows your latest reading and how it compares with your usual.",
             AppIcons.moon to "Last night's sleep, and your exercise.",
-            AppIcons.sliders to "Settings, Customise Today: choose the cards and their order.")),
+            AppIcons.sliders to "Settings, Screens and graphs, Customise Today: choose the cards and their order.")),
         Card(AppIcons.run, "Breathe and exercise", listOf(
             AppIcons.note to "Breathe suggests an exercise for this moment. Up is in, down is out.",
             AppIcons.vibrate to "Very quick breaths: a high bell in, a lower bell out.",

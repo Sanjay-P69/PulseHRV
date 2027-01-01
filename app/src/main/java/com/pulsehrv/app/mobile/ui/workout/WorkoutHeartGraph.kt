@@ -184,7 +184,7 @@ private fun BlockCard(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, alone:
             drawText(last, topLeft = Offset(size.width - last.size.width, bottom + 12.dp.toPx()))
         }
 
-        Text("Slide along the graph to see each exercise.", color = sub, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+        Text("Slide along the graph to see each exercise.", color = sub, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp))
         // The warm-up, main workout and stretching: a tap goes there. The bar under the graph shows when each was.
         if (parts.size > 1) Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             parts.forEach { p ->

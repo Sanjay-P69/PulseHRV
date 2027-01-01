@@ -74,10 +74,13 @@ class WalkThroughTest {
 
     @Test fun settingsKeepTheirPlace() {
         rule.onNodeWithContentDescription("Settings").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Readings").performClick(); rule.waitForIdle()
         rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(); swipeUp() }
         rule.onNodeWithText("Beat settings").performClick(); rule.waitForIdle()
         back()
         rule.onNodeWithText("Beat settings").assertIsDisplayed()
+        // From a group back to the seven rows, then out of Settings.
+        back(); rule.onNodeWithText("Breathing sounds").assertIsDisplayed()
         back(); rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
 

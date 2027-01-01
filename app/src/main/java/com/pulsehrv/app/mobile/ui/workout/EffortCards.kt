@@ -108,7 +108,7 @@ internal fun hasEffect(x: WorkoutExtras) = x.recovery != null || x.drop != Worko
 
 /** HRV before and after the workout, and the pulse in the first minute of rest; each only when there is something to say. */
 @Composable
-internal fun EffectCards(x: WorkoutExtras) = Column(Modifier.padding(horizontal = Space.l), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+internal fun EffectCards(x: WorkoutExtras, modifier: Modifier = Modifier.padding(horizontal = Space.l)) = Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.m)) {
     x.recovery?.let { r ->
         PageCard {
             Head("HRV before and after")

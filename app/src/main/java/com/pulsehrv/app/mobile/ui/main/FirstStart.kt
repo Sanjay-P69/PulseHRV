@@ -54,7 +54,7 @@ fun FirstStart(onDone: () -> Unit) {
                     }
                     2 -> {
                         Title("Do you track workouts in an app?")
-                        Choices(listOf(0 to ("Fitify" to "Every exercise, its sets and time"), 1 to ("Another app" to "Add it in Settings, Workout apps, with its Play Store link"), 2 to ("No" to "No workout cards")), workouts) { workouts = it }
+                        Choices(listOf(0 to ("Fitify" to "Every exercise, its sets and time"), 1 to ("Another app" to "Add it in Settings, Health and profile, Workout apps, with its Play Store link"), 2 to ("No" to "No workout cards")), workouts) { workouts = it }
                     }
                     else -> {
                         Title("Your age")

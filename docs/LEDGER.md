@@ -15,6 +15,11 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2027-01-01 - Warm-up no longer covers the workout; seven-row Settings; folded reports
+- Bug (owner, screen capture): the box said Warm Up everywhere. A long watch session matched only the warm-up when a shorter one matched the Tabata; now any session holding another workout's middle is ignored (unit test).
+- Settings: seven rows opening groups. Exercise and sleep reports: figures and graph first, one-at-a-time lines (`ui/common/FoldLine.kt`). Readings table already matched the drawing.
+- Verified (automated): app unit tests, app and watch face debug builds, ui-reviewer findings applied. Owner to check on the phone.
+
 ## 2027-01-01 - Exercise graph fitted to the screen with shaded zones
 - Outcome: owner approved the drawing (clue from a Welltory report): no sideways scroll, no names on the graph, zones easy to find.
 - Seen on his data: Warm Up, Tabata and Stretching were all saved; the other names were only dropped for lack of room.

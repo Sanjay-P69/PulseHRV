@@ -2,6 +2,8 @@
 
 What changed in each version, written for the owner (plain language, what you'll notice).
 Every PR that changes something visible adds a line under `[Unreleased]`.
+- Fixed: the exercise graph could name only the warm-up, stretched over the whole workout.
+- Settings is one screen of seven rows; the exercise and sleep reports show the main figures and graph first, with the rest one tap down.
 - Exercise heart graph: fits the screen with no sideways scrolling, shaded and named heart-rate zones, the exercise named in a box above, a bar showing warm-up, main workout and stretching, and a tap on a zone lights up your time in it.
 - The second "Pulse Reading" icon is gone: PulseHRV now has one icon. Measure from inside the app.
 - Night Insight: Data Insight → Night now explains how you recovered overnight, with charts, Samsung sleep and a downloadable Night PDF.

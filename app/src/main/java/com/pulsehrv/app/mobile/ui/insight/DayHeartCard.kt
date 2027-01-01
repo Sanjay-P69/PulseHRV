@@ -81,7 +81,7 @@ internal fun DayHeartCard(
         if (compact && !bare) Text(title, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(bottom = 6.dp))
         if (samples == null || samples.isEmpty()) {
             if (!compact) Text(title, color = HealthColors.titleColor, fontSize = TypeScale.title)
-            Text(if (samples == null) "Reading heart rate…" else "No heart rate from the watch for this day. In Samsung Health on the watch, set heart rate to Measure continuously, and allow heart rate in Settings, Health Connect.",
+            Text(if (samples == null) "Reading heart rate…" else "No heart rate from the watch for this day. In Samsung Health on the watch, set heart rate to Measure continuously, and allow heart rate in Settings, Health and profile, Sleep and workouts.",
                 color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp, modifier = Modifier.padding(top = 8.dp))
             return@Column
         }

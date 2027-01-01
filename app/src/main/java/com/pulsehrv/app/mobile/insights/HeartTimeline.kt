@@ -90,9 +90,6 @@ object HeartTimeline {
      */
     fun exercises(workouts: List<FitifyWorkout>, sessions: List<LongRange> = emptyList()): List<Span> {
         var before = 0
-        // A watch session covering several workouts (warm-up, main, stretch in one) fits none of them:
-        // each then keeps Fitify's own start and minutes, or the warm-up would be stretched over everything.
-        val shared = workouts.mapNotNull { sessionFor(it, sessions) }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
         return workouts.sortedBy { it.start }.flatMap { w ->
             val backToBack = w.name.contains("tabata", ignoreCase = true)
             val turns = turns(w.exercises).let { t -> if (backToBack) t.sortedWith(compareBy({ it.index }, { it.round })) else t }
@@ -101,7 +98,11 @@ object HeartTimeline {
                 if (set == null) UNKNOWN_SEC else (if (set.seconds) set.amount else set.amount * REP_SEC + REP_REST_SEC).coerceAtLeast(1)
             }
             val total = seconds.sum().toDouble()
-            val window = sessionFor(w, sessions)?.takeIf { it !in shared }
+            // A watch session that also covers another workout (warm-up, main, stretch in one) is none of
+            // theirs, even when a second, shorter session covers the other: else the warm-up would be stretched
+            // over everything.
+            val others = workouts.filter { it != w }.map { it.start + it.minutes * MIN / 2 }
+            val window = sessionFor(w, sessions.filterNot { s -> others.any { it in s } })
             val start = window?.first ?: w.start
             val length = window?.let { it.last - it.first } ?: (w.minutes * MIN)
             var done = 0

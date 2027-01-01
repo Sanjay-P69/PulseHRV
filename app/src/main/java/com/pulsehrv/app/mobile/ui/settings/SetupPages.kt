@@ -136,7 +136,7 @@ private fun AddAppDialog(onClose: () -> Unit) {
                         result = when (r) {
                             true -> "$n can be added. It shares its workouts with Health Connect: name, time, calories and heart rate. Single exercises and sets: not available from this app."
                             false -> "$n doesn't share its workouts yet. In that app look for Settings, Health Connect, turn it on, then tap Check again. Some apps never share; then PulseHRV can't read them."
-                            null -> "Connect Health Connect first (Settings, Sleep and workouts), then tap Check again."
+                            null -> "Connect Health Connect first (Settings, Health and profile, Sleep and workouts), then tap Check again."
                         }
                     }
                 }) { Text(if (shares == false) "Check again" else "Check") }
