@@ -13,11 +13,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.pulsehrv.app"
+        applicationId = "com.sanjay.pulsehrv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.3.2"
+        versionCode = 11 // the watch is always this plus 10000
+        versionName = "1.4.0"
     }
 
     // Keys come from the environment (CI secrets); no key or password is ever in the repository.

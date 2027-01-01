@@ -12,11 +12,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.pulsehrv.app"
+        applicationId = "com.sanjay.pulsehrv"
         minSdk = 30
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.3.2"
+        versionCode = 10011 // always the phone's plus 10000
+        versionName = "1.4.0"
     }
 
     buildTypes {

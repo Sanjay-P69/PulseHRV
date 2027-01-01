@@ -868,7 +868,7 @@ object PdfReportGenerator {
 
     fun viewPdfFile(context: Context, file: File) {
         try {
-            val uri = FileProvider.getUriForFile(context, "com.pulsehrv.app.fileprovider", file)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             val view = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/pdf")
                 clipData = ClipData.newRawUri("PulseHRV report", uri)
@@ -885,7 +885,7 @@ object PdfReportGenerator {
 
     fun sharePdfFile(context: Context, file: File) {
         try {
-            val uri = FileProvider.getUriForFile(context, "com.pulsehrv.app.fileprovider", file)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             val share = Intent(Intent.ACTION_SEND).apply {
                 type = "application/pdf"
                 clipData = ClipData.newRawUri("PulseHRV report", uri)
