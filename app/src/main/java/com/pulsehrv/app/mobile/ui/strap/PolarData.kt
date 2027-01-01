@@ -47,6 +47,7 @@ fun PolarDataScreen(onClose: () -> Unit) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(Space.l), verticalArrangement = Arrangement.spacedBy(Space.m)) {
             item(key = "night") { NightControls() }
             item(key = "memory") { MemoryControls() }
+            item(key = "extras") { StrapExtras() }
             items(list.orEmpty(), key = { it.first.start }) { (s, f) -> SessionCard(s, f) { share(context, s) } }
         }
     }

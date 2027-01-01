@@ -22,6 +22,10 @@ object NightPlan {
 
     fun shouldHaveStarted(now: Long): Boolean = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY).let { it >= START_HOUR || it < 1 }
 
+    const val WARN_MS = 10 * 60_000L
+    /** Ten minutes in and not one beat: worth waking the owner's attention. */
+    fun silentStart(started: Long, lastBeat: Long, now: Long): Boolean = lastBeat == 0L && now - started >= WARN_MS
+
     fun over(started: Long, lastBeat: Long, now: Long): Boolean {
         val end = Calendar.getInstance().apply {
             timeInMillis = started
@@ -41,6 +45,9 @@ object StrapWatch {
     const val STALL_MS = 30_000L
     /** With no strap in range the tries spread out, up to 5 minutes apart, to spare the battery. */
     fun stale(now: Long, heard: Long, tried: Long, fails: Int = 0): Boolean = now - maxOf(heard, tried) > STALL_MS * (if (fails < 4) 1 else if (fails < 8) 4 else 10)
+    /** Polar's toolkit listens all the time; it is only started afresh after a silent minute, never less often. */
+    const val POLAR_STALL_MS = 60_000L
+    fun polarStale(now: Long, heard: Long, tried: Long): Boolean = now - maxOf(heard, tried) > POLAR_STALL_MS
     /** Sends heart rate but no beat intervals for this long: HRV cannot be worked out from it. */
     const val HEART_ONLY_MS = 30_000L
     fun heartOnly(now: Long, firstBpm: Long, lastRr: Long): Boolean = firstBpm > 0L && lastRr == 0L && now - firstBpm >= HEART_ONLY_MS

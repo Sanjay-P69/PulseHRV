@@ -2,8 +2,6 @@ package com.pulsehrv.app.mobile.strap
 
 import android.content.Context
 import com.polar.sdk.api.PolarBleApi
-import com.polar.sdk.api.PolarBleApiCallback
-import com.polar.sdk.api.PolarBleApiDefaultImpl
 import com.polar.sdk.api.PolarH10OfflineExerciseApi.RecordingInterval
 import com.polar.sdk.api.PolarH10OfflineExerciseApi.SampleType
 import com.polar.sdk.api.model.PolarExerciseEntry
@@ -11,6 +9,8 @@ import com.pulsehrv.app.RawIbi
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import java.io.File
 import java.util.Calendar
@@ -55,12 +55,17 @@ object StrapMemory {
     fun since(context: Context): Long = context.getSharedPreferences("pulse_prefs", 0).getLong(SINCE, 0L)
     private fun since(context: Context, at: Long) = context.getSharedPreferences("pulse_prefs", 0).edit().putLong(SINCE, at).apply()
 
-    fun startRecording(context: Context) = run(context.applicationContext) { api, strap, app ->
+    /** A recording of ours begun before [notBefore] is stopped, collected and replaced; [night] marks the night's backup. */
+    fun startRecording(context: Context, notBefore: Long = 0L, night: Boolean = false) = run(context.applicationContext) { api, strap, app ->
         val status = api.requestRecordingStatus(strap)
         if (status.ongoing) {
             val ours = startOf(status.entryId) ?: return@run "Another app is recording in the strap. Stop it there first."
-            since(app, ours)
-            return@run "The strap is already recording."
+            if (ours >= notBefore) {
+                since(app, ours)
+                if (night) nightBackup(app, true)
+                return@run "The strap is already recording."
+            }
+            api.stopRecording(strap)
         }
         val kept = api.listExercises(strap).toList()
         if (kept.any { startOf(it.path) == null }) return@run "The strap holds another app's recording. Collect it in that app first."
@@ -70,7 +75,21 @@ object StrapMemory {
         api.startRecording(strap, idFor(at), RecordingInterval.INTERVAL_1S, SampleType.RR)
         if (!api.requestRecordingStatus(strap).ongoing) return@run "The strap did not start recording."
         since(app, at)
+        nightBackup(app, night)
         "Recording in the strap. You can leave the phone behind."
+    }
+
+    private const val NIGHT = "strap_memory_night"
+    fun nightPending(context: Context) = since(context) > 0L && context.getSharedPreferences("pulse_prefs", 0).getBoolean(NIGHT, false)
+    private fun nightBackup(context: Context, on: Boolean) = context.getSharedPreferences("pulse_prefs", 0).edit().putBoolean(NIGHT, on).apply()
+
+    /** A night's backup is brought over by itself once it is morning; one started by hand waits for its button. Pure. */
+    fun due(since: Long, now: Long): Boolean = since > 0L && now - since > 3 * 3_600_000L &&
+        Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY) in NightPlan.WAKE_HOUR until NightPlan.START_HOUR
+
+    fun collectIfDue(context: Context) {
+        // Never while the night is still being recorded: that would end the backup early.
+        if (!StrapNightService.on.value && nightPending(context) && due(since(context), System.currentTimeMillis())) collect(context)
     }
 
     /** Stops our recording and brings it to the phone. */
@@ -115,37 +134,26 @@ object StrapMemory {
         _state.value = State(true, "Talking to the strap…")
         scope.launch {
             val says = withStrap(context, work)
+            StrapDiary.note(context, "Strap memory: $says")
             _state.value = State(false, says)
         }
     }
 
     private suspend fun withStrap(context: Context, work: suspend (PolarBleApi, String, Context) -> String): String {
         val address = savedStrap(context) ?: return "Choose your strap on the strap screen and allow Nearby devices."
-        var api: PolarBleApi? = null
+        val link = StrapLink(context) {}
         return try {
-            val ready = CompletableDeferred<String>()
-            val made = PolarBleApiDefaultImpl.defaultImplementation(context, setOf(
-                PolarBleApi.PolarBleSdkFeature.FEATURE_POLAR_H10_EXERCISE_RECORDING,
-                PolarBleApi.PolarBleSdkFeature.FEATURE_POLAR_FILE_TRANSFER))
-            api = made
-            made.setApiCallback(object : PolarBleApiCallback() {
-                override fun disInformationReceived(identifier: String, disInfo: com.polar.androidcommunications.api.ble.model.DisInfo) {}
-                override fun htsNotificationReceived(identifier: String, data: com.polar.sdk.api.model.PolarHealthThermometerData) {}
-                override fun bleSdkFeatureReady(identifier: String, feature: PolarBleApi.PolarBleSdkFeature) {
-                    if (feature == PolarBleApi.PolarBleSdkFeature.FEATURE_POLAR_H10_EXERCISE_RECORDING) ready.complete(identifier)
-                }
-            })
-            made.connectToDevice(address)
-            val strap = withTimeoutOrNull(CONNECT_MS) { ready.await() }
-                ?: return "The strap did not answer. Wet its pads, wear it, and close other apps that use it."
-            withTimeoutOrNull(WORK_MS) { work(made, strap, context) } ?: "The strap took too long. Its recording has not been removed; try again."
-        } catch (e: CancellationException) {
+            link.connect(address)
+            val strap = withTimeoutOrNull(CONNECT_MS) { StrapHub.recording.filterNotNull().first() }
+            val api = StrapHub.api
+            if (strap == null || api == null) return "The strap did not answer. Wet its pads, wear it, and close other apps that use it."
+            withTimeoutOrNull(WORK_MS) { work(api, strap, context) } ?: "The strap took too long. Its recording has not been removed; try again."        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             android.util.Log.w("StrapMemory", "strap memory failed", e)
             "The strap could not do it. Keep it on, close other apps that use it, and try again."
         } finally {
-            api?.let { a -> runCatching { a.disconnectFromDevice(address) }; runCatching { a.shutDown() } }
+            link.close()
         }
     }
 }

@@ -28,7 +28,10 @@ data class StrapSession(val start: Long, val end: Long, val kind: String, val be
     /** Each beat with the clock time it arrived; older files without times are placed by adding up the intervals. */
     private fun timed(): List<kotlin.Pair<Long, List<Int>>> {
         var ms = 0L
-        return beats.map { b -> ms += b[1]; (start + (b.getOrNull(2)?.times(1000L) ?: ms)) to b }
+        val at = LongArray(beats.size) { i -> ms += beats[i][1]; start + (beats[i].getOrNull(2)?.times(1000L) ?: ms) }
+        // The phone often receives beats late and in a bunch: none can be later than the next one less that one's interval.
+        for (i in beats.size - 2 downTo 0) at[i] = maxOf(start, minOf(at[i], at[i + 1] - beats[i + 1][1]))
+        return beats.mapIndexed { i, b -> at[i] to b }
     }
 
     /** Several pieces of one night as one, each beat keeping its own clock time. */

@@ -6,6 +6,18 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2027-01-01 - One strap connection through Polar's kit, nightly backup in the strap, logger import
+- Owner: our app missed the strap for a long while; Polar Sensor Logger recorded the whole night. Approved the plan.
+- Read from the phone: night began 22:00, no beats until 22:25; auto night was off afterwards (turned on again at the
+  owner's request). Logger is built on the Polar BLE SDK. Cause of the silent 25 minutes is not known.
+- `strap/StrapHub.kt`: one connection for every listener; Polar kit for Polar straps, else GATT (`GattStrap`).
+  Night: backup recording in the H10's memory, collected in the morning; alert after 10 silent minutes; diary.
+  Beat times are rebuilt from intervals (bunched arrival no longer counts as lost). `LoggerImport` for `_RR.txt`.
+- Verified (automated): app unit tests (incl. `StrapReliabilityTest`), debug build, ui-reviewer findings applied.
+  Installed on the phone; app opens. NOT proven: connecting, a night, streaming while the strap records, collection,
+  the alert, the import. Design: docs/superpowers/specs/2027-01-01-strap-night-reliability-design.md
+- Sources: https://github.com/polarofficial/polar-ble-sdk
+
 ## 2026-12-31 - Hand drawings readable in Light; smaller "share" build
 - Owner: mudra drawings almost invisible in the light theme; wants the app file in the Claude app (30 MB limit).
 - Cause: the forced Light choice left Android picking the night (pale) drawings on a dark phone. Now the lines are painted by the app's theme (dark ink in Light).
