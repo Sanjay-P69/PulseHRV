@@ -15,6 +15,13 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2027-01-01 - Exercise graph fitted to the screen with shaded zones
+- Outcome: owner approved the drawing (clue from a Welltory report): no sideways scroll, no names on the graph, zones easy to find.
+- Seen on his data: Warm Up, Tabata and Stretching were all saved; the other names were only dropped for lack of room.
+- `ui/workout/WorkoutHeartGraph.kt` now draws its own graph (Today and exercise report); ui-reviewer must and should fixes applied.
+- Verified (automated): app unit tests, screenshots viewed, app and watch face debug builds. Owner to check on the phone.
+- Left: strap-only and other-app exercise (`OtherGraph`) and the PDF still use the old look.
+
 ## 2027-01-01 - One icon only
 - Outcome: the owner saw two identical PulseHRV icons and asked to remove the second.
 - Removed `StartReadingActivity` (the "Pulse Reading" launcher icon) and its wiring; "Open Pulse Reading" by voice goes with it.

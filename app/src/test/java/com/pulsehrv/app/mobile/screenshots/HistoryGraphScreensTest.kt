@@ -116,12 +116,12 @@ class HistoryGraphScreensTest {
         val heart = WorkoutDay.of(listOf(w), emptyMap(), (0..80).map { start + it * 15_000L to 100 + it / 2 }, 58).heart!!
         compose.setContent { PulseHrvTheme { Column(Modifier.verticalScroll(rememberScrollState())) { WorkoutHeartGraph(heart, listOf(w)) } } }
         val graph = compose.onNodeWithContentDescription("Heart rate from", substring = true)
-        fun scrolled() = graph.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value()
         fun said() = graph.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
-        val atStart = scrolled(); val first = said()
-        repeat(4) { graph.performTouchInput { swipeLeft(startX = right - 10f, endX = right - 600f) }; compose.waitForIdle() }
-        org.junit.Assert.assertTrue("the graph moves with the finger", scrolled() > atStart + 100)
-        org.junit.Assert.assertTrue("the reading follows: ${said()}", said() != first)
+        val first = said()
+        graph.performTouchInput { swipeLeft(startX = right - 10f, endX = right - 600f) }; compose.waitForIdle()
+        org.junit.Assert.assertTrue("the reading follows the finger: ${said()}", said() != first)
+        // The whole workout fits the screen, so there is nothing to scroll.
+        org.junit.Assert.assertTrue(SemanticsProperties.HorizontalScrollAxisRange !in graph.fetchSemanticsNode().config)
         compose.onNodeWithContentDescription("Slide along the graph").assertDoesNotExist()
     }
     private fun sleepReport(): Pair<com.pulsehrv.app.mobile.insights.SleepReport, com.pulsehrv.app.mobile.insights.NightInsight.Summary> {

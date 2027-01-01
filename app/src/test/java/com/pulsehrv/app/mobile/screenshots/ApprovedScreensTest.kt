@@ -241,6 +241,14 @@ abstract class ApprovedScreens(private val suffix: String) {
     private val sampleMuscles = mapOf("Bridges" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Glutes" to 4, "Hamstrings" to 2, "Abs" to 2, "Lower back" to 2)),
         "Kneeled Narrow Push-Ups" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Chest" to 2, "Back of arms" to 3, "Shoulders" to 1)),
         "Superman" to com.pulsehrv.app.mobile.fitify.Muscles(false, mapOf("Lower back" to 3, "Glutes" to 2, "Shoulders" to 2)))
+    @Test @Config(qualifiers = "+h1200dp") fun n_workout_graph() = draw("n_workout_graph") {
+        fun w(start: Int, name: String, minutes: Int, vararg e: String) = com.pulsehrv.app.mobile.fitify.FitifyWorkout(SampleSessions.at(9) + start * 60_000L, name, minutes, 80,
+            e.map { com.pulsehrv.app.mobile.fitify.FitifyExercise(it, List(1) { com.pulsehrv.app.mobile.fitify.FitifySet(30, true) }) }, e.size)
+        val hr = (0..34 * 4).map { SampleSessions.at(9) + it * 15_000L to (112 + 34 * kotlin.math.sin(it / 20.0) + 8 * kotlin.math.sin(it / 3.0)).toInt() }
+        val day = com.pulsehrv.app.mobile.workout.WorkoutDay.of(sampleWorkouts, sampleMuscles, hr, 58)
+        com.pulsehrv.app.mobile.ui.workout.WorkoutHeartGraph(day.heart!!, listOf(w(0, "Warm Up", 3, "Crab Walk", "Jogging"),
+            w(4, "Tabata", 19, "Free Arm Squat", "Inchworms", "Bridges"), w(24, "Full Body Stretching", 10, "Child Pose", "Cat-Cow Pose")))
+    }
     /** Draws the PDF's first page to a picture, so its look can be checked. */
     @Test fun n_pdf_heading() {
         if (suffix.isNotEmpty()) return
