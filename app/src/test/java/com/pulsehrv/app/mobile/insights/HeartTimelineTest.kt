@@ -11,6 +11,21 @@ import org.junit.Test
 class HeartTimelineTest {
     private val min = 60_000L
 
+    /** An hour of exercise sends a sample every second, and rest one every five minutes: the hour must not outweigh the day. */
+    @Test fun theDaysAverageIsNotPulledUpByDenseExerciseSamples() {
+        val rest = (0 until 11 * 12).map { it * 5 * min to 60 }
+        val exercise = (0 until 3600).map { 11 * 60 * min + it * 1000L to 150 }
+        assertEquals(68, HeartTimeline.average(rest + exercise))
+        assertNull(HeartTimeline.average(emptyList()))
+    }
+
+    @Test fun theLineGoesThroughTheHighestAndLowestSamples() {
+        val samples = listOf(0L to 60, min to 148, 2 * min to 48, 6 * min to 70)
+        val values = HeartTimeline.withExtremes(HeartTimeline.lines(samples), samples).flatten().map { it.second }
+        assertEquals(148, values.max())
+        assertEquals(48, values.min())
+    }
+
     @Test fun samplesAreAveragedInFiveMinuteSteps() {
         val lines = HeartTimeline.lines(listOf(0L to 60, min to 70, 6 * min to 80), stepMs = 5 * min)
         assertEquals(1, lines.size)

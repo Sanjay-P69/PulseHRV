@@ -37,6 +37,28 @@ object HeartTimeline {
         return out
     }
 
+    /**
+     * [lines] bent through the day's single highest and lowest samples, so that the numbers written on the graph are
+     * the same as the "Highest" and "Lowest" under it, not five-minute averages.
+     */
+    fun withExtremes(lines: List<List<Pair<Long, Int>>>, samples: List<Pair<Long, Int>>, gapMs: Long = 20 * MIN): List<List<Pair<Long, Int>>> {
+        val ends = listOfNotNull(samples.maxByOrNull { it.second }, samples.minByOrNull { it.second }).distinct()
+        val out = lines.map { it.toMutableList() }
+        ends.forEach { e ->
+            val line = out.minByOrNull { l -> l.minOf { abs(it.first - e.first) } } ?: return@forEach
+            if (line.minOf { abs(it.first - e.first) } <= gapMs) { line += e; line.sortBy { it.first } }
+        }
+        return out
+    }
+
+    /**
+     * The average heart rate, with every [stepMs] of the day counting once. The watch sends many more samples
+     * during exercise than at rest, so a plain average of the samples reads far too high.
+     */
+    fun average(samples: List<Pair<Long, Int>>, stepMs: Long = 5 * MIN): Int? =
+        samples.groupBy { it.first / stepMs }.values.map { g -> g.map { it.second }.average() }
+            .takeIf { it.isNotEmpty() }?.average()?.roundToInt()
+
     /** Stretches of [from] to [to] longer than [gapMs] for which the watch sent no heart rate. */
     fun gaps(samples: List<Pair<Long, Int>>, from: Long, to: Long, gapMs: Long = 20 * MIN): List<Pair<Long, Long>> =
         (listOf(from) + samples.map { it.first }.filter { it in from..to } + to).zipWithNext().filter { (a, b) -> b - a > gapMs }

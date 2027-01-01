@@ -85,7 +85,7 @@ internal fun DayHeartCard(
                 color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 22.sp, modifier = Modifier.padding(top = 8.dp))
             return@Column
         }
-        val lines = remember(samples) { HeartTimeline.lines(samples) }
+        val lines = remember(samples) { HeartTimeline.withExtremes(HeartTimeline.lines(samples), samples) }
         val awake = HealthColors.zones[3]; val asleep = HealthColors.zones[0]; val moving = HealthColors.zones[1]; val breath = HealthColors.teal
         val walking = HealthColors.zones[2]; val none = HealthColors.subtitleColor
         // A walk that is already there as exercise or breathing is not drawn twice.
@@ -95,7 +95,10 @@ internal fun DayHeartCard(
         // Today's graph ends at the present hour: no blank stretch for hours still to come.
         val end = if (now - day in 0 until DAY_MS) maxOf(now, day + 60 * MIN) else day + DAY_MS
         val quiet = remember(samples, skips, day, end / (10 * MIN)) { QuietTimes.of(samples, skips, day, end, live = end < day + DAY_MS) }
-        val hours = (0..8).map { day + it * 3 * 60 * MIN }.filter { it <= end - 90 * MIN || end == day + DAY_MS }.map { it to hour.format(Date(it)) }
+        // About five times fit across the card, so the step grows with the stretch shown.
+        val every = when { end - day > 15 * 60 * MIN -> 6; end - day > 6 * 60 * MIN -> 3; end - day > 3 * 60 * MIN -> 2; else -> 1 } * 60 * MIN
+        val hours = (0..(DAY_MS / every).toInt()).map { day + it * every }
+            .filter { if (end == day + DAY_MS) true else it <= end - every / 2 }.map { it to hour.format(Date(it)) }
         HeartCard(
             pill = "Day", pillColor = awake, title = title,
             lines = lines, from = day, to = end,
@@ -114,18 +117,20 @@ internal fun DayHeartCard(
             },
             description = "Heart rate through the day, from ${samples.minOf { it.second }} to ${samples.maxOf { it.second }} bpm",
             bands = sleep.map { CardBand(it.from, it.to, asleep, "Sleep") } +
-                exercise.map { CardBand(it.from, it.to, moving, it.name) } + walks.map { CardBand(it.from, it.to, walking, "%,d steps".format(it.steps)) } +
-                quiet.map { CardBand(it.from, it.to, none, it.why.word) } + breathing.map { CardBand(it.from, it.to, breath, it.name) },
+                // Only sleep and exercise are named: a whole day has no room for more, and the box above says the rest.
+                exercise.map { CardBand(it.from, it.to, moving, it.name) } + walks.map { CardBand(it.from, it.to, walking) } +
+                quiet.map { CardBand(it.from, it.to, none) } + breathing.map { CardBand(it.from, it.to, breath) },
             marks = readings.map { CardMark(it.timestamp, "${it.rmssdStandard.roundToInt()}", stateColor(ReadingInsights.state(it, baseline))) },
             legend = if (!full) emptyList() else listOf(CardLegend("Awake", awake), CardLegend("Sleep", asleep), CardLegend("Exercise", moving), CardLegend("Breathing", breath)) +
-                (if (walks.isEmpty()) emptyList() else listOf(CardLegend("Walking", walking))) + (if (quiet.isEmpty()) emptyList() else listOf(CardLegend("No heart rate", none))),
-            totals = if (!full) emptyList() else listOf("Lowest" to "${samples.minOf { it.second }} bpm", "Average" to "${samples.map { it.second }.average().roundToInt()} bpm",
+                (if (walks.isEmpty()) emptyList() else listOf(CardLegend("Walking", walking))) + (if (quiet.isEmpty()) emptyList() else listOf(CardLegend("No heart rate", none))) +
+                (if (readings.isEmpty()) emptyList() else listOf(CardLegend("HRV reading", HealthColors.titleColor, ring = true))),
+            totals = if (!full) emptyList() else listOf("Lowest" to "${samples.minOf { it.second }} bpm", "Average" to "${HeartTimeline.average(samples)} bpm",
                 "Highest" to "${samples.maxOf { it.second }} bpm"),
-            note = if (!full) "" else "Swipe sideways. Boxed numbers are HRV in ms." + if (quiet.any { it.why != QuietTimes.Why.UNKNOWN }) " Times with no heart rate are approximate." else "",
+            note = if (full && quiet.any { it.why != QuietTimes.Why.UNKNOWN }) "Times with no heart rate are approximate." else "",
             head = !compact,
-            width = 1200.dp * ((end - day).toFloat() / DAY_MS),
+            wholeDay = true,
             // Inside the HRV card the graph opens at the latest reading, not at midnight.
-            startAt = if (bare) readings.maxOfOrNull { it.timestamp } ?: samples.last().first else samples.first().first
+            startAt = if (bare) readings.maxOfOrNull { it.timestamp } ?: samples.last().first else samples.last().first
         )
         moved?.text?.let { Text(it, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = 8.dp)) }
         if (compact) TextButton(onClick = { more = !more }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

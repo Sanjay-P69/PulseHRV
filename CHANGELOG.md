@@ -15,6 +15,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+- "Your heart, today" now shows the whole day at once and holds still; slide a finger on it to read any time. The day's average heart rate is no longer pushed up by exercise.
 - Chest strap: one connection made with Polar's own toolkit; each night is also kept inside the strap; you are told if nothing is heard for 10 minutes; a Polar Sensor Logger beat file can be brought in.
 - Hand (mudra) drawings are dark and clear in the Light theme.
 - No slider under the exercise and sleep graphs: swipe to move along them, tap to read a point.

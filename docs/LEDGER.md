@@ -6,6 +6,13 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2027-01-01 - Today's heart graph holds still
+
+- Outcome: the owner found the sideways graph jerky (video). The whole day now fits the card and only the marker line moves, following a finger; the slider and sideways scrolling are gone from this card; only highest and lowest are numbered; HRV readings are dots; the reading box above has a fixed height.
+- Fixed: "Average" counted raw samples, so densely sampled exercise read far too high. It now counts each 5 minutes once (`HeartTimeline.average`, unit tested).
+- Kept: today's graph still ends at the present hour. Night, workout and breathing graphs are unchanged.
+- Verified (automated): app unit tests, screenshots and debug build. Owner to check on the phone: the feel of sliding, and that the average looks right.
+
 ## 2027-01-01 - One strap connection through Polar's kit, nightly backup in the strap, logger import
 - Owner: our app missed the strap for a long while; Polar Sensor Logger recorded the whole night. Approved the plan.
 - Read from the phone: night began 22:00, no beats until 22:25; auto night was off afterwards (turned on again at the

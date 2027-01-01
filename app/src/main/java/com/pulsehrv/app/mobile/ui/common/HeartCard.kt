@@ -3,6 +3,7 @@ package com.pulsehrv.app.mobile.ui.common
 import com.pulsehrv.app.mobile.insights.GraphNumbers
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -56,7 +57,7 @@ data class CardBand(val from: Long, val to: Long, val color: Color, val name: St
 data class CardMark(val time: Long, val text: String, val color: Color)
 
 /** One line under the graph: a dot, a name, and a value when there is one. */
-data class CardLegend(val name: String, val color: Color, val value: String = "")
+data class CardLegend(val name: String, val color: Color, val value: String = "", val ring: Boolean = false)
 
 /** What the box above the slider says for the chosen moment. */
 data class CardReading(val label: String, val bpm: Int?, val color: Color, val extra: String = "")
@@ -106,14 +107,32 @@ fun HeartCard(
     /** Few readings: dots joined by a dashed line. */
     dashed: Boolean = false,
     /** False: no slider below; the graph itself is swiped or tapped. */
-    bar: Boolean = true
+    bar: Boolean = true,
+    /**
+     * A whole day fitted to the card: nothing moves but the marker line, which follows a finger on the graph. The
+     * reading sits above in a box of fixed height, only the highest and lowest are numbered, and marks are dots.
+     */
+    wholeDay: Boolean = false
 ) = Column(modifier.fillMaxWidth()) {
     if (head) Text(pill, color = HealthColors.background, fontSize = 14.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.background(readable(pillColor), CircleShape).padding(horizontal = 14.dp, vertical = 4.dp))
     if (head) Text(title, color = HealthColors.titleColor, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, bottom = 10.dp))
 
     val span = (to - from).coerceAtLeast(1L)
-    var cursor by remember(from, to) { mutableLongStateOf(startAt.coerceIn(from, to)) }
+    // A time the person chose stays while today's graph grows; until then the line sits at [startAt].
+    var chosen by remember(from) { mutableStateOf<Long?>(null) }
+    val cursor = (chosen ?: startAt).coerceIn(from, to)
+    val slider = bar && !wholeDay
+    // Dots and short activities are only a few pixels wide: a finger near one lands on it (readings first).
+    fun snapped(x: Float, width: Int, reach: Float): Long {
+        val at = from + (span * (x / width).toDouble()).toLong()
+        if (!wholeDay) return at
+        val near = (span * (reach / width).toDouble()).toLong()
+        fun closest(times: List<Long>) = times.minByOrNull { abs(it - at) }?.takeIf { abs(it - at) <= near }
+        return closest(marks.map { it.time })
+            ?: closest(bands.filter { it.to - it.from < near && it.to >= from && it.from <= to }.map { (it.from + it.to) / 2 })
+            ?: at
+    }
     val scroll = rememberScrollState()
     fun share(t: Long) = (t - from).toFloat() / span
 
@@ -122,7 +141,7 @@ fun HeartCard(
         if (scroll.maxValue == 0 || scroll.maxValue == Int.MAX_VALUE) return@LaunchedEffect
         scroll.scrollTo((share(cursor) * scroll.maxValue).roundToInt())
         snapshotFlow { scroll.value }.collect { v ->
-            if (abs(v - share(cursor) * scroll.maxValue) > 4f) cursor = from + (span * (v.toFloat() / scroll.maxValue)).toLong()
+            if (abs(v - share((chosen ?: startAt).coerceIn(from, to)) * scroll.maxValue) > 4f) chosen = from + (span * (v.toFloat() / scroll.maxValue)).toLong()
         }
     }
     var wanted by remember(from, to) { mutableStateOf<Long?>(null) }
@@ -130,7 +149,7 @@ fun HeartCard(
         val t = wanted ?: return@LaunchedEffect
         if (scroll.maxValue in 1 until Int.MAX_VALUE) scroll.scrollTo((share(t) * scroll.maxValue).roundToInt())
     }
-    fun choose(t: Long) { cursor = t.coerceIn(from, to); wanted = cursor }
+    fun choose(t: Long) { chosen = t.coerceIn(from, to); wanted = chosen }
 
     val values = lines.flatten().map { it.second }
     val lo = ((values.minOrNull() ?: 60) / 10 * 10 - 10).coerceAtLeast(30)
@@ -148,13 +167,23 @@ fun HeartCard(
     val textLine = with(density) { text.measure("Ag", small).size.height.toDp() }
     val namesRow = if (bands.any { it.name.isNotEmpty() }) textLine * 2 + 2.dp else 0.dp
     val noteRow = if (bands.any { it.note.isNotEmpty() }) textLine + 2.dp else 0.dp
-    val markRow = if (marks.isNotEmpty()) textLine + 8.dp else 0.dp
+    val markRow = if (marks.isNotEmpty() && !wholeDay) textLine + 8.dp else 0.dp
     val head = namesRow + noteRow + markRow + 8.dp
     val axisRow = textLine + 8.dp
     val height = 176.dp + head + axisRow
     val bandName = 72.dp * density.fontScale
 
-    if (topReadout) {
+    if (wholeDay) {
+        val top = reading(cursor)
+        // Every line is always there, so the graph below never moves up or down.
+        Column(Modifier.fillMaxWidth().background(box, RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(top.label, color = ink, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(top.bpm?.let { "$it bpm" } ?: "No heart rate", color = if (top.bpm == null) sub else readable(top.color), fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(top.extra.ifEmpty { " " }, color = sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+    else if (topReadout) {
         val top = reading(cursor)
         Text(listOfNotNull(top.label, top.bpm?.let { "$it bpm" }).joinToString(" · "), color = ink, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.heightIn(min = 44.dp).padding(bottom = 4.dp), maxLines = 2)
@@ -172,18 +201,18 @@ fun HeartCard(
             val wide = width?.let { maxOf(it, maxWidth) } ?: maxWidth
             Canvas(Modifier.horizontalScroll(scroll).width(wide).height(height).semantics {
                 contentDescription = description
-                if (!bar) {
+                if (!slider) {
                     // Without a slider a screen reader still needs to move in time.
                     val at = reading(cursor)
-                    stateDescription = listOfNotNull(at.label, at.bpm?.let { "$it bpm" }).joinToString()
+                    stateDescription = listOfNotNull(at.label, at.bpm?.let { "$it bpm" }, at.extra.takeIf { it.isNotEmpty() }).joinToString()
                     customActions = listOf(
                         CustomAccessibilityAction("Earlier") { choose(cursor - span / 40); true },
                         CustomAccessibilityAction("Later") { choose(cursor + span / 40); true }
                     )
                 }
             }
-                .pointerInput(from, to) { detectTapGestures { o -> choose(from + (span * (o.x / size.width)).toLong()) } }
-                .then(if (width == null || scroll.maxValue == 0) Modifier.pointerInput(from, to) { detectHorizontalDragGestures { change, _ -> choose(from + (span * (change.position.x / size.width).toDouble()).toLong()) } } else Modifier)) {
+                .pointerInput(from, to) { detectTapGestures { o -> choose(snapped(o.x, size.width, 16.dp.toPx())) } }
+                .then(if (width == null || scroll.maxValue == 0) Modifier.pointerInput(from, to) { detectHorizontalDragGestures(onDragStart = { o -> choose(snapped(o.x, size.width, 16.dp.toPx())) }) { change, _ -> change.consume(); choose(snapped(change.position.x, size.width, 8.dp.toPx())) } } else Modifier)) {
                 val top = head.toPx(); val bottom = size.height - axisRow.toPx()
                 fun x(t: Long) = share(t) * size.width
                 fun y(v: Int) = bottom - (v - lo).toFloat() / (hi - lo) * (bottom - top)
@@ -219,10 +248,12 @@ fun HeartCard(
                 val viewR = if (width != null) viewL + maxWidth.toPx() else size.width
                 val all = lines.flatten().filter { x(it.first) in viewL..viewR }
                 var freeNum = -1f
-                GraphNumbers.which(all.map { it.second.toFloat() }).sortedBy { all[it].first }.forEach { i ->
+                val numbered = if (!wholeDay) GraphNumbers.which(all.map { it.second.toFloat() })
+                    else listOfNotNull(all.indices.maxByOrNull { all[it].second }, all.indices.minByOrNull { all[it].second }).distinct()
+                numbered.sortedBy { all[it].first }.forEach { i ->
                     val (t, v) = all[i]
                     val near = listOfNotNull(all.getOrNull(i - 1)?.second, all.getOrNull(i + 1)?.second)
-                    val below = if (all.size > GraphNumbers.ALL_UP_TO) v == all.minOf { it.second } else near.isNotEmpty() && near.all { it > v }
+                    val below = if (wholeDay || all.size > GraphNumbers.ALL_UP_TO) v == all.minOf { it.second } else near.isNotEmpty() && near.all { it > v }
                     val n = text.measure("$v", small.copy(color = ink, fontWeight = FontWeight.SemiBold))
                     val nx = (x(t) - n.size.width / 2).coerceIn(viewL, (viewR - n.size.width).coerceAtLeast(viewL))
                     if (nx < freeNum) return@forEach
@@ -233,9 +264,16 @@ fun HeartCard(
                 var taken = -1f
                 marks.sortedBy { it.time }.forEach { m ->
                     val px = x(m.time).coerceIn(0f, size.width)
-                    lines.flatten().minByOrNull { abs(it.first - m.time) }?.takeIf { abs(it.first - m.time) <= 15 * 60_000L }?.let {
+                    val on = lines.flatten().minByOrNull { abs(it.first - m.time) }?.takeIf { abs(it.first - m.time) <= 15 * 60_000L }
+                    // A whole day's dots are one plain style, so none is mistaken for a colour of the legend; one without
+                    // a heart rate near it still shows, just above the times.
+                    if (wholeDay) {
+                        val at = Offset(px, on?.let { y(it.second) } ?: (bottom - 8.dp.toPx()))
+                        drawCircle(card, 5.dp.toPx(), at); drawCircle(ink, 5.dp.toPx(), at, style = Stroke(2.dp.toPx()))
+                    } else on?.let {
                         drawCircle(card, 7.dp.toPx(), Offset(px, y(it.second))); drawCircle(m.color, 5.dp.toPx(), Offset(px, y(it.second)))
                     }
+                    if (wholeDay) return@forEach // the dot is enough; its value is in the box above
                     val t = text.measure(m.text, small.copy(color = ink, fontWeight = FontWeight.SemiBold))
                     val w = t.size.width + 12.dp.toPx()
                     val bx = (px - w / 2).coerceIn(0f, size.width - w)
@@ -249,17 +287,24 @@ fun HeartCard(
                 }
                 val cx = x(cursor).coerceIn(1.dp.toPx(), size.width - 1.dp.toPx())
                 drawLine(ink, Offset(cx, top - 4.dp.toPx()), Offset(cx, bottom), 1.5.dp.toPx())
-                xLabels.forEach { (t, label) ->
+                // From the right, so that "now" always shows and an hour that would run into its neighbour is left out.
+                var clear = size.width + 7.dp.toPx()
+                xLabels.sortedByDescending { it.first }.forEach { (t, label) ->
                     val l = text.measure(label, small)
-                    drawText(l, topLeft = Offset((x(t) - l.size.width / 2).coerceIn(0f, size.width - l.size.width), bottom + 4.dp.toPx()))
+                    val left = (x(t) - l.size.width / 2).coerceIn(0f, size.width - l.size.width)
+                    if (wholeDay && left + l.size.width + 6.dp.toPx() > clear) return@forEach
+                    drawText(l, topLeft = Offset(left, bottom + 4.dp.toPx()))
+                    clear = left
                 }
             }
         }
     }
 
     val now = reading(cursor)
-    if (!bar) Text("Swipe or tap the graph to read it.", color = sub, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
-    if (bar || !topReadout || now.extra.isNotEmpty()) Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.innerSurface, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+    if (wholeDay) Text(if (marks.isEmpty()) "Slide your finger on the graph to read it." else "Slide your finger on the graph. Dots are HRV readings.",
+        color = sub, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp))
+    else if (!bar) Text("Swipe or tap the graph to read it.", color = sub, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+    if (!wholeDay && (bar || !topReadout || now.extra.isNotEmpty())) Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.innerSurface, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = if (bar) 2.dp else 10.dp)) {
             // With the words already above the graph, the box only holds the slider.
             if (!topReadout) {
@@ -277,7 +322,7 @@ fun HeartCard(
     ) {
         legend.forEach { l ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).background(l.color, CircleShape))
+                Box(Modifier.size(10.dp).then(if (l.ring) Modifier.border(2.dp, l.color, CircleShape) else Modifier.background(l.color, CircleShape)))
                 Text(l.name, color = ink, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp))
             }
         }
