@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.screenshots
 
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -154,6 +155,25 @@ class HistoryGraphScreensTest {
         com.pulsehrv.app.mobile.ui.sleep.SleepCard("Stages, heart and HRV") { com.pulsehrv.app.mobile.ui.sleep.SleepGraph(r.night, r.heart.filter { it.first > r.night.start + 46 * min }, n.points.takeLast(2)) }
     }
 
+    /** With a strap night saved, its figures and line stand beside the watch's. */
+    @Test @Config(qualifiers = "w390dp-h1500dp-night-xxhdpi") fun sleepReportWithStrap() {
+        java.io.File("build/screenshots").mkdirs()
+        val (r, n) = sleepReport()
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        var ms = 0L
+        val beats = mutableListOf<com.pulsehrv.app.RawIbi>(); val seconds = mutableListOf<Int>()
+        while (ms < r.night.end - r.night.start) {
+            val i = beats.size
+            val ibi = (1010 + 60 * sin(ms / 3_000_000.0) + 25 * sin(i / 2.0)).toInt()
+            ms += ibi; beats += com.pulsehrv.app.RawIbi(i, ibi); seconds += (ms / 1000).toInt()
+        }
+        com.pulsehrv.app.mobile.strap.StrapBeats.save(context, r.night.start, "Night", beats, seconds, endAt = r.night.end)
+        val led = n.copy(strapLed = true, avgRmssd = 34f, lowestHr = 51, watchRmssd = 53f, watchLowestHr = 53)
+        compose.setContent { PulseHrvTheme { Surface(color = HealthColors.background) { Column { com.pulsehrv.app.mobile.ui.sleep.SleepReportCards(r, led, 25) {} } } } }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Strap caught", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/phone_sleep_report_strap.png")
+    }
     /** The morning page gives the same advice as Today, and no other. */
     @Test fun theMorningPageRepeatsTodaysAdvice() {
         val r = sleepReport().first

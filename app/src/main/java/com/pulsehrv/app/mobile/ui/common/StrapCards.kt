@@ -25,11 +25,11 @@ import java.util.Calendar
 private fun at(day: Long, hour: Int, shift: Int = 0) = Calendar.getInstance().apply { timeInMillis = day; add(Calendar.DAY_OF_YEAR, shift); set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, 0) }.timeInMillis
 
 /** [good]: enough of the night was captured for its graph to be trusted. */
-private class Night(val words: String?, val windows: List<StrapSession.Window>, val good: Boolean)
+internal class Night(val words: String?, val windows: List<StrapSession.Window>, val good: Boolean, val average: Int?, val got: Long, val all: Long)
 
 /** The strap's figures for the night that ended on [day], cut to the watch's sleep when that is known. */
 @Composable
-private fun strapNight(day: Long, watch: Pair<Long, Long>?): Night? {
+internal fun strapNight(day: Long, watch: Pair<Long, Long>?): Night? {
     val context = LocalContext.current
     val running by StrapNightService.on.collectAsState()
     val pulled by com.pulsehrv.app.mobile.data.Refresh.tick.collectAsState()
@@ -41,8 +41,9 @@ private fun strapNight(day: Long, watch: Pair<Long, Long>?): Night? {
             part?.let { n ->
                 val (got, all) = watch?.let { n.captured(it.first, it.second) } ?: n.captured()
                 val good = got * 10 >= all * 8
-                val figures = n.figures()?.let { f -> "Polar H10: heart average ${f.average}, lowest ${f.lowest} bpm" + (n.nightHrv()?.let { ", HRV $it ms" } ?: "") + ". " } ?: "Polar H10: "
-                Night(figures + "Captured $got of $all minutes" + if (good) "." else ", too patchy to rely on.", n.windows(), good)
+                val whole = n.figures()
+                val figures = whole?.let { f -> "Polar H10: heart average ${f.average}, lowest ${f.lowest} bpm" + (n.nightHrv()?.let { ", HRV $it ms" } ?: "") + ". " } ?: "Polar H10: "
+                Night(figures + "Captured $got of $all minutes" + if (good) "." else ", too patchy to rely on.", n.windows(), good, whole?.average, got.toLong(), all.toLong())
             }
         }
     }

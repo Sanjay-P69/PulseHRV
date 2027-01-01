@@ -15,6 +15,13 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2027-01-01 — Compact sleep report: strap and watch side by side, opened straight from Today
+- Type: ui
+- What changed: SleepReportCards (strap/watch figures, one small graph with both heart lines; detailed graph moved into Heart overnight), MiniSleepGraph (second dashed line, HRV dots thinned to half-hourly), Today's Recovery and sleep opens the report, a night without watch sleep shows the strap graph.
+- Why: owner asked for a compact report with strap and watch together.
+- Verified: app unit tests, app + watch face debug builds, screenshots, ui-reviewer findings applied. Watch build, lint and CI not checked. Owner to check on the phone.
+- PR: https://github.com/Sanjay-P69/PulseHRV/pull/62
+
 ## 2027-01-01 - Warm-up no longer covers the workout; seven-row Settings; folded reports
 - Bug (owner, screen capture): the box said Warm Up everywhere. A long watch session matched only the warm-up when a shorter one matched the Tabata; now any session holding another workout's middle is ignored (unit test).
 - Settings: seven rows opening groups. Exercise and sleep reports: figures and graph first, one-at-a-time lines (`ui/common/FoldLine.kt`). Readings table already matched the drawing.

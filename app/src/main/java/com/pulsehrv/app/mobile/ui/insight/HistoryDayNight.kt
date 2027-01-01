@@ -147,6 +147,10 @@ internal fun NightView(state: InsightUiState, day: Long, onOpen: (MeasurementSes
             DotChart(good.map { Dot(if (good.size == 1) 0.5f else (it.time - t0) / span, it.rmssd, f("h a", it.time)) }, band, "Night HRV in ms", Modifier.padding(top = 8.dp), big = true)
             BandNote(band, b.isPersonal)
         }
+        val strap = strapNight(day, null)
+        if (strap != null && strap.good && strap.windows.size >= 2) com.pulsehrv.app.mobile.ui.sleep.MiniSleepGraph(strap.windows.first().time, strap.windows.last().time + 300_000L,
+            emptyList(), strap.windows.map { it.time to it.heart }, strap.windows.mapNotNull { w -> w.hrv?.let { w.time to it.toFloat() } })
+        strap?.words?.let { Text(it, color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(start = 4.dp, top = 8.dp)) }
     }
     val readings = state.listed.filter { it.timestamp in n.windowStart until n.windowEnd }.sortedBy { it.timestamp }
     Spacer(Modifier.height(8.dp))

@@ -382,8 +382,8 @@ fun TodayContent(
                 }
                 TodayLayout.Box.RECOVERY -> {
                     val night = t.night
-                    if (place.open && night != null) item(key = "box-$name") { NightPreview(night, gist, slept = gist?.score != null) { sheet = name } }
-                    else if (t.main != null || night != null) row("Recovery and sleep", if (night == null) "Open last night" else "Sleep stages")
+                    if (place.open && night != null) item(key = "box-$name") { NightPreview(night, gist, slept = gist?.score != null, onOpenNight) }
+                    else if (t.main != null || night != null) item(key = "row-$name") { OpenRow("Recovery and sleep", if (night == null) "Open last night" else "Sleep report", onOpenNight) }
                 }
                 TodayLayout.Box.MORNINGS -> if (t.week.days.count { it.rmssd != null } >= 2) {
                     if (place.open) item(key = "box-$name") { MorningsPreview(t.week) { sheet = name } }
@@ -421,9 +421,6 @@ fun TodayContent(
         }
         TodayLayout.Box.PROGRESS.name -> BoxPage("Your day", ::close) { DayProgressCard(counted, state.baseline, recorded = points, history = history, chosen = graph, startBoth = bothGraphs) }
         TodayLayout.Box.HEART.name -> BoxPage("Heart, today", ::close) { heart?.invoke() }
-        TodayLayout.Box.RECOVERY.name -> BoxPage("Recovery and sleep", ::close) {
-            com.pulsehrv.app.mobile.ui.common.RecoveryCard(today, t.night, gist, hasWatch, { close(); onOpenNight() }) {}
-        }
         TodayLayout.Box.MORNINGS.name -> BoxPage("Last 7 mornings", ::close) { WeekCard(t.week) }
         TodayLayout.Box.READINGS.name -> BoxPage("Today's readings", ::close) {
             // Back leaves Select first, as it did on Today.
