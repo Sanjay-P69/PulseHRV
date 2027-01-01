@@ -6,6 +6,12 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2027-01-01 — Google Play store pictures
+- Type: docs. `docs/play-store/`: icon (the app's own), banner (1024 x 500), six phone screenshots (1080 x 1920). Already on the Play listing.
+- Made from the PR 62 screenshot pipeline (sample data, commit 90df327). The wave background was generated with ChatGPT; the screens are real.
+- Left out on purpose: the workout report ("From Fitify", not in the Play version); the "Watch" label is cropped off screenshot 1.
+- Remake them when these screens change noticeably. No app code changed.
+
 ## 2026-12-28 — Night log: why the first strap night was patchy
 - Type: feat. First night (27/28 Dec): 176 of 471 minutes had beats, about half the beats even in those; 3-min reading
   at 21:58 was complete. Cause unknown. `strap/NightLog.kt` now notes each 2-min break as Bluetooth, skin or silent,
