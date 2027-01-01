@@ -14,7 +14,7 @@ android {
     defaultConfig {
         applicationId = "com.sanjay.pulsehrv"
         minSdk = 30
-        targetSdk = 34
+        targetSdk = 35
         versionCode = 10011 // always the phone's plus 10000
         versionName = "1.4.0"
     }
