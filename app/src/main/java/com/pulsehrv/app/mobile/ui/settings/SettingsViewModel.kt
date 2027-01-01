@@ -13,11 +13,13 @@ import com.pulsehrv.app.mobile.MeasurementHistoryRepository
 import com.pulsehrv.app.mobile.data.ProfileSettings
 import com.pulsehrv.app.mobile.data.SettingsRepository
 import com.pulsehrv.app.mobile.data.WatchSettings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -94,15 +96,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     // ---- Local JSON backups ----
     /** Saves a backup file; returns its file name, or null if it failed. */
-    fun exportLocalBackup(): String? = MeasurementHistoryRepository.exportLocalBackup(app)?.first
+    suspend fun exportLocalBackup(): String? = withContext(Dispatchers.IO) { MeasurementHistoryRepository.exportLocalBackup(app)?.first }
 
     /** The newest backup in Documents/PulseHRV as (file name, JSON), or null if there is none. */
-    fun latestLocalBackup(): Pair<String, String>? =
+    suspend fun latestLocalBackup(): Pair<String, String>? = withContext(Dispatchers.IO) {
         MeasurementHistoryRepository.listLocalBackups(app).firstOrNull()?.let { it.name to it.readText() }
+    }
 
     /** Reads a JSON file the user picked. Throws if it can't be read. */
-    fun readPickedFile(uri: Uri): String? =
+    suspend fun readPickedFile(uri: Uri): String? = withContext(Dispatchers.IO) {
         app.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+    }
 
     /** What a backup holds: (number of readings, phone model it came from). */
     fun describeBackup(json: String): Pair<Int, String> {
@@ -111,8 +115,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Imports a backup; returns how many readings it brought in, or a negative number if the JSON is invalid. */
-    fun importLocalBackup(json: String, merge: Boolean): Int =
+    suspend fun importLocalBackup(json: String, merge: Boolean): Int = withContext(Dispatchers.IO) {
         MeasurementHistoryRepository.importBackupSnapshotJson(json, merge = merge)
+    }
 }
 
 /** "Never synced", "Today, 9:41 AM" or "Dec 8, 9:41 AM". */

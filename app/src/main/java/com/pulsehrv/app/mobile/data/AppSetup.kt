@@ -56,6 +56,9 @@ object AppSetup {
 
     fun current(context: Context): Setup = state(context).value
 
+    /** After a restore. */
+    fun reload(context: Context) { _state.value = load(context); sendBattery(context) }
+
     @Suppress("SENSELESS_COMPARISON")
     private fun load(context: Context): Setup {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

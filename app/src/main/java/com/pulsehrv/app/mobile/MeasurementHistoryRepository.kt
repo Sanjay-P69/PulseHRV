@@ -55,7 +55,11 @@ data class PulseHrvBackupSnapshot(
     /** One record a day with the user's answers (JSON from DailyLog; older backups have none). */
     val daily: String? = null,
     /** Exercise recorded with the chest strap (older backups have none). */
-    val strapExercise: String? = null
+    val strapExercise: String? = null,
+    /** The chest strap's recordings, nights included, by file name (older backups have none; on Drive each is a file of its own). */
+    val strapFiles: Map<String, String>? = null,
+    /** The user's choices (JSON from SettingsBackup; older backups have none). */
+    val settings: String? = null
 )
 
 object MeasurementHistoryRepository {
@@ -170,7 +174,8 @@ object MeasurementHistoryRepository {
     }
 
 
-    fun createBackupSnapshotJson(deviceModel: String = "${Build.MANUFACTURER} ${Build.MODEL}".trim()): String {
+    /** [strapFiles] false leaves the strap's recordings out: they are by far the largest part. */
+    fun createBackupSnapshotJson(deviceModel: String = "${Build.MANUFACTURER} ${Build.MODEL}".trim(), strapFiles: Boolean = true): String {
         val allSessions = _sessions.value.sortedByDescending { it.timestamp }
         val countedIds = sessions.value.mapTo(HashSet()) { it.id }
         val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -203,7 +208,9 @@ object MeasurementHistoryRepository {
             fitify = appContext?.let { com.pulsehrv.app.mobile.fitify.FitifyStore(it).exportJson() },
             sleep = appContext?.let { SleepStore(it).read().toJson() },
             daily = appContext?.let { com.pulsehrv.app.mobile.data.DailyLog.read(it).toJson() },
-            strapExercise = appContext?.let { com.pulsehrv.app.mobile.strap.StrapExercise.toJson(com.pulsehrv.app.mobile.strap.StrapExercises.read(it)) }
+            strapExercise = appContext?.let { com.pulsehrv.app.mobile.strap.StrapExercise.toJson(com.pulsehrv.app.mobile.strap.StrapExercises.read(it)) },
+            strapFiles = if (strapFiles) appContext?.let { com.pulsehrv.app.mobile.strap.StrapBeats.exportFiles(it) } else null,
+            settings = appContext?.let { com.pulsehrv.app.mobile.data.SettingsBackup.export(it) }
         )
         return GsonBuilder().setPrettyPrinting().create().toJson(snapshot)
     }
@@ -251,6 +258,8 @@ object MeasurementHistoryRepository {
         snapshot.sleep?.let { n -> appContext?.let { SleepStore(it).importJson(n, merge); HealthConnectRepository.showStoredSleep(it) } }
         snapshot.strapExercise?.let { j -> appContext?.let { com.pulsehrv.app.mobile.strap.StrapExercises.importJson(it, j, merge); HealthConnectRepository.showStrapWorkouts(it) } }
         snapshot.daily?.let { d -> appContext?.let { com.pulsehrv.app.mobile.data.DailyLog.importJson(it, d, merge) } }
+        snapshot.strapFiles?.let { f -> appContext?.let { com.pulsehrv.app.mobile.strap.StrapBeats.importFiles(it, f, merge) } }
+        snapshot.settings?.let { s -> appContext?.let { com.pulsehrv.app.mobile.data.SettingsBackup.import(it, s, merge); settingsRestored(it) } }
         _sessions.value = resultList
         _latestSession.value = resultList.firstOrNull()
         scope.launch {
@@ -267,6 +276,15 @@ object MeasurementHistoryRepository {
             runCatching { refreshStaleReadings() }.onFailure { Log.e(tag, "Recompute after restore failed: ${it.message}") }
         }
         return incoming.size
+    }
+
+    /** Screens, the watch and the night alarm each keep their own copy of the settings; all are told. */
+    private fun settingsRestored(context: Context) {
+        ThemeChoice.reload(context)
+        com.pulsehrv.app.mobile.ui.common.reloadScreenChoices(context)
+        com.pulsehrv.app.mobile.data.AppSetup.reload(context)
+        com.pulsehrv.app.mobile.data.SettingsRepository.get(context).run { reload(); runCatching { resendAll() } }
+        runCatching { com.pulsehrv.app.mobile.strap.NightAlarm.arm(context) }
     }
 
     fun exportLocalBackup(context: Context): Pair<String, File>? {
@@ -308,6 +326,10 @@ object MeasurementHistoryRepository {
             fileName to privateFile
         } catch (e: Exception) {
             Log.e(tag, "Local backup export error: ${e.message}")
+            null
+        } catch (e: OutOfMemoryError) {
+            // Years of strap nights in one file: say that it failed instead of closing the app.
+            Log.e(tag, "Local backup too large")
             null
         }
     }

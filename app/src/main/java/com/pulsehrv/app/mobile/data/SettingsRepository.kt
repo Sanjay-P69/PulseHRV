@@ -70,6 +70,15 @@ class SettingsRepository(
     /** A watch out of reach misses a change, and it has no switch of its own now, so the phone says it again. */
     fun resendInterval() = watch.send(PATH_INTERVAL, _watchSettings.value.intervalMode.toByteArray())
 
+    /** After a restore: the watch gets every setting it keeps. */
+    fun resendAll() = _watchSettings.value.let { s ->
+        resendInterval()
+        setBeatFilter(s.beatFilterTolerancePct, s.beatFilterCapMs)
+        setBeatSource(s.beatSource)
+        setMorning(s.morningEnabled, s.morningStartHour, s.morningEndHour)
+        setSilentNight(s.silentNight)
+    }
+
     /** [lastHeard]: the newest automatic reading or "missed" entry from the watch. */
     fun restartIfSilent(lastHeard: Long?) =
         WatchSchedule.restart(_watchSettings.value.intervalMode, lastHeard, System.currentTimeMillis()).forEach { watch.send(PATH_INTERVAL, it.toByteArray()) }

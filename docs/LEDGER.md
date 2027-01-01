@@ -15,6 +15,15 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2027-01-01 — The backup is complete: strap recordings and settings
+- Type: feat (Task 1 of docs/superpowers/plans/2027-01-01-play-release.md, needed before the app gets its Play name)
+- What changed: `data/SettingsBackup.kt`; `StrapBeats.exportFiles/importFiles`; snapshot fields `strapFiles`, `settings`; "Choose another file" when restoring (the old app's file could not be picked once the new app had saved its own).
+- Differs from the plan: a full night is about 520 KB plus 125 KB raw, not 88 KB (that night was patchy). On Drive each recording is its own file, sent once; the file saved on the phone holds everything (16.5 MB for 30 made-up full nights, kept twice). Three settings files the plan missed are in (graph_lines, bottom_bar, today_layout). The breathing log is left out of the settings part because it is merged separately.
+- Merge keeps choices already made on the phone; Replace never removes a night the backup lacks.
+- Not in the backup: the two-week night trial, the Fitify long-import position and log, the strap diary.
+- Verified (automated): app unit tests (incl. `FullBackupTest`), debug build. NOT proven: a real Drive upload and restore.
+- Follow-up: a year of strap nights may be too large for the one file on the phone; it then says it could not be saved.
+
 ## 2027-01-01 — Compact sleep report: strap and watch side by side, opened straight from Today
 - Type: ui
 - What changed: SleepReportCards (strap/watch figures, one small graph with both heart lines; detailed graph moved into Heart overnight), MiniSleepGraph (second dashed line, HRV dots thinned to half-hourly), Today's Recovery and sleep opens the report, a night without watch sleep shows the strap graph.

@@ -96,7 +96,7 @@ fun SettingsScreen(
     val openJsonLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
+        if (uri != null) scope.launch {
             try {
                 val json = viewModel.readPickedFile(uri)
                 if (!json.isNullOrBlank()) {
@@ -224,17 +224,21 @@ fun SettingsScreen(
                 }
                 Page.COPY -> item { LocalCopyCard(
                 onExportLocal = {
-                    val fileName = viewModel.exportLocalBackup()
-                    onShowMessage(if (fileName != null) "Saved to Documents/PulseHRV/$fileName" else "Local JSON export failed")
+                    scope.launch {
+                        val fileName = viewModel.exportLocalBackup()
+                        onShowMessage(if (fileName != null) "Saved to Documents/PulseHRV/$fileName" else "The backup file could not be saved")
+                    }
                 },
                 onImportLocal = {
-                    val latest = viewModel.latestLocalBackup()
-                    if (latest != null) {
-                        selectedLocalName = latest.first
-                        selectedLocalJson = latest.second
-                        showLocalImportDialog = true
-                    } else {
-                        openJsonLauncher.launch(arrayOf("application/json", "*/*"))
+                    scope.launch {
+                        val latest = runCatching { viewModel.latestLocalBackup() }.getOrNull()
+                        if (latest != null) {
+                            selectedLocalName = latest.first
+                            selectedLocalJson = latest.second
+                            showLocalImportDialog = true
+                        } else {
+                            openJsonLauncher.launch(arrayOf("application/json", "*/*"))
+                        }
                     }
                 }
             ) }
@@ -287,20 +291,24 @@ fun SettingsScreen(
             selectedLocalJson = null
         }
         fun importBackup(merge: Boolean) {
-            val imported = viewModel.importLocalBackup(localJson, merge)
             closeDialog()
-            onShowMessage(
-                when {
-                    imported < 0 -> "Invalid JSON backup"
-                    merge -> "Merged $imported sessions from local JSON"
-                    else -> "Replaced data with $imported sessions"
-                }
-            )
+            scope.launch {
+                val imported = runCatching { viewModel.importLocalBackup(localJson, merge) }.getOrNull()
+                onShowMessage(
+                    when {
+                        imported == null -> "The restore stopped before the end. Free some space and try again."
+                        imported < 0 -> "This is not a PulseHRV backup file"
+                        merge -> "Merged $imported readings from the backup file"
+                        else -> "Replaced data with $imported readings"
+                    }
+                )
+            }
         }
         LocalImportDialog(
             summary = "$selectedLocalName ($count sessions, $device)",
             onMerge = { importBackup(merge = true) },
             onReplace = { importBackup(merge = false) },
+            onOther = { closeDialog(); openJsonLauncher.launch(arrayOf("application/json", "*/*")) },
             onDismiss = closeDialog
         )
     }

@@ -119,4 +119,50 @@ object StrapBeats {
     fun all(context: Context): List<StrapSession> = dir(context).listFiles().orEmpty().filter { it.name.endsWith(".json") }
         .mapNotNull { f -> runCatching { Gson().fromJson(f.readText(), StrapSession::class.java) }.getOrNull() }
         .sortedByDescending { it.start }
+
+    /**
+     * The recordings and the strap's own raw files, named as on the phone, for the backup. Each is packed on its own as
+     * it is read: a full night is over half a megabyte as text, and a year of them must not be in memory at once.
+     */
+    fun exportFiles(context: Context): Map<String, String> = files(context).keys.associateWith { exportFile(context, it) }
+
+    /** One recording as the backup holds it. */
+    @Synchronized
+    fun exportFile(context: Context, name: String): String = pack(File(context.filesDir, name))
+
+    /** Every recording's backup name and size on the phone. */
+    @Synchronized
+    fun files(context: Context): Map<String, Long> = listOf("strap_beats", "strap_memory")
+        .flatMap { folder -> File(context.filesDir, folder).listFiles().orEmpty().map { "$folder/${it.name}" to it.length() } }
+        .filter { (name, _) -> BACKED_UP.matches(name) }.toMap()
+
+    private const val PACKED = "gzip:"
+    private fun pack(file: File): String {
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(out).use { zip -> file.inputStream().use { it.copyTo(zip) } }
+        return PACKED + java.util.Base64.getEncoder().encodeToString(out.toByteArray())
+    }
+    private fun unpack(text: String): ByteArray = if (!text.startsWith(PACKED)) text.toByteArray()
+        else java.util.zip.GZIPInputStream(java.util.Base64.getDecoder().decode(text.removePrefix(PACKED)).inputStream()).use { it.readBytes() }
+
+    /** With [merge], a file already on this phone stays; else the backup's takes its place. A night the backup lacks is never removed. */
+    @Synchronized
+    fun importFiles(context: Context, files: Map<String, String>, merge: Boolean) {
+        for ((name, text) in files) {
+            // The name comes from a file anyone could have edited: only our own two folders, only numbers.
+            if (!BACKED_UP.matches(name)) continue
+            val target = File(context.filesDir, name)
+            if (merge && target.exists()) continue
+            // A damaged recording must not stop the others.
+            val bytes = runCatching { unpack(text) }.getOrNull() ?: continue
+            target.parentFile?.mkdirs()
+            // Written whole beside it first, so a full phone never leaves half a night.
+            val part = File(target.path + ".part")
+            try { part.writeBytes(bytes); java.nio.file.Files.move(part.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) } finally { part.delete() }
+        }
+        StrapNights.set(all(context))
+        changes.value++
+    }
+
+    private val BACKED_UP = Regex("""strap_beats/\d+\.json|strap_memory/\d+\.txt""")
 }

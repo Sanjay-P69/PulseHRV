@@ -16,5 +16,6 @@ object ThemeChoice {
 
     fun read(c: Context): String = chosen ?: (prefs(c).getString("theme", PHONE) ?: PHONE)
     fun save(c: Context, value: String) { prefs(c).edit().putString("theme", value).apply(); chosen = value }
+    fun reload(c: Context) { chosen = prefs(c).getString("theme", PHONE) }
     fun dark(choice: String, phoneDark: Boolean) = when (choice) { LIGHT -> false; DARK -> true; else -> phoneDark }
 }

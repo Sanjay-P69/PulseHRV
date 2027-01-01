@@ -11,6 +11,13 @@ private val kept = mutableStateMapOf<TodayCustom.Slot, List<TodayCustom.Row>>()
 internal fun todayRows(context: Context, slot: TodayCustom.Slot): List<TodayCustom.Row> =
     kept[slot] ?: TodayCustom.read(slot, context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(slot.name, null))
 
+/** After a restore: the choices are read from the store again. */
+internal fun reloadScreenChoices(context: Context) {
+    BarChoice.reload(context)
+    kept.clear()
+    reloadAverages()
+}
+
 /** Null goes back to the standard order. */
 internal fun saveTodayRows(context: Context, slot: TodayCustom.Slot, rows: List<TodayCustom.Row>?) {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

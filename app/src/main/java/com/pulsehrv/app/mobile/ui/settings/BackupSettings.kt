@@ -291,7 +291,7 @@ internal fun RestoreFromDriveButton(onRestoreFromDrive: () -> Unit) = OutlinedBu
 @Composable
 internal fun LocalCopyCard(onExportLocal: () -> Unit, onImportLocal: () -> Unit) = Surface(shape = RoundedCornerShape(24.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("The file holds all your readings and breathing practice. It is saved in Documents, PulseHRV.", color = HealthColors.titleColor, fontSize = TypeScale.body)
+        Text("The file holds your readings, chest strap recordings, sleep, exercise, breathing practice and settings. It is saved in Documents, PulseHRV.", color = HealthColors.titleColor, fontSize = TypeScale.body)
         Button(onClick = onExportLocal, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), colors = ButtonDefaults.buttonColors(containerColor = HealthColors.teal, contentColor = HealthColors.onAccent)) { Text("Save a backup file now", fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
         OutlinedButton(onClick = onImportLocal, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Restore from a backup file", fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
     }

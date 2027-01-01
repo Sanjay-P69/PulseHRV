@@ -119,6 +119,7 @@ internal fun LocalImportDialog(
     summary: String,
     onMerge: () -> Unit,
     onReplace: () -> Unit,
+    onOther: () -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -143,6 +144,9 @@ internal fun LocalImportDialog(
                     color = HealthColors.subtitleColor,
                     style = MaterialTheme.typography.bodySmall
                 )
+                TextButton(onClick = onOther, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Choose another file", color = HealthColors.neutral, fontWeight = FontWeight.SemiBold)
+                }
             }
         },
         confirmButton = {

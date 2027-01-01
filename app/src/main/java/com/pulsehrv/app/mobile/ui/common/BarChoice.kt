@@ -16,6 +16,8 @@ internal object BarChoice {
     fun read(context: Context): String =
         chosen ?: context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("mode", SHRINK)!!
 
+    fun reload(context: Context) { chosen = null; chosen = read(context) }
+
     fun save(context: Context, mode: String) {
         chosen = mode
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("mode", mode).apply()

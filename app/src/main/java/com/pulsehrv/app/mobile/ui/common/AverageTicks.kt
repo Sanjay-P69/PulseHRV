@@ -43,6 +43,8 @@ internal fun shownAverages(history: Boolean = LocalHistoryLines.current): Set<St
     return (prefs.getStringSet(if (history) "history" else "today", null) ?: prefs.getStringSet(OLD, null))?.toSet() ?: setOf("7d")
 }
 
+internal fun reloadAverages() = chosen.clear()
+
 internal fun saveAverages(context: Context, history: Boolean, next: Set<String>) {
     chosen[history] = next
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putStringSet(if (history) "history" else "today", next).apply()
