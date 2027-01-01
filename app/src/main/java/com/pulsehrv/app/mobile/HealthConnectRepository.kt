@@ -5,7 +5,6 @@ import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
-import androidx.health.connect.client.records.BloodPressureRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.Vo2MaxRecord
@@ -70,15 +69,9 @@ object HealthConnectRepository {
     val writeHrvPermission = HealthPermission.getWritePermission(HeartRateVariabilityRmssdRecord::class)
     /** Everything the Connect button asks for; weight, height and HRV writing are optional. */
     val vo2Permission = HealthPermission.getReadPermission(Vo2MaxRecord::class)
-    /** Cuff readings, only to hold back unsuitable breathing exercises (optional). */
-    val bloodPressurePermission = HealthPermission.getReadPermission(BloodPressureRecord::class)
     private val stepsPermission = HealthPermission.getReadPermission(StepsRecord::class)
     private val floorsPermission = HealthPermission.getReadPermission(FloorsClimbedRecord::class)
-    val permissions = corePermissions + stepsPermission + floorsPermission + bodyPermissions + writeHrvPermission + heartRatePermission + vo2Permission + bloodPressurePermission + BreathingNotices.mindfulnessPermission + historyPermission
-
-    private val _bloodPressure = MutableStateFlow<Triple<Long, Int, Int>?>(null)
-    /** The newest cuff reading of the last week: when, systolic, diastolic. Held in memory only. */
-    val bloodPressure: StateFlow<Triple<Long, Int, Int>?> = _bloodPressure.asStateFlow()
+    val permissions = corePermissions + stepsPermission + floorsPermission + bodyPermissions + writeHrvPermission + heartRatePermission + vo2Permission + BreathingNotices.mindfulnessPermission + historyPermission
 
     private val _bodyAllowed = MutableStateFlow(false)
     /** Weight, height and older data are all allowed, so asking again would show nothing. */
@@ -108,9 +101,6 @@ object HealthConnectRepository {
             Log.w(TAG, "Health Connect HRV write failed", e)
         }
     }
-
-    private val _bloodPressureAllowed = MutableStateFlow(false)
-    val bloodPressureAllowed: StateFlow<Boolean> = _bloodPressureAllowed.asStateFlow()
 
     private val _stepsAllowed = MutableStateFlow(false)
     /** Steps and floors may both be read. */
@@ -164,7 +154,6 @@ object HealthConnectRepository {
             val granted = client.permissionController.getGrantedPermissions()
             _connected.value = granted.containsAll(corePermissions)
             _hrvWriteAllowed.value = writeHrvPermission in granted
-            _bloodPressureAllowed.value = bloodPressurePermission in granted
             _stepsAllowed.value = stepsPermission in granted && floorsPermission in granted
             _bodyAllowed.value = granted.containsAll(bodyPermissions + historyPermission)
             if (!_connected.value) return
@@ -189,9 +178,6 @@ object HealthConnectRepository {
             showStrapWorkouts(context)
             noteReceived(context, fresh)
             readProfile(client, granted)
-            _bloodPressure.value = if (bloodPressurePermission !in granted) null else
-                client.readRecords(ReadRecordsRequest(BloodPressureRecord::class, TimeRangeFilter.between(end.minusSeconds(7L * 24 * 3600), end))).records
-                    .maxByOrNull { it.time }?.let { Triple(it.time.toEpochMilli(), it.systolic.inMillimetersOfMercury.toInt(), it.diastolic.inMillimetersOfMercury.toInt()) }
         } catch (e: Exception) {
             Log.w(TAG, "Health Connect read failed", e)
         }

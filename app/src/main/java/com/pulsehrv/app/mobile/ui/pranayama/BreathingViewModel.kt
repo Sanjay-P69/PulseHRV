@@ -72,7 +72,7 @@ class BreathingViewModel(private val readings: ReadingsRepository, private val s
             streak = PracticeEffects.streak(days, today),
             monthMinutes = data.history.filter { it.localDate().month == today.month && it.localDate().year == today.year }.sumOf { it.durationSec } / 60,
             effects = PracticeEffects.effects(data.history, sessions),
-            suggestion = suggest(sessions, t, data.history, workouts.map { it.end }, com.pulsehrv.app.mobile.HealthConnectRepository.bloodPressure.value),
+            suggestion = suggest(sessions, t, data.history, workouts.map { it.end }),
             recent = com.pulsehrv.app.mobile.pranayama.PracticeStats.recent(data, today)
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BreathingUiState())
@@ -111,8 +111,8 @@ class BreathingViewModel(private val readings: ReadingsRepository, private val s
 /** The practice for now and why (see [ForYouNow]). */
 internal fun suggest(
     sessions: List<MeasurementSession>, now: Long,
-    practices: List<PracticeRecord> = emptyList(), exerciseEnds: List<Long> = emptyList(), pressure: Triple<Long, Int, Int>? = null
+    practices: List<PracticeRecord> = emptyList(), exerciseEnds: List<Long> = emptyList()
 ): BreathingUiState.Suggestion {
-    val pick = ForYouNow.pick(ForYouNow.at(now, sessions, practices, exerciseEnds, pressure))
+    val pick = ForYouNow.pick(ForYouNow.at(now, sessions, practices, exerciseEnds))
     return BreathingUiState.Suggestion(PranayamaCatalog.byId(pick.practiceId)!!, "why this one", pick.why)
 }

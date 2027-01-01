@@ -159,9 +159,8 @@ internal fun NormalStrip(value: Float, range: PersonalNormal.Range, dot: Color, 
 @Composable
 internal fun NextStepCard(sessions: List<MeasurementSession>, now: Long, low: Boolean, onStart: (String) -> Unit) {
     val context = LocalContext.current
-    val pressure by HealthConnectRepository.bloodPressure.collectAsState()
-    val rec = remember(sessions, pressure) {
-        ForYouNow.suggest(now, sessions, PracticeStore(context).data.value.history, pressure, lowReading = low)
+    val rec = remember(sessions) {
+        ForYouNow.suggest(now, sessions, PracticeStore(context).data.value.history, lowReading = low)
     }
     val saved = PracticeStore(context).data.collectAsState().value.settings[rec.practice.id]
     val length = remember(rec.practice.id, saved) { BreathTimeline.durationText(BreathTimeline.totalSec(PracticeStats.configFor(rec.practice, saved))) }

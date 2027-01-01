@@ -58,7 +58,7 @@ object BreathingNotices {
         val sessions = MeasurementHistoryRepository.sessions.value
         val input = RecommendInput.from(sessions, now, LocalDateTime.now().hour)
         if (!LowReadingRule.shouldSuggest(input, session.timestamp, d.lowReadingPrompts, d.lastPromptTs, now)) return
-        val rec = ForYouNow.suggest(now, sessions, d.history, HealthConnectRepository.bloodPressure.value)
+        val rec = ForYouNow.suggest(now, sessions, d.history)
         store.update { it.copy(lastPromptTs = now) }
         val why = if (input.highStress) "Your stress reading is high." else "Your HRV is below your normal."
         post(context, ID_SUGGEST, "Try ${rec.practice.name}?", "$why A few minutes of ${rec.practice.name}" +
@@ -66,10 +66,8 @@ object BreathingNotices {
     }
 
     fun onReminder(context: Context) {
-        // Blood pressure is held only while the app is open; an alarm that starts it cold has none.
-        val pressure = HealthConnectRepository.bloodPressure.value
         val rec = ForYouNow.suggest(System.currentTimeMillis(), MeasurementHistoryRepository.sessions.value,
-            PracticeStore(context).data.value.history, pressure, noHoldOnly = pressure == null)
+            PracticeStore(context).data.value.history)
         post(context, ID_REMIND, "Time to breathe", "Today's suggestion: ${rec.practice.name}. ${rec.reason}.", rec.practice.id, withNotNow = false)
     }
 

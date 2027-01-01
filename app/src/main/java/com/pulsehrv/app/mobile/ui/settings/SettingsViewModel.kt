@@ -58,7 +58,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val healthConnectAvailable: Boolean = HealthConnectRepository.isAvailable(application)
     val healthConnectConnected: StateFlow<Boolean> = HealthConnectRepository.connected
     val hrvWriteAllowed: StateFlow<Boolean> = HealthConnectRepository.hrvWriteAllowed
-    val bloodPressureAllowed: StateFlow<Boolean> = HealthConnectRepository.bloodPressureAllowed
     val stepsAllowed: StateFlow<Boolean> = HealthConnectRepository.stepsAllowed
     val healthProfile: StateFlow<HealthConnectRepository.Profile> = HealthConnectRepository.profile
     val healthPermissions get() = HealthConnectRepository.permissions

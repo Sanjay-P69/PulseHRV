@@ -21,7 +21,6 @@ internal fun HealthConnectCard(
     available: Boolean,
     connected: Boolean,
     hrvWriteAllowed: Boolean,
-    bloodPressureAllowed: Boolean = false,
     stepsAllowed: Boolean = false,
     onRequestPermissions: () -> Unit
 ) {
@@ -63,14 +62,6 @@ internal fun HealthConnectCard(
                         onClick = onRequestPermissions,
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) { Text("Allow saving HRV", color = HealthColors.teal) }
-                }
-                Text(
-                    if (bloodPressureAllowed) "✓ Blood pressure is read, only to hold back breathing exercises that may not suit you."
-                    else "Blood pressure: if you allow it, a high recent reading holds back breathing exercises that may not suit you. It is not a diagnosis.",
-                    color = HealthColors.subtitleColor, fontSize = TypeScale.caption
-                )
-                if (!bloodPressureAllowed) {
-                    OutlinedButton(onClick = onRequestPermissions, modifier = Modifier.heightIn(min = 48.dp)) { Text("Allow blood pressure", color = HealthColors.teal) }
                 }
             }
         }

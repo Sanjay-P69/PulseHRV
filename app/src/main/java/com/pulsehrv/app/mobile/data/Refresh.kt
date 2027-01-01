@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.update
 
 /**
  * "Pull down to refresh" on Today. Readings arrive by themselves; this reads Health Connect again (sleep, workouts,
- * heart rate, steps, blood pressure) and counts up [tick], so screens that read once for a day read again.
+ * heart rate, steps) and counts up [tick], so screens that read once for a day read again.
  */
 object Refresh {
     private val count = MutableStateFlow(0)

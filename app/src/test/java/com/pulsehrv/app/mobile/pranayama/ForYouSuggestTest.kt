@@ -1,7 +1,6 @@
 package com.pulsehrv.app.mobile.pranayama
 
 import java.util.Calendar
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -9,30 +8,18 @@ import org.junit.Test
 class ForYouSuggestTest {
     private fun at(hour: Int) = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 23, hour, 0, 0) }.timeInMillis
 
+    /** The app does not know the blood pressure, so it never offers a hold by itself. */
     @Test
-    fun highBloodPressureNeverGetsABreathHoldAtAnyHour() {
-        for (hour in 0..23) {
-            val now = at(hour)
-            val r = ForYouNow.suggest(now, emptyList(), emptyList(), Triple(now - 1000, 150, 95))
-            assertFalse("$hour: ${r.practice.id}", r.practice.hasLongHold)
-            assertTrue("$hour: ${r.practice.id}", r.practice.id in setOf("long_out", "calm_six", "bhramari"))
-            assertTrue(r.reason.startsWith("Your last blood pressure was high"))
+    fun nothingSuggestedHoldsTheBreathAtAnyHour() {
+        for (hour in 0..23) for (low in listOf(false, true)) {
+            val p = ForYouNow.suggest(at(hour), emptyList(), emptyList(), lowReading = low).practice
+            assertTrue("$hour: ${p.id}", p.stages.all { it.ratio[1] == 0.0 && it.ratio[3] == 0.0 } && !p.hasLongHold)
         }
     }
 
-    private val holdFree = setOf("long_out", "calm_six", "bhramari")
-
     @Test
-    fun aLowReadingFromTheMorningStillGetsNoHoldAtNight() {
+    fun aLowReadingFromTheMorningStillGetsTheCalmestAtNight() {
         val r = ForYouNow.suggest(at(20), emptyList(), emptyList(), lowReading = true)
-        assertTrue(r.practice.id, r.practice.id in holdFree)
-    }
-
-    @Test
-    fun withBloodPressureUnknownNothingHoldsTheBreath() {
-        for (hour in 0..23) {
-            val r = ForYouNow.suggest(at(hour), emptyList(), emptyList(), noHoldOnly = true)
-            assertTrue("$hour: ${r.practice.id}", r.practice.id in holdFree)
-        }
+        assertTrue(r.practice.id, r.practice.id in setOf("long_out", "calm_six", "bhramari"))
     }
 }
