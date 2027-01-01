@@ -6,6 +6,21 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## YYYY-MM-DD — <outcome in plain words>
+- Type: feat | fix | ui | refactor | decision | attempt-failed | chore
+- What changed: <files/modules, 1-3 lines>
+- Why: <user story or reason>
+- Verified: <build/test result, or what the owner must check on device>
+- Sources: <links to docs/OSS consulted, if any>
+- PR: <link> | Follow-ups: <next steps, if any>
+```
+
+## 2027-01-01 - One icon only
+- Outcome: the owner saw two identical PulseHRV icons and asked to remove the second.
+- Removed `StartReadingActivity` (the "Pulse Reading" launcher icon) and its wiring; "Open Pulse Reading" by voice goes with it.
+- Also repaired: the template's code fence had swallowed every entry; the blank template is at the top again.
+- Verified (automated): app unit tests, app and watch face debug builds.
+
 ## 2027-01-01 - Today's heart graph holds still
 
 - Outcome: the owner found the sideways graph jerky (video). The whole day now fits the card and only the marker line moves, following a finger; the slider and sideways scrolling are gone from this card; only highest and lowest are numbered; HRV readings are dots; the reading box above has a fixed height.
@@ -493,15 +508,6 @@ Template:
 - `ExerciseInfo.studiedItself`: evidence not NONE, references listed, and the text does not say this exact exercise was not studied. 16 of 27 keep the section.
 - `WorkoutPdf.draw()` split from `make()` so the page can be drawn to a picture in tests (Robolectric cannot open PdfDocument). Body parts shared from BodyMap. `ExerciseKind.of(name)` picks a symbol by words in the name (unit test).
 - VO2 max (owner chose C): `Vo2Max.pick(measured, estimate)`. Measured = newest Vo2MaxRecord in Health Connect (READ_VO2_MAX added). Note: a CareClinic help page says Samsung keeps VO2 max out of Health Connect, so the estimate is likely what shows. Estimate = Uth 2004, 15.3 × HRmax/HRrest, HRmax Tanaka; HRrest = middle of clean morning readings' average pulse, 30 days, at least 3. Unit tests in Vo2MaxTest.
-
-## YYYY-MM-DD — <outcome in plain words>
-- Type: feat | fix | ui | refactor | decision | attempt-failed | chore
-- What changed: <files/modules, 1-3 lines>
-- Why: <user story or reason>
-- Verified: <build/test result, or what the owner must check on device>
-- Sources: <links to docs/OSS consulted, if any>
-- PR: <link> | Follow-ups: <next steps, if any>
-```
 
 ## 2026-12-27 — #53 combined (owner: "merge all agreed"); auto readings reported not working
 - Type: merge + open bug. Auto readings run on the watch; the phone's receive path is unchanged since the strap work
