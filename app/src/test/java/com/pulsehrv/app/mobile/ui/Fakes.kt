@@ -25,7 +25,7 @@ class FakeReadings(initial: List<MeasurementSession> = emptyList()) : ReadingsRe
     override val skippedReadings = MutableStateFlow<List<SkippedReadings.Skip>>(emptyList())
     override val healthProfile = MutableStateFlow(HealthConnectRepository.Profile())
     var age: Int? = null
-    override fun userProfile(profile: HealthConnectRepository.Profile) = UserProfile(age, null, profile.weightKg, profile.heightCm)
+    override fun userProfile(profile: HealthConnectRepository.Profile) = UserProfile(age, null, profile.weightKg)
 
     var beats: SessionIbiEntity? = null
     var beatLoads = 0

@@ -10,7 +10,7 @@ fail() { echo "::error::$1"; exit 1; }
 [ -n "$manifest" ] && [ -f "$manifest" ] || fail "The release manifest was not found."
 [ -f "$bundle" ] || fail "The release bundle was not found."
 grep -q 'package="com.sanjay.pulsehrv"' "$manifest" || fail "The app name is not com.sanjay.pulsehrv."
-for word in BIND_ACCESSIBILITY_SERVICE USE_EXACT_ALARM BLOOD_PRESSURE; do
+for word in BIND_ACCESSIBILITY_SERVICE USE_EXACT_ALARM BLOOD_PRESSURE READ_HEIGHT; do
   if grep -q "$word" "$manifest"; then fail "The release app still has $word."; fi
 done
 if [ "${SKIP_SIGNATURE:-0}" != 1 ]; then

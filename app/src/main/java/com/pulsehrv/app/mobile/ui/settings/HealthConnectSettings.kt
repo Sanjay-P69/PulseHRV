@@ -68,11 +68,10 @@ internal fun HealthConnectCard(
     }
 }
 
-// Profile for calorie estimates: weight and height from Health Connect, age and sex entered once here
+// Profile for calorie estimates: weight from Health Connect, age and sex entered once here
 @Composable
 internal fun ProfileCard(
     weightKg: Float?,
-    heightCm: Float?,
     connected: Boolean,
     allowed: Boolean,
     ageText: String,
@@ -85,17 +84,16 @@ internal fun ProfileCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Your profile (for exercise calories)", color = HealthColors.titleColor, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.body)
             Text(
-                "Weight: ${weightKg?.let { "%.1f kg".format(it) + " · from Health Connect" } ?: "not available"}\n" +
-                    "Height: ${heightCm?.let { "${it.toInt()} cm · from Health Connect" } ?: "not available"}",
+                "Weight: ${weightKg?.let { "%.1f kg".format(it) + " · from Health Connect" } ?: "not available"}",
                 color = HealthColors.bodyColor, fontSize = TypeScale.body
             )
-            if (connected && (weightKg == null || heightCm == null)) {
+            if (connected && weightKg == null) {
                 if (allowed) Text(
-                    "You have allowed this, but Health Connect has no record of what says \"not available\". " +
+                    "You have allowed this, but Health Connect has no weight saved. " +
                         "In Samsung Health, check that sharing with Health Connect is on for body measurements, then save it there again.",
                     color = HealthColors.subtitleColor, fontSize = TypeScale.caption
                 ) else OutlinedButton(onClick = onRequestPermissions, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Allow weight and height", color = HealthColors.teal)
+                    Text("Allow weight", color = HealthColors.teal)
                 }
             }
             Text("Health Connect has no age or sex, so enter them once:", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)

@@ -3,8 +3,8 @@ package com.pulsehrv.app.mobile
 import android.content.Context
 import kotlin.math.roundToInt
 
-/** Body profile for estimates: weight/height from Health Connect, age/sex entered once in Settings. */
-data class UserProfile(val ageYears: Int?, val male: Boolean?, val weightKg: Float?, val heightCm: Float?) {
+/** Body profile for estimates: weight from Health Connect, age/sex entered once in Settings. */
+data class UserProfile(val ageYears: Int?, val male: Boolean?, val weightKg: Float?) {
 
     /**
      * Exercise energy from heart rate (Keytel et al., 2005), in kcal. Null when age, sex or weight
@@ -31,8 +31,7 @@ data class UserProfile(val ageYears: Int?, val male: Boolean?, val weightKg: Flo
             return UserProfile(
                 ageYears = p.getInt(PREF_AGE, 0).takeIf { it in 10..110 },
                 male = when (sex) { "M" -> true; "F" -> false; else -> null },
-                weightKg = hc.weightKg,
-                heightCm = hc.heightCm
+                weightKg = hc.weightKg
             )
         }
     }

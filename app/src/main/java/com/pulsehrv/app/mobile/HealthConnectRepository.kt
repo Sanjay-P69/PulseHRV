@@ -10,7 +10,6 @@ import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.Vo2MaxRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.FloorsClimbedRecord
-import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.SleepSessionRecord
@@ -49,32 +48,29 @@ object HealthConnectRepository {
         val durationMin: Long get() = (end - start) / 60000
     }
 
-    /** Body measurements from Health Connect, for calorie estimates. */
-    data class Profile(val weightKg: Float? = null, val heightCm: Float? = null)
+    /** Weight from Health Connect, for calorie estimates. */
+    data class Profile(val weightKg: Float? = null)
 
     /** Needed for the sleep and workout card. */
     private val corePermissions = setOf(
         HealthPermission.getReadPermission(SleepSessionRecord::class),
         HealthPermission.getReadPermission(ExerciseSessionRecord::class)
     )
-    private val bodyPermissions = setOf(
-        HealthPermission.getReadPermission(WeightRecord::class),
-        HealthPermission.getReadPermission(HeightRecord::class)
-    )
-    /** Without it Health Connect hides anything older than a month, such as a height entered once long ago. */
+    private val weightPermission = HealthPermission.getReadPermission(WeightRecord::class)
+    /** Without it Health Connect hides anything older than a month, such as a weight entered once long ago. */
     private val historyPermission = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
     /** Heart rate during workouts, for the workout report (optional). */
     val heartRatePermission = HealthPermission.getReadPermission(HeartRateRecord::class)
     /** Lets PulseHRV save each reading's RMSSD to Health Connect (optional). */
     val writeHrvPermission = HealthPermission.getWritePermission(HeartRateVariabilityRmssdRecord::class)
-    /** Everything the Connect button asks for; weight, height and HRV writing are optional. */
+    /** Everything the Connect button asks for; weight and HRV writing are optional. */
     val vo2Permission = HealthPermission.getReadPermission(Vo2MaxRecord::class)
     private val stepsPermission = HealthPermission.getReadPermission(StepsRecord::class)
     private val floorsPermission = HealthPermission.getReadPermission(FloorsClimbedRecord::class)
-    val permissions = corePermissions + stepsPermission + floorsPermission + bodyPermissions + writeHrvPermission + heartRatePermission + vo2Permission + BreathingNotices.mindfulnessPermission + historyPermission
+    val permissions = corePermissions + stepsPermission + floorsPermission + weightPermission + writeHrvPermission + heartRatePermission + vo2Permission + BreathingNotices.mindfulnessPermission + historyPermission
 
     private val _bodyAllowed = MutableStateFlow(false)
-    /** Weight, height and older data are all allowed, so asking again would show nothing. */
+    /** Weight and older data are both allowed, so asking again would show nothing. */
     val bodyAllowed: StateFlow<Boolean> = _bodyAllowed.asStateFlow()
 
     /**
@@ -155,7 +151,7 @@ object HealthConnectRepository {
             _connected.value = granted.containsAll(corePermissions)
             _hrvWriteAllowed.value = writeHrvPermission in granted
             _stepsAllowed.value = stepsPermission in granted && floorsPermission in granted
-            _bodyAllowed.value = granted.containsAll(bodyPermissions + historyPermission)
+            _bodyAllowed.value = granted.containsAll(setOf(weightPermission, historyPermission))
             if (!_connected.value) return
             val end = Instant.now()
             val start = end.minusSeconds(36L * 24 * 3600) // the five-week exercise report
@@ -261,14 +257,12 @@ object HealthConnectRepository {
     /** Shows nights that came from a backup. */
     fun showStoredSleep(context: Context) { _sleep.value = SleepStore(context).read().nights }
 
-    /** Latest weight and height (last 2 years), if those permissions were granted. */
+    /** Latest weight (last 2 years), if that permission was granted. */
     private suspend fun readProfile(client: HealthConnectClient, granted: Set<String>) {
         val range = TimeRangeFilter.between(Instant.now().minusSeconds(730L * 24 * 3600), Instant.now())
-        val w = if (HealthPermission.getReadPermission(WeightRecord::class) in granted)
+        val w = if (weightPermission in granted)
             client.readRecords(ReadRecordsRequest(WeightRecord::class, range)).records.maxByOrNull { it.time }?.weight?.inKilograms?.toFloat() else null
-        val h = if (HealthPermission.getReadPermission(HeightRecord::class) in granted)
-            client.readRecords(ReadRecordsRequest(HeightRecord::class, range)).records.maxByOrNull { it.time }?.height?.inMeters?.let { (it * 100).toFloat() } else null
-        _profile.value = Profile(w, h)
+        _profile.value = Profile(w)
     }
 
     /** Last night's main sleep: the longest session ending between 18:00 yesterday and 14:00 on [dayStart]'s day. */

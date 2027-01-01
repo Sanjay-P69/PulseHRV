@@ -15,6 +15,12 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2027-01-01 - Height is no longer read; next Play version is 12
+- Type: feat / build
+- What changed: READ_HEIGHT and every use of height removed (it was only shown in Settings, Age and sex); policy text, its test and the upload check match. Phone versionCode 12, watch 10012, because the owner says 11 is already used on Play.
+- Why: owner's request; Google may object to a health permission the app does not use.
+- Verified (automated): phone and watch unit tests, debug builds, release bundle and its manifest. Nothing checked on a device; not uploaded.
+- Follow-up: the public policy page and the Play health form must drop height too, before this version goes to Play.
 ## 2027-01-01 - The app is ready for Google Play, except what needs real devices
 - Type: feat / build (Tasks 2 to 7 of docs/superpowers/plans/2027-01-01-play-release.md)
 - What changed: name `com.sanjay.pulsehrv` (1.4.0; phone 11, watch 10011); targets 36 and 35; blood pressure no longer read; SCHEDULE_EXACT_ALARM only, asked for on phone and watch; Fitify import only in debug and share builds (`app/src/debug`); `PrivacyPolicyActivity`, opened by Health Connect and Settings.

@@ -34,9 +34,10 @@ class PrivacyPolicyTest {
 
     @Test fun thePolicyNamesEveryHealthTypeWeRead() {
         val text = app.resources.openRawResource(R.raw.privacy_policy).bufferedReader().readText().lowercase()
-        for (t in listOf("sleep", "exercise", "heart rate", "vo2 max", "steps", "floors", "weight", "height")) assertTrue(t, t in text)
+        for (t in listOf("sleep", "exercise", "heart rate", "vo2 max", "steps", "floors", "weight")) assertTrue(t, t in text)
+        assertTrue("height is no longer read", "height" !in text)
         // A new Health Connect permission must be added to the policy first.
-        assertEquals(setOf("READ_SLEEP", "READ_EXERCISE", "READ_HEART_RATE", "READ_VO2_MAX", "READ_STEPS", "READ_FLOORS_CLIMBED", "READ_WEIGHT", "READ_HEIGHT",
+        assertEquals(setOf("READ_SLEEP", "READ_EXERCISE", "READ_HEART_RATE", "READ_VO2_MAX", "READ_STEPS", "READ_FLOORS_CLIMBED", "READ_WEIGHT",
             "READ_HEALTH_DATA_HISTORY", "WRITE_HEART_RATE_VARIABILITY", "WRITE_MINDFULNESS"),
             app.packageManager.getPackageInfo(app.packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions!!
                 .filter { it.startsWith("android.permission.health.") }.map { it.substringAfterLast('.') }.toSet())

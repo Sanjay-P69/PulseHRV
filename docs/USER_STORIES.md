@@ -46,7 +46,7 @@ The main user is the owner: a person who wears a Galaxy Watch, wants regular HRV
 | F23 | PDF report (single reading, full day) | `PdfReportGenerator.kt` | PARTIAL (saved to public Downloads, C6; UI freeze, U7) |
 | F24 | Local JSON backup / import | `MeasurementHistoryRepository.kt:105-243`, `SettingsView.kt` | PARTIAL (public folder, fails on Android 8–9, C6) |
 | F25 | Google Drive backup / restore (auto-sync) | `GoogleDriveBackupManager.kt`, `SettingsView.kt` | PARTIAL (new file every change, C7) |
-| F26 | Health Connect: write RMSSD; read sleep, exercise, weight, height | `HealthConnectRepository.kt`, `UserProfile.kt` | OK |
+| F26 | Health Connect: write RMSSD; read sleep, exercise, weight | `HealthConnectRepository.kt`, `UserProfile.kt` | OK |
 | F27 | Phone home-screen widget (Energy + today's RMSSD) | `PulseWidget.kt` | OK |
 | F28 | Watch tile and complication (latest Energy, tap to measure) | `wear/.../EnergyTileService.kt`, `EnergyComplicationService.kt`, `LatestScore.kt` | OK |
 | F29 | Watch face (WFF) with configurable colour and complications | `watchface/src/main/res/raw/watchface.xml` | PARTIAL (three options do nothing, U10) |
@@ -79,9 +79,9 @@ As the owner, I want a notification on my phone while a reading runs, so that I 
 - *Bug:* it never asks, so the notification is hidden (C12).
 
 **A4. Connect Health Connect** (OK)
-As the owner, I want to connect Health Connect, so that my sleep, exercise, weight and height inform the insights, and my HRV is saved there.
+As the owner, I want to connect Health Connect, so that my sleep, exercise and weight inform the insights, and my HRV is saved there.
 - Tapping Connect shows the system permission screen.
-- Weight, height and HRV-write are optional.
+- Weight and HRV-write are optional.
 - After connecting, last night's sleep appears in the Night recovery section.
 
 ---
@@ -318,7 +318,7 @@ As the owner, I want to choose how strict the beat filter is (20/25/30%, optiona
 As the owner, I'd expect "trigger source" to change who schedules readings. In fact it does nothing (U2). Remove it.
 
 **I4. Profile** (OK)
-As the owner, I want to enter my age and sex once (weight and height come from Health Connect), so that the insights can use them.
+As the owner, I want to enter my age and sex once (weight comes from Health Connect), so that the insights can use them.
 
 ---
 

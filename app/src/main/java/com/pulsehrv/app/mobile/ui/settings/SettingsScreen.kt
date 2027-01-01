@@ -159,7 +159,6 @@ fun SettingsScreen(
                 Page.PROFILE -> item {
             ProfileCard(
                 weightKg = hcProfile.weightKg,
-                heightCm = hcProfile.heightCm,
                 connected = hcConnected,
                 allowed = bodyAllowed,
                 ageText = ageText,

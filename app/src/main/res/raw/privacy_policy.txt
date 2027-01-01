@@ -4,7 +4,7 @@ Contact: tap Open on the web at the bottom of this page to see the address.
 PulseHRV is a wellness app for tracking heart-rate variability (HRV). This policy explains what data it uses and where that data goes.
 # Data the app uses
 • Heart-rate and HRV readings from your phone's camera, a Bluetooth strap or the companion watch app
-• With your permission, Health Connect data: sleep, exercise, heart rate, VO2 max, steps, floors, weight and height
+• With your permission, Health Connect data: sleep, exercise, heart rate, VO2 max, steps, floors and weight
 • Information you enter, such as notes, tags, ratings and profile details
 • Your Google account name, email address and picture, only if you sign in for Drive backup
 # How it is used

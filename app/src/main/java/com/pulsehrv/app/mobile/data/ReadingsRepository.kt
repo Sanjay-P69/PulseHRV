@@ -20,7 +20,7 @@ interface ReadingsRepository {
     val sleep: StateFlow<List<HealthConnectRepository.Sleep>>
     val workouts: StateFlow<List<HealthConnectRepository.Workout>>
     val skippedReadings: StateFlow<List<SkippedReadings.Skip>>
-    /** Weight and height from Health Connect. */
+    /** Weight from Health Connect. */
     val healthProfile: StateFlow<HealthConnectRepository.Profile>
 
     /** Age and sex from Settings plus [profile], for calorie estimates. */

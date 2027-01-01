@@ -21,6 +21,7 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 ## [Unreleased]
 
 - Getting ready for Google Play: this version installs as a new app beside the old one. Move your history with a backup before removing the old app.
+- Height is no longer read from Health Connect; nothing used it. Weight stays, for exercise calories.
 - Blood pressure is no longer read. Suggested breathing exercises never include breath holds; you can still choose those yourself.
 - Scheduled readings and the night recording need one permission, Allow alarms, on the phone and on the watch. The app asks for it.
 - Settings, Help and about: the privacy policy.
