@@ -6,6 +6,15 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## 2027-01-01 — Plan for the first Google Play release
+- Type: decision
+- What changed: plan only, `docs/superpowers/plans/2027-01-01-play-release.md`. Play app created as `com.sanjay.pulsehrv` (permanent). No app code changed.
+- Why: the phone app is to go to Play internal testing first; the watch stays off Play for now.
+- Found while planning: the backup leaves out strap nights and settings, so that is fixed before the name changes. A Play-signed phone app cannot talk to a watch app signed with another key. Recordings may be refused without the exact alarm permission.
+- Verified: signing works in CI with the new upload key. The plan's file paths were checked against PR 62. Nothing was tried on a device.
+- Sources: listed in the plan.
+- Follow-ups: merge PR 62 first, then decisions D1 to D3 in the plan.
+
 ## 2026-12-28 — Night log: why the first strap night was patchy
 - Type: feat. First night (27/28 Dec): 176 of 471 minutes had beats, about half the beats even in those; 3-min reading
   at 21:58 was complete. Cause unknown. `strap/NightLog.kt` now notes each 2-min break as Bluetooth, skin or silent,
