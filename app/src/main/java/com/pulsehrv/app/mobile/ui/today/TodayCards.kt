@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -116,11 +117,25 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
             }
             val usual = com.pulsehrv.app.mobile.ui.common.rememberHourAverages(state.allSessions, state.during).at(s.timestamp)
             val watch = com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()[s.id]
-            Row(Modifier.fillMaxWidth().padding(top = Space.s), verticalAlignment = Alignment.CenterVertically) {
+            if (watch != null) {
+                Row(Modifier.fillMaxWidth().padding(top = Space.s)) {
+                    Spacer(Modifier.weight(1f))
+                    Text("Strap", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
+                    Text("Watch", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
+                }
+                listOf(Triple("HRV (ms)", "${s.rmssdStandard.roundToInt()}" to "${watch.rmssdStandard.roundToInt()}", 40.sp),
+                    Triple("Heart (bpm)", "${s.heartRateAvg}" to "${watch.heartRateAvg}", 22.sp)).forEach { (name, v, size) ->
+                    Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$name: strap ${v.first}, watch ${v.second}" }, verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+                        Text(v.first, color = HealthColors.titleColor, fontSize = size, fontWeight = FontWeight.SemiBold, style = tabular, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
+                        Text(v.second, color = HealthColors.subtitleColor, fontSize = size, style = tabular, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
+                    }
+                }
+                if (!during) com.pulsehrv.app.mobile.ui.common.HourAverageColumns(usual, Modifier.padding(top = Space.m), caption = "Strap usual at this time, ms", now = s.rmssdStandard.roundToInt())
+            } else Row(Modifier.fillMaxWidth().padding(top = Space.s), verticalAlignment = Alignment.CenterVertically) {
                 // One under the other: the device the figure came from, then the watch read at the same moment.
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.m)) {
                     com.pulsehrv.app.mobile.ui.common.SourceStamp(s)
-                    watch?.let { com.pulsehrv.app.mobile.ui.common.WatchBeside("${it.rmssdStandard.roundToInt()} ms") }
                 }
                 ReadingRing(s.rmssdStandard, if (during) null else b.referenceFor(s).range, stateColor(st))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {

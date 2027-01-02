@@ -202,7 +202,8 @@ object HealthConnectRepository {
 
     /** Heart-rate samples (time, bpm) between [from] and [to]; empty when not allowed or not there. */
     suspend fun heartRate(context: Context, from: Long, to: Long): List<kotlin.Pair<Long, Int>> =
-        com.pulsehrv.app.mobile.strap.StrapExercise.overlay(sharedHeartRate(context, from, to), com.pulsehrv.app.mobile.strap.StrapExercises.read(context), from, to)
+        com.pulsehrv.app.mobile.strap.StrapExercise.overlay(sharedHeartRate(context, from, to),
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.pulsehrv.app.mobile.strap.StrapHeart.exercises(context) }, from, to)
 
     /** The watch's own heart rate, without the strap laid over it. */
     suspend fun watchHeart(context: Context, from: Long, to: Long) = sharedHeartRate(context, from, to)

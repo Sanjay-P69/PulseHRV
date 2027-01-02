@@ -15,6 +15,13 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+## 2027-01-02 - Strap and watch together on the exercise report and latest reading; Sleep/Exercise views; Polar data like History
+- Type: ui
+- What changed: `strap/StrapHeart.kt` takes exercise heart rate from any strap recording covering a workout (memory, night piece); report shows both devices, zones and effort; latest reading shows both columns; heart card has Sleep, Exercise, Whole day chips and the peak is easy to pick; Polar data laid out like History; Strap mark on Today boxes. Old Chest strap fold removed (its per-workout figures moved into the zones card).
+- Why: owner, approved as drawn. Watch HRV method deliberately unchanged while a week of strap and watch pairs is collected.
+- Verified: app unit tests (StrapHeartTest), app and watch face debug builds, screenshots. Watch build and lint not run. Owner to check on the phone.
+- PR: https://github.com/Sanjay-P69/PulseHRV/pull/62
+
 ## 2027-01-01 — Compact sleep report: strap and watch side by side, opened straight from Today
 - Type: ui
 - What changed: SleepReportCards (strap/watch figures, one small graph with both heart lines; detailed graph moved into Heart overnight), MiniSleepGraph (second dashed line, HRV dots thinned to half-hourly), Today's Recovery and sleep opens the report, a night without watch sleep shows the strap graph.

@@ -155,6 +155,16 @@ class HistoryGraphScreensTest {
         com.pulsehrv.app.mobile.ui.sleep.SleepCard("Stages, heart and HRV") { com.pulsehrv.app.mobile.ui.sleep.SleepGraph(r.night, r.heart.filter { it.first > r.night.start + 46 * min }, n.points.takeLast(2)) }
     }
 
+    @Test @Config(qualifiers = "w390dp-h1100dp-night-xxhdpi") fun polarPage() = shot("polar_data") { Box(Modifier.height(760.dp)) {
+        val t = SampleSessions.at(9)
+        val s = com.pulsehrv.app.mobile.strap.StrapSession(t, t + 37 * min, "Memory", emptyList())
+        val night = com.pulsehrv.app.mobile.strap.StrapSession(t - 11 * 60 * min, t - 2 * 60 * min, "Night", emptyList(), memory = true)
+        com.pulsehrv.app.mobile.ui.strap.PolarContent(listOf(
+            com.pulsehrv.app.mobile.ui.strap.PolarItem(night, null, "Night, strap memory", "Night", listOf("HRV ms" to "36", "Average bpm" to "65", "Lowest bpm" to "53")),
+            com.pulsehrv.app.mobile.ui.strap.PolarItem(s, null, "Exercise", "Exercise", listOf("Average bpm" to "129", "Highest bpm" to "161", "Effort" to "112"))), {}, {}, extras = {})
+        }
+    }
+
     /** With a strap night saved, its figures and line stand beside the watch's. */
     @Test @Config(qualifiers = "w390dp-h1500dp-night-xxhdpi") fun sleepReportWithStrap() {
         java.io.File("build/screenshots").mkdirs()

@@ -79,7 +79,7 @@ internal fun ReadingRing(value: Float, range: PersonalNormal.Range?, dot: Color,
 }
 
 /** One of the three figures under the reading. */
-internal data class Tile(val value: String, val name: String, val open: (() -> Unit)?)
+internal data class Tile(val value: String, val name: String, val open: (() -> Unit)?, /** The chest strap heard it. */ val strap: Boolean = false)
 
 @Composable
 internal fun SummaryTiles(tiles: List<Tile>) =
@@ -89,6 +89,7 @@ internal fun SummaryTiles(tiles: List<Tile>) =
                 Column(Modifier.heightIn(min = 88.dp).padding(horizontal = Space.xs, vertical = Space.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text(tile.value, color = HealthColors.titleColor, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, style = tabular, maxLines = 1)
                     Text(tile.name, color = HealthColors.subtitleColor, fontSize = TypeScale.caption, lineHeight = 18.sp, textAlign = TextAlign.Center)
+                    if (tile.strap) com.pulsehrv.app.mobile.ui.common.StrapStamp("Strap")
                 }
             }
             val shape = RoundedCornerShape(24.dp)

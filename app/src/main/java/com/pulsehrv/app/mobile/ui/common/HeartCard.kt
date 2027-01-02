@@ -112,11 +112,14 @@ fun HeartCard(
      * A whole day fitted to the card: nothing moves but the marker line, which follows a finger on the graph. The
      * reading sits above in a box of fixed height, only the highest and lowest are numbered, and marks are dots.
      */
-    wholeDay: Boolean = false
+    wholeDay: Boolean = false,
+    /** Under the heading, such as the choice of the stretch shown. */
+    below: @Composable () -> Unit = {}
 ) = Column(modifier.fillMaxWidth()) {
-    if (head) Text(pill, color = HealthColors.background, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+    if (head && pill.isNotEmpty()) Text(pill, color = HealthColors.background, fontSize = 14.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.background(readable(pillColor), CircleShape).padding(horizontal = 14.dp, vertical = 4.dp))
     if (head) Text(title, color = HealthColors.titleColor, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, bottom = 10.dp))
+    below()
 
     val span = (to - from).coerceAtLeast(1L)
     // A time the person chose stays while today's graph grows; until then the line sits at [startAt].
@@ -124,11 +127,14 @@ fun HeartCard(
     val cursor = (chosen ?: startAt).coerceIn(from, to)
     val slider = bar && !wholeDay
     // Dots and short activities are only a few pixels wide: a finger near one lands on it (readings first).
-    fun snapped(x: Float, width: Int, reach: Float): Long {
+    fun snapped(x: Float, width: Int, reach: Float, marked: Boolean = true): Long {
         val at = from + (span * (x / width).toDouble()).toLong()
         if (!wholeDay) return at
         val near = (span * (reach / width).toDouble()).toLong()
         fun closest(times: List<Long>) = times.minByOrNull { abs(it - at) }?.takeIf { abs(it - at) <= near }
+        // The highest point comes first: dots beside it must not pull the finger away.
+        closest(listOfNotNull(lines.flatten().maxByOrNull { it.second }?.first))?.let { return it }
+        if (!marked) return at
         return closest(marks.map { it.time })
             ?: closest(bands.filter { it.to - it.from < near && it.to >= from && it.from <= to }.map { (it.from + it.to) / 2 })
             ?: at
@@ -212,7 +218,7 @@ fun HeartCard(
                 }
             }
                 .pointerInput(from, to) { detectTapGestures { o -> choose(snapped(o.x, size.width, 16.dp.toPx())) } }
-                .then(if (width == null || scroll.maxValue == 0) Modifier.pointerInput(from, to) { detectHorizontalDragGestures(onDragStart = { o -> choose(snapped(o.x, size.width, 16.dp.toPx())) }) { change, _ -> change.consume(); choose(snapped(change.position.x, size.width, 8.dp.toPx())) } } else Modifier)) {
+                .then(if (width == null || scroll.maxValue == 0) Modifier.pointerInput(from, to) { detectHorizontalDragGestures(onDragStart = { o -> choose(snapped(o.x, size.width, 16.dp.toPx())) }) { change, _ -> change.consume(); choose(snapped(change.position.x, size.width, 5.dp.toPx(), marked = false)) } } else Modifier)) {
                 val top = head.toPx(); val bottom = size.height - axisRow.toPx()
                 fun x(t: Long) = share(t) * size.width
                 fun y(v: Int) = bottom - (v - lo).toFloat() / (hi - lo) * (bottom - top)

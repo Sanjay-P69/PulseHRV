@@ -64,10 +64,14 @@ fun WorkoutReportDialog(workouts: List<FitifyWorkout>, muscles: Map<String, Musc
     val sessions by MeasurementHistoryRepository.sessions.collectAsState()
     val age = remember { UserProfile.load(context, HealthConnectRepository.profile.value).ageYears }
     val day = remember(workouts, muscles, samples) { WorkoutDay.of(workouts, muscles, samples, age) }
-    val strap by produceState<StrapWorkout?>(null, workouts) {
+    val both by produceState<kotlin.Pair<StrapWorkout, DeviceHeart>?>(null, workouts) {
         val watch = HealthConnectRepository.watchHeart(context, from - 60_000L, to + 120_000L)
-        value = withContext(Dispatchers.Default) { StrapWorkout.of(workouts, StrapExercises.read(context), watch) }
+        value = withContext(Dispatchers.IO) {
+            val mine = com.pulsehrv.app.mobile.strap.StrapHeart.exercises(context)
+            StrapWorkout.of(workouts, mine, watch)?.let { it to DeviceHeart(mine.flatMap { e -> e.times }.filter { s -> s.first in (from - 60_000L)..(to + 120_000L) }.sortedBy { s -> s.first }, watch) }
+        }
     }
+    val strap = both?.first
     val vo2 by produceState<Vo2Max?>(null) {
         val mornings = MeasurementHistoryRepository.sessions.value.filter { it.isMorning && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }.map { it.timestamp to it.heartRateAvg }
         value = Vo2Max.pick(HealthConnectRepository.latestVo2Max(context), Vo2Max.estimate(age, mornings, System.currentTimeMillis()))
@@ -84,7 +88,7 @@ fun WorkoutReportDialog(workouts: List<FitifyWorkout>, muscles: Map<String, Musc
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         com.pulsehrv.app.mobile.MatchBars()
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
-            WorkoutReport(day, muscles, backTo, onClose, onPdf = { WorkoutPdf.share(context, day, muscles, age, vo2, strap, shared.map { it.start..it.end }, extras?.week.orEmpty(), com.pulsehrv.app.mobile.report.ExerciseContext.of(context, workouts, sessions)) }, ageKnown = age != null, vo2 = vo2, extras = extras, strap = strap)
+            WorkoutReport(day, muscles, backTo, onClose, onPdf = { WorkoutPdf.share(context, day, muscles, age, vo2, strap, shared.map { it.start..it.end }, extras?.week.orEmpty(), com.pulsehrv.app.mobile.report.ExerciseContext.of(context, workouts, sessions)) }, ageKnown = age != null, vo2 = vo2, extras = extras, strap = strap, devices = both?.second)
         }
     }
 }
@@ -92,7 +96,8 @@ fun WorkoutReportDialog(workouts: List<FitifyWorkout>, muscles: Map<String, Musc
 @Composable
 fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String, onBack: () -> Unit, onPdf: () -> Unit, ageKnown: Boolean = true, vo2: Vo2Max? = null,
                   /** Effort, the week and what the workout did; null while it is read. */ extras: WorkoutExtras? = null,
-                  /** What the chest strap heard; null when it was not worn. */ strap: StrapWorkout? = null) {
+                  /** What the chest strap heard; null when it was not worn. */ strap: StrapWorkout? = null,
+                  /** Heart rate of each device on its own, to set side by side. */ devices: DeviceHeart? = null) {
     // The way back stays put while the report scrolls.
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
     TextButton(onClick = onBack, modifier = Modifier.padding(start = Space.s, top = Space.s).heightIn(min = 48.dp)) {
@@ -106,22 +111,32 @@ fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String
             Text("Workout report", color = HealthColors.titleColor, fontSize = 30.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
             Text("${fmt("EEEE, d MMM", day.workouts.first().start)}, from ${fmt("h:mm a", day.workouts.first().start)}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
             Row(Modifier.padding(start = Space.l, end = Space.l, top = Space.l).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                listOf("Minutes" to "${day.minutes}", "Calories" to "${day.calories}", day.heart?.let { "Average bpm" to "${it.average}" } ?: ("Workouts" to "${day.workouts.size}")).forEachIndexed { i, (k, v) ->
-                    Column(Modifier.weight(1f).clip(com.pulsehrv.app.mobile.ui.today.listShapeH(i, 3)).background(HealthColors.cardBackground).padding(Space.l)) {
+                val figures = listOfNotNull("Minutes" to "${day.minutes}", "Calories" to "${day.calories}", if (strap != null) null else day.heart?.let { "Average bpm" to "${it.average}" } ?: ("Workouts" to "${day.workouts.size}"))
+                figures.forEachIndexed { i, (k, v) ->
+                    Column(Modifier.weight(1f).clip(com.pulsehrv.app.mobile.ui.today.listShapeH(i, figures.size)).background(HealthColors.cardBackground).padding(Space.l)) {
                         Text(k, color = HealthColors.subtitleColor, fontSize = 14.sp)
                         Text(v, color = HealthColors.titleColor, fontSize = 24.sp, fontWeight = FontWeight.Medium, style = tabular)
                     }
                 }
             }
             Note("From Fitify")
+            if (strap != null) Box(Modifier.padding(top = Space.m)) { Card {
+                DeviceRow("", "Strap", "Watch", head = true)
+                DeviceRow("Average heart (bpm)", "${strap.average}", strap.watchAverage?.toString())
+                DeviceRow("Highest heart (bpm)", "${strap.highest}", strap.watchHighest?.toString())
+            } }
         }
         item {
             Head("Heart rate", when { strap == null -> "From watch"; strap.mostlyStrap -> "From the strap"; else -> "Strap and watch" })
             Card {
                 val h = day.heart
                 if (h == null) Text("No heart rate for this time. Wear the watch during workouts, and allow heart rate in Settings, Health and profile, Sleep and workouts.", color = HealthColors.bodyColor, fontSize = TypeScale.body, lineHeight = 22.sp)
-                else HeartPart(h, ageKnown, day.workouts)
+                else HeartPart(h, ageKnown, day.workouts, devices?.watch.orEmpty())
             }
+        }
+        val zones = day.heart?.zones
+        if (strap != null && devices != null && zones != null) item {
+            Box(Modifier.padding(top = Space.l)) { Card { DeviceZones(strap, devices, day.workouts, zones.map { it.fromBpm }) } }
         }
         if (day.muscles.isNotEmpty()) item {
             FoldLine("Muscles worked", "${day.muscles.maxBy { it.second }.first} most", fold == "muscles", { toggle("muscles") }, Modifier.padding(start = Space.l, end = Space.l, top = Space.l)) {
@@ -136,11 +151,6 @@ fun WorkoutReport(day: WorkoutDay, muscles: Map<String, Muscles>, backTo: String
                     }
                     Text("1 light, 5 most. All strength exercises of the day added together. Stretches are not counted.", color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = Space.m))
                 } }
-            }
-        }
-        if (strap != null) item {
-            FoldLine("Chest strap", if (strap.mostlyStrap) "Used for heart rate" else "Beside the watch", fold == "strap", { toggle("strap") }, Modifier.padding(horizontal = Space.l)) {
-                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground) { Column(Modifier.padding(20.dp)) { StrapCardContent(strap) } }
             }
         }
         item {
@@ -189,8 +199,8 @@ private fun FitnessPart(v: Vo2Max) {
     Surface(Modifier.padding(horizontal = Space.l).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground) { Column(Modifier.padding(20.dp), content = content) }
 
 @Composable
-private fun HeartPart(h: WorkoutDay.Heart, ageKnown: Boolean, workouts: List<FitifyWorkout>) {
-    WorkoutHeartGraph(h, workouts)
+private fun HeartPart(h: WorkoutDay.Heart, ageKnown: Boolean, workouts: List<FitifyWorkout>, watch: List<kotlin.Pair<Long, Int>>) {
+    WorkoutHeartGraph(h, workouts, watch)
     if (!ageKnown) Text("Zones use age 40. Enter your age in Settings for your own zones.", color = HealthColors.subtitleColor, fontSize = 14.sp, modifier = Modifier.padding(top = Space.m))
 }
 

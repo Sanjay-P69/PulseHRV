@@ -2,6 +2,10 @@
 
 What changed in each version, written for the owner (plain language, what you'll notice).
 Every PR that changes something visible adds a line under `[Unreleased]`.
+- Exercise report: strap and watch side by side, minutes in each heart zone and effort points for both. Strap recordings collected from the strap's memory now count.
+- Latest reading shows strap and watch together when both were taken.
+- Heart graph: Sleep, Exercise and Whole day buttons, and the highest point is easy to touch.
+- Polar data is laid out like History, and Today's boxes show a Strap mark.
 - Sleep report: strap and watch figures side by side, both heart lines on one small graph; Recovery and sleep on Today opens it directly.
 - Fixed: the exercise graph could name only the warm-up, stretched over the whole workout.
 - Settings is one screen of seven rows; the exercise and sleep reports show the main figures and graph first, with the rest one tap down.

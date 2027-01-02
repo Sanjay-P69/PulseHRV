@@ -46,17 +46,17 @@ import kotlin.math.roundToInt
 
 /** The workout card: heart rate over shaded zones, fitted to the screen, with the exercise named in a box above. */
 @Composable
-internal fun WorkoutHeartGraph(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>) {
+internal fun WorkoutHeartGraph(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, /** Drawn dashed beside the line, to compare. */ watch: List<Pair<Long, Int>> = emptyList()) {
     // A morning and an evening workout get a card each, or the line would be a sliver.
     val blocks = remember(workouts) { HeartTimeline.blocks(workouts) }
-    Column { blocks.forEach { BlockCard(h, it, alone = blocks.size == 1) } }
+    Column { blocks.forEach { BlockCard(h, it, alone = blocks.size == 1, watch) } }
 }
 
 /** One workout inside a block, such as the warm-up, and the time its exercises fill. */
 private data class Piece(val name: String, val minutes: Int, val from: Long, val to: Long, val exercises: IntRange)
 
 @Composable
-private fun BlockCard(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, alone: Boolean) {
+private fun BlockCard(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, alone: Boolean, watch: List<Pair<Long, Int>>) {
     val start = workouts.minOf { it.start }; val end = workouts.maxOf { it.start + it.minutes * 60_000L }
     val samples = remember(h, workouts) { if (alone) h.samples else h.samples.filter { it.first in (start - 60_000L)..(end + 120_000L) } }
     if (samples.size < 2) {
@@ -122,7 +122,8 @@ private fun BlockCard(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, alone:
         val density = LocalDensity.current
         val gutter = with(density) { text.measure("Very hard", small).size.width.toDp() } + 10.dp
         val axis = with(density) { text.measure("Ag", small).size.height.toDp() } + 6.dp
-        val values = samples.map { it.second }
+        val beside = remember(watch, from, to) { HeartTimeline.lines(watch.filter { it.first in from..to }, stepMs = 15_000L, gapMs = 3 * 60_000L) }
+        val values = samples.map { it.second } + beside.flatten().map { it.second }
         val least = (values.max() - values.min() + 16).coerceAtLeast(30) * 13 / 100 + 1
         val lowEdge = edges.firstOrNull { it > values.min() }
         val highEdge = edges.lastOrNull { it <= values.max() }
@@ -131,7 +132,7 @@ private fun BlockCard(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, alone:
         Canvas(
             Modifier.padding(top = 8.dp).fillMaxWidth().height(208.dp + axis)
                 .semantics {
-                    contentDescription = "Heart rate from ${values.min()} to ${values.max()} bpm over heart rate zones"
+                    contentDescription = "Heart rate from ${samples.minOf { it.second }} to ${samples.maxOf { it.second }} bpm over heart rate zones" + if (beside.isEmpty()) "" else ", with the watch as a dashed line"
                     stateDescription = listOfNotNull(title, bpm?.let { "$it bpm" }, detail).joinToString()
                     customActions = listOf(
                         CustomAccessibilityAction("Earlier") { choose(cursor - span / 40); true },
@@ -168,6 +169,12 @@ private fun BlockCard(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, alone:
                     drawLine(strokes[z], Offset(x(a.first), y(a.second)), Offset(x(b.first), y(b.second)), 3.dp.toPx(), cap = StrokeCap.Round, alpha = if (faded) 0.25f else 1f)
                 }
             }
+            val dashes = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+            beside.forEach { run ->
+                val path = androidx.compose.ui.graphics.Path()
+                run.forEachIndexed { i, p -> if (i == 0) path.moveTo(x(p.first), y(p.second)) else path.lineTo(x(p.first), y(p.second)) }
+                drawPath(path, ink, style = Stroke(1.5.dp.toPx(), pathEffect = dashes))
+            }
             val cx = x(cursor).coerceIn(left, size.width - 1.dp.toPx())
             drawLine(ink, Offset(cx, 0f), Offset(cx, bottom), 1.5.dp.toPx())
             bpm?.let { v ->
@@ -184,6 +191,7 @@ private fun BlockCard(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, alone:
             drawText(last, topLeft = Offset(size.width - last.size.width, bottom + 12.dp.toPx()))
         }
 
+        if (beside.isNotEmpty()) Text("Solid: strap (watch fills gaps). Dashed: watch.", color = sub, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
         Text("Slide along the graph to see each exercise.", color = sub, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp))
         // The warm-up, main workout and stretching: a tap goes there. The bar under the graph shows when each was.
         if (parts.size > 1) Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

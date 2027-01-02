@@ -246,6 +246,11 @@ fun TodayContent(
     activeMin: Int? = null
 ) {
     val t = state.summary
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val strapChanged by com.pulsehrv.app.mobile.strap.StrapBeats.changes.collectAsState()
+    val strapHeard by androidx.compose.runtime.produceState(false, strapChanged, activeMin, state.day) {
+        value = activeMin != null && kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.pulsehrv.app.mobile.strap.StrapHeart.exercises(context).any { it.end > state.day } }
+    }
     // A practice still going (it runs on with the screen off) is listed before it is saved.
     val running = BreathingSession.run.collectAsState().value?.takeIf { !it.finished && !it.discarded }
     // Readings marked for deleting; null when not selecting.
@@ -335,8 +340,8 @@ fun TodayContent(
         item(key = "main") { MainResultCard(state, now, onOpenReading) }
         if (t.main != null) item(key = "tiles") {
             SummaryTiles(listOf(
-                Tile(gist?.score?.toString() ?: t.asleepMin?.let { "${it / 60}h ${"%02d".format(it % 60)}" } ?: "\u2013", if (gist?.score != null) "Sleep score" else "Slept", onOpenNight),
-                Tile(activeMin?.toString() ?: "\u2013", "Exercise min", { sheet = "EXERCISE" }),
+                Tile(gist?.score?.toString() ?: t.asleepMin?.let { "${it / 60}h ${"%02d".format(it % 60)}" } ?: "\u2013", if (gist?.score != null) "Sleep score" else "Slept", onOpenNight, strap = gist?.strap == true),
+                Tile(activeMin?.toString() ?: "\u2013", "Exercise min", { sheet = "EXERCISE" }, strap = strapHeard),
                 Tile("${state.practices.sumOf { it.durationSec } / 60}", "Breathing min", { sheet = "PRACTICE" })
             ))
         }
