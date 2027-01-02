@@ -23,6 +23,7 @@ import com.pulsehrv.app.mobile.pranayama.PracticeData
 import com.pulsehrv.app.mobile.pranayama.PracticeRecord
 import com.pulsehrv.app.mobile.pranayama.PracticeStore
 import com.pulsehrv.app.mobile.insights.nightSummary
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -136,6 +137,20 @@ class InsightViewModel(
     fun shareNightPdf(screen: Context, night: NightInsight.Summary) = reports.shareNight(screen, night, state.value.sessions.filter { it.timestamp in night.windowStart until night.windowEnd })
     fun shareReadingPdf(screen: Context, session: MeasurementSession) = reports.shareReading(screen, session)
     fun viewReadingPdf(screen: Context, session: MeasurementSession) = reports.viewReading(screen, session)
+    private var makingLong: kotlinx.coroutines.Job? = null
+    /** The longer reports take a while, so they outlive the page and a second tap does not start another. */
+    internal fun shareLongPdf(screen: Context, report: LongReport) {
+        if (makingLong?.isActive == true) return
+        android.widget.Toast.makeText(screen, "Making the report\u2026", android.widget.Toast.LENGTH_SHORT).show()
+        val sessions = state.value.sessions
+        makingLong = viewModelScope.launch {
+            when (report) {
+                LongReport.SLEEP_30 -> com.pulsehrv.app.mobile.report.SleepPeriodPdf.share(screen, sessions, 30)
+                LongReport.SLEEP_60 -> com.pulsehrv.app.mobile.report.SleepPeriodPdf.share(screen, sessions, 60)
+                LongReport.EXERCISE -> com.pulsehrv.app.mobile.report.ExercisePeriodPdf.share(screen, sessions)
+            }
+        }
+    }
     fun sharePeriodPdf(screen: Context, days: Int) = reports.sharePeriod(screen, state.value.sessions, days)
 
     companion object {

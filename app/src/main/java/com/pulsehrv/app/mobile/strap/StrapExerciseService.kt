@@ -52,16 +52,26 @@ class StrapExerciseService : Service() {
         when (intent?.action) {
             ACTION_FINISH -> if (start == 0L) stopSelf() else if (endedAt == 0L) {
                 endedAt = System.currentTimeMillis()
+                finishedFlag(true)
                 state.value = state.value.copy(cooling = COOL_SEC)
             }
             ACTION_SKIP -> if (start == 0L) stopSelf() else if (endedAt != 0L) complete()
             else -> {
                 val address = intent?.getStringExtra(EXTRA_ADDRESS)
-                if (address == null || !goForeground()) stopSelf() else if (start == 0L) begin(address)
+                // A start handed back after Finish was pressed must not begin a new recording.
+                val stale = flags and START_FLAG_REDELIVERY != 0 && getSharedPreferences("pulse_prefs", 0).getBoolean(FINISHED, false)
+                if (address == null || !goForeground() || stale) stopSelf() else {
+                    finishedFlag(false)
+                    if (start == 0L) begin(address)
+                    // Started again with the same strap if Android closes it.
+                    return START_REDELIVER_INTENT
+                }
             }
         }
         return START_NOT_STICKY
     }
+
+    private fun finishedFlag(on: Boolean) = getSharedPreferences("pulse_prefs", 0).edit().putBoolean(FINISHED, on).apply()
 
     private fun goForeground(): Boolean = runCatching {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Exercise recording", NotificationManager.IMPORTANCE_LOW))
@@ -95,8 +105,7 @@ class StrapExerciseService : Service() {
                 state.value = ExerciseRun(true, seconds, fresh, cooling?.coerceAtLeast(0))
                 ticks++
                 if (ticks % 30 == 0) part(null)?.let { p -> withContext(Dispatchers.IO) { StrapExercises.save(applicationContext, p); saveBeats() } }
-                // Bluetooth switched off and on again: connect again.
-                if (ticks % 10 == 0 && (strap.state.value == StrapLink.State.BLUETOOTH_OFF || strap.state.value == StrapLink.State.IDLE)) strap.connect(address)
+                if (ticks % 5 == 0) strap.revive()
                 if (ticks % 5 == 0) getSystemService(NotificationManager::class.java)
                     .notify(ID, notice(fresh?.let { "$it bpm" } ?: "Waiting for the strap"))
                 if ((cooling != null && cooling <= 0) || now - start > MAX_MS || now - maxOf(bpmAt, start) > SILENT_MS) { complete(); break }
@@ -155,6 +164,7 @@ class StrapExerciseService : Service() {
         private const val SILENT_MS = 5 * 60_000L
         private const val EXTRA_ADDRESS = "address"
         const val COOL_SEC = 60
+        private const val FINISHED = "strap_exercise_finished"
         private const val MAX_MS = 4 * 3_600_000L
 
         private val state = MutableStateFlow(ExerciseRun())

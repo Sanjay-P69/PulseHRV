@@ -28,6 +28,8 @@ data class StrapUiState(
     val failReason: String? = null,
     /** This reading is the day's morning reading. */
     val morning: Boolean = false,
+    /** The device sends heart rate without beat intervals, so HRV cannot be worked out. */
+    val heartOnly: Boolean = false,
 )
 
 /** Finds the strap, shows the live heart rate and takes a 3-minute reading, the watch's started at the same moment. */
@@ -39,9 +41,14 @@ class StrapViewModel(app: Application) : AndroidViewModel(app) {
     private val rr = BeatCollector()
     private var job: Job? = null
     private var lastPacket = 0L
+    private var firstBpm = 0L
+    private var lastRr = 0L
 
     private val link = StrapLink(app) { p ->
         lastPacket = System.currentTimeMillis()
+        if (p.bpm > 0 && p.contact && firstBpm == 0L) firstBpm = lastPacket
+        if (p.rrMs.isNotEmpty()) lastRr = lastPacket
+        _state.update { it.copy(heartOnly = com.pulsehrv.app.mobile.strap.StrapWatch.heartOnly(lastPacket, firstBpm, lastRr)) }
         synchronized(rr) { rr.add(p, lastPacket, keep = _state.value.secondsLeft != null) }
         _state.update { it.copy(bpm = p.bpm.takeIf { b -> b > 0 && p.contact }, contact = p.contact, beats = synchronized(rr) { rr.size }) }
     }
@@ -61,6 +68,8 @@ class StrapViewModel(app: Application) : AndroidViewModel(app) {
     fun search() = link.search()
 
     fun choose(address: String) {
+        firstBpm = 0L; lastRr = 0L
+        _state.update { it.copy(heartOnly = false) }
         prefs.edit().putString(KEY, address).apply()
         link.connect(address)
     }
@@ -121,6 +130,7 @@ class StrapViewModel(app: Application) : AndroidViewModel(app) {
         job?.cancel()
         MeasurementHistoryRepository.strapRunning = false
         link.close()
+        firstBpm = 0L; lastRr = 0L
         _state.value = StrapUiState()
     }
 

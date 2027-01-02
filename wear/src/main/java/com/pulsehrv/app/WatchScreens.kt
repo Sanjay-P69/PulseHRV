@@ -1,10 +1,11 @@
 package com.pulsehrv.app
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.PhonelinkOff
@@ -60,19 +61,18 @@ private fun Notice(icon: androidx.compose.ui.graphics.vector.ImageVector, title:
 
 /** Which reading to take. */
 @Composable
-internal fun NewReadingScreen(onThreeMinutes: () -> Unit, onBeats: () -> Unit, onExercise: () -> Unit, onBack: () -> Unit) =
+internal fun NewReadingScreen(onThreeMinutes: () -> Unit, onBeats: () -> Unit, onBack: () -> Unit) =
     SwipeBack(onBack) {
         WatchList {
             item { Body("New reading") }
             item { RowButton("3 minutes", "Sit still", icon = Icons.Outlined.FavoriteBorder, onClick = onThreeMinutes) }
             item { RowButton("300 beats", "Stops at 300 clean beats", icon = Icons.Outlined.FavoriteBorder, onClick = onBeats) }
-            item { RowButton("Exercise", "Start a workout", icon = Icons.AutoMirrored.Rounded.DirectionsRun, onClick = onExercise) }
         }
     }
 /** A scaling list with the bezel/crown wired up and a position indicator at the right edge. */
 @Composable
-private fun WatchList(content: ScalingLazyListScope.() -> Unit) {
-    val listState = rememberScalingLazyListState()
+private fun WatchList(start: Int = 1, place: androidx.wear.compose.foundation.lazy.ScalingLazyListState? = null, content: ScalingLazyListScope.() -> Unit) {
+    val listState = place ?: rememberScalingLazyListState(initialCenterItemIndex = start)
     Box(Modifier.fillMaxSize().background(WatchTheme.background)) {
         ScalingLazyColumn(
             Modifier.fillMaxSize(), state = listState,
@@ -80,48 +80,6 @@ private fun WatchList(content: ScalingLazyListScope.() -> Unit) {
             content = content
         )
         PositionIndicator(scalingLazyListState = listState)
-    }
-}
-
-/** Measuring: ring fills as time passes, time left is the big number, live heart rate below. */
-@Composable
-internal fun ActiveMeasurementScreen(
-    bpm: Int,
-    remainingSec: Int,
-    onStop: () -> Unit,
-    totalSec: Int = 180,
-    signalWeak: Boolean = false,
-    kind: String = "Manual reading",
-    beatTarget: Int = 0,
-    beats: Int = 0,
-    /** A button to the practice; it takes the place of the title and the heart-rate line so Stop stays clear. */
-    other: (@Composable () -> Unit)? = null
-) {
-    // A beat reading fills the ring by beats and shows the beat count as the big number.
-    val progress = if (beatTarget > 0) (beats.coerceIn(0, beatTarget) / beatTarget.toFloat())
-        else (totalSec - remainingSec).coerceIn(0, totalSec) / totalSec.toFloat()
-    // The countdown keeps running with a weak signal, so the ring keeps its colour.
-    WatchScaffold(
-        ring = { BezelRing(progress, WatchTheme.primary) },
-        edgeButton = { EdgeButton("Stop", onStop, style = EdgeStyle.TONAL) }
-    ) {
-        CenterContent {
-            // A weak signal is said even during a practice: the reading is being spoiled.
-            if (signalWeak) {
-                IconLine(Icons.Rounded.SignalCellularAlt, WatchTheme.stateBusy, "Weak signal", color = WatchTheme.stateBusy)
-            } else if (other == null) {
-                Text(if (kind == "Manual reading") "Sit still" else kind, style = WatchTheme.titleMedium, color = WatchTheme.onSurface)
-            }
-            if (beatTarget > 0) {
-                Text("$beats", style = WatchTheme.numeralLarge, color = WatchTheme.onSurface)
-                Body("of $beatTarget beats", color = WatchTheme.onSurfaceVariant)
-            } else {
-                Text(mmss(remainingSec), style = if (other != null) WatchTheme.numeralMedium else WatchTheme.numeralLarge, color = WatchTheme.onSurface)
-            }
-            if (other != null) Box(Modifier.padding(bottom = 10.dp)) { other() } // clear of Stop
-            else if (signalWeak) Body("Tighten the strap a little", color = WatchTheme.onSurface, modifier = Modifier.padding(top = 4.dp))
-            else HeartRateLine(bpm, Modifier.padding(top = 4.dp))
-        }
     }
 }
 
@@ -208,20 +166,30 @@ internal fun ExerciseScreen(coolDown: Boolean, bpm: Int, startMs: Long, onStop: 
     }
 }
 
-/** Past readings, newest first: when, and HRV in ms. Swipe right goes back. */
+/** Past readings, newest first: when, and HRV in ms. A tap opens one; swipe right goes back. */
 @Composable
-internal fun LastReadingsScreen(readings: List<LatestScore.Reading>, lastSkip: Pair<Long, String>?, onBack: () -> Unit) =
+internal fun LastReadingsScreen(readings: List<LatestScore.Reading>, lastSkip: Pair<Long, String>?, onBack: () -> Unit) {
+    var open by remember { mutableStateOf<LatestScore.Reading?>(null) }
+    val place = rememberScalingLazyListState(initialCenterItemIndex = 2)
+    open?.let { r ->
+        androidx.activity.compose.BackHandler { open = null }
+        ReadingDetails(r) { open = null }
+        return
+    }
     SwipeBack(onBack) {
-        WatchList {
+        WatchList(place = place) {
             item { Body("Last readings") }
-            if (readings.isNotEmpty()) item { Body("HRV in ms") }
-            if (lastSkip != null) item { Body("Skipped at ${clock(lastSkip.first)}. ${WatchState.skipSentence(lastSkip.second)}", color = WatchTheme.onSurface) }
+            // A skip matters only while no reading has been taken since.
+            val skipped = lastSkip?.takeIf { LatestScore.skipOnTop(readings, it.first) }
+            if (skipped != null) item { Body("Auto reading skipped ${whenSaid(skipped.first)}. ${WatchState.skipSentence(skipped.second)}.", color = WatchTheme.onSurface) }
+            if (readings.isNotEmpty()) item { Body("HRV in ms. Tap for more") }
             if (readings.isEmpty()) item { Body("No reading yet") }
-            items(readings.size) { i ->
-                val r = readings[i]
+            val shown = readings.take(LatestScore.SHOWN)
+            items(shown.size) { i ->
+                val r = shown[i]
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(WatchTheme.surfaceContainerLow)
-                        .padding(horizontal = 13.dp, vertical = 10.dp),
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { open = r }.heightIn(min = 52.dp).padding(horizontal = 13.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(r.timestamp)),
@@ -231,3 +199,39 @@ internal fun LastReadingsScreen(readings: List<LatestScore.Reading>, lastSkip: P
             }
         }
     }
+}
+
+/** "at 8:00 AM" today, else with the day, so yesterday's is not taken for today's. */
+internal fun whenSaid(ts: Long, now: Long = System.currentTimeMillis()): String {
+    val day = SimpleDateFormat("yyyyMMdd", Locale.US)
+    return if (day.format(Date(ts)) == day.format(Date(now))) "at ${clock(ts)}"
+    else "on ${SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(ts))} at ${clock(ts)}"
+}
+
+/** One past reading in full. */
+@Composable
+internal fun ReadingDetails(r: LatestScore.Reading, onBack: () -> Unit) = SwipeBack(onBack) {
+    WatchList(start = 0) {
+        item {
+            // One large number first; the rest is below.
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Body(SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(r.timestamp)), color = WatchTheme.onSurface)
+                if (r.trigger.isNotEmpty()) Body(WatchState.triggerLabel(r.trigger))
+                Text("${r.rmssd}", style = WatchTheme.numeralMedium, color = WatchTheme.onSurface)
+                Body("HRV, ms (RMSSD)")
+            }
+        }
+        if (r.energy > 0) item { Fact("Energy", "${r.energy} of 100, ${WatchState.of(r.energy).title}") }
+        if (r.heart > 0) item { Fact("Heart rate", "${r.heart} bpm") }
+        if (r.sdnn > 0) item { Fact("Variability (SDNN)", "${r.sdnn} ms") }
+        if (r.heart == 0) item { Body("Heart rate was not kept for this older reading.") }
+    }
+}
+
+@Composable
+private fun Fact(name: String, value: String) = Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(WatchTheme.surfaceContainerLow).padding(horizontal = 13.dp, vertical = 8.dp)
+) {
+    Text(name, style = WatchTheme.bodyMedium, color = WatchTheme.onSurfaceVariant)
+    Text(value, style = WatchTheme.titleMedium, color = WatchTheme.onSurface)
+}

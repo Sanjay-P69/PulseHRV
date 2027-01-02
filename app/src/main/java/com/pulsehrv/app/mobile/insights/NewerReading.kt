@@ -14,11 +14,15 @@ object NewerReading {
              now: Long, dayStart: Long, time: (Long) -> String): String? {
         val since = maxOf(main.timestamp, dayStart)
         val unused = all.filter { it.timestamp > since && (it.isExercise || it.isLowQuality || it.rmssdStandard <= 0f) }
-            .map { it.timestamp to "A newer one at ${time(it.timestamp)} is not used: " +
-                (if (it.isExercise) "taken during exercise." else "weak signal.") }
         // A skip is not a reading: the watch never took one.
-        val skipped = skips.filter { it.first > since }.map { it.first to "No reading at ${time(it.first)}: ${it.second.lowercase()}." }
-        (unused + skipped).maxByOrNull { it.first }?.let { return it.second }
-        return if (main.timestamp >= dayStart && now - main.timestamp > OLD_MS) "Nothing newer has reached the phone from the watch." else null
+        val skip = skips.filter { it.first > since }.maxByOrNull { it.first }
+        val last = unused.maxByOrNull { it.timestamp }
+        if (last != null && last.timestamp >= (skip?.first ?: 0L)) {
+            val n = unused.count { it.isExercise == last.isExercise }
+            val what = if (n == 1) "1 later reading" else "$n later readings"
+            return what + (if (last.isExercise) " during exercise" else " had a weak signal") + ", not used"
+        }
+        if (skip != null) return "no reading at ${time(skip.first)}: ${skip.second.lowercase()}"
+        return if (main.timestamp >= dayStart && now - main.timestamp > OLD_MS) "nothing newer from the watch" else null
     }
 }

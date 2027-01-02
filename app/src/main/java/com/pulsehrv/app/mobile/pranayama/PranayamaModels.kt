@@ -11,7 +11,7 @@ enum class BreathPhaseType(val label: String) { INHALE("Inhale"), HOLD_IN("Hold 
 enum class CueRoute { NOSE, MOUTH, LEFT_NOSTRIL, RIGHT_NOSTRIL, HOLD, EMPTY }
 
 /** What to do in one phase: the route of the breath, plus an optional sound ("Hhhaa", "Hmmm", "Ommm"). */
-data class BreathCue(val route: CueRoute, val sound: String? = null) {
+data class BreathCue(val route: CueRoute, val sound: String? = null, val tongueOut: Boolean = false) {
     val label: String get() = sound ?: when (route) {
         CueRoute.NOSE, CueRoute.MOUTH -> null
         CueRoute.LEFT_NOSTRIL -> "Left nostril"

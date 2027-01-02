@@ -392,3 +392,30 @@ As Dad, I want Today to open with my latest reading and show only what already h
 - Each exercise's settings show its normal ratio, and mine beside it when they differ, and why Slow down or Build up is missing.
 - History opens on today. The heart rate graph names gaps (Charging, Off wrist, No heart data) and marks walks.
 - Steps and floors show on Today and in History once I allow them.
+
+## Reading button when the strap is off (28 December)
+
+As Dad, I want to see what the reading button is doing when my strap is not there, so that I know a reading is coming.
+- A 10 second count while it looks for the strap, then "Strap not found" and a second 10 second count, then the watch starts.
+- Cancel records nothing. Start now skips the count.
+
+## The strap leads, the watch beside it (29 December)
+
+As Dad, I want the strap figure to count and the watch figure shown next to it, so that I can compare without mixing them.
+- No filter buttons; each reading is stamped Strap, Watch or Camera.
+- A paired watch reading shows in lists and graphs but changes no average.
+- A night with the strap on leads Sleep's night HRV and lowest heart rate.
+- "Measure HRV" can be turned off on the breathing exercise page before Start.
+
+## Exercise on Today, one button, one watch screen (29 December)
+
+As Dad, I want my exercise report on top of Today, all ways of measuring under one button and one watch screen for every reading, so that I don't have to hunt.
+- After a workout reaches the phone, its report is under the latest reading and "Ready for exercise?" is gone for the day.
+- The round button lists Reading, Exercise, ECG and Camera.
+- Tapping New reading, 3 minutes on the watch shows the reading screen at once.
+- "Measure HRV" off on a recent card starts that breathing exercise without HRV.
+
+## Make Today my own (30 Dec 2026)
+As Dad, I want to choose which cards Today shows at each time of day, and which average lines the graphs carry, so that the page is clean.
+- A card dragged or hidden in Settings shows that way on Today and stays until changed.
+- An average line switched off for Today still shows in History if it is on there.

@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +60,8 @@ object HealthColors {
     val normalBand get() = pick(0xFF3A7D74, 0xFF80B5AD)
     val mudraCard get() = Color.Transparent   // the mudra pictures are lines only, with nothing behind them
     val mudraRing get() = pick(0xFF9EF2E4, 0xFF006A60)
+    /** The hand drawings' lines. Painted here, so they follow the app's light or dark choice and not the phone's. */
+    val mudraLine get() = pick(0xFF9EF2E4, 0xFF00302B)
     /** The Measure button and its two choices. */
     val measure get() = pick(0xFF005048, 0xFF9EF2E4)
     val onMeasure get() = pick(0xFF9EF2E4, 0xFF00201C)
@@ -159,9 +162,22 @@ private val PulseHrvTypography = Typography(
 
 @Composable
 fun PulseHrvTheme(content: @Composable () -> Unit) {
-    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
-    SideEffect { HealthColors.isDark = systemDark }
-    val base = if (systemDark) darkColorScheme() else lightColorScheme()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val dark = ThemeChoice.dark(ThemeChoice.read(context), androidx.compose.foundation.isSystemInDarkTheme())
+    val view = androidx.compose.ui.platform.LocalView.current
+    SideEffect {
+        HealthColors.isDark = dark
+        // The clock and battery at the top must stay readable when the app and the phone differ.
+        (view.context as? android.app.Activity)?.window?.let { w ->
+            // Before Android 15 the two bars have their own colour; match it, or the icons vanish into it.
+            val paper = HealthColors.background.toArgb()
+            @Suppress("DEPRECATION")
+            run { w.statusBarColor = paper; w.navigationBarColor = if (android.os.Build.VERSION.SDK_INT >= 27) paper else android.graphics.Color.BLACK }
+            w.decorView.setBackgroundColor(paper)
+            androidx.core.view.WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
+        }
+    }
+    val base = if (dark) darkColorScheme() else lightColorScheme()
     val colors = base.copy(
         primary = HealthColors.teal, onPrimary = HealthColors.onAccent,
         primaryContainer = HealthColors.measure, onPrimaryContainer = HealthColors.onMeasure,
@@ -187,3 +203,13 @@ fun PulseHrvTheme(content: @Composable () -> Unit) {
     )
 }
 
+/** Inside a full-screen Dialog: clock and battery icons that can be seen on the chosen background. */
+@Composable
+fun MatchBars() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return
+    val light = !HealthColors.isDark
+    androidx.compose.runtime.SideEffect {
+        androidx.core.view.WindowCompat.getInsetsController(window, view).apply { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
+    }
+}

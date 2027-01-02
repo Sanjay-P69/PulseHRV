@@ -34,16 +34,21 @@ internal data class Dot(val at: Float, val value: Float?, val label: String)
  * [mark] is a place across (0..1) for a dashed upright line (a change in how readings are taken).
  */
 @Composable
-internal fun DotChart(dots: List<Dot>, band: PersonalNormal.Range?, name: String, modifier: Modifier = Modifier, big: Boolean = false, mark: Float? = null) {
+internal fun DotChart(dots: List<Dot>, band: PersonalNormal.Range?, name: String, modifier: Modifier = Modifier, big: Boolean = false, mark: Float? = null,
+    /** The watch's figure beside each dot, where the strap leads; drawn hollow and left out of the line. */ beside: List<Float?> = emptyList()) {
     val line = HealthColors.teal; val shade = HealthColors.teal.copy(alpha = 0.18f); val ink = HealthColors.titleColor; val sub = HealthColors.subtitleColor
     val text = rememberTextMeasurer()
     val have = dots.filter { it.value != null }
-    val words = name + ": " + have.joinToString { "${it.label} ${it.value!!.roundToInt()}" } + (band?.let { ". Normal ${it.low.roundToInt()} to ${it.high.roundToInt()}" } ?: "")
+    val words = name + ": " + have.joinToString { "${it.label} ${it.value!!.roundToInt()}" } + (band?.let { ". Normal ${it.low.roundToInt()} to ${it.high.roundToInt()}" } ?: "") +
+        dots.indices.mapNotNull { i -> beside.getOrNull(i)?.let { ". Watch ${dots[i].label} ${it.roundToInt()}" } }.joinToString("")
     val numbered = GraphNumbers.which(have.map { it.value })
-    Canvas(modifier.fillMaxWidth().height(if (big) 212.dp else 150.dp).semantics { contentDescription = words }) {
+    val smooth = have.size >= 8
+    Column(modifier) {
+    Canvas(Modifier.fillMaxWidth().height(if (big) 212.dp else 150.dp).semantics { contentDescription = words }) {
         if (have.isEmpty()) return@Canvas
         val v = have.map { it.value!! }
-        val lo = minOf(v.min(), band?.low ?: v.min()); val hi = maxOf(v.max(), band?.high ?: v.max())
+        val others = beside.filterNotNull()
+        val lo = minOf(v.min(), band?.low ?: v.min(), others.minOrNull() ?: v.min()); val hi = maxOf(v.max(), band?.high ?: v.max(), others.maxOrNull() ?: v.max())
         val gap = 4.dp.toPx(); val pad = 16.dp.toPx()
         fun wide(s: String) = text.measure(s, TextStyle(fontSize = TypeScale.caption), softWrap = false).size.width + gap
         // Week dates ("6–12 Dec") go on two lines when there is no room for them side by side.
@@ -57,9 +62,11 @@ internal fun DotChart(dots: List<Dot>, band: PersonalNormal.Range?, name: String
             if (big) listOf(b.low, b.high).forEach { drawLine(line, Offset(0f, y(it)), Offset(size.width, y(it)), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))) }
         }
         mark?.let { m -> val mx = pad + m * (size.width - 2 * pad); drawLine(sub, Offset(mx, 0f), Offset(mx, bottom), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx()))) }
-        drawPath(Path().apply { have.forEachIndexed { i, d -> if (i == 0) moveTo(x(d), y(d.value!!)) else lineTo(x(d), y(d.value!!)) } }, line,
+        val trail = have.map { x(it) to it.value!! }.let { if (smooth) com.pulsehrv.app.mobile.insights.Trend.line(it) else it }
+        drawPath(Path().apply { trail.forEachIndexed { i, (across, k) -> if (i == 0) moveTo(across, y(k)) else lineTo(across, y(k)) } }, line,
             style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         have.forEachIndexed { i, d -> drawCircle(line, (if (i == have.lastIndex && big) 6.5f else 4.5f).dp.toPx(), Offset(x(d), y(d.value!!))) }
+        dots.forEachIndexed { i, d -> beside.getOrNull(i)?.let { drawCircle(ink, 5.dp.toPx(), Offset(x(d), y(it)), style = Stroke(2.dp.toPx())) } }
         fun write(s: String, cx: Float, yTop: Float, strong: Boolean, after: Float): Float {
             val t = text.measure(s, TextStyle(color = if (strong) ink else sub, fontSize = TypeScale.caption, fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal), softWrap = false)
             val left = (cx - t.size.width / 2).coerceIn(0f, (size.width - t.size.width).coerceAtLeast(0f))
@@ -87,6 +94,14 @@ internal fun DotChart(dots: List<Dot>, band: PersonalNormal.Range?, name: String
             }
         }
     }
+    if (smooth) Text("Line: the trend. Dots: your readings.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
+    }
+}
+
+/** Under a graph that has hollow circles. */
+@Composable
+internal fun BesideNote(beside: List<Float?>) {
+    if (beside.any { it != null }) Text("○ Watch at the same times", color = HealthColors.subtitleColor, fontSize = TypeScale.caption)
 }
 
 /** "Between the dashed lines: your normal, 38–46 ms". */

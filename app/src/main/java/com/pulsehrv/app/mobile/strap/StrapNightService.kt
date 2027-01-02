@@ -20,6 +20,7 @@ import com.pulsehrv.app.mobile.R
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 
 private const val CHANNEL = "strap_night"
 
@@ -53,8 +54,10 @@ class StrapNightService : Service() {
             ServiceCompat.startForeground(this, ID, notice("Waiting for the strap…"),
                 if (android.os.Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)
         }.isSuccess
-        if (!ok || address == null) stopSelf() else if (start == 0L) begin(address)
-        return START_NOT_STICKY
+        // No intent: Android closed the recording and is starting it again.
+        if (!ok || address == null || intent == null && !NightPlan.nightHours(System.currentTimeMillis())) { stopSelf(); return START_NOT_STICKY }
+        if (start == 0L) begin(address)
+        return START_STICKY
     }
 
     private fun notice(text: String): Notification = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.mipmap.ic_launcher)
@@ -75,27 +78,43 @@ class StrapNightService : Service() {
             if (p.contact && p.rrMs.isNotEmpty()) lastBeat = now
         }.also { it.connect(address) }
         link = strap
+        StrapDiary.note(this, "Night recording started")
+        // The strap keeps its own copy of the night, so a lost phone link loses nothing.
+        scope.launch { StrapHub.recording.filterNotNull().collect { StrapMemory.startRecording(applicationContext, notBefore = start - 3_600_000L, night = true) } }
         scope.launch { strap.state.collect { s -> synchronized(beats) { log.link(s == StrapLink.State.CONNECTED) } } }
         scope.launch {
             var ticks = 0
+            var warned = false
             while (isActive) {
                 delay(30_000)
                 ticks++
-                if (ticks % 10 == 0) withContext(Dispatchers.IO) { save() }
-                if (strap.state.value == StrapLink.State.BLUETOOTH_OFF || strap.state.value == StrapLink.State.IDLE) strap.connect(address)
+                if (ticks % 2 == 0) withContext(Dispatchers.IO) { save() }
+                strap.revive()
                 val now = System.currentTimeMillis()
+                if (!warned && NightPlan.silentStart(start, lastBeat, now)) { warned = true; warn() }
+                if (lastBeat > 0L) getSystemService(NotificationManager::class.java).cancel(ALERT_ID)
                 getSystemService(NotificationManager::class.java).notify(ID, notice(if (now - lastBeat < 60_000) "Recording. Put the phone on charge nearby." else "No signal from the strap."))
                 if (NightPlan.over(start, lastBeat, now)) {
                     val off = lastBeat > 0L && now - lastBeat > NightPlan.OFF_MS
                     offAt = lastBeat.takeIf { off }
                     ended = if (off) "Ended after an hour with no heartbeat." else "Ended at 10 am."
-                    if (lastBeat == 0L) getSystemService(NotificationManager::class.java).notify(4715, NotificationCompat.Builder(this@StrapNightService, CHANNEL)
+                    if (lastBeat == 0L && !StrapBeats.nightSince(this@StrapNightService, start - 12 * 3_600_000L)) getSystemService(NotificationManager::class.java).notify(4715, NotificationCompat.Builder(this@StrapNightService, CHANNEL)
                         .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("No strap found").setContentText("Last night was not recorded from the strap.")
                         .setContentIntent(openApp(this@StrapNightService)).setAutoCancel(true).build())
                     stopSelf(); break
                 }
             }
         }
+    }
+
+    private fun warn() {
+        StrapDiary.note(this, "Ten minutes with no heartbeat: told you")
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(ALERT, "Strap not heard", NotificationManager.IMPORTANCE_HIGH))
+        manager.notify(ALERT_ID, NotificationCompat.Builder(this, ALERT).setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("No heartbeat from the strap").setContentText("Wet its pads, wear it snugly and keep Bluetooth on.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("Wet its pads, wear it snugly and keep Bluetooth on."))
+            .setContentIntent(openApp(this)).setAutoCancel(true).build())
     }
 
     private fun save() {
@@ -106,8 +125,13 @@ class StrapNightService : Service() {
 
     override fun onDestroy() {
         if (ended == null) ended = "Stopped."
-        if (start != 0L) save()
+        if (start != 0L) {
+            save()
+            StrapDiary.note(this, "Night recording ended. $ended")
+            if (StrapMemory.nightPending(this)) StrapMemory.collect(applicationContext)
+        }
         running.value = false
+        getSystemService(NotificationManager::class.java).cancel(ALERT_ID)
         scope.cancel()
         link?.close()
         wake?.let { if (it.isHeld) it.release() }
@@ -116,6 +140,8 @@ class StrapNightService : Service() {
 
     companion object {
         private const val ID = 4714
+        private const val ALERT = "strap_silent"
+        private const val ALERT_ID = 4717
         private const val ACTION_STOP = "stop"
         private val running = MutableStateFlow(false)
         val on = running.asStateFlow()
@@ -133,7 +159,7 @@ class StrapNightReceiver : BroadcastReceiver() {
                 channel(context)
                 context.getSystemService(NotificationManager::class.java).notify(4715, NotificationCompat.Builder(context, CHANNEL)
                     .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Night recording did not start")
-                    .setContentText("Tap, then start it from More, Polar data.").setContentIntent(openApp(context)).setAutoCancel(true).build())
+                    .setContentText("Tap, then start it from Settings, Watch and strap, Polar data.").setContentIntent(openApp(context)).setAutoCancel(true).build())
             }
         }
         NightAlarm.arm(context)

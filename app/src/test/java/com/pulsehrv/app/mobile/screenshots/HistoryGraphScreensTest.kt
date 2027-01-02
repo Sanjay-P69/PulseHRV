@@ -1,5 +1,6 @@
 package com.pulsehrv.app.mobile.screenshots
 
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.semantics.SemanticsActions
@@ -108,26 +110,21 @@ class HistoryGraphScreensTest {
         com.pulsehrv.app.mobile.ui.fitify.WorkoutsCard("Exercise", listOf(w), emptyMap(), Modifier, compact = true) {}
     }
 
-    @Test fun graphAndSliderShowTheSameMoment() {
+    @Test fun aSwipeOnTheGraphMovesTheChosenMoment() {
         val start = SampleSessions.at(9)
         val names = listOf("March", "Bridges", "Superman", "Stretch")
         val w = FitifyWorkout(start, "Strength", 20, 120, names.mapIndexed { i, n -> FitifyExercise(n, List(if (i == 0 || i == 3) 1 else 3) { FitifySet(12, false) }) }, 4)
         val heart = WorkoutDay.of(listOf(w), emptyMap(), (0..80).map { start + it * 15_000L to 100 + it / 2 }, 58).heart!!
         compose.setContent { PulseHrvTheme { Column(Modifier.verticalScroll(rememberScrollState())) { WorkoutHeartGraph(heart, listOf(w)) } } }
-        val slider = compose.onNodeWithContentDescription("Slide along the graph")
         val graph = compose.onNodeWithContentDescription("Heart rate from", substring = true)
-        fun scrolled() = graph.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value()
-        val atStart = scrolled()
-        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
-        compose.waitForIdle()
-        org.junit.Assert.assertTrue("the graph follows the slider", scrolled() > atStart + 100)
-        compose.onNodeWithText("Stretch", substring = true).assertExists()
-        graph.performTouchInput { swipeRight(startX = right - 600f, endX = right - 10f) }
-        compose.waitForIdle()
-        val value = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
-        org.junit.Assert.assertTrue("the slider follows a swipe: $value", value < 0.99f)
+        fun said() = graph.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+        val first = said()
+        graph.performTouchInput { swipeLeft(startX = right - 10f, endX = right - 600f) }; compose.waitForIdle()
+        org.junit.Assert.assertTrue("the reading follows the finger: ${said()}", said() != first)
+        // The whole workout fits the screen, so there is nothing to scroll.
+        org.junit.Assert.assertTrue(SemanticsProperties.HorizontalScrollAxisRange !in graph.fetchSemanticsNode().config)
+        compose.onNodeWithContentDescription("Slide along the graph").assertDoesNotExist()
     }
-
     private fun sleepReport(): Pair<com.pulsehrv.app.mobile.insights.SleepReport, com.pulsehrv.app.mobile.insights.NightInsight.Summary> {
         val today = com.pulsehrv.app.mobile.ReadingTrends.dayStart(SampleSessions.at(9))
         val names = listOf("Light", "Deep", "Light", "REM", "Awake", "Light", "Deep", "Light", "REM", "Awake", "Light", "REM")
@@ -158,6 +155,35 @@ class HistoryGraphScreensTest {
         com.pulsehrv.app.mobile.ui.sleep.SleepCard("Stages, heart and HRV") { com.pulsehrv.app.mobile.ui.sleep.SleepGraph(r.night, r.heart.filter { it.first > r.night.start + 46 * min }, n.points.takeLast(2)) }
     }
 
+    @Test @Config(qualifiers = "w390dp-h1100dp-night-xxhdpi") fun polarPage() = shot("polar_data") { Box(Modifier.height(760.dp)) {
+        val t = SampleSessions.at(9)
+        val s = com.pulsehrv.app.mobile.strap.StrapSession(t, t + 37 * min, "Memory", emptyList())
+        val night = com.pulsehrv.app.mobile.strap.StrapSession(t - 11 * 60 * min, t - 2 * 60 * min, "Night", emptyList(), memory = true)
+        com.pulsehrv.app.mobile.ui.strap.PolarContent(listOf(
+            com.pulsehrv.app.mobile.ui.strap.PolarItem(night, null, "Night, strap memory", "Night", listOf("HRV ms" to "36", "Average bpm" to "65", "Lowest bpm" to "53")),
+            com.pulsehrv.app.mobile.ui.strap.PolarItem(s, null, "Exercise", "Exercise", listOf("Average bpm" to "129", "Highest bpm" to "161", "Effort" to "112"))), {}, {}, extras = {})
+        }
+    }
+
+    /** With a strap night saved, its figures and line stand beside the watch's. */
+    @Test @Config(qualifiers = "w390dp-h1500dp-night-xxhdpi") fun sleepReportWithStrap() {
+        java.io.File("build/screenshots").mkdirs()
+        val (r, n) = sleepReport()
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        var ms = 0L
+        val beats = mutableListOf<com.pulsehrv.app.RawIbi>(); val seconds = mutableListOf<Int>()
+        while (ms < r.night.end - r.night.start) {
+            val i = beats.size
+            val ibi = (1010 + 60 * sin(ms / 3_000_000.0) + 25 * sin(i / 2.0)).toInt()
+            ms += ibi; beats += com.pulsehrv.app.RawIbi(i, ibi); seconds += (ms / 1000).toInt()
+        }
+        com.pulsehrv.app.mobile.strap.StrapBeats.save(context, r.night.start, "Night", beats, seconds, endAt = r.night.end)
+        val led = n.copy(strapLed = true, avgRmssd = 34f, lowestHr = 51, watchRmssd = 53f, watchLowestHr = 53)
+        compose.setContent { PulseHrvTheme { Surface(color = HealthColors.background) { Column { com.pulsehrv.app.mobile.ui.sleep.SleepReportCards(r, led, 25) {} } } } }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Strap caught", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/phone_sleep_report_strap.png")
+    }
     /** The morning page gives the same advice as Today, and no other. */
     @Test fun theMorningPageRepeatsTodaysAdvice() {
         val r = sleepReport().first

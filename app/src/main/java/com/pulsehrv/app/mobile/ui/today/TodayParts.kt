@@ -92,62 +92,29 @@ private fun WatchSymbol(w: WatchStatus, onReconnect: () -> Unit) {
     }
 }
 
-/** "This morning, 7:03 am   ◆ Busy, 31 ms"; when that one was missed, the stand-in and why. */
+/** The mark by the readings' heading: how many could not be used, each with its time and reason. */
 @Composable
-internal fun MorningLine(m: TodaySummary.Morning, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit) {
-    val st = ReadingInsights.state(m.reading, b)
-    Column(Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(16.dp)).background(HealthColors.innerSurface)
-        .clickable { onOpen(m.reading) }.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("This morning, ${fmt("h:mm a", m.reading.timestamp)}", color = HealthColors.titleColor, fontSize = TypeScale.body, style = tabular, modifier = Modifier.weight(1f))
-            Text("${toneSymbol(st.tone)} ${st.title}, ${m.reading.rmssdStandard.roundToInt()} ms", color = stateColor(st), fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-        }
-        if (m.late) Text(
-            "The morning reading was missed" + (m.missed?.let { ": $it" } ?: "") + ". The next clear reading is used.",
-            color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp)
-        )
-    }
-}
-
-/** One row under today's readings: how many could not be used. Tap: each with its time and reason. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun NotTakenRow(list: List<TodaySummary.NotTaken>) {
+internal fun NotTakenMark(list: List<TodaySummary.NotTaken>) {
     if (list.isEmpty()) return
-    var open by rememberSaveable { mutableStateOf(false) }
     val counts = list.groupingBy { it.why }.eachCount().entries.joinToString { (w, n) -> "$n ${w.word.lowercase()}" }
-    Row(
-        Modifier.padding(start = Space.l, end = Space.l, top = Space.m).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(HealthColors.innerSurface)
-            .clickable(onClickLabel = "See them") { open = true }.heightIn(min = 64.dp).padding(horizontal = Space.l, vertical = Space.s),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)
-    ) {
-        Icon(Icons.Outlined.ErrorOutline, null, tint = HealthColors.subtitleColor)
-        Column(Modifier.weight(1f)) {
-            Text("${list.size} ${if (list.size == 1) "reading" else "readings"} not taken", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-            Text(counts, color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 18.sp)
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = HealthColors.subtitleColor)
-    }
-    if (open) ModalBottomSheet(onDismissRequest = { open = false }, containerColor = HealthColors.background) {
-        Column(Modifier.padding(start = Space.l, end = Space.l, bottom = Space.xl)) {
-            Text("${list.size} ${if (list.size == 1) "reading" else "readings"} not taken", color = HealthColors.titleColor, fontSize = TypeScale.headline, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = Space.s))
-            Text("They are not in the graphs or your normal range.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(start = Space.s, top = 4.dp, bottom = Space.m))
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                list.forEachIndexed { i, n ->
-                    Row(Modifier.fillMaxWidth().clip(listShape(i, list.size)).background(HealthColors.row).padding(Space.l), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                        Text(fmt("h:mm a", n.timestamp), color = HealthColors.titleColor, fontSize = TypeScale.body, style = tabular, modifier = Modifier.widthIn(min = 72.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(n.why.word, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-                            Text(n.detail, color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp)
-                        }
+    Mark("${list.size} ${if (list.size == 1) "reading" else "readings"} not taken", alert = true) {
+        MarkLine("$counts.")
+        Text("They are not in the graphs or your normal range.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 4.dp, bottom = Space.m))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            list.forEachIndexed { i, n ->
+                Row(Modifier.fillMaxWidth().clip(listShape(i, list.size)).background(HealthColors.row).padding(Space.l), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+                    Text(fmt("h:mm a", n.timestamp), color = HealthColors.titleColor, fontSize = TypeScale.body, style = tabular, modifier = Modifier.widthIn(min = 72.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(n.why.word, color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
+                        Text(n.detail, color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp)
                     }
                 }
             }
-            if (list.any { it.why == TodaySummary.Why.POOR || it.why == TodaySummary.Why.OFF_WRIST })
-                Surface(Modifier.fillMaxWidth().padding(top = Space.m), shape = RoundedCornerShape(20.dp), color = HealthColors.innerSurface) {
-                    Text("Tip: wear the watch a finger above the wrist bone, snug, and sit still for the reading.", color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(Space.l))
-                }
         }
+        if (list.any { it.why == TodaySummary.Why.POOR || it.why == TodaySummary.Why.OFF_WRIST })
+            Surface(Modifier.fillMaxWidth().padding(top = Space.m), shape = RoundedCornerShape(20.dp), color = HealthColors.innerSurface) {
+                Text("Tip: wear the watch a finger above the wrist bone, snug, and sit still for the reading.", color = HealthColors.bodyColor, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(Space.l))
+            }
     }
 }
 

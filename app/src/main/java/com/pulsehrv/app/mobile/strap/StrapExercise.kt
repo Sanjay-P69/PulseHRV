@@ -73,6 +73,7 @@ object StrapExercises {
         // A late part-save must not undo the finished one.
         if (old != null && (old.end > e.end || (old.recovery != null && e.recovery == null))) return
         write(context, (read(context).filterNot { it.start == e.start } + e).sortedBy { it.start })
+        com.pulsehrv.app.mobile.data.Received.note(context, com.pulsehrv.app.mobile.data.Received.STRAP)
     }
 
     @Synchronized

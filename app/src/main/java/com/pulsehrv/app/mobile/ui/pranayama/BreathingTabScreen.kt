@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,12 +45,13 @@ private val EXAMPLES = mapOf(
 fun BreathingTabScreen(modifier: Modifier = Modifier, onOpen: (PranayamaRoute) -> Unit, viewModel: BreathingViewModel = viewModel(factory = BreathingViewModel.Factory)) {
     val s by viewModel.state.collectAsState()
     LaunchedEffect(Unit) { viewModel.refreshSuggestion() }
-    BreathingTabContent(s, viewModel::search, onOpen, modifier, onStartNow = { onOpen(viewModel.startNow(it)) })
+    BreathingTabContent(s, viewModel::search, onOpen, modifier, onStartNow = { onOpen(viewModel.startNow(it)) }, onMeasureHrv = viewModel::setMeasureHrv)
 }
 
 @Composable
 internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit, onOpen: (PranayamaRoute) -> Unit, modifier: Modifier = Modifier,
-                                 onStartNow: (PracticeStats.Recent) -> Unit = {}) {
+                                 onStartNow: (PracticeStats.Recent) -> Unit = {},
+                                 onMeasureHrv: (PracticeStats.Recent, Boolean) -> Unit = { _, _ -> }) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 112.dp)) {
         item { BigTitle("Breathe", Modifier.padding(horizontal = 4.dp)) }
         item {
@@ -70,7 +72,7 @@ internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit
             }
             return@LazyColumn
         }
-        if (s.recent.isNotEmpty()) item { RecentRow(s.recent, onStartNow) { onOpen(PranayamaRoute.Exercise(it)) } }
+        if (s.recent.isNotEmpty()) item { RecentRow(s.recent, onStartNow, onMeasureHrv) { onOpen(PranayamaRoute.Exercise(it)) } }
         s.suggestion?.let { g ->
             item {
                 if (s.recent.isNotEmpty()) Text("For you now", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp))
@@ -115,7 +117,7 @@ internal fun BreathingTabContent(s: BreathingUiState, onSearch: (String) -> Unit
 
 /** The practices done lately, side by side: own length, when last done, times this month, and a Start that begins at once. */
 @Composable
-private fun RecentRow(list: List<PracticeStats.Recent>, onStart: (PracticeStats.Recent) -> Unit, onOpen: (String) -> Unit) {
+private fun RecentRow(list: List<PracticeStats.Recent>, onStart: (PracticeStats.Recent) -> Unit, onMeasureHrv: (PracticeStats.Recent, Boolean) -> Unit, onOpen: (String) -> Unit) {
     Text("Recent", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
     val month = remember { java.time.LocalDate.now().month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault()) }
     // A row with keys stays at the card it showed, which hid a practice just done off to the left (owner's video, 26 Dec 2026).
@@ -135,7 +137,11 @@ private fun RecentRow(list: List<PracticeStats.Recent>, onStart: (PracticeStats.
                     Text(r.practice.name, fontSize = TypeScale.section, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(top = 12.dp))
                     Text(whenText(r.lastDone), fontSize = TypeScale.body)
                     Text(if (r.thisMonth == 0) "Not yet in $month" else "${r.thisMonth} ${if (r.thisMonth == 1) "time" else "times"} in $month", fontSize = TypeScale.body)
-                    Button(onClick = { onStart(r) }, modifier = Modifier.padding(top = 14.dp).fillMaxWidth().heightIn(min = 52.dp),
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp).toggleable(r.config.measureHrv, role = androidx.compose.ui.semantics.Role.Switch) { onMeasureHrv(r, it) }, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Measure HRV", fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+                        Switch(r.config.measureHrv, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = HealthColors.teal, checkedThumbColor = HealthColors.onAccent))
+                    }
+                    Button(onClick = { onStart(r) }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 52.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = if (first) HealthColors.teal else HealthColors.tile, contentColor = if (first) HealthColors.onAccent else HealthColors.onTile)) {
                         Icon(AppIcons.play, null, Modifier.size(18.dp)); Text("  Start", fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
                     }

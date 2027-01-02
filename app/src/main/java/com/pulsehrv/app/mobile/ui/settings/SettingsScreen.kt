@@ -22,7 +22,8 @@ import kotlinx.coroutines.launch
 
 
 private enum class Page(val title: String) { MORNING("Morning reading"), WATCH("Galaxy Watch"), HEALTH("Sleep and workouts"), DRIVE("Google Drive"), COPY("A copy on this phone"), PROFILE("Age and sex"), NUMBERS("Beat settings"), ABOUT("PulseHRV"),
-    MY_WATCH("My watch"), BATTERY("Watch battery"), WORKOUTS("Workout apps") }
+    MY_WATCH("My watch"), BATTERY("Watch battery"), WORKOUTS("Workout apps"),
+    TODAY("Customise Today"), LINES("Average lines") }
 
 /**
  * Settings: one grouped list in plain words; details open on their own page. The cards of each page live in their own files.
@@ -116,18 +117,30 @@ fun SettingsScreen(
     val syncTimeStr = remember(lastSyncedAtMs) { formatLastSynced(lastSyncedAtMs) }
 
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
-    LaunchedEffect(page) { onPageOpen(page != null) }
+    var group by rememberSaveable { mutableStateOf<Int?>(null) }
+    LaunchedEffect(page, group) { onPageOpen(page != null || group != null) }
     val open = page
     val place = androidx.compose.foundation.lazy.rememberLazyListState() // back from a page returns to the same row
     val context = androidx.compose.ui.platform.LocalContext.current
     val setup by remember { com.pulsehrv.app.mobile.data.AppSetup.state(context) }.collectAsState()
-    if (open == null) SettingsList(
-        setup, watchSettings, isConnected, hcConnected, if (user == null) "Not signed in" else if (lastSyncedAtMs > 0L) "Last backup: $syncTimeStr" else "No backup yet", modifier,
-        onInterval = viewModel::setIntervalMode, onSilentNight = viewModel::setSilentNight, onMorningCharts = viewModel::setChartsMorningOnly, onOpen = { page = Page.entries[it] }, place = place
-    ) else Column(modifier.fillMaxSize()) {
+    val groupPlace = key(group) { androidx.compose.foundation.lazy.rememberLazyListState() }
+    val list: @Composable (Modifier) -> Unit = { m ->
+        SettingsList(
+            setup, watchSettings, isConnected, hcConnected, if (user == null) "Not signed in" else if (lastSyncedAtMs > 0L) "Last backup: $syncTimeStr" else "No backup yet", m,
+            onInterval = viewModel::setIntervalMode, onSilentNight = viewModel::setSilentNight, onMorningCharts = viewModel::setChartsMorningOnly, onOpen = { page = Page.entries[it] },
+            place = if (group == null) place else groupPlace, group = group, onGroup = { group = it }
+        )
+    }
+    if (open == null && group == null) list(modifier)
+    else if (open == null) Column(modifier.fillMaxSize()) {
+        androidx.activity.compose.BackHandler { group = null }
+        BackBar("Settings", { group = null })
+        list(Modifier.weight(1f))
+    } else Column(modifier.fillMaxSize()) {
         androidx.activity.compose.BackHandler { page = null }
-        BackBar("Settings", { page = null })
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BackBar(group?.let { GROUPS[it] } ?: "Settings", { page = null })
+        val scrolled = androidx.compose.foundation.lazy.rememberLazyListState()
+        LazyColumn(state = scrolled, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { BigTitle(open.title, Modifier.padding(start = 4.dp, bottom = 4.dp)) }
             when (open) {
                 Page.MORNING -> item { MorningReadingCard(
@@ -231,6 +244,8 @@ fun SettingsScreen(
                     item { BeatFilterCard(watchSettings.beatFilterTolerancePct, watchSettings.beatFilterCapMs, viewModel::setBeatFilter) }
                 }
                 Page.ABOUT -> item { AboutCard() }
+                Page.TODAY -> item { CustomiseTodayPage { scrolled.dispatchRawDelta(it) } }
+                Page.LINES -> item { AverageLinesPage() }
                 Page.MY_WATCH -> item { MyWatchPage(setup, isConnected) }
                 Page.BATTERY -> item { BatteryPage(setup) }
                 Page.WORKOUTS -> item { WorkoutAppsPage(setup, onAllowHealth = { healthPermissionLauncher.launch(viewModel.healthPermissions) }) }

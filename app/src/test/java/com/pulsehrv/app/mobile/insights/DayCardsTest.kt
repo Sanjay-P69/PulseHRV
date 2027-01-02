@@ -1,19 +1,12 @@
 package com.pulsehrv.app.mobile.insights
 
 import com.pulsehrv.app.mobile.HealthConnectRepository
-import com.pulsehrv.app.mobile.insights.DayCards.Card.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class DayCardsTest {
     private val hour = 3_600_000L
-
-    @Test fun theOrderChangesAtThreeAndAtFive() {
-        assertEquals(listOf(SLEEP, EXERCISE, PREVIOUS_HEART, HRV, BREATHING), DayCards.order(true, 9))
-        assertEquals(listOf(HRV, EXERCISE, BREATHING, SLEEP, PREVIOUS_HEART), DayCards.order(true, 13))
-        assertEquals(DayCards.order(true, 9), DayCards.order(false, 22))
-    }
 
     @Test fun theShortNoteKeepsSleepWorkoutPracticesAndTheLatestReading() {
         fun e(t: Long, k: DayStory.Kind) = DayStory.Event(t, k, "$t", "")

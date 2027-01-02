@@ -16,4 +16,9 @@ class LatestScoreTest {
         assertEquals(list, LatestScore.decode(LatestScore.encode(list)))
         assertEquals(listOf(LatestScore.Reading(5L, 42)), LatestScore.decode("x,5:42,7:"))
     }
+
+    @Test fun fullDetailsSurviveAndOldEntriesStillRead() {
+        val list = listOf(LatestScore.Reading(9L, 42, 71, 64, 55, "MANUAL_180S"), LatestScore.Reading(3L, 38))
+        assertEquals(list, LatestScore.decode(LatestScore.encode(list)))
+    }
 }

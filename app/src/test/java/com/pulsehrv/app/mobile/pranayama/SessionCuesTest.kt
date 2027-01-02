@@ -9,8 +9,10 @@ class SessionCuesTest {
     @Test fun voiceSaysPhaseAndSkipsVeryShortPhases() {
         val phases = BreathTimeline.build(SessionConfig(calm))
         assertEquals("Inhale", SessionCues.voiceFor(phases.first { it.type == BreathPhaseType.INHALE }))
-        assertEquals("In", SessionCues.voiceFor(phases.first().copy(durationSec = 1.0)))     // fast part of Sudarshan Kriya
-        assertNull(SessionCues.voiceFor(phases.first().copy(durationSec = 0.5)))              // a tone instead
+        assertEquals("In", SessionCues.voiceFor(phases.first().copy(durationSec = 1.5)))
+        assertNull(SessionCues.voiceFor(phases.first().copy(durationSec = 1.0)))              // a bell instead
+        org.junit.Assert.assertTrue(SessionCues.isFast(phases.first().copy(durationSec = 1.0)))
+        assertNull(SessionCues.voiceFor(phases.first().copy(durationSec = 0.5)))              // a bell instead
         val box = BreathTimeline.build(SessionConfig(PranayamaCatalog.byId("box")!!)).take(4)
         assertEquals(listOf("Inhale", "Hold in", "Exhale", "Hold out"), box.map(SessionCues::voiceFor))
         assertEquals("Inhale, left", SessionCues.voiceFor(BreathTimeline.build(SessionConfig(PranayamaCatalog.byId("anulom_vilom")!!)).first()))

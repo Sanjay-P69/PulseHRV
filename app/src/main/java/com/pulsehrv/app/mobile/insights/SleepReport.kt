@@ -2,6 +2,7 @@ package com.pulsehrv.app.mobile.insights
 
 import com.pulsehrv.app.mobile.HealthConnectRepository.Sleep
 import com.pulsehrv.app.mobile.insights.NightShape.hasStages
+import kotlin.math.roundToInt
 
 private const val DAY_MS = 24 * 3_600_000L
 
@@ -13,7 +14,9 @@ data class SleepReport(
     val usualCurve: List<Pair<Int, Int>>,
     /** Seven days ending on [day], oldest first; a day without sleep has a null night. */
     val week: List<Night>,
-    val usualBedMin: Int?, val usualWakeMin: Int?
+    val usualBedMin: Int?, val usualWakeMin: Int?,
+    /** Average heart rate of the nights before this one, over 3, 7 and 30 days; null with under two nights. */
+    val pastAverages: List<Int?> = emptyList()
 ) {
     data class Night(val day: Long, val sleep: Sleep?, val lowest: Int?, val score: SleepScore.Score?)
 
@@ -21,7 +24,7 @@ data class SleepReport(
 
     companion object {
         /** How many nights of heart rate the report reads: the week and seven before it. */
-        const val HEART_NIGHTS = 14
+        const val HEART_NIGHTS = 31
 
         fun nights(sleep: List<Sleep>, day: Long): List<Sleep> =
             (0 until HEART_NIGHTS).mapNotNull { SleepTrend.nightFor(sleep, day - it * DAY_MS) }
@@ -47,7 +50,11 @@ data class SleepReport(
             return SleepReport(day, night, score(day, night), need, needMax, heart, low(night),
                 heart.takeIf { it.isNotEmpty() }?.map { it.second }?.average()?.toInt(), heart.maxOfOrNull { it.second }, usualLow(day),
                 NightShape.usualCurve(before(day, 7).mapNotNull { (_, n) -> heartOf[n.start]?.takeIf { it.isNotEmpty() }?.let { n.start to it } }),
-                week, usualBed(day), median(before(day, 13).map { (p, n) -> evening(n.end, p) }))
+                week, usualBed(day), median(before(day, 13).map { (p, n) -> evening(n.end, p) }),
+                listOf(3, 7, 30).map { count ->
+                    val nightly = before(day, count).mapNotNull { (_, n) -> heartOf[n.start]?.takeIf { it.isNotEmpty() }?.let { h -> h.map { it.second }.average() } }
+                    nightly.takeIf { it.size >= 2 }?.average()?.roundToInt()
+                })
         }
     }
 }

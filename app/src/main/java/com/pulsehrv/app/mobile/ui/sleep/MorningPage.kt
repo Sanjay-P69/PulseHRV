@@ -39,6 +39,7 @@ internal fun MorningDialog(r: SleepReport, onClose: () -> Unit) {
     val morning by produceState<List<Pair<Long, Int>>>(emptyList(), from, to) { value = HealthConnectRepository.heartRate(context, from, to) }
     val workouts by HealthConnectRepository.workouts.collectAsState()
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        com.pulsehrv.app.mobile.MatchBars()
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
                 TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back", color = HealthColors.teal, fontSize = TypeScale.body) }

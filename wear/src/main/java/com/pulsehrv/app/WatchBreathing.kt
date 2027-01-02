@@ -43,6 +43,9 @@ internal fun PracticeMirrorScreen(p: PracticeMirror.Practice, live: LiveHrv.Valu
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(p.paused) { while (!p.paused) { delay(50); now = System.currentTimeMillis() } }
     val phase by PracticeMirror.phase.collectAsState()
+    val lines by HrvLines.now.collectAsState()
+    // The strap leads while it is still arriving; if it drops out, the watch takes over.
+    val hrv = if (lines.strap.isNotEmpty() && now - lines.strapAt < 15_000) lines.strap else lines.watch
     val left = PracticeMirror.leftSec(p, now)
     val seconds = phase?.let { ((it.endMs - now + 999) / 1000).toInt() }?.takeIf { it > 0 }
     val done = if (p.totalSec > 0) (1f - left / p.totalSec.toFloat()).coerceIn(0f, 1f) else 0f
@@ -50,12 +53,6 @@ internal fun PracticeMirrorScreen(p: PracticeMirror.Practice, live: LiveHrv.Valu
     val along = phase?.let { (1f - (it.endMs - now).toFloat() / it.durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f) } ?: 0f
     var held by remember { mutableFloatStateOf(0f) }
     if (!p.paused) held = along
-
-    val lines by HrvLines.now.collectAsState()
-    if (live != null || lines.strapAt > 0L) {
-        PracticeLinesScreen(p, phase?.word, left, now, live?.bpm, lines, onPause, onStop)
-        return
-    }
 
     val teal = WatchTheme.primary; val grey = WatchTheme.surfaceContainer
     BoxWithConstraints(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
@@ -65,9 +62,16 @@ internal fun PracticeMirrorScreen(p: PracticeMirror.Practice, live: LiveHrv.Valu
             val box = Size(size.width - 2 * inset, size.height - 2 * inset)
             drawArc(grey, -90f, 360f, false, Offset(inset, inset), box, style = Stroke(edge))
             drawArc(teal, -90f, 360f * done, false, Offset(inset, inset), box, style = Stroke(edge, cap = StrokeCap.Round))
+            var at: Offset? = null
             phase?.let { now ->
                 val clear = 10.dp.toPx()
-                clipPath(Path().apply { addOval(Rect(clear, clear, size.width - clear, size.height - clear)) }) { breathLine(now, held, teal, grey) }
+                clipPath(Path().apply { addOval(Rect(clear, clear, size.width - clear, size.height - clear)) }) { at = breathLine(now, held, teal, grey) }
+            }
+            hrvDots(hrv)
+            // The dot the eye follows stays on top of the HRV dots.
+            at?.let {
+                drawCircle(androidx.compose.ui.graphics.Color.Black, 7.dp.toPx(), it)
+                drawCircle(teal, 7.dp.toPx(), it, style = Stroke(3.5.dp.toPx()))
             }
         }
         Column(Modifier.fillMaxWidth().padding(top = h * 0.06f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -80,7 +84,7 @@ internal fun PracticeMirrorScreen(p: PracticeMirror.Practice, live: LiveHrv.Valu
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 live?.bpm?.takeIf { it > 0 }?.let { Text("\u2661 $it", style = soft, color = WatchTheme.onSurfaceVariant) }
-                live?.rmssd?.let { Text("HRV $it", style = soft, color = teal) }
+                (hrv.lastOrNull()?.second ?: live?.rmssd)?.let { Text("HRV $it ms", style = soft, color = androidx.compose.ui.graphics.Color.White) }
             }
             Box(Modifier.padding(top = 2.dp).size(52.dp).clip(CircleShape).background(WatchTheme.primaryContainer).clickable(role = Role.Button, onClick = onPause),
                 contentAlignment = Alignment.Center) {
@@ -90,10 +94,25 @@ internal fun PracticeMirrorScreen(p: PracticeMirror.Practice, live: LiveHrv.Valu
     }
 }
 
+/** HRV since the practice began, as white dots across the breath line; the newest is at the right. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.hrvDots(points: List<Pair<Long, Int>>) {
+    if (points.size < 2) return
+    val from = points.first().first; val span = (points.last().first - from).coerceAtLeast(1L)
+    val lo = points.minOf { it.second }; val range = (points.maxOf { it.second } - lo).coerceAtLeast(10)
+    val path = Path()
+    points.forEachIndexed { i, (t, v) ->
+        val x = size.width * (0.1f + 0.8f * (t - from) / span)
+        val y = size.height * (0.62f - 0.19f * (v - lo) / range)
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    val dots = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(1f, 6.dp.toPx()))
+    drawPath(path, androidx.compose.ui.graphics.Color.White, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, pathEffect = dots))
+}
+
 /** The line scrolls past a dot that stays in the middle: the part before, this one and the next. */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.breathLine(
     phase: PracticeMirror.Phase, along: Float, teal: androidx.compose.ui.graphics.Color, grey: androidx.compose.ui.graphics.Color
-) {
+): Offset {
     val w = size.width
     fun y(level: Float) = size.height * (0.56f - 0.085f * level)
     val dotX = w * 0.5f; val seg = w * 0.42f; val flat = w * 0.14f
@@ -108,6 +127,5 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.breathLine(
     val stroke = Stroke(4.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
     drawPath(path(listOf(at) + points.filter { it.x > at.x }), grey, style = stroke)
     drawPath(path(points.filter { it.x <= at.x } + at), teal, style = stroke)
-    drawCircle(androidx.compose.ui.graphics.Color.Black, 7.dp.toPx(), at)
-    drawCircle(teal, 7.dp.toPx(), at, style = Stroke(3.5.dp.toPx()))
+    return at
 }

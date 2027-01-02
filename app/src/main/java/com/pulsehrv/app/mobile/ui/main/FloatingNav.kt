@@ -2,6 +2,14 @@ package com.pulsehrv.app.mobile.ui.main
 
 import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,72 +64,80 @@ fun FloatingNav(
     /** Text on the button while a reading runs ("1:20"), else null. */
     measuring: String?,
     watchBlocker: String?,
-    onStop: () -> Unit, onMeasureWatch: () -> Unit, onMeasureCamera: () -> Unit,
-    onMeasureStrap: () -> Unit = {},
+    onStop: () -> Unit,
+    /** One reading, from the strap when it answers, else from the watch. */
+    onReading: () -> Unit, onMeasureCamera: () -> Unit,
     onExerciseStrap: () -> Unit = {},
-    onPolarData: () -> Unit = {},
     onEcg: () -> Unit = {},
-    /** With a strap set up, one tap on the button starts a reading; the other choices move to "More". */
-    onQuick: (() -> Unit)? = null,
+    /** A strap is set up on this phone, so a reading does not need the watch. */
+    hasStrap: Boolean = false,
+    /** Neither watch nor strap is connected: the camera comes first. */
+    cameraFirst: Boolean = false,
     modifier: Modifier = Modifier, startOpen: Boolean = false,
-    /** Without a supported watch the button goes straight to the camera reading. */
+    /** Without a supported watch or a strap there is no "Reading" choice, only the camera for a reading. */
     hasWatch: Boolean = true,
-    /** Lower and without words while the page is scrolled down. */
-    small: Boolean = false
+    /** Only the current place and the button, while the page is scrolled down. */
+    small: Boolean = false,
+    /** Slid out of sight while the page is scrolled down. */
+    hidden: Boolean = false,
+    /** A tap on the small bar brings the whole bar back. */
+    onExpand: () -> Unit = {}
 ) {
     var open by remember { mutableStateOf(startOpen) }
     if (open) androidx.activity.compose.BackHandler { open = false }
     LaunchedEffect(measuring != null) { if (measuring != null) open = false }
     val tall by animateDpAsState(if (small && !open && measuring == null) 48.dp else 64.dp, label = "bar")
-    val low = tall < 60.dp
+    val low = small && !open && measuring == null
+    // Never out of sight while a reading runs or the menu is open.
+    val down by animateDpAsState(if (hidden && !open && measuring == null) 160.dp else 0.dp, label = "hide")
     Box(modifier.fillMaxSize()) {
         if (open) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close menu") { open = false })
-        else Fade(Modifier.align(Alignment.BottomCenter), tall + 72.dp)
+        else if (!hidden || measuring != null) Fade(Modifier.align(Alignment.BottomCenter), tall + 72.dp)
         if (open) Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 100.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s)
         ) {
-            // With one tap taking the reading (strap if it answers, else watch), it is not offered again here.
-            if (onQuick == null) {
-                if (hasWatch) Choice(Icons.Outlined.Watch, "With the watch, 3 min", watchBlocker) { open = false; onMeasureWatch() }
-                Choice(AppIcons.pulse, "With the chest strap, 3 min", null) { open = false; onMeasureStrap() }
-            }
-            Choice(Icons.Outlined.DirectionsRun, "Exercise with the strap", null) { open = false; onExerciseStrap() }
-            Choice(AppIcons.pulse, "Polar data", null) { open = false; onPolarData() }
-            Choice(AppIcons.pulse, "ECG trace", null) { open = false; onEcg() }
-            Choice(Icons.Outlined.PhotoCamera, "With the phone camera", null) { open = false; onMeasureCamera() }
+            val first = remember { cameraFirst } // as it was when the menu opened
+            val camera = @Composable { Choice(Icons.Outlined.PhotoCamera, "Camera reading", null) { open = false; onMeasureCamera() } }
+            // Offered only while the strap answers, or while an exercise is already being recorded.
+            val recording by com.pulsehrv.app.mobile.strap.StrapExerciseService.run.collectAsState()
+            if (com.pulsehrv.app.mobile.ui.today.rememberStrapHere() || recording.running) Choice(Icons.Outlined.DirectionsRun, "Exercise with the strap", null) { open = false; onExerciseStrap() }
+            if (first) camera()
+            if (hasStrap || hasWatch) Choice(AppIcons.pulse, "Reading, 3 min", watchBlocker.takeUnless { hasStrap }) { open = false; onReading() }
+            Choice(AppIcons.heart, "ECG from the strap", null) { open = false; onEcg() }
+            if (!first) camera()
         }
-        if (onQuick != null && !open && measuring == null && !low) Surface(onClick = { open = true }, shape = CircleShape, shadowElevation = 3.dp,
-            color = HealthColors.cardBackground, contentColor = HealthColors.titleColor,
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = Space.l, bottom = 88.dp)) {
-            Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) { Text("More", fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
-        }
-        Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (low) Space.s else Space.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        Row(Modifier.align(Alignment.BottomCenter).offset { androidx.compose.ui.unit.IntOffset(0, down.roundToPx()) }.navigationBarsPadding().padding(bottom = if (low) Space.s else Space.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             Surface(shape = CircleShape, color = HealthColors.teal, shadowElevation = 3.dp) {
                 Row(Modifier.height(tall).padding(if (low) 0.dp else 4.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     MainTab.entries.forEach { t ->
                         val on = t == tab
                         val pill by animateColorAsState(if (on) HealthColors.background else HealthColors.teal, label = "tab")
                         val ink = if (on) HealthColors.teal else HealthColors.onAccent
-                        Row(
-                            Modifier.fillMaxHeight().clip(CircleShape).background(pill).selectable(on, role = Role.Tab) { open = false; onTab(t) }
-                                .semantics { contentDescription = t.label }.widthIn(min = 56.dp).padding(start = 16.dp, end = if (on && !low) 20.dp else 16.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally)
-                        ) {
-                            Icon(t.icon, null, tint = ink)
-                            if (on && !low) Text(t.label, color = ink, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, maxLines = 1)
+                        val grow by animateFloatAsState(if (on) 1.15f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "icon")
+                        AnimatedVisibility(visible = on || !low, modifier = Modifier.fillMaxHeight()) {
+                            Row(
+                                Modifier.fillMaxHeight().clip(CircleShape).background(pill).selectable(on, role = Role.Tab) { open = false; if (low) onExpand() else onTab(t) }
+                                    .semantics { contentDescription = t.label }.widthIn(min = 56.dp).padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(t.icon, null, Modifier.graphicsLayer { scaleX = grow; scaleY = grow }, tint = ink)
+                                AnimatedVisibility(visible = on && !low, enter = expandHorizontally(spring(dampingRatio = 0.7f)) + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                                    Text(t.label, color = ink, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = Space.s))
+                                }
+                            }
                         }
                     }
                 }
             }
             val corner by animateDpAsState(if (open) 32.dp else 20.dp, label = "corner")
             Surface(
-                onClick = { if (measuring != null) onStop() else if (onQuick != null && !open) onQuick() else open = !open },
+                onClick = { if (measuring != null) onStop() else open = !open },
                 shape = RoundedCornerShape(corner), shadowElevation = 3.dp,
                 color = if (measuring != null) HealthColors.strained else if (open) HealthColors.teal else HealthColors.measure,
                 contentColor = if (measuring != null || open) HealthColors.onAccent else HealthColors.onMeasure,
-                modifier = Modifier.height(tall).widthIn(min = tall).semantics { contentDescription = if (measuring != null) "Stop reading, $measuring left" else if (open) "Close menu" else if (onQuick != null) "Start reading" else "Measure" }
+                modifier = Modifier.height(tall).widthIn(min = tall).semantics { contentDescription = if (measuring != null) "Stop reading, $measuring left" else if (open) "Close menu" else "Measure" }
             ) {
                 if (measuring != null) Column(Modifier.padding(horizontal = Space.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text("Stop", fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold)

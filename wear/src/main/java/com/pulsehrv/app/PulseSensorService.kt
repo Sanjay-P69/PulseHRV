@@ -536,6 +536,9 @@ class PulseSensorService : Service(), SensorEventListener {
         hrvEngine.clear()
         ibiTracker.acceptFrom(System.currentTimeMillis())
         sessionHeartRates.clear()
+        // The screen must not show the last reading's figures or its weak-signal note while this one starts.
+        signalWeak = false
+        lastPacket = lastPacket.copy(signalWeak = false, rmssd = 0f)
         isMeasuring180s = true
         measurementLengthSec = when {
             target > 0 -> BEAT_READING_MAX_SEC
@@ -759,7 +762,8 @@ class PulseSensorService : Service(), SensorEventListener {
         val session = buildSessionFromEngine(if (beatTarget > 0) elapsed else measurementLengthSec, currentTriggerType)
         beatTarget = 0
         if (currentTriggerType == MorningReading.TRIGGER) MorningReading.markDone(this)
-        if (!session.isLowQuality) LatestScore.save(this, session.energyWelltory, session.rmssdStandard.toInt(), session.timestamp)
+        if (!session.isLowQuality) LatestScore.save(this, session.energyWelltory, session.rmssdStandard.toInt(), session.timestamp,
+            session.heartRateAvg, session.sdnnStandard.toInt(), session.triggerType)
         lastSession = session
         ReadingCard.show(this, session)
         val sessionJson = session.toJson()
@@ -1100,7 +1104,7 @@ class PulseSensorService : Service(), SensorEventListener {
             try {
                 val now = android.os.SystemClock.elapsedRealtime()
                 // A practice running on the phone at the same time shows beside the reading on the watch face.
-                val practice = PracticeMirror.now.value?.takeIf { !isExercising }
+                val practice = PracticeMirror.current()?.takeIf { !isExercising }
                 val status = androidx.wear.ongoing.Status.Builder()
                     .addTemplate(if (isExercising) "Exercise #t#" else if (practice != null) "HRV #t# · Breathe #b#" else "HRV #t#")
                     .addPart("t", if (isExercising)

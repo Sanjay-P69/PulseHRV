@@ -44,6 +44,13 @@ android {
     }
 
     buildTypes {
+        // The debug build with unused library code removed (debug key, so it installs over the app).
+        create("share") {
+            initWith(getByName("debug"))
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "share-rules.pro")
+            matchingFallbacks += "debug"
+        }
         release {
             signingConfig = signingConfigs.findByName("upload")
             isMinifyEnabled = false
@@ -86,6 +93,7 @@ dependencies {
     implementation(libs.play.services.wearable)
     implementation(libs.play.services.auth)
     implementation(libs.google.gson)
+    implementation(libs.polar.ble.sdk)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

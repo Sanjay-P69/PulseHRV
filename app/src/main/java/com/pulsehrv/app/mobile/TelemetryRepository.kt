@@ -76,6 +76,7 @@ object TelemetryRepository {
     fun init(context: Context) {
         appContext = context.applicationContext
         MeasurementHistoryRepository.init(context)
+        com.pulsehrv.app.mobile.strap.StrapNights.load(context)
         startDirectWifiClient()
         startConnectionWatchdog(context)
     }

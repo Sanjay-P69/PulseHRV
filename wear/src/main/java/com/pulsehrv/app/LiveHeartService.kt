@@ -151,7 +151,7 @@ class LiveHeartService : Service(), SensorEventListener {
         val builder = NotificationCompat.Builder(this, CHANNEL).setContentTitle("Breathing practice").setContentText(if (wantHrv) "Measuring HRV while you breathe" else "Showing your heart rate on the phone")
             .setSmallIcon(R.drawable.ic_ongoing_heart).setContentIntent(open).setOnlyAlertOnce(true).setOngoing(true)
         // The marker on the watch face, like a call. A running reading has its own, which names both.
-        val practice = PracticeMirror.now.value
+        val practice = PracticeMirror.current()
         if (wantHrv && practice != null && !PulseSensorService.isMeasuring180s) runCatching {
             val status = androidx.wear.ongoing.Status.Builder().addTemplate("Breathe #b#")
                 .addPart("b", androidx.wear.ongoing.Status.TimerPart(android.os.SystemClock.elapsedRealtime() + PracticeMirror.leftSec(practice) * 1000L)).build()

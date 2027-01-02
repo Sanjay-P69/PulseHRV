@@ -121,6 +121,8 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var tone: ToneGenerator? = null
+    private var bell: android.media.SoundPool? = null
+    private var bellId: Int? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val music by lazy { BreathingMusic(this) }
     private var baseRealtime = 0L      // realtime at which elapsed was 0 (moves forward while paused)
@@ -136,6 +138,8 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
         super.onCreate()
         tts = TextToSpeech(this, this)
         tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 35) }.getOrNull()
+        bell = android.media.SoundPool.Builder().setMaxStreams(2).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build().also { bellId = it.load(this, com.pulsehrv.app.mobile.R.raw.breath_bell, 1) }
     }
 
     override fun onInit(status: Int) {
@@ -209,7 +213,11 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun onPhase(p: BreathPhase, run: BreathingRun) {
-        if (!run.muted) {
+        if (!run.muted && SessionCues.isFast(p)) {
+            // Too quick for words: a bell each way, higher going in and lower going out.
+            val pitch = if (p.type == com.pulsehrv.app.mobile.pranayama.BreathPhaseType.INHALE) 1.26f else 1f
+            bellId?.let { bell?.play(it, 0.8f, 0.8f, 1, 0, pitch) }
+        } else if (!run.muted) {
             val words = SessionCues.voiceFor(p)
             tts?.setSpeechRate(if (p.durationSec < SessionCues.FULL_WORD_SEC) 1.2f else 0.85f)
             if (words != null && ttsReady) tts?.speak(words, TextToSpeech.QUEUE_FLUSH, null, "phase")
@@ -280,7 +288,7 @@ class BreathingService : Service(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         stopEverything()
-        tts?.shutdown(); tone?.release()
+        tts?.shutdown(); tone?.release(); bell?.release()
         scope.cancel()
         super.onDestroy()
     }

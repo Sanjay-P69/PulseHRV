@@ -64,16 +64,16 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
     val watchBeat by LiveHeart.beat.collectAsState()
     var askHeart by remember { mutableStateOf(config.measureHrv || com.pulsehrv.app.mobile.strap.savedStrap(context) != null) }
-    // With a strap, both instruments are asked for HRV, to compare them.
-    val withStrap = remember { com.pulsehrv.app.mobile.strap.savedStrap(context) != null }
+    // "Measure HRV" off means no HRV from either instrument; heart rate still shows.
     // Heart rate only, never a reading: breathing on purpose changes HRV, so a reading now would mislead.
     val ended = live?.finished == true
     if (askHeart && !ended) DisposableEffect(Unit) { onDispose { LiveHeart.stop(context) } }
-    LaunchedEffect(askHeart, ended, ready) { while (askHeart && !ended && ready) { LiveHeart.ask(context, config.measureHrv || withStrap); delay(LiveHeart.ASK_EVERY_MS) } }
+    LaunchedEffect(askHeart, ended, ready) { while (askHeart && !ended && ready) { LiveHeart.ask(context, config.measureHrv); delay(LiveHeart.ASK_EVERY_MS) } }
     // HRV through the practice, a point for each value from the watch.
-    val watchHrv by LiveHeart.hrv.collectAsState()
+    val liveHrv by LiveHeart.hrv.collectAsState()
+    val watchHrv = liveHrv.takeIf { config.measureHrv }
     // The strap leads while it is worn; the watch carries on if it drops out. Both are kept to compare.
-    val strap = com.pulsehrv.app.mobile.strap.rememberStrapNow(askHeart && !ended && ready)
+    val strap = com.pulsehrv.app.mobile.strap.rememberStrapNow(askHeart && !ended && ready).let { if (config.measureHrv) it else it.copy(hrv = null) }
     val strapOn = strap.beat != null && now - strap.beat.at < 10_000
     val beat = if (strapOn) strap.beat else watchBeat
     val hrvNow = strap.hrv?.takeIf { strapOn && now - it.at < 10_000 } ?: watchHrv
@@ -200,7 +200,7 @@ fun PranayamaPacerScreen(config: SessionConfig, mudras: List<Mudra>, startMudra:
 
     fun pause() { if (!paused) BreathingSession.togglePause(context) }
     BackHandler { pause() }
-    LivePractice(run, elapsed, mudra, heartRate, askingHeart = askHeart, hrv = if (strapOn) strapLine else if (config.measureHrv || withStrap) hrvLine else null, hrvWatch = if (strapOn) watchLine else null, hrvLost = hrvLost, go = LiveActions(
+    LivePractice(run, elapsed, mudra, heartRate, askingHeart = askHeart, hrv = if (!config.measureHrv) null else if (strapOn) strapLine else hrvLine, hrvWatch = if (strapOn && config.measureHrv) watchLine else null, hrvLost = hrvLost, go = LiveActions(
         onPause = ::pause, onAddCycle = BreathingSession::addCycle, onMusic = { BreathingSession.toggleMusic(context) }, onVoice = BreathingSession::toggleMute,
         onStage = BreathingSession::goTo, onHeart = { if (!config.measureHrv) askHeart = !askHeart }, onAddSet = BreathingSession::addSet
     ))

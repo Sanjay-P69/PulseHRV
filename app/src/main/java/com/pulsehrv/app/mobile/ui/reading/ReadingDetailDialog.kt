@@ -1,5 +1,8 @@
 package com.pulsehrv.app.mobile.ui.reading
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -49,6 +52,7 @@ fun ReadingDetailDialog(
     val vm: ReadingDetailViewModel = viewModel(viewModelStoreOwner = owner, factory = ReadingDetailViewModel.factory(s, AppReadingsRepository(context)))
     val state by vm.state.collectAsState()
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        com.pulsehrv.app.mobile.MatchBars()
         Surface(color = HealthColors.background, modifier = Modifier.fillMaxSize()) {
             ReadingPage(s, baseline, state, backTo, onClose, onViewPdf, onDownloadPdf, vm::previewRecalc, onDelete, vm::setTags, duringBreathing = duringBreathing)
         }
@@ -87,6 +91,7 @@ internal fun ReadingPage(
                     }
                 }
             }
+            com.pulsehrv.app.mobile.ui.common.SourceStamp(s, Modifier.padding(start = 4.dp, bottom = 4.dp))
             Text(if (s.isLowQuality) "Not clear" else if (duringBreathing) "During breathing" else state.title, color = if (plain) HealthColors.subtitleColor else stateColor(state), fontSize = TypeScale.display, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
             Text(if (s.isLowQuality) ReadingInsights.quality(s).explain else if (duringBreathing) PracticeReadings.NO_VERDICT else ReadingInsights.sentence(s, b), color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 24.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp))
             com.pulsehrv.app.mobile.ui.common.rememberReadingNote()(s)?.let { Text(it.full, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp)) }
@@ -101,6 +106,7 @@ internal fun ReadingPage(
                     if (!duringBreathing) Text("Shaded: ${ref.name}, ${ref.range.low.roundToInt()}–${ref.range.high.roundToInt()}\u00A0ms", color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
+            com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()[s.id]?.let { BothDevices(s, it) }
             // Too few clean beats for a verdict: no word for recovery, stress or balance either. The raw numbers stay under Advanced.
             if (!plain) {
             val place = ref.range.place(s.rmssdStandard)
@@ -129,10 +135,27 @@ internal fun ReadingPage(
         confirmButton = { TextButton(onClick = { tagging = false }) { Text("Done") } })
 }
 
+/** The strap reading and the watch reading of the same moment, side by side. */
+@Composable
+private fun BothDevices(s: MeasurementSession, w: MeasurementSession) = Surface(shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        @Composable
+        fun line(what: String, strap: String, watch: String, quiet: Boolean = false) = Row(Modifier.clearAndSetSemantics { contentDescription = "$what: strap $strap, watch $watch" }) {
+            val color = if (quiet) HealthColors.subtitleColor else HealthColors.titleColor
+            Text(what, color = color, fontSize = TypeScale.body, modifier = Modifier.weight(1.4f))
+            Text(strap, color = color, fontSize = TypeScale.body, fontWeight = if (quiet) FontWeight.Normal else FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
+            Text(watch, color = HealthColors.subtitleColor, fontSize = TypeScale.body, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
+        }
+        line("Same moment", "Strap", "Watch", quiet = true)
+        line("HRV", "${s.rmssdStandard.roundToInt()} ms", "${w.rmssdStandard.roundToInt()} ms")
+        line("Heart rate", "${s.heartRateAvg} bpm", "${w.heartRateAvg} bpm")
+    }
+}
+
 /** "Morning reading, 7:00 AM", with the date when it isn't today's. */
 private fun heading(s: MeasurementSession): String {
     val today = ReadingTrends.dayStart(s.timestamp) == ReadingTrends.dayStart(System.currentTimeMillis())
-    val kind = when (s.getTriggerLabel()) { "Morning" -> "Morning reading"; "Manual" -> "Reading"; "Phone camera" -> "Phone camera reading"; "Exercise", "Cool-down" -> s.getTriggerLabel(); else -> "Automatic reading" }
+    val kind = when (s.getTriggerLabel()) { "Morning" -> "Morning reading"; "Manual", com.pulsehrv.app.mobile.strap.StrapPairs.SOURCE -> "Reading"; "Phone camera" -> "Phone camera reading"; "Exercise", "Cool-down" -> s.getTriggerLabel(); else -> "Automatic reading" }
     return "$kind, " + SimpleDateFormat(if (today) "h:mm a" else "EEE d MMM, h:mm a", Locale.getDefault()).format(Date(s.timestamp))
 }
 
@@ -177,12 +200,6 @@ private fun TagRow(tags: Set<String>, onAdd: () -> Unit) = FlowRow(Modifier.padd
 /** For those who want to look inside: every measure, the beats, and the methods side by side. */
 @Composable
 private fun Advanced(s: MeasurementSession, b: ReadingInsights.Baseline, ui: ReadingDetailUiState) {
-    if (s.sensorSource == com.pulsehrv.app.mobile.strap.StrapPairs.SOURCE) {
-        val all by com.pulsehrv.app.mobile.MeasurementHistoryRepository.allSessions.collectAsState()
-        com.pulsehrv.app.mobile.strap.StrapPairs.watchFor(s, all)?.let { w ->
-            Text("Watch at the same time: HRV ${w.rmssdStandard.roundToInt()} ms, heart ${w.heartRateAvg} bpm", color = HealthColors.titleColor, fontSize = TypeScale.body)
-        }
-    }
     AdvancedMeasures(s, b)
     BeatDetailSection(ui.beats)
     if (ui.comparison.isNotEmpty() && s.beatSource != "STRAP") MethodComparison(ui.comparison, s.beatSource)

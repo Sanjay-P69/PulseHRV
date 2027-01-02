@@ -42,6 +42,16 @@ class SleepReportTest {
         assertEquals(listOf(3L, 8L), NightShape.wakeUps(night).map { (it.to - it.from) / 60_000 })
     }
 
+    @Test fun averagesOfEarlierNightsNeedTwoNights() {
+        val day = 40 * 86_400_000L
+        // Nights ending 01:00 to 08:00 of each day; heart rate 60 last night, 62 the one before, 70 four nights back.
+        fun night(back: Int) = Sleep(day - back * 86_400_000L + at(60), day - back * 86_400_000L + at(480), emptyMap(), 420)
+        val nights = listOf(0, 1, 2, 4).map(::night)
+        val heart = nights.zip(listOf(99, 60, 62, 70)).associate { (n, bpm) -> n.start to listOf(n.start to bpm) }
+        assertEquals(listOf(61, 64, 64), SleepReport.of(day, nights, heart, 58)!!.pastAverages)
+        assertEquals(listOf(null, null, null), SleepReport.of(day, listOf(night(0)), heart, 58)!!.pastAverages)
+    }
+
     @Test fun usualCurveIsTheMiddleOfEarlierNights() {
         val nights = listOf(60, 62, 70).map { bpm -> at(0) to listOf(at(1) to bpm, at(20) to bpm - 2) }
         assertEquals(listOf(62, 60), NightShape.usualCurve(nights, stepMin = 15).map { it.second })

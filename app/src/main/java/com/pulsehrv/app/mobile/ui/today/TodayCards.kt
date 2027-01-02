@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -78,7 +79,7 @@ internal fun mainResultTime(s: MeasurementSession, now: Long): String = when {
     else -> "Latest reading, ${fmt("h:mm a", s.timestamp)}"
 }
 
-/** The one main thing on the screen: a word, one sentence, HRV on its normal range, and the last 7 mornings. */
+/** The one main thing on the screen: a word, one sentence, HRV on its normal range, then 3, 7 and 30 days at that hour. */
 @Composable
 internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (MeasurementSession) -> Unit) {
     val s = state.summary.main
@@ -98,41 +99,52 @@ internal fun MainResultCard(state: TodayUiState, now: Long, onOpen: (Measurement
     val during = s.id in state.during
     Surface(onClick = { onOpen(s) }, modifier = Modifier.padding(start = Space.l, end = Space.l, top = Space.s).fillMaxWidth(), shape = shape, color = HealthColors.cardBackground) {
         Column(Modifier.padding(20.dp)) {
-            Text(mainResultTime(s, now), color = HealthColors.subtitleColor, fontSize = TypeScale.body)
-            NewerReading.note(s, state.allSessions, state.summary.notTaken.filter { it.why != TodaySummary.Why.POOR }.map { it.timestamp to it.why.word },
-                now, ReadingTrends.dayStart(now)) { fmt("h:mm a", it) }?.let { Text(it, color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp) }
-            com.pulsehrv.app.mobile.ui.common.rememberReadingNote()(s)?.let { Text(it.full, color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 22.sp) }
-            Text(if (during) "During breathing" else st.title, color = if (during) HealthColors.titleColor else stateColor(st), fontSize = TypeScale.display, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Space.xs))
-            Text(if (during) PracticeReadings.NO_VERDICT else ReadingInsights.sentence(s, b), color = HealthColors.titleColor, fontSize = TypeScale.body, lineHeight = 23.sp, modifier = Modifier.padding(top = Space.xs))
-            Row(Modifier.fillMaxWidth().padding(top = Space.m), verticalAlignment = Alignment.Bottom) {
-                Text("${s.rmssdStandard.roundToInt()}", color = HealthColors.titleColor, fontSize = 36.sp, fontWeight = FontWeight.Medium, style = tabular, modifier = Modifier.alignByBaseline())
-                Text(" ms HRV", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.alignByBaseline().weight(1f))
-                if (!during) Text("Energy ${s.energyWelltory}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.alignByBaseline())
+            val newer = NewerReading.note(s, state.allSessions, state.summary.notTaken.filter { it.why != TodaySummary.Why.POOR }.map { it.timestamp to it.why.word },
+                now, ReadingTrends.dayStart(now)) { fmt("h:mm a", it) }
+            val note = com.pulsehrv.app.mobile.ui.common.rememberReadingNote()(s)
+            // A newer reading taken while breathing is in the list below, not up here.
+            val skipped = state.summary.readings.firstOrNull { it.id in state.during && it.timestamp > s.timestamp }
+            val words = listOfNotNull(
+                skipped?.let { "The ${fmt("h:mm a", it.timestamp)} reading was taken during breathing, which raises HRV, so it is not judged. The one before it is shown." },
+                // "Nothing newer" would contradict the breathing line above it.
+                newer?.takeUnless { skipped != null && it.startsWith("nothing newer") }?.let { it.replaceFirstChar(Char::uppercase) + "." },
+                note?.full,
+                if (during) PracticeReadings.NO_VERDICT else ReadingInsights.sentence(s, b)
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(mainResultTime(s, now), color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+                Mark("About this reading", alert = skipped != null || note != null || newer?.startsWith("nothing newer") == false) { words.forEach { MarkLine(it) } }
             }
-            if (!during) NormalStrip(s.rmssdStandard, b.referenceFor(s).range, stateColor(st), HealthColors.cardBackground, Modifier.fillMaxWidth().padding(top = Space.s))
-            if (!during) Text(ReadingInsights.placeText(s, b), color = HealthColors.subtitleColor, fontSize = TypeScale.body, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
-            // Both devices read at once: show the watch's figure with the strap's.
-            if (s.sensorSource == com.pulsehrv.app.mobile.strap.StrapPairs.SOURCE) {
-                val everything by com.pulsehrv.app.mobile.MeasurementHistoryRepository.allSessions.collectAsState()
-                com.pulsehrv.app.mobile.strap.StrapPairs.watchFor(s, everything)?.takeIf { !it.isLowQuality && it.rmssdStandard > 0f }?.let { w ->
-                    Text("Strap ${s.rmssdStandard.roundToInt()} ms · watch ${w.rmssdStandard.roundToInt()} ms at the same time", color = HealthColors.titleColor, fontSize = TypeScale.body, modifier = Modifier.padding(top = 6.dp))
+            val usual = com.pulsehrv.app.mobile.ui.common.rememberHourAverages(state.allSessions, state.during).at(s.timestamp)
+            val watch = com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()[s.id]
+            if (watch != null) {
+                Row(Modifier.fillMaxWidth().padding(top = Space.s)) {
+                    Spacer(Modifier.weight(1f))
+                    Text("Strap", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
+                    Text("Watch", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
+                }
+                listOf(Triple("HRV (ms)", "${s.rmssdStandard.roundToInt()}" to "${watch.rmssdStandard.roundToInt()}", 40.sp),
+                    Triple("Heart (bpm)", "${s.heartRateAvg}" to "${watch.heartRateAvg}", 22.sp)).forEach { (name, v, size) ->
+                    Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$name: strap ${v.first}, watch ${v.second}" }, verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.weight(1f))
+                        Text(v.first, color = HealthColors.titleColor, fontSize = size, fontWeight = FontWeight.SemiBold, style = tabular, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
+                        Text(v.second, color = HealthColors.subtitleColor, fontSize = size, style = tabular, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
+                    }
+                }
+                if (!during) com.pulsehrv.app.mobile.ui.common.HourAverageColumns(usual, Modifier.padding(top = Space.m), caption = "Strap usual at this time, ms", now = s.rmssdStandard.roundToInt())
+            } else Row(Modifier.fillMaxWidth().padding(top = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                // One under the other: the device the figure came from, then the watch read at the same moment.
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                    com.pulsehrv.app.mobile.ui.common.SourceStamp(s)
+                }
+                ReadingRing(s.rmssdStandard, if (during) null else b.referenceFor(s).range, stateColor(st))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    if (!during) com.pulsehrv.app.mobile.ui.common.HourAverageSide(usual, s.rmssdStandard.roundToInt())
                 }
             }
-            state.summary.morning?.takeIf { it.reading.id != s.id || it.late }?.let { MorningLine(it, b, onOpen) }
-        }
-    }
-}
-
-/** The last seven mornings, on a card of its own. */
-@Composable
-internal fun WeekCard(week: TodaySummary.Week) {
-    if (week.days.count { it.rmssd != null } < 2) return
-    Surface(Modifier.padding(start = Space.l, end = Space.l, top = Space.s).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = HealthColors.cardBackground) {
-        Column(Modifier.padding(20.dp)) {
-            Text(if (week.mornings) "Last 7 mornings" else "HRV, last 7 days", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-            WeekChart(week, Modifier.fillMaxWidth().height(140.dp).padding(top = Space.xs))
-            if (week.mornings && week.days.any { it.late && it.rmssd != null })
-                Text("Open dot: the morning reading was missed, a later one is used.", color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 19.sp)
+            Text(if (during) "During breathing" else st.title, color = if (during) HealthColors.titleColor else stateColor(st), fontSize = TypeScale.headline, lineHeight = 30.sp,
+                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            if (!during) Text("Energy ${s.energyWelltory}", color = HealthColors.subtitleColor, fontSize = TypeScale.body, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -158,54 +170,22 @@ internal fun NormalStrip(value: Float, range: PersonalNormal.Range, dot: Color, 
     }
 }
 
+/** One breathing practice that fits now; on top while HRV is low. */
 @Composable
-private fun WeekChart(week: TodaySummary.Week, modifier: Modifier) {
-    val line = HealthColors.teal; val band = HealthColors.teal.copy(alpha = 0.16f); val bg = HealthColors.cardBackground
-    val ink = HealthColors.titleColor; val sub = HealthColors.subtitleColor
-    val measurer = rememberTextMeasurer()
-    val words = week.days.filter { it.rmssd != null }.joinToString { "${fmt("EEEE", it.dayStart)} ${it.rmssd!!.roundToInt()}" }
-    Canvas(modifier.semantics { contentDescription = "HRV in ms: $words. Normal ${week.normal.low.roundToInt()} to ${week.normal.high.roundToInt()}." }) {
-        val v = week.days.map { it.rmssd }
-        val lo = minOf(v.filterNotNull().min(), week.normal.low); val hi = maxOf(v.filterNotNull().max(), week.normal.high)
-        val top = 24.dp.toPx(); val bottom = size.height - 46.dp.toPx()
-        val step = size.width / 7f
-        fun x(i: Int) = step * (i + 0.5f)
-        fun y(k: Float) = bottom - (k - lo) / (hi - lo).coerceAtLeast(1f) * (bottom - top)
-        drawRect(band, Offset(0f, y(week.normal.high)), Size(size.width, y(week.normal.low) - y(week.normal.high)))
-        val pts = v.mapIndexedNotNull { i, k -> k?.let { i to Offset(x(i), y(it)) } }
-        val path = Path().apply { pts.forEachIndexed { n, (_, p) -> if (n == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
-        drawPath(path, line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        fun label(text: String, cx: Float, topY: Float, color: Color, bold: Boolean) {
-            val m = measurer.measure(text, TextStyle(color = color, fontSize = 14.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal))
-            drawText(m, topLeft = Offset(cx - m.size.width / 2f, topY))
-        }
-        pts.forEachIndexed { n, (i, p) ->
-            val r = (if (i == 6) 7.dp else 4.5.dp).toPx()
-            drawCircle(bg, r + 1.dp.toPx(), p); drawCircle(line, r - 1.dp.toPx(), p)
-            if (week.mornings && week.days[i].late) drawCircle(bg, r - 3.dp.toPx(), p)
-            // Under the dot at the bottom of a dip, so the line never crosses the number.
-            val dip = pts.size > 1 && listOfNotNull(pts.getOrNull(n - 1), pts.getOrNull(n + 1)).all { it.second.y < p.y }
-            label("${v[i]!!.roundToInt()}", p.x, if (dip) p.y + 6.dp.toPx() else p.y - 27.dp.toPx(), ink, i == 6)
-        }
-        week.days.forEachIndexed { i, d -> label(fmt("EEE", d.dayStart), x(i), size.height - 19.dp.toPx(), sub, i == 6) }
-    }
-}
-
-/** Shown only while the latest clean reading is below normal: one breathing practice that fits now. */
-@Composable
-internal fun NextStepCard(sessions: List<MeasurementSession>, now: Long, onStart: (String) -> Unit) {
+internal fun NextStepCard(sessions: List<MeasurementSession>, now: Long, low: Boolean, onStart: (String) -> Unit) {
     val context = LocalContext.current
     val pressure by HealthConnectRepository.bloodPressure.collectAsState()
     val rec = remember(sessions, pressure) {
-        ForYouNow.suggest(now, sessions, PracticeStore(context).data.value.history, pressure, lowReading = true)
+        ForYouNow.suggest(now, sessions, PracticeStore(context).data.value.history, pressure, lowReading = low)
     }
     val saved = PracticeStore(context).data.collectAsState().value.settings[rec.practice.id]
     val length = remember(rec.practice.id, saved) { BreathTimeline.durationText(BreathTimeline.totalSec(PracticeStats.configFor(rec.practice, saved))) }
-    Surface(Modifier.padding(start = Space.l, end = Space.l, top = Space.m).fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = HealthColors.cardBackground) {
+    Surface(Modifier.padding(start = Space.l, end = Space.l, top = Space.s).fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = HealthColors.cardBackground,
+        border = if (low) androidx.compose.foundation.BorderStroke(2.dp, HealthColors.moderate) else null) {
         Row(Modifier.padding(Space.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
             rec.mudras.firstOrNull()?.let { Box(Modifier.clip(RoundedCornerShape(16.dp))) { MudraPicture(it, Modifier.size(56.dp), corner = 16.dp) } }
             Column(Modifier.weight(1f)) {
-                Text("An earlier reading was below normal", color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 18.sp)
+                Text(if (low) "Your HRV is low. A few slow breaths may help." else "A practice that fits now", color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 18.sp)
                 Text("${rec.practice.name}, $length", color = HealthColors.titleColor, fontSize = TypeScale.title, lineHeight = 23.sp, fontWeight = FontWeight.Medium)
             }
             Button(onClick = { onStart(rec.practice.id) }, modifier = Modifier.heightIn(min = 48.dp),
@@ -227,51 +207,6 @@ internal fun listShapeH(i: Int, n: Int, big: Dp = 24.dp, small: Dp = 8.dp) = Rou
     topStart = if (i == 0) big else small, bottomStart = if (i == 0) big else small,
     topEnd = if (i == n - 1) big else small, bottomEnd = if (i == n - 1) big else small
 )
-
-/** Plain list, newest first: time, word and detail, a small strip, HRV in ms. Tap opens the reading. */
-@Composable
-internal fun ReadingRows(readings: List<MeasurementSession>, b: ReadingInsights.Baseline, onOpen: (MeasurementSession) -> Unit, afterWorkout: Set<String> = emptySet(), during: Set<String> = emptySet(),
-                         picked: Set<String>? = null, onPick: (Set<String>) -> Unit = {}) {
-    if (readings.isEmpty()) {
-        RowSurface(Modifier.padding(horizontal = Space.l)) {
-            Text("No readings yet today.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(horizontal = Space.l, vertical = 18.dp))
-        }
-        return
-    }
-    var all by rememberSaveable { mutableStateOf(false) }
-    val note = com.pulsehrv.app.mobile.ui.common.rememberReadingNote()
-    val more = readings.size - FIRST_READINGS
-    val shown = if (all || more <= 0 || picked != null) readings else readings.take(FIRST_READINGS)
-    val rows = shown.size + if (more > 0 && picked == null) 1 else 0
-    Column(Modifier.padding(horizontal = Space.l), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        shown.forEachIndexed { i, s ->
-            val st = ReadingInsights.state(s, b)
-            // A poor reading gets no verdict: its number can't be trusted.
-            val color = if (s.isLowQuality || s.id in during) HealthColors.subtitleColor else stateColor(st)
-            Row(
-                Modifier.fillMaxWidth().clip(listShape(i, rows)).background(HealthColors.row).clickable { if (picked == null) onOpen(s) else onPick(if (s.id in picked) picked - s.id else picked + s.id) }
-                    .heightIn(min = 64.dp).padding(horizontal = Space.l, vertical = Space.s),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (picked != null) Checkbox(checked = s.id in picked, onCheckedChange = null)
-                Text(fmt("h:mm a", s.timestamp), color = HealthColors.titleColor, fontSize = TypeScale.body, style = tabular, maxLines = 1, modifier = Modifier.widthIn(min = 64.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(if (s.isLowQuality) "Not clear" else if (s.id in during) "During breathing" else "${toneSymbol(st.tone)} ${st.title}", color = color, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-                    Text(if (s.isLowQuality) rowDetail(s) else listOfNotNull(note(s)?.short ?: "Soon after your workout".takeIf { s.id in afterWorkout }, rowDetail(s)).joinToString(" · "), color = HealthColors.subtitleColor, fontSize = 14.sp, lineHeight = 18.sp)
-                }
-                if (!s.isLowQuality && s.id !in during) NormalStrip(s.rmssdStandard, b.referenceFor(s).range, color, HealthColors.row, Modifier.width(44.dp), small = true)
-                Text(if (s.isLowQuality) "–" else "${s.rmssdStandard.roundToInt()}", color = HealthColors.titleColor, fontSize = TypeScale.body, fontWeight = FontWeight.Medium, style = tabular,
-                    textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 28.dp))
-            }
-        }
-        if (more > 0 && picked == null) Box(Modifier.fillMaxWidth().clip(listShape(rows - 1, rows)).background(HealthColors.row).clickable { all = !all }.heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
-            Text(if (all) "Show less" else "Show $more more", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium)
-        }
-    }
-}
-
-/** How many of today's readings show before "Show more". */
-private const val FIRST_READINGS = 5
 
 /** "Morning, good signal", "Auto, fair signal". */
 internal fun rowDetail(s: MeasurementSession): String {

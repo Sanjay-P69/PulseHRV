@@ -2,6 +2,15 @@
 
 What changed in each version, written for the owner (plain language, what you'll notice).
 Every PR that changes something visible adds a line under `[Unreleased]`.
+- Exercise report: strap and watch side by side, minutes in each heart zone and effort points for both. Strap recordings collected from the strap's memory now count.
+- Latest reading shows strap and watch together when both were taken.
+- Heart graph: Sleep, Exercise and Whole day buttons, and the highest point is easy to touch.
+- Polar data is laid out like History, and Today's boxes show a Strap mark.
+- Sleep report: strap and watch figures side by side, both heart lines on one small graph; Recovery and sleep on Today opens it directly.
+- Fixed: the exercise graph could name only the warm-up, stretched over the whole workout.
+- Settings is one screen of seven rows; the exercise and sleep reports show the main figures and graph first, with the rest one tap down.
+- Exercise heart graph: fits the screen with no sideways scrolling, shaded and named heart-rate zones, the exercise named in a box above, a bar showing warm-up, main workout and stretching, and a tap on a zone lights up your time in it.
+- The second "Pulse Reading" icon is gone: PulseHRV now has one icon. Measure from inside the app.
 - Night Insight: Data Insight → Night now explains how you recovered overnight, with charts, Samsung sleep and a downloadable Night PDF.
 - Each reading also shows Energy, an HRV score (0–100) and a rest-vs-alert balance.
 - Breathing: your Stress relief (in 9, quick out 2, rest growing 0 to 8 s) and Relaxation (in 4, out 8, rest 8) practices, a new Lung Builder, an add-cycles button during a session, background sound on by default, a smaller folding Feed card, and a clearer day view in the calendar. A long-pressed reading card now moves to the top.
@@ -14,6 +23,82 @@ and start a new empty `[Unreleased]`. Format adapted from Devasy/RepForge
 Sections (use only those that apply): Features added · Fixes · Changes · Removed · Known limitations
 
 ## [Unreleased]
+
+- "Your heart, today" now shows the whole day at once and holds still; slide a finger on it to read any time. The day's average heart rate is no longer pushed up by exercise.
+- Chest strap: one connection made with Polar's own toolkit; each night is also kept inside the strap; you are told if nothing is heard for 10 minutes; a Polar Sensor Logger beat file can be brought in.
+- Hand (mudra) drawings are dark and clear in the Light theme.
+- No slider under the exercise and sleep graphs: swipe to move along them, tap to read a point.
+- A shorter Your day card: one graph and no slider; slide a finger along the graph, or open Both graphs.
+- On the watch, tap a past reading to see it in full. A skipped automatic reading is shown only until another reading is taken.
+- Choose Light or Dark in Settings, whatever the phone is set to. New welcome cards. A bell for both halves of very quick breaths. Exercise is offered only with the chest strap on. The watch no longer shows an old screen before a reading starts.
+- PDF reports: PulseHRV's symbol on every page, your day or week for comparison, and two new ones: sleep over 30 or 60 nights and exercise over 5 weeks (History, then Sleep or Exercise, then the PDF button).
+- Today is simpler: your reading in a ring, three tiles for sleep, exercise and breathing, what to do next, and one graph. Everything else opens with one tap.
+- Progress of the day says which mark is watch, strap or camera.
+- The key under Your heart today takes less room.
+- Today's readings and the latest reading show only the averages you switched on.
+- Today's exercise shows sideways heart-rate graphs; the workout PDF now has heart and weekly effort graphs.
+- Pull Today down to read the latest data again.
+- Bottom bar: choose Shrink, Hide or Stay in Settings; changing tabs is livelier.
+- Data is named as from your watch or Health Connect instead of Samsung.
+
+### Make Today your own
+- Settings, Customise Today: order the cards by dragging, and open, close or hide them, for four times of day.
+- Settings, Average lines: choose the 3, 7 and 30-day lines for Today and for History.
+- The latest reading shows three small usual figures; graphs show a smooth trend with your readings as dots.
+- New Fitness card: VO2 max, how it compares for your age, and workout calories.
+
+### Recording inside the strap
+- Settings, Polar data: the H10 can keep a recording itself, to be collected later.
+
+### Chest strap
+- Recording keeps trying instead of giving up, and starts again if Android closes it.
+
+### Today through the day
+- The page order now follows the time of day and your exercise, and your evening stays until 1 am.
+- Tick 3, 7 or 30 days to show those average lines on the graphs.
+
+### Today
+- Explanations are behind small marks, so the page is mostly figures. The top card skips readings taken during breathing.
+
+### Breathing
+- New thin drawings in the circle show the nose (with thumb or finger for one side) and each shape of the mouth.
+- Very fast breaths ring a soft bell instead of saying words.
+- On the watch, HRV shows as a white dotted line across the breath line.
+
+### Watch: Last readings
+- Shows your 6 newest readings. A skipped reading is at the top only until a newer reading is taken, then it moves to the bottom.
+
+### Watch
+- A finished breathing exercise no longer stays on the watch's reading screen.
+
+### Workout report
+- Exercise names on the heart graph now follow warm-up, main workout and stretching.
+- A new "Chest strap" section, also in the PDF: heart rate for each part, and how fast it came down afterwards.
+
+### The chest strap leads
+- When strap and watch measured together, the strap figure is large and counted; the watch figure sits small beside it and is shown in graphs as a hollow circle.
+- The Both / Strap / Watch buttons are gone. Every reading says Strap, Watch or Camera.
+- Sleep shows the strap's night HRV and lowest heart rate when it heard at least 80% of the night.
+- Deleting a strap reading also deletes the watch reading taken with it, after telling you.
+- The breathing exercise page has a "Measure HRV" switch above Start.
+
+### Exercise, reading button and watch screen
+- After you exercise, its report is at the top of Today, under your latest reading, and "Ready for exercise?" waits until the next morning.
+- A line at the bottom of Today says when data last came in from the watch, strap or another app.
+- One round button with all the ways to measure; the camera comes first when neither watch nor strap is connected. "Polar data" is now in Settings.
+- Recent breathing cards have a "Measure HRV" switch.
+- On the watch, every reading uses one screen with the time left, heart rate and an HRV line. Breathing during a reading adds a purple ring for the breathing time.
+
+### Reading button with the chest strap
+- The button counts 10 seconds while it looks for the strap. If there is none, it says so, counts 10 more, and measures with the watch only. Start now and Cancel are on both.
+- If the watch is not ready it says why, with Try again.
+
+### Today and History by time of day
+- Today opens with one sentence and only the boxes that matter at that hour; the rest fold to one line, or sit under "More".
+- Latest reading and every recent reading are compared with your 3, 7 and 30-day average for the same time of day.
+- "Last 7 mornings" shows your usual for each weekday.
+- History's day view now reads like Today. Breathing, exercise, heart graph and timeline fold to one line.
+- The reading button uses the watch when no strap is found.
 
 ### After your second video
 - Today opens with your latest reading. The morning questions come first only until you answer them, then move to the bottom. The faces are back, with the word beside them.
@@ -46,6 +131,10 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 - Under today's breathing the line now says "Controlled breathing", not "Slow breathing".
 
 ### Fixed
+- The reading button now uses the watch when the chest strap is not there.
+- Today starts with the latest reading, then last night on one small graph (sleep stages, heart rate, HRV).
+- New: HRV around this time of day for today, 3, 7 and 30 days, and the averages under each reading.
+- "Ready for exercise?" shows until 1 pm. The "This morning" box is gone.
 - A night recording now says how much of the night was captured and why there are breaks (More, Polar data).
 - The app no longer stops by itself after many watch readings in a day (it stopped the night strap recording at 6 am).
 

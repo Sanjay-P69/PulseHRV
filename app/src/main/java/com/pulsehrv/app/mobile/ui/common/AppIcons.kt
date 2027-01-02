@@ -68,9 +68,6 @@ object AppIcons {
     val sliders = line("sliders", "M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4")
     val info = line("info", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5")
 
-    // Breath cue pictures
-    val nose = line("nose", "M13 3c0 5-5 9-5 13a3 3 0 0 0 4.5 2.6A3 3 0 0 0 17 17M8 16c-1.5 0-2 .8-2 1.5")
-    val mouth = line("mouth", "M3 12c3-4 6-4 9-2 3-2 6-2 9 2-3 5-15 5-18 0zM3 12h18")
-    val mouthWide = line("mouthWide", "M12 3c-4 0-6 4-6 9s2 9 6 9 6-4 6-9-2-9-6-9zM8 9h8")
+    // Breath cue pictures of the nose and mouth are in ui/pranayama/CueIcons.kt
     val hold = line("hold", "M9 6v12M15 6v12")
 }

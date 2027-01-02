@@ -56,10 +56,13 @@ internal fun PeriodView(
     val points = remember(state, practices, fitify, month, now) { HistoryActivity.of(practices.history, fitify.workouts, state.workouts, month, now) }
     val hrv = remember(state, month, morningsOnly) { HistoryPeriod.stats(state.sessions, HistoryMetric.HRV, month, morningsOnly, b, now) }
     if (all) Totals(hrv, month, points)
+    val watchBeside = com.pulsehrv.app.mobile.ui.common.rememberWatchBeside()
+    val hrvWatch = remember(hrv, watchBeside) { HistoryPeriod.beside(state.sessions, watchBeside, hrv) }
 
     ChartCard(HistoryPeriod.headline(hrv, month)) {
         if (hrv.average != null) {
-            DotChart(dots(hrv, month), hrv.band, "HRV in ms", Modifier.padding(top = 8.dp), big = true)
+            DotChart(dots(hrv, month), hrv.band, "HRV in ms", Modifier.padding(top = 8.dp), big = true, beside = hrvWatch)
+            BesideNote(hrvWatch)
             BandNote(hrv.band, b.isPersonal)
         } else Text("Take a reading, or keep automatic readings on, and your HRV is drawn here.", color = HealthColors.subtitleColor, fontSize = TypeScale.body, modifier = Modifier.padding(4.dp))
         if (morningsOnly && !hrv.mornings && hrv.average != null) Text("No morning readings here, so each ${if (month) "week" else "day"} is the middle of all its readings.", color = HealthColors.subtitleColor, fontSize = TypeScale.caption, modifier = Modifier.padding(top = 4.dp))
@@ -165,15 +168,17 @@ internal fun SleepPeriodView(state: InsightUiState, month: Boolean, now: Long) =
     val points = remember(state, month, now) { HistoryActivity.of(emptyList(), emptyList(), emptyList(), month, now) }
     val labels = points.map { label(it.from, it.to, month) }
     val sleep = remember(state, points) { points.map { SleepTrend.average(state.sleep, it.from, it.to) } }
-    val night = remember(state, points) {
-        points.map { p -> SleepTrend.days(p.from, p.to).mapNotNull { nightSummary(state, it).avgRmssd }.takeIf { it.isNotEmpty() }?.average()?.toFloat() }
-    }
+    val strapPieces by com.pulsehrv.app.mobile.strap.StrapNights.pieces.collectAsState()
+    val nights = remember(state, points, strapPieces) { points.map { p -> SleepTrend.days(p.from, p.to).map { nightSummary(state, it) } } }
+    val night = nights.map { n -> n.mapNotNull { it.avgRmssd }.takeIf { it.isNotEmpty() }?.average()?.toFloat() }
+    val nightWatch = nights.map { n -> n.filter { it.strapLed }.mapNotNull { it.watchRmssd }.takeIf { it.isNotEmpty() }?.average()?.toFloat() }
     if (sleep.all { it == null } && night.all { it == null }) { HistoryNote("No sleep or night readings in this time."); return@Column }
     SleepBars(sleep, labels, month)
     if (night.any { it != null }) Box(Modifier.padding(top = 12.dp)) {
         ChartCard("Night HRV") {
             val band = PersonalNormal.reference(PersonalNormal.Kind.NIGHT, state.baseline.normal).range
-            DotChart(night.mapIndexed { i, v -> Dot(i / (night.size - 1f), v, labels[i]) }, band, "Night HRV in ms", Modifier.padding(top = 8.dp), big = true)
+            DotChart(night.mapIndexed { i, v -> Dot(i / (night.size - 1f), v, labels[i]) }, band, "Night HRV in ms", Modifier.padding(top = 8.dp), big = true, beside = nightWatch)
+            BesideNote(nightWatch)
             BandNote(band, state.baseline.isPersonal)
         }
     }

@@ -77,6 +77,15 @@ fun wearUiState(
     phoneNearby: Boolean = true
 ) = WearUiState(service, latest, lastSkip, result, refused, recent, phoneNearby)
 
+/** How long the reading screen is held for a reading the service has not reported yet. */
+const val STARTING_MS = 4_000L
+
+/** The reading just asked for, shown as already running until the service says so (or [STARTING_MS] pass). */
+fun startingSnapshot(snap: ServiceSnapshot, asked: Pair<Long, Int>?, now: Long): ServiceSnapshot =
+    if (asked == null || snap.isMeasuring || now - asked.first >= STARTING_MS) snap
+    else snap.copy(isMeasuring = true, remainingSec = 180, measurementTotalSec = 180, activeTrigger = "MANUAL_180S",
+        beatTarget = asked.second, beatsCounted = 0, packet = snap.packet.copy(signalWeak = false, rmssd = 0f))
+
 /** A refusal is shown when it happened after the last OK (or after the app opened). */
 fun refusalShown(rejectedAtMs: Long, ackAtMs: Long): Boolean = rejectedAtMs > 0L && rejectedAtMs > ackAtMs
 
@@ -187,13 +196,20 @@ class WearMainViewModel(
     /** Refusals at or before this time are not shown: the app's start, then each OK. */
     private val refusalAckAt = MutableStateFlow(now())
 
+    /** A reading asked for on the watch that the service has not begun yet: when, and its beat target. */
+    private val starting = MutableStateFlow<Pair<Long, Int>?>(null)
+
+    /** The request the service has taken up. Kept beside each snapshot, so the two never disagree for a moment. */
+    private var taken: Pair<Long, Int>? = null
+
     private val service = flow {
         while (true) {
             val snap = link.snapshot()
             val (w, finished) = watch.next(snap, now())
             watch = w
             if (finished != null) result.value = finished
-            emit(snap)
+            if (snap.isMeasuring) taken = starting.value
+            emit(snap to taken)
             delay(500L)
         }
     }
@@ -206,25 +222,29 @@ class WearMainViewModel(
     }
 
     // No clock in the state itself: an unchanged state is equal, so the screen only redraws on a real change.
-    val state: StateFlow<WearUiState> = combine(service, saved, result, refusalAckAt) { snap, s, res, ack ->
-        wearUiState(snap, s.latest, s.skip, res, refusalShown(snap.startRejectedAtMs, ack), s.recent, s.nearby)
+    // Built on first use, so a reading asked for as the app opens is already in the first picture.
+    val state: StateFlow<WearUiState> by lazy { combine(service, saved, result, refusalAckAt, starting) { (snap, done), s, res, ack, asked ->
+        wearUiState(startingSnapshot(snap, asked.takeIf { it !== done }, now()), s.latest, s.skip, res, refusalShown(snap.startRejectedAtMs, ack), s.recent, s.nearby)
     }.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000L),
-        wearUiState(link.snapshot(), link.latestScore(), null, null, refused = false)
-    )
+        wearUiState(startingSnapshot(link.snapshot(), starting.value, now()), link.latestScore(), null, null, refused = false)
+    ) }
 
     fun onSensorPermissionGranted() = link.startServiceIfNeeded()
-    fun startReading() = link.startReading()
-    fun startBeatReading() = link.startBeatReading()
-    fun cancelReading() { watch = ReadingWatch(); link.cancelReading() }
+    fun startReading() = begin(0) { link.startReading() }
+    fun startBeatReading() = begin(BEAT_TARGET) { link.startBeatReading() }
+    /** The reading screen comes up at once: no old result or Home while the service gets going. */
+    private fun begin(beats: Int, start: () -> Unit) { starting.value = now() to beats; result.value = null; start() }
+    fun cancelReading() { watch = ReadingWatch(); starting.value = null; link.cancelReading() }
     fun dismissResult() { result.value = null }
     fun retryReading() { dismissResult(); startReading() }
-    fun dismissRefusal() { refusalAckAt.value = now() }
+    fun dismissRefusal() { starting.value = null; refusalAckAt.value = now() }
     fun setExercise(start: Boolean) = link.setExercise(start)
     fun toggleAutoReadings() = link.toggleAutoReadings()
     fun togglePhoneLink() = link.togglePhoneLink()
 
     companion object {
+        private const val BEAT_TARGET = 300
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer { WearMainViewModel(ServiceLink(this[APPLICATION_KEY]!!)) }
         }

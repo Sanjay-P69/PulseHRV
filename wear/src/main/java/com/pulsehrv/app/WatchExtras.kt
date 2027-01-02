@@ -33,14 +33,26 @@ object WatchTaps {
  * pauses or grows; cleared when it ends. Lets the watch show a reading and a practice side by side.
  */
 object PracticeMirror {
-    data class Practice(val name: String, val endMs: Long, val paused: Boolean, val pausedLeftSec: Int, val totalSec: Int = 0)
+    data class Practice(val name: String, val endMs: Long, val paused: Boolean, val pausedLeftSec: Int, val totalSec: Int = 0, val heardMs: Long = 0L)
     private val _now = MutableStateFlow<Practice?>(null)
     val now: StateFlow<Practice?> = _now
 
     /** "Name|endEpochMs|paused|leftSec|totalSec"; an empty payload ends it. */
-    fun received(payload: String) {
+    fun received(payload: String, nowMs: Long = System.currentTimeMillis()) {
         val p = payload.split('|')
-        _now.value = if (p.size < 4) null else Practice(p[0], p[1].toLongOrNull() ?: 0L, p[2] == "1", p[3].toIntOrNull() ?: 0, p.getOrNull(4)?.toIntOrNull() ?: 0)
+        _now.value = if (p.size < 4) null else Practice(p[0], p[1].toLongOrNull() ?: 0L, p[2] == "1", p[3].toIntOrNull() ?: 0, p.getOrNull(4)?.toIntOrNull() ?: 0, nowMs)
+    }
+
+    private const val LATE_MS = 15_000L
+    private const val PAUSED_MS = 30 * 60_000L
+
+    /** True once the practice cannot still be running, so the phone's "ended" message was lost. */
+    fun over(p: Practice, nowMs: Long): Boolean = if (p.paused) nowMs - p.heardMs > PAUSED_MS else nowMs > p.endMs + LATE_MS
+
+    /** The practice running now; one whose time is over is forgotten here. */
+    fun current(nowMs: Long = System.currentTimeMillis()): Practice? {
+        _now.value?.let { if (over(it, nowMs)) ended() }
+        return _now.value
     }
     fun ended() { _now.value = null; _phase.value = null; HrvLines.clear() }
 

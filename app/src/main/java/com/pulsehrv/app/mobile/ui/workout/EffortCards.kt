@@ -53,7 +53,7 @@ internal fun EffortCard(x: WorkoutExtras, dayIndex: Int, modifier: Modifier = Mo
             Line("Total", "${e.result.minutes.sum()}", "", "${e.result.points}", HealthColors.titleColor)
             Small("Harder minutes count for more. The zones are those of the graph above." + if (x.also.isEmpty()) "" else " Also counted: ${x.also.joinToString(", ")}.", Modifier.padding(top = Space.s))
         }
-        else -> Body("Effort needs heart rate for at least half of the workout. Start the exercise on your watch too, so it measures all the time.")
+        else -> Body("Effort needs heart rate for at least half of the workout. Wear the chest strap during the exercise, so your heart is measured all the time.")
     }
     HorizontalDivider(Modifier.padding(top = Space.l, bottom = Space.m), color = HealthColors.divider)
     Row {
@@ -108,7 +108,7 @@ internal fun hasEffect(x: WorkoutExtras) = x.recovery != null || x.drop != Worko
 
 /** HRV before and after the workout, and the pulse in the first minute of rest; each only when there is something to say. */
 @Composable
-internal fun EffectCards(x: WorkoutExtras) = Column(Modifier.padding(horizontal = Space.l), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+internal fun EffectCards(x: WorkoutExtras, modifier: Modifier = Modifier.padding(horizontal = Space.l)) = Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.m)) {
     x.recovery?.let { r ->
         PageCard {
             Head("HRV before and after")

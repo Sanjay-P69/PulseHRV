@@ -11,6 +11,21 @@ import org.junit.Test
 class HeartTimelineTest {
     private val min = 60_000L
 
+    /** An hour of exercise sends a sample every second, and rest one every five minutes: the hour must not outweigh the day. */
+    @Test fun theDaysAverageIsNotPulledUpByDenseExerciseSamples() {
+        val rest = (0 until 11 * 12).map { it * 5 * min to 60 }
+        val exercise = (0 until 3600).map { 11 * 60 * min + it * 1000L to 150 }
+        assertEquals(68, HeartTimeline.average(rest + exercise))
+        assertNull(HeartTimeline.average(emptyList()))
+    }
+
+    @Test fun theLineGoesThroughTheHighestAndLowestSamples() {
+        val samples = listOf(0L to 60, min to 148, 2 * min to 48, 6 * min to 70)
+        val values = HeartTimeline.withExtremes(HeartTimeline.lines(samples), samples).flatten().map { it.second }
+        assertEquals(148, values.max())
+        assertEquals(48, values.min())
+    }
+
     @Test fun samplesAreAveragedInFiveMinuteSteps() {
         val lines = HeartTimeline.lines(listOf(0L to 60, min to 70, 6 * min to 80), stepMs = 5 * min)
         assertEquals(1, lines.size)
@@ -96,6 +111,19 @@ class HeartTimelineTest {
     @Test fun ofTwoOverlappingSessionsTheLargerOverlapWins() {
         val w = FitifyWorkout(0L, "A", 20, 0, emptyList(), 0)
         assertEquals(2 * min..21 * min, HeartTimeline.sessionFor(w, listOf(-5 * min..4 * min, 2 * min..21 * min)))
+    }
+
+    @Test fun oneWatchSessionOverWarmUpMainAndStretchStretchesNone() {
+        fun w(start: Long, minutes: Int, name: String, exercise: String) = FitifyWorkout(start, name, minutes, 0, listOf(FitifyExercise(exercise, listOf(FitifySet(30, true)))), 1)
+        val spans = HeartTimeline.exercises(listOf(w(0, 3, "Warm Up", "March"), w(3 * min, 26, "Strength", "Squats"), w(29 * min, 12, "Stretch", "Fold")), listOf(0L..43 * min))
+        assertEquals(listOf(0L to 3 * min, 3 * min to 29 * min, 29 * min to 41 * min), spans.map { it.from to it.to })
+    }
+
+    @Test fun aLongSessionDoesNotStretchTheWarmUpWhenTheMainWorkoutHasItsOwn() {
+        fun w(start: Long, minutes: Int, name: String) = FitifyWorkout(start, name, minutes, 0, listOf(FitifyExercise(name, listOf(FitifySet(30, true)))), 1)
+        // The owner's 1 Jan morning: one session over everything, and another just over the Tabata.
+        val spans = HeartTimeline.exercises(listOf(w(0, 3, "Warm Up"), w(4 * min, 19, "Tabata"), w(24 * min, 10, "Stretch")), listOf(0L..36 * min, 4 * min..23 * min))
+        assertEquals(listOf(0L to 3 * min, 4 * min to 23 * min, 24 * min to 34 * min), spans.map { it.from to it.to })
     }
 
     @Test fun aRepSetCountsItsRest() {

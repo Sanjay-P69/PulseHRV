@@ -107,11 +107,19 @@ class PhoneScreensTest {
     private val lowDay get() = SampleSessions.todayState(upToHour = 14)
     private val offline = watchOk.copy(connected = false)
 
+    @Test @Config(qualifiers = "w390dp-h1300dp-notnight") fun customiseToday() = screen("customise_today") { com.pulsehrv.app.mobile.ui.settings.CustomiseTodayPage() }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-notnight") fun averageLines() = screen("average_lines") { com.pulsehrv.app.mobile.ui.settings.AverageLinesPage() }
+
+    @Test @Config(qualifiers = "w390dp-h900dp-night") fun fitness() = screen("fitness_card") { com.pulsehrv.app.mobile.ui.today.FitnessCard(com.pulsehrv.app.mobile.ReadingTrends.dayStart(SampleSessions.at(10))) }
+
     @Test @Config(qualifiers = "w390dp-h1620dp-notnight") fun today_normal() = today("today", normalDay, SampleSessions.at(10))
     @Test @Config(qualifiers = "w390dp-h1620dp-night") fun today_normal_dark() = today("today_dark", normalDay, SampleSessions.at(10))
     @Test @Config(qualifiers = "w390dp-h1760dp-notnight") fun today_low() = today("today_low", lowDay, SampleSessions.at(14), offline)
     @Test @Config(qualifiers = "w390dp-h1760dp-night") fun today_low_dark() = today("today_low_dark", lowDay, SampleSessions.at(14), offline)
     @Test @Config(qualifiers = "w390dp-h2100dp-notnight") fun today_low_largeText() = today("today_low_font130", lowDay, SampleSessions.at(14), offline, fontScale = 1.3f)
+    @Test @Config(qualifiers = "w390dp-h1900dp-night") fun today_evening() = today("today_evening", lowDay, SampleSessions.at(18))
+    @Test @Config(qualifiers = "w390dp-h1900dp-night") fun today_earlyMorning() = today("today_before_ten", SampleSessions.todayState(upToHour = 8), SampleSessions.at(8))
     @Test @Config(qualifiers = "w390dp-h844dp-notnight") fun today_empty() = today("today_empty", TodayUiState(noHistory, com.pulsehrv.app.mobile.insights.TodaySummary.of(emptyList(), noHistory, emptyList(), emptyList(), SampleSessions.at(10)), emptyList()), SampleSessions.at(10))
     @Test @Config(qualifiers = "w390dp-h844dp-notnight") fun today_measureMenu() = today("today_measure_menu", normalDay, SampleSessions.at(10), offline, menu = true)
     @Test @Config(qualifiers = "w390dp-h844dp-notnight") fun today_measuring() = today("today_measuring", normalDay, SampleSessions.at(10), watchOk.copy(measuringSecondsLeft = 80), measuring = "1:20")

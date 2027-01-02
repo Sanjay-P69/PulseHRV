@@ -6,6 +6,227 @@ change, important decision, or failed attempt worth remembering. Keep entries sh
 
 Template:
 ```
+## YYYY-MM-DD — <outcome in plain words>
+- Type: feat | fix | ui | refactor | decision | attempt-failed | chore
+- What changed: <files/modules, 1-3 lines>
+- Why: <user story or reason>
+- Verified: <build/test result, or what the owner must check on device>
+- Sources: <links to docs/OSS consulted, if any>
+- PR: <link> | Follow-ups: <next steps, if any>
+```
+
+## 2027-01-02 - Strap and watch together on the exercise report and latest reading; Sleep/Exercise views; Polar data like History
+- Type: ui
+- What changed: `strap/StrapHeart.kt` takes exercise heart rate from any strap recording covering a workout (memory, night piece); report shows both devices, zones and effort; latest reading shows both columns; heart card has Sleep, Exercise, Whole day chips and the peak is easy to pick; Polar data laid out like History; Strap mark on Today boxes. Old Chest strap fold removed (its per-workout figures moved into the zones card).
+- Why: owner, approved as drawn. Watch HRV method deliberately unchanged while a week of strap and watch pairs is collected.
+- Verified: app unit tests (StrapHeartTest), app and watch face debug builds, screenshots. Watch build and lint not run. Owner to check on the phone.
+- PR: https://github.com/Sanjay-P69/PulseHRV/pull/62
+
+## 2027-01-01 — Compact sleep report: strap and watch side by side, opened straight from Today
+- Type: ui
+- What changed: SleepReportCards (strap/watch figures, one small graph with both heart lines; detailed graph moved into Heart overnight), MiniSleepGraph (second dashed line, HRV dots thinned to half-hourly), Today's Recovery and sleep opens the report, a night without watch sleep shows the strap graph.
+- Why: owner asked for a compact report with strap and watch together.
+- Verified: app unit tests, app + watch face debug builds, screenshots, ui-reviewer findings applied. Watch build, lint and CI not checked. Owner to check on the phone.
+- PR: https://github.com/Sanjay-P69/PulseHRV/pull/62
+
+## 2027-01-01 - Warm-up no longer covers the workout; seven-row Settings; folded reports
+- Bug (owner, screen capture): the box said Warm Up everywhere. A long watch session matched only the warm-up when a shorter one matched the Tabata; now any session holding another workout's middle is ignored (unit test).
+- Settings: seven rows opening groups. Exercise and sleep reports: figures and graph first, one-at-a-time lines (`ui/common/FoldLine.kt`). Readings table already matched the drawing.
+- Verified (automated): app unit tests, app and watch face debug builds, ui-reviewer findings applied. Owner to check on the phone.
+
+## 2027-01-01 - Exercise graph fitted to the screen with shaded zones
+- Outcome: owner approved the drawing (clue from a Welltory report): no sideways scroll, no names on the graph, zones easy to find.
+- Seen on his data: Warm Up, Tabata and Stretching were all saved; the other names were only dropped for lack of room.
+- `ui/workout/WorkoutHeartGraph.kt` now draws its own graph (Today and exercise report); ui-reviewer must and should fixes applied.
+- Verified (automated): app unit tests, screenshots viewed, app and watch face debug builds. Owner to check on the phone.
+- Left: strap-only and other-app exercise (`OtherGraph`) and the PDF still use the old look.
+
+## 2027-01-01 - One icon only
+- Outcome: the owner saw two identical PulseHRV icons and asked to remove the second.
+- Removed `StartReadingActivity` (the "Pulse Reading" launcher icon) and its wiring; "Open Pulse Reading" by voice goes with it.
+- Also repaired: the template's code fence had swallowed every entry; the blank template is at the top again.
+- Verified (automated): app unit tests, app and watch face debug builds.
+
+## 2027-01-01 - Today's heart graph holds still
+
+- Outcome: the owner found the sideways graph jerky (video). The whole day now fits the card and only the marker line moves, following a finger; the slider and sideways scrolling are gone from this card; only highest and lowest are numbered; HRV readings are dots; the reading box above has a fixed height.
+- Fixed: "Average" counted raw samples, so densely sampled exercise read far too high. It now counts each 5 minutes once (`HeartTimeline.average`, unit tested).
+- Kept: today's graph still ends at the present hour. Night, workout and breathing graphs are unchanged.
+- Verified (automated): app unit tests, screenshots and debug build. Owner to check on the phone: the feel of sliding, and that the average looks right.
+
+## 2027-01-01 - One strap connection through Polar's kit, nightly backup in the strap, logger import
+- Owner: our app missed the strap for a long while; Polar Sensor Logger recorded the whole night. Approved the plan.
+- Read from the phone: night began 22:00, no beats until 22:25; auto night was off afterwards (turned on again at the
+  owner's request). Logger is built on the Polar BLE SDK. Cause of the silent 25 minutes is not known.
+- `strap/StrapHub.kt`: one connection for every listener; Polar kit for Polar straps, else GATT (`GattStrap`).
+  Night: backup recording in the H10's memory, collected in the morning; alert after 10 silent minutes; diary.
+  Beat times are rebuilt from intervals (bunched arrival no longer counts as lost). `LoggerImport` for `_RR.txt`.
+- Verified (automated): app unit tests (incl. `StrapReliabilityTest`), debug build, ui-reviewer findings applied.
+  Installed on the phone; app opens. NOT proven: connecting, a night, streaming while the strap records, collection,
+  the alert, the import. Design: docs/superpowers/specs/2027-01-01-strap-night-reliability-design.md
+- Sources: https://github.com/polarofficial/polar-ble-sdk
+
+## 2026-12-31 - Hand drawings readable in Light; smaller "share" build
+- Owner: mudra drawings almost invisible in the light theme; wants the app file in the Claude app (30 MB limit).
+- Cause: the forced Light choice left Android picking the night (pale) drawings on a dark phone. Now the lines are painted by the app's theme (dark ink in Light).
+- New build type "share": debug key, unused library code removed (R8, no renaming or optimising), app/share-rules.pro. About 21 MB against 40.
+- Verified (automated): app unit tests, share build, drawing picture viewed, same signing certificate as debug. The share build has NOT been run on a phone. UI reviewer not run (one colour change).
+
+## 2026-12-31 - Sliders removed from exercise and sleep graphs
+- Owner: remove both bars. Swipe and tap read the graph; a graph that fits reads on a finger slide. Heart-today and History keep their sliders.
+- Verified (automated): app unit tests and debug build. Not seen on the phone (unplugged).
+
+## 2026-12-31 - Short "Your day" card; status bar icons on full-screen pages
+- Owner: the drawing showed the day card without a slider; the installed one had two graphs and a slider.
+- Changed: Today and the "Your day" page use one graph, no slider (slide on the graph), "Both graphs" for the second; History keeps the slider card. Forced Light no longer leaves white clock/battery icons on full-screen pages.
+- Verified (automated): app unit tests and debug build; reviewer should-fix items done. On the phone: installed; screenshot of the short card and dark icons seen before the review fixes (number size changed after).
+- Owner to check: the larger number on the card, "Both graphs", sliding a finger along the graph.
+
+## 2026-12-31 - Watch: past readings open; skipped auto reading shown only while current
+- Owner: skipped-reading details on the watch are wrong; Last readings cards do not open.
+- Changed: a tap opens one reading (HRV, energy, heart rate, SDNN, manual or auto); the watch now stores these with each reading (older ones have less). A skip shows only if no reading was taken since, says it was an auto reading, and gives the day if not today.
+- Verified (automated): :wear unit tests and debug build; screen pictures viewed; reviewer "should fix" items done.
+- Not known: exactly which skip detail was wrong. The watch could not be reached to read its skip record. Owner to check on the watch: tap a card, swipe back, and the skip line.
+
+## 2026-12-31 - Watch start flash, fast-breath bells, strap-only exercise, light/dark choice, new welcome cards
+- Owner: old screen flashed before a manual reading after a weak one; bell only on the fast out-breath; watch Exercise not useful, offer exercise only with the strap; redo intro cards; force light or dark.
+- Flash causes: the "starting" flag was cleared a moment before the new service snapshot arrived; the chooser closed before the next screen; the last reading's weak-signal packet stayed until the first tick.
+- Changed: those three; bell on both fast breaths (higher in); Exercise row removed from the watch; phone menu offers strap exercise only while beats arrive; Settings "Light or dark" (ThemeChoice); five welcome cards.
+- Verified (automated): :app and :wear unit tests, debug builds incl. watchface; reviewer findings fixed. Lint not run.
+- Owner to check on device: no flash after a failed reading; both bells; Exercise appears a few seconds after opening the round button with the strap on; forced Light/Dark, including the clock and battery icons.
+
+## 2026-12-31 - PDF reports: one title and footer, new comparisons, two long reports
+- Owner asked for presentable, detailed reports with PulseHRV and its symbol in the title and footer, and nothing removed.
+- Changed (`report/` package): shared title band and footer; reading report is 2 pages with "Your day up to this reading"; night report adds sleep length against the 6 nights before and paginates all readings; day chart shows sleep, exercise and breathing blocks; week/month start with a verdict and a line per day, and "learned about you" has its own page; workout report adds 4 weeks and HRV before/after. New: sleep report for 30 or 60 nights and a 5-week exercise report, from History > Sleep or Exercise > PDF. Health Connect is now read 36 days back.
+- Verified (automated): :app unit tests (new ReportFactsTest) and debug build, :wear and :watchface builds; page pictures from ReportPagesTest looked at; reviewer's ten findings fixed. Lint not run.
+- Owner to check on the phone: each PDF opens and reads well with real data; long reports take a few seconds.
+- Follow-up: PdfReportGenerator.kt is still over 800 lines; move reading/day/period into `report/`.
+
+## 2026-12-31 - Today: compact reading card; Exercise and Fitness joined
+- Owner asked: device labels left of the ring and usual 3/7/30 figures right of it (no separate boxes); one 'Exercise and fitness' box, also opened by the Exercise tile.
+- Verified (automated): :app unit tests and debug build; Today screenshots looked at. Wear not rebuilt (no change).
+- Owner to check on the phone.
+
+## 2026-12-31 - Today redesigned: summary first, detail one tap deeper
+- Why: owner asked for a clear, crisp Today to the standard of leading health apps (design: docs/superpowers/specs/2026-12-31-today-redesign-design.md).
+- Changed: reading in a ring of the usual range; tiles (sleep, exercise, breathing); "Next for you"; one day graph ("Show ... as well" opens both); other cards are rows or small previews that open their own page (`ui/today/TodaySummaryParts.kt`). Customise Today: Open now shows the card or preview, Closed a row; Exercise advice and breathing stay under "Next for you".
+- Verified (automated): :app, :wear unit tests and debug builds, :watchface build; Today screenshots looked at; ui-reviewer findings 1-3 and most should-fix items fixed. Lint not run.
+- Owner to check on the phone: every row and tile opens and closes; Select and delete in Today's readings; a strap-only exercise on the tile.
+- Left as before: reading explanations stay behind the info mark; Exercise and Breathing do not move when reordered.
+
+## 2026-12-30 - Today: device key, exercise graphs, pull to refresh, bottom bar, plain source names
+- Changed: device key shown on the day graphs; compact heart-card key; reading table and latest card follow the Average lines choice; ExerciseGraphs on Today; heart and week-effort graphs in the workout PDF; PullToRefreshBox (Health Connect re-read, watch reconnect); bar modes shrink/hide/stay and tab animation; 'Samsung' data labels now 'watch' / 'Health Connect'.
+- Verified (automated): :app unit tests and debug build.
+- Owner to check on the phone: pull down, bar modes, exercise graphs, PDF. Screenshot pictures not reviewed (run was stopped).
+
+## 2026-12-30 - Today made the owner's own: customise, average lines, trend line, fitness
+- Settings: Customise Today (four times of day; drag, Open/Closed/Hide) and Average lines (Today and History apart).
+- Latest reading: tall 3/7/30 columns replaced by three small figures with the difference from now.
+- Day and month graphs: a smooth trend line, readings stay as dots (`insights/Trend.kt`, from 5 readings; 8 in month).
+- Fitness card: VO2 max (measured from Health Connect, else Uth 2004 estimate), class by age and sex, history, Fitify calories.
+  Classes: Shvartz & Reibold 1990 as printed by Polar
+  https://support.polar.com/e_manuals/vantage-v2/polar-vantage-v2-user-manual-english/fitness-test.htm
+- Automated: phone tests, debug build, screenshots, review findings applied. Dragging NOT yet tried on the phone.
+
+## 2026-12-30 - Recording inside the H10's memory (owner accepted the Polar SDK licence)
+- Found: the 29-30 Dec night stopped at 00:53; the app was killed at 00:56 and was never restarted (fixed in the entry below).
+- `strap/StrapMemory.kt`: start / stop-and-collect through polar-ble-sdk 9.1.0 (JitPack), RR intervals. Only our
+  recordings (PHRV id) are removed, after the beats are written to the phone. Polar data page has the card and notice.
+- Licence: app must stay free; not for medical use; keep Polar's copyright notice; no Polar name in advertising.
+  https://github.com/polarofficial/polar-ble-sdk/blob/master/Polar_SDK_License.txt
+- Companion-device permissions from the SDK are removed in the manifest.
+- Automated: phone tests, debug build, review findings applied. NOT yet tried on the strap. Night does not use it by itself yet.
+
+## 2026-12-30 - Strap recording no longer gives up or waits on a stuck link
+- `StrapLink.revive`: a link off, stuck or silent for 30 s is remade (backs off to 5 min with no strap).
+- Night: waits till 2 am for the first beat; silence ends it only 5-10 am (manual day starts: after 1 h); restarted if Android closes it; saved every minute.
+- Exercise: restarted if closed, unless Finish was pressed. Strap screen says when a device sends heart rate only.
+- Automated: phone tests and debug build; ui-reviewer findings applied. NOT proven on the phone or strap.
+- Next: record in the H10's own memory (Polar BLE SDK 9.1.0 has RR; licence needs the owner's yes).
+- Fitbit Air: a public lab test found no RR over Bluetooth; Google Health API (cloud, 5-minute HRV) is the other route.
+  https://github.com/Tommycode3/fitbit-air-lab
+
+## 2026-12-29 - Today: three orders through the day, tick boxes for the average lines (owner approved)
+- `TodayLayout`: morning (until exercise or 10 am), day, evening (5 pm to 1 am; heart above exercise). Page day turns at 1 am.
+- Exercise suggestion until 9 pm, then report. Breathing suggestion from 5 pm on a low reading, closed, gone once opened and left.
+- "Heart, today" closed box; breathing done moved under More.
+- `AverageTicks`: 3/7/30-day ticks (default 7d, one shared choice) on day graphs and the sleep heart wave (now reads 31 nights).
+- Automated: phone tests and debug build; ui-reviewer must-fixes applied. Installed; owner to check the page at different hours.
+- Not covered by test pictures: exercise done, heart box, 00:30 page. Exercise graphs have no average lines (by choice).
+
+## 2026-12-29 - Today: figures on the page, words behind marks (owner approved the drawing)
+- `ui/today/Marks.kt`: amber "!" (something happened) and grey "i" (how to read) open a sheet. Used on the latest
+  reading, Progress of the day, the readings heading (not-taken row removed) and next to "Time".
+- Latest reading card: newest clear reading not taken during breathing; breathing one only if there is no other.
+- Automated: phone tests and debug build; ui-reviewer must-fix applied. Installed; screen was off, not seen on device.
+- Left open: graph end labels can overlap at 1.3x text (older fault); "Last 7 mornings" still shows its caption.
+
+## 2026-12-29 - Breathing: nose and mouth drawings, bell for fast breaths, HRV dots on the watch
+- Cue: thin ring and thin drawings (`CueIcons.kt`), one per mouth shape, thumb or ring finger on a closed nostril. Breath line thickness unchanged (owner).
+- Breaths of 1 s or less: one bell on each out-breath (`res/raw/breath_bell.wav`, made by script) instead of words.
+- Watch practice screen: HRV as a white dotted line, strap first while it is arriving.
+- Automated: phone and watch tests, three debug builds; ui-reviewer "ship", its three should-fixes applied. Installed on phone and watch.
+- Owner to check: bell loudness, pictures at real size, watch dots during a practice with HRV on.
+
+## 2026-12-29 - Watch "Last readings": 6 readings, old skip note goes to the bottom (owner asked)
+- Skip note leads only while no reading is newer than it. 20 readings are still kept, 6 shown.
+- Automated: watch tests and build. Installed on the watch; not yet seen on it.
+
+## 2026-12-29 - Watch showed "Inhale 0" and two rings on a plain reading
+- The watch kept a breathing practice whose "ended" message never arrived (phone had none running, seen with dumpsys).
+  `PracticeMirror.over/current` now drops it 15 s after its end, or after 30 min paused.
+- Why the message was lost is not known. Automated: watch tests and build. Installed on the watch; not yet seen on it.
+
+## 2026-12-29 - Workout report: warm-up names covered the whole morning; strap section added
+- Cause (his video, then the phone's own data): one watch session covered warm-up, main and stretch, and
+  `HeartTimeline.exercises` gave it to each. A shared session now stretches none. Sets Fitify never gave us now repeat
+  with the rounds beside them.
+- New `insights/StrapWorkout.kt` + `ui/workout/StrapCard.kt`: average/highest/lowest, each workout apart, one-minute
+  recovery, watch beside; also in the PDF. Recovery words as the watch's exercise summary.
+- Still open: Fitify sets were read for only 3 of 11 strength exercises that day; two HRV figures can overlap on the
+  before/after chart.
+- Automated: unit tests, phone and watch builds, the card drawn from that day's recording. Installed on phone and watch.
+
+## 2026-12-29 - Strap leads in Sleep, History and Today; Measure HRV on the exercise page (built; not tried on the phone)
+- Owner: no Both/Strap/Watch filter; stamp every reading; the watch is shown beside a paired strap reading but never
+  averaged; explain it once in How PulseHRV works, not on the cards.
+- `ui/common/SourceStamp.kt`, `strap/StrapPairs.companions/deleteTogether` (deleting a strap reading takes its watch
+  reading too, said in the dialog; proposed, not separately confirmed by the owner).
+- Night: `strap/StrapNights.kt`; strap night HRV and heart lead at 80% of the night captured; stages, time, score from the
+  watch; "your normal" stays watch-with-watch until 14 strap nights. "Ready for exercise?" still judges the night by watch.
+- Fixed on the way: paired watch readings were counted in the 3/7/30-day hour averages.
+- Automated: phone unit tests (incl. `StrapLeadTest`), debug build, screenshots. On device: nothing yet.
+
+## 2026-12-29 · Exercise on Today, one reading button, one watch reading screen (built; not yet tried on the devices)
+- Owner agreed the mocks. Spec: `docs/superpowers/specs/2026-12-29-exercise-buttons-watch-design.md`.
+- Today: report under the latest reading, "Ready for exercise?" hidden once exercised, "Updated:" line (`data/Received.kt`),
+  re-read once a minute while in front. Polar data moved to Settings. "Measure HRV" switch on recent breathing cards.
+- Watch: `WatchReading.kt` is the only HRV reading screen; the two-screen chooser and `WatchBreathingLines.kt` are gone.
+  `startingSnapshot` shows it for up to 4 s before the service reports, so no old screen flashes (cause not confirmed).
+- The watch's strap line only exists while the phone sends it, which today is during breathing.
+- Automated: phone and watch unit tests, debug builds, screenshots. On device: nothing yet.
+
+## 2026-12-28 · Countdown before the watch takes over from the strap (owner agreed the flow)
+- Type: fix. He reported that a manual reading from the phone did not get through; the one-tap button waited silently for
+  the strap for 10 s, and Back dropped the request. Now two 10 s countdowns (`ui/strap/StrapFallback.kt`), Start now,
+  Cancel, Try again. Also fixed: the watch comparison request was cancelled when the strap connected first.
+- His actual cause is not confirmed. Unverified on device: all of it.
+
+## 2026-12-28 · Today tab by time of day (built; not yet tried on the phone)
+- Owner approved mocks: see `docs/superpowers/specs/2026-12-28-today-tab-design.md`. Boxes open or fold by hour, the rest
+  under "More"; 3/7/30-day averages at the same hour; weekday usual on Last 7 mornings; reading button uses what is connected.
+- Removed with its behaviour: `TodayPlacesTest` (the question cards now live under More; rules tested in `TodayLayoutTest`).
+- Reading rows no longer show source/signal in the table; both are in the opened reading.
+- Owner then approved (B) the same layout for History's Day view, in this build; sleep report, workout report and heart
+  graph kept. `DayCards.order` and its test removed (order is now fixed). Week/Month unchanged, to be mocked next.
+- Unverified on device: everything here.
+
+## 2026-12-28 — Today and History: hour averages, one small night graph, one-tap reading without strap
+- Type: feat/fix. Owner's choices: averages graph all day; averages under every reading; Last night under the latest
+  reading until 1 pm. `insights/HourAverages.kt`: ±2 h, per-day mean, 3/7/30 days need 2/4/15 days.
+- Button bug: `startWatchNow` was cleared before waiting, which restarted the effect and dropped the request.
+- Night graph: strap data only when 80% captured, else watch. Unverified on the device.
+
 ## 2026-12-28 — Night log: why the first strap night was patchy
 - Type: feat. First night (27/28 Dec): 176 of 471 minutes had beats, about half the beats even in those; 3-min reading
   at 21:58 was complete. Cause unknown. `strap/NightLog.kt` now notes each 2-min break as Bluetooth, skin or silent,
@@ -313,15 +534,6 @@ Template:
 - `ExerciseInfo.studiedItself`: evidence not NONE, references listed, and the text does not say this exact exercise was not studied. 16 of 27 keep the section.
 - `WorkoutPdf.draw()` split from `make()` so the page can be drawn to a picture in tests (Robolectric cannot open PdfDocument). Body parts shared from BodyMap. `ExerciseKind.of(name)` picks a symbol by words in the name (unit test).
 - VO2 max (owner chose C): `Vo2Max.pick(measured, estimate)`. Measured = newest Vo2MaxRecord in Health Connect (READ_VO2_MAX added). Note: a CareClinic help page says Samsung keeps VO2 max out of Health Connect, so the estimate is likely what shows. Estimate = Uth 2004, 15.3 × HRmax/HRrest, HRmax Tanaka; HRrest = middle of clean morning readings' average pulse, 30 days, at least 3. Unit tests in Vo2MaxTest.
-
-## YYYY-MM-DD — <outcome in plain words>
-- Type: feat | fix | ui | refactor | decision | attempt-failed | chore
-- What changed: <files/modules, 1-3 lines>
-- Why: <user story or reason>
-- Verified: <build/test result, or what the owner must check on device>
-- Sources: <links to docs/OSS consulted, if any>
-- PR: <link> | Follow-ups: <next steps, if any>
-```
 
 ## 2026-12-27 — #53 combined (owner: "merge all agreed"); auto readings reported not working
 - Type: merge + open bug. Auto readings run on the watch; the phone's receive path is unchanged since the strap work

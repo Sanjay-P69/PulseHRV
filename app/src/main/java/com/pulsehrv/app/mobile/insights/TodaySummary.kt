@@ -39,7 +39,8 @@ data class TodaySummary(
     data class NotTaken(val timestamp: Long, val why: Why, val detail: String)
 
     /** [late]: that day's morning reading was missed, so a later one stands in. */
-    data class DayValue(val dayStart: Long, val rmssd: Float?, val late: Boolean = false)
+    /** [usual]: the same weekday over the four weeks before; null when there is none. */
+    data class DayValue(val dayStart: Long, val rmssd: Float?, val late: Boolean = false, val usual: Float? = null)
 
     /** [mornings] is false when there were no morning readings this week, so daily middle values are shown instead. */
     data class Week(val days: List<DayValue>, val normal: PersonalNormal.Range, val mornings: Boolean)
@@ -59,7 +60,7 @@ data class TodaySummary(
             workoutEnds: List<Long> = emptyList()
         ): TodaySummary {
             val dayStart = ReadingTrends.dayStart(now)
-            val dayEnd = addDays(dayStart, 1)
+            val dayEnd = addDays(dayStart, 1) + TodayLayout.DAY_TURNS_H * HOUR // the page stays up until 1 am
             val all = sessions.filter { !it.isExercise && it.timestamp in dayStart until dayEnd }.sortedByDescending { it.timestamp }
             val today = all.filter(::isClean)
             val clean = sessions.filter(::isClean)
@@ -118,12 +119,12 @@ data class TodaySummary(
         private fun week(clean: List<MeasurementSession>, b: ReadingInsights.Baseline, today: Long): Week {
             val days = (6 downTo 0).map { addDays(today, -it) }
             val byDay = clean.groupBy { ReadingTrends.dayStart(it.timestamp) }
-            val mornings = days.map { d -> morningOf(byDay[d].orEmpty(), d).let { DayValue(d, it?.first?.rmssdStandard, it?.second == true) } }
+            fun morningValue(d: Long) = morningOf(byDay[d].orEmpty(), d)?.first?.rmssdStandard
+            fun middleValue(d: Long) = byDay[d].orEmpty().map { it.rmssdStandard }.sorted().let { it.getOrNull(it.size / 2) }
+            fun usual(d: Long, value: (Long) -> Float?) = (1..4).mapNotNull { value(addDays(d, -7 * it)) }.takeIf { it.isNotEmpty() }?.average()?.toFloat()
+            val mornings = days.map { d -> morningOf(byDay[d].orEmpty(), d).let { DayValue(d, it?.first?.rmssdStandard, it?.second == true, usual(d, ::morningValue)) } }
             if (mornings.any { it.rmssd != null && !it.late }) return Week(mornings, PersonalNormal.reference(PersonalNormal.Kind.MORNING, b.normal).range, true)
-            val middle = days.map { d ->
-                val v = byDay[d].orEmpty().map { it.rmssdStandard }.sorted()
-                DayValue(d, v.getOrNull(v.size / 2))
-            }
+            val middle = days.map { d -> DayValue(d, middleValue(d), usual = usual(d, ::middleValue)) }
             return Week(middle, b.normal?.rmssd ?: PersonalNormal.TYPICAL, false)
         }
 

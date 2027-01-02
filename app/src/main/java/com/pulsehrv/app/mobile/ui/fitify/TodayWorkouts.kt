@@ -22,7 +22,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** End of Today: only today's workouts. Earlier ones are in History; importing is in Settings. Nothing when there are none. */
+/** Today: only today's workouts. Earlier ones are in History; importing is in Settings. Nothing when there are none. */
 @Composable
 fun TodayWorkouts(viewModel: FitifyViewModel = viewModel(), now: Long = System.currentTimeMillis()) {
     val data by viewModel.data.collectAsState()
@@ -37,9 +37,9 @@ fun TodayWorkouts(viewModel: FitifyViewModel = viewModel(), now: Long = System.c
         hc.filter { it.source in pk && ReadingTrends.dayStart(it.start) == ReadingTrends.dayStart(now) }.map { it to pk.getValue(it.source).name }
     }
     if (today.isEmpty() && others.isEmpty()) return
-    if (today.isNotEmpty()) WorkoutsCard("Today's workouts", today, data.muscles) { report = true }
+    if (today.isNotEmpty()) WorkoutsCard("Today's exercise", today, data.muscles) { report = true }
     if (others.isNotEmpty()) {
-        if (today.isEmpty()) Text("Today's workouts", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 20.dp, top = Space.xl, bottom = Space.s))
+        if (today.isEmpty()) Text("Today's exercise", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 20.dp, top = Space.xl, bottom = Space.s))
         val time = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
         Surface(Modifier.padding(start = Space.l, end = Space.l, top = Space.s).fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = HealthColors.cardBackground) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -69,7 +69,8 @@ fun WorkoutsCard(title: String, workouts: List<FitifyWorkout>, muscles: Map<Stri
     val time = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val sorted = workouts.sortedBy { it.start }
     val from = sorted.first().start; val to = sorted.last().start + sorted.last().minutes * 60_000L
-    val bpm by produceState<Int?>(null, from, to) { value = HealthConnectRepository.heartRate(context, from, to).takeIf { it.size > 2 }?.map { it.second }?.average()?.toInt() }
+    val pulled by com.pulsehrv.app.mobile.data.Refresh.tick.collectAsState()
+    val bpm by produceState<Int?>(null, from, to, pulled) { value = HealthConnectRepository.heartRate(context, from, to).takeIf { it.size > 2 }?.map { it.second }?.average()?.toInt() }
     val top = remember(workouts, muscles) { com.pulsehrv.app.mobile.workout.WorkoutDay.muscleLevels(workouts, muscles).take(3) }
     val shades = listOf(HealthColors.teal, HealthColors.muscle(2), HealthColors.zones[0], HealthColors.muscle(4), HealthColors.zones[1])
     if (!compact) Text(title, color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = modifier.padding(start = Space.xs, bottom = Space.s).semantics { heading() })

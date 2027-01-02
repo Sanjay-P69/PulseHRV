@@ -76,7 +76,7 @@ class GuideScreensTest {
             notes = { NotesCard(DayEntry("2026-12-25", notes = listOf("Left nostril clogged")), DayEntry("2026-12-26"), false, {}, {}, {}, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) })
     }
     @Test @Config(qualifiers = "+h2300dp") fun today_morning() = draw("1_today_morning") {
-        TodayContent(SampleSessions.todayState(10), WatchStatus(true, false, true, null), now = SampleSessions.at(10), day = DayEntry("2026-12-26"), notesOnTop = true, movement = com.pulsehrv.app.mobile.insights.Movement.Day(6420, 8),
+        TodayContent(SampleSessions.todayState(10), WatchStatus(true, false, true, null), now = SampleSessions.at(10), day = DayEntry("2026-12-26"), movement = com.pulsehrv.app.mobile.insights.Movement.Day(6420, 8),
             notes = { NotesCard(DayEntry("2026-12-25"), DayEntry("2026-12-26"), false, {}, {}, {}, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) })
     }
     @Test @Config(qualifiers = "+h2300dp") fun today() = today("1_today")

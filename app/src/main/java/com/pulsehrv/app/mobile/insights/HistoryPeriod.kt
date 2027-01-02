@@ -66,6 +66,18 @@ object HistoryPeriod {
         return PeriodStats(metric, points, mean(days(start, days).mapNotNull(::day)), mean(days(before, days).mapNotNull(::day)), band(good, metric, mornings, b, now), mornings)
     }
 
+    /**
+     * The watch at the same moments as each dot of [s]: the partners of the very readings that made it,
+     * so the two are never different times of day. [companions] is keyed by the counted reading's id.
+     */
+    fun beside(all: List<MeasurementSession>, companions: Map<String, MeasurementSession>, s: PeriodStats): List<Float?> {
+        val used = all.filter(::clean).filter { !s.mornings || it.isMorning }
+        val byDay = used.groupBy { ReadingTrends.dayStart(it.timestamp) }
+        fun value(r: MeasurementSession) = companions[r.id]?.takeIf(::clean)?.let(s.metric.value)?.takeIf { it > 0f }
+        fun day(d: Long): Float? = byDay[d]?.let { list -> if (s.mornings) value(list.maxBy { it.timestamp }) else mid(list.mapNotNull(::value)) }
+        return s.points.map { p -> mean(generateSequence(p.from) { addDays(it, 1) }.takeWhile { it < p.to }.mapNotNull(::day).toList()) }
+    }
+
     /** Mornings are shaded with the morning normal, anything else with the daytime one. */
     private fun band(good: List<MeasurementSession>, metric: HistoryMetric, mornings: Boolean, b: ReadingInsights.Baseline, now: Long): PersonalNormal.Range? {
         if (metric == HistoryMetric.HRV) return PersonalNormal.reference(if (mornings) PersonalNormal.Kind.MORNING else PersonalNormal.Kind.DAYTIME, b.normal).range

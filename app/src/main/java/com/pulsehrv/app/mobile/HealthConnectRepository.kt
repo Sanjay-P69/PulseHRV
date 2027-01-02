@@ -145,6 +145,14 @@ object HealthConnectRepository {
         _workouts.value = (shared + mine).sortedByDescending { it.start }
     }
 
+    /** Notes when something new came from another app, for the line at the bottom of Today. */
+    private fun noteReceived(context: Context, sleep: List<Sleep>) {
+        val newest = (shared.map { it.source to it.end } + listOfNotNull(sleep.maxOfOrNull { it.end }?.let { "" to it })).maxByOrNull { it.second } ?: return
+        val samsung = newest.first == "com.sec.android.app.shealth" || newest.first.isEmpty() && shared.any { it.source == "com.sec.android.app.shealth" }
+        val received = com.pulsehrv.app.mobile.data.Received
+        received.noteIfNewer(context, if (samsung) received.SAMSUNG else received.OTHER, newest.second)
+    }
+
     /** Refreshes the last 30 days of sleep and workouts (for Trends) when permission is granted. */
     suspend fun refresh(context: Context) {
         // What was kept earlier (or restored from a backup) shows even when Health Connect has nothing.
@@ -161,7 +169,7 @@ object HealthConnectRepository {
             _bodyAllowed.value = granted.containsAll(bodyPermissions + historyPermission)
             if (!_connected.value) return
             val end = Instant.now()
-            val start = end.minusSeconds(31L * 24 * 3600)
+            val start = end.minusSeconds(36L * 24 * 3600) // the five-week exercise report
             val range = TimeRangeFilter.between(start, end)
             val fresh = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, range)).records.map { r ->
                 // An awakening = an awake stage between two sleep stages (lying awake before sleep or after waking doesn't count).
@@ -179,6 +187,7 @@ object HealthConnectRepository {
                 Workout(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), exerciseName(r.exerciseType), r.title, r.metadata.dataOrigin.packageName)
             }
             showStrapWorkouts(context)
+            noteReceived(context, fresh)
             readProfile(client, granted)
             _bloodPressure.value = if (bloodPressurePermission !in granted) null else
                 client.readRecords(ReadRecordsRequest(BloodPressureRecord::class, TimeRangeFilter.between(end.minusSeconds(7L * 24 * 3600), end))).records
@@ -193,7 +202,8 @@ object HealthConnectRepository {
 
     /** Heart-rate samples (time, bpm) between [from] and [to]; empty when not allowed or not there. */
     suspend fun heartRate(context: Context, from: Long, to: Long): List<kotlin.Pair<Long, Int>> =
-        com.pulsehrv.app.mobile.strap.StrapExercise.overlay(sharedHeartRate(context, from, to), com.pulsehrv.app.mobile.strap.StrapExercises.read(context), from, to)
+        com.pulsehrv.app.mobile.strap.StrapExercise.overlay(sharedHeartRate(context, from, to),
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.pulsehrv.app.mobile.strap.StrapHeart.exercises(context) }, from, to)
 
     /** The watch's own heart rate, without the strap laid over it. */
     suspend fun watchHeart(context: Context, from: Long, to: Long) = sharedHeartRate(context, from, to)
@@ -238,14 +248,18 @@ object HealthConnectRepository {
     }
 
     /** The newest VO2 max any app shared in the last 180 days (Samsung Health may keep its own to itself). */
-    suspend fun latestVo2Max(context: Context, now: Long = System.currentTimeMillis()): com.pulsehrv.app.mobile.workout.Vo2Max? {
-        if (!isAvailable(context)) return null
+    suspend fun latestVo2Max(context: Context, now: Long = System.currentTimeMillis()): com.pulsehrv.app.mobile.workout.Vo2Max? = vo2History(context, now).lastOrNull()
+
+    /** Every VO2 max shared in the last 180 days, oldest first. */
+    suspend fun vo2History(context: Context, now: Long = System.currentTimeMillis()): List<com.pulsehrv.app.mobile.workout.Vo2Max> {
+        if (!isAvailable(context)) return emptyList()
         return try {
             val client = HealthConnectClient.getOrCreate(context)
-            if (vo2Permission !in client.permissionController.getGrantedPermissions()) return null
+            if (vo2Permission !in client.permissionController.getGrantedPermissions()) return emptyList()
             client.readRecords(ReadRecordsRequest(Vo2MaxRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(now - 180 * 86_400_000L), Instant.ofEpochMilli(now))))
-                .records.maxByOrNull { it.time }?.let { com.pulsehrv.app.mobile.workout.Vo2Max(it.vo2MillilitersPerMinuteKilogram, measured = true, date = it.time.toEpochMilli()) }
-        } catch (e: Exception) { Log.w(TAG, "VO2 max read failed", e); null }
+                .records.sortedBy { it.time }.map { com.pulsehrv.app.mobile.workout.Vo2Max(it.vo2MillilitersPerMinuteKilogram, measured = true, date = it.time.toEpochMilli()) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: Exception) { Log.w(TAG, "VO2 max read failed", e); emptyList() }
     }
 
     /** True when the app [pkg] has shared any workout with Health Connect in the last year (needs the workout permission). */

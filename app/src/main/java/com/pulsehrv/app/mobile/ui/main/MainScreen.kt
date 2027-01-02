@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,10 +70,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     var showStrapExercise by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(com.pulsehrv.app.mobile.strap.StrapExerciseService.run.value.running) }
     var quickStrap by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var startWatchNow by remember { mutableStateOf(false) }
-    var showPolarData by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showEcg by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    // "Pulse Reading" icon or voice: the same as one tap on the measure button.
-    val asked by com.pulsehrv.app.mobile.ReadingRequest.asked.collectAsState()
     var breathing by remember { mutableStateOf(emptyList<PranayamaRoute>()) }
     // The tabs lie side by side: a swipe or the bar moves between them, and each keeps its place, also while a
     // breathing page, Settings or the camera is open over them.
@@ -170,24 +168,23 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         onDispose { view.keepScreenOn = false }
     }
 
-    val strapScreen: com.pulsehrv.app.mobile.ui.strap.StrapViewModel = viewModel()
-    var strapRun by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(asked) {
-        if (!asked) return@LaunchedEffect
-        com.pulsehrv.app.mobile.ReadingRequest.asked.value = false
+    // Above the full-screen pages, so a request is carried out now and never later when one of them closes.
+    val latestConnected by androidx.compose.runtime.rememberUpdatedState(isConnected)
+    val latestOnBody by androidx.compose.runtime.rememberUpdatedState(packet.isOnBody)
+    val latestCharging by androidx.compose.runtime.rememberUpdatedState(isWatchCharging)
+    androidx.compose.runtime.LaunchedEffect(startWatchNow) {
+        if (!startWatchNow) return@LaunchedEffect
+        // Starts the reading itself: the button's own action would ask a question, or stop one already running.
+        // Just opened: give the watch a few seconds to be found.
+        kotlinx.coroutines.withTimeoutOrNull(8_000) { while (watchBlocker(latestConnected, latestCharging, latestOnBody) != null) kotlinx.coroutines.delay(250) }
+        val blocker = watchBlocker(latestConnected, latestCharging, latestOnBody)
         when {
-            breathing.isNotEmpty() -> showMessage("Finish the breathing exercise first.")
-            com.pulsehrv.app.mobile.strap.StrapExerciseService.run.value.running -> showMessage("An exercise is being recorded. Finish it first.")
-            isMeasuring || strapScreen.state.value.secondsLeft != null -> showMessage("A reading is already running.")
-            else -> {
-                showPolarData = false; showEcg = false; showSettings = false; showCameraReading = false; showStrapExercise = false
-                when {
-                    // A fresh strap screen, also when an earlier result is still showing.
-                    com.pulsehrv.app.mobile.strap.savedStrap(context) != null -> { strapRun++; quickStrap = true; showStrapReading = true }
-                    setup.hasWatch -> startWatchNow = true
-                }
-            }
+            isMeasuring -> showMessage("The watch is already measuring.")
+            blocker != null -> showMessage("The watch is not ready: $blocker.")
+            else -> { viewModel.startReading("REST", emptySet()); showMessage((if (com.pulsehrv.app.mobile.strap.savedStrap(context) != null) "No strap found. " else "") + "Asking the watch to measure.") }
         }
+        // Cleared last: clearing it first restarts this effect and dropped the request while it waited for the watch.
+        startWatchNow = false
     }
 
     // Breathing pages take the whole screen, like the camera reading. After a practice, "Check my HRV now" takes the
@@ -199,21 +196,15 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
     }
 
     if (showStrapReading) {
-        androidx.compose.runtime.key(strapRun) {
         com.pulsehrv.app.mobile.ui.strap.StrapScreen(
             onStartWatch = { viewModel.startReading("REST", emptySet()) },
             onStopWatch = ::stopReading,
             onClose = { showStrapReading = false; quickStrap = false },
+            onCancelled = { showStrapReading = false; quickStrap = false; showMessage("Cancelled. Nothing was recorded.") },
             onNoStrap = if (quickStrap) { { quickStrap = false; if (setup.hasWatch) { showStrapReading = false; startWatchNow = true } } } else null,
             hasWatch = setup.hasWatch,
             watchBlocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody)
         )
-        }
-        return
-    }
-
-    if (showPolarData) {
-        com.pulsehrv.app.mobile.ui.strap.PolarDataScreen { showPolarData = false }
         return
     }
 
@@ -263,7 +254,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         } else {
             // Back from Breathe or History returns to Today before it leaves the app
             if (activeTab != MainTab.TODAY) androidx.activity.compose.BackHandler { activeTab = MainTab.TODAY }
-            // Scrolling down makes the bar small, scrolling up or changing place brings it back.
+            // Reading further down makes the bar small or hides it; going back up or changing place brings it back.
             var smallBar by remember(activeTab) { mutableStateOf(false) }
             val watchScroll = remember(activeTab) {
                 object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
@@ -273,7 +264,12 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                     }
                 }
             }
-            places.SaveableStateProvider("tabs") { HorizontalPager(pager, Modifier.fillMaxSize().nestedScroll(watchScroll)) { i -> when (MainTab.entries[i]) {
+            places.SaveableStateProvider("tabs") { HorizontalPager(pager, Modifier.fillMaxSize().nestedScroll(watchScroll)) { i ->
+                // The page coming in grows and brightens as the one leaving falls back.
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().graphicsLayer {
+                    val away = kotlin.math.abs(pager.currentPage - i + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                    alpha = 1f - 0.7f * away; scaleX = 1f - 0.08f * away; scaleY = scaleX
+                }) { when (MainTab.entries[i]) {
                 MainTab.TODAY -> TodayScreen(
                     modifier = content,
                     listState = todayListState,
@@ -298,7 +294,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                 )
                 MainTab.HISTORY -> HistoryScreen(modifier = content, packet = packet, onDeleteSession = { session -> sessionPendingDelete = session },
                     active = activeTab == MainTab.HISTORY, openNight = openNight, onNightOpened = { openNight = false })
-            } } }
+            } } } }
             val measureWatch: () -> Unit = {
         when (viewModel.onMeasureButtonTapped()) {
             MeasureTap.CANCELLED -> { waiting = false; known = null; showMessage("Reading stopped. Nothing was saved.") }
@@ -307,39 +303,25 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
             MeasureTap.ASK_ACTIVITY -> showActivityPromptDialog = true
         }
             }
-            val latestConnected by androidx.compose.runtime.rememberUpdatedState(isConnected)
-            val latestOnBody by androidx.compose.runtime.rememberUpdatedState(packet.isOnBody)
-            androidx.compose.runtime.LaunchedEffect(startWatchNow) {
-                if (!startWatchNow) return@LaunchedEffect
-                startWatchNow = false
-                // Starts the reading itself: the button's own action would ask a question, or stop one already running.
-                // Just opened: give the watch a few seconds to be found.
-                kotlinx.coroutines.withTimeoutOrNull(8_000) { while (watchBlocker(latestConnected, isWatchCharging, latestOnBody) != null) kotlinx.coroutines.delay(250) }
-                val blocker = watchBlocker(latestConnected, isWatchCharging, latestOnBody)
-                when {
-                    isMeasuring -> showMessage("The watch is already measuring.")
-                    blocker != null -> showMessage("The watch is not ready: $blocker.")
-                    else -> { viewModel.startReading("REST", emptySet()); showMessage("Asking the watch to measure.") }
-                }
-            }
+            val strapSaved = com.pulsehrv.app.mobile.strap.savedStrap(context) != null
+            val blocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody)
+            val barMode = com.pulsehrv.app.mobile.ui.common.BarChoice.read(context)
             FloatingNav(
                 tab = activeTab, onTab = { activeTab = it },
                 // A 300-beat reading (started on the watch) counts beats instead of time.
                 measuring = if (!isMeasuring || remainingSeconds <= 0) null else if (packet.beatTarget > 0) "${packet.ibiCount}/${packet.beatTarget}"
                     else "${remainingSeconds / 60}:${"%02d".format(remainingSeconds % 60)}",
-                watchBlocker = watchBlocker(isConnected, isWatchCharging, packet.isOnBody),
-                hasWatch = setup.hasWatch, small = smallBar,
+                watchBlocker = blocker,
+                hasWatch = setup.hasWatch,
+                small = smallBar && barMode == com.pulsehrv.app.mobile.ui.common.BarChoice.SHRINK,
+                hidden = smallBar && barMode == com.pulsehrv.app.mobile.ui.common.BarChoice.HIDE,
+                onExpand = { smallBar = false },
+                hasStrap = strapSaved,
+                cameraFirst = !com.pulsehrv.app.mobile.ui.today.strapSeenLately() && (!setup.hasWatch || !isConnected),
                 onStop = ::stopReading,
-                onMeasureWatch = measureWatch,
-                onPolarData = { showPolarData = true },
+                onReading = { if (strapSaved) { quickStrap = true; showStrapReading = true } else measureWatch() },
                 onEcg = { showEcg = true },
-                onQuick = when {
-                    com.pulsehrv.app.mobile.strap.savedStrap(context) != null -> { { quickStrap = true; showStrapReading = true } }
-                    setup.hasWatch -> measureWatch
-                    else -> null
-                },
                 onMeasureCamera = { showCameraReading = true },
-                onMeasureStrap = { showStrapReading = true },
                 onExerciseStrap = { showStrapExercise = true }
             )
         }
@@ -348,6 +330,12 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
         sessionPendingDelete?.let { targetSession ->
             val timeStr = remember(targetSession.id) {
                 SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(targetSession.timestamp))
+            }
+            // A strap reading takes the watch reading of the same moment with it; Undo brings both back.
+            val stored by com.pulsehrv.app.mobile.MeasurementHistoryRepository.allSessions.collectAsState()
+            val gone = remember(targetSession.id, stored) {
+                val ids = com.pulsehrv.app.mobile.strap.StrapPairs.deleteTogether(setOf(targetSession.id), stored)
+                listOf(targetSession) + stored.filter { it.id in ids && it.id != targetSession.id }
             }
             AlertDialog(
                 onDismissRequest = { sessionPendingDelete = null },
@@ -361,7 +349,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                 },
                 text = {
                     Text(
-                        text = "Your normal range and charts are worked out again without it.",
+                        text = (if (gone.size > 1) "The watch reading taken at the same time is deleted too. " else "") + "Your normal range and charts are worked out again without it.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = HealthColors.bodyColor
                     )
@@ -369,7 +357,8 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            viewModel.deleteReading(targetSession)
+                            val removed = gone
+                            removed.forEach(viewModel::deleteReading)
                             sessionPendingDelete = null
                             coroutineScope.launch {
                                 snackbarHostState.currentSnackbarData?.dismiss()
@@ -379,7 +368,7 @@ fun PulseHrvMainScreen(viewModel: MainViewModel = viewModel(factory = MainViewMo
                                     duration = SnackbarDuration.Short
                                 )
                                 if (result == SnackbarResult.ActionPerformed) {
-                                    viewModel.undoDelete(targetSession)
+                                    removed.forEach(viewModel::undoDelete)
                                 }
                             }
                         }

@@ -18,6 +18,7 @@ import com.pulsehrv.app.mobile.data.NextStepStore
 import com.pulsehrv.app.mobile.data.PrefsNextStep
 import com.pulsehrv.app.mobile.data.ReportExporter
 import com.pulsehrv.app.mobile.insights.PracticeReadings
+import com.pulsehrv.app.mobile.insights.TodayLayout
 import com.pulsehrv.app.mobile.insights.TodaySummary
 import com.pulsehrv.app.mobile.pranayama.PracticeData
 import com.pulsehrv.app.mobile.pranayama.PracticeRecord
@@ -44,7 +45,11 @@ data class TodayUiState(
     /** Ids of readings taken during a practice: listed, but not counted in the HRV figures. */
     val during: Set<String> = emptySet(),
     /** The start of the day these figures were worked out for. */
-    val day: Long = 0L
+    val day: Long = 0L,
+    /** The low reading whose breathing suggestion was already seen. */
+    val handledLow: String? = null,
+    /** Hourly readings the watch could not take, for the day's heart graph. */
+    val skips: List<com.pulsehrv.app.mobile.SkippedReadings.Skip> = emptyList()
 )
 
 /**
@@ -63,9 +68,12 @@ class TodayViewModel(
 
     fun deleteReadings(ids: Set<String>) = ids.forEach(readings::delete)
 
-    /** The calendar day, checked every minute so "today" moves on at midnight. */
+    /** The time the page is worked out for: before 1 am it is still the evening before. */
+    private fun pageNow() = TodayLayout.pageTime(now())
+
+    /** The page's day, checked every minute so "today" moves on at 1 am. */
     private val day = flow {
-        while (true) { emit(ReadingTrends.dayStart(now())); delay(60_000L) }
+        while (true) { emit(ReadingTrends.dayStart(pageNow())); delay(60_000L) }
     }.distinctUntilChanged()
 
     private fun build(sessions: List<MeasurementSession>, sleep: List<HealthConnectRepository.Sleep>, workouts: List<HealthConnectRepository.Workout>, handled: String?,
@@ -77,15 +85,16 @@ class TodayViewModel(
         val baseline = ReadingInsights.baseline(counted, now())
         val allEnds = ends + workouts.map { it.end }
         // The day's list still shows every reading; only the figures leave the breathing ones out.
-        val listed = TodaySummary.of(sessions, baseline, sleep, workouts, now(), handled, skips, allEnds)
-        val summary = TodaySummary.of(counted, baseline, sleep, workouts, now(), handled, skips, allEnds)
-            // The top card shows the newest clear reading, breathing or not; it is only the figures that leave it out.
-            .copy(main = listed.main, readings = listed.readings, notTaken = listed.notTaken, afterWorkout = listed.afterWorkout)
-        val today = ReadingTrends.dayStart(now())
+        val listed = TodaySummary.of(sessions, baseline, sleep, workouts, pageNow(), handled, skips, allEnds)
+        val rest = TodaySummary.of(counted, baseline, sleep, workouts, pageNow(), handled, skips, allEnds)
+        val summary = rest
+            // The top card shows the newest clear reading outside breathing; a breathing one stands in only when there is no other at all.
+            .copy(main = rest.main ?: listed.main, readings = listed.readings, notTaken = listed.notTaken, afterWorkout = listed.afterWorkout)
+        val today = ReadingTrends.dayStart(pageNow())
         return TodayUiState(baseline, summary, sessions,
-            history.filter { ReadingTrends.dayStart(it.timestamp) == today }.sortedBy { it.timestamp },
+            history.filter { it.timestamp in today until today + (24 + TodayLayout.DAY_TURNS_H) * 3_600_000L }.sortedBy { it.timestamp },
             summary.night?.let { n -> sleep.firstOrNull { it.start == n.start && it.end == n.end } },
-            during, today)
+            during, today, handled, skips)
     }
 
     // Sleep or workouts arriving from Health Connect rebuild the state too.

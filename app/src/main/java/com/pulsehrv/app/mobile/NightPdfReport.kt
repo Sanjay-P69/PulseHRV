@@ -47,8 +47,13 @@ object NightPdfReport {
         val b = ReadingInsights.baseline(all, n.day + 12 * 3600_000L)
         PdfReportGenerator.loadLogo(context)
         val doc = PdfDocument()
-        val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
-        draw(page.canvas, n, readings.sortedBy { it.timestamp }, b)
+        var pageNo = 1
+        var page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNo).create())
+        draw(page.canvas, n, readings.sortedBy { it.timestamp }, b) {
+            doc.finishPage(page)
+            page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, ++pageNo).create())
+            page.canvas
+        }
         doc.finishPage(page)
         val name = "PulseHRV_Night_${fileFmt.format(Date(n.day))}.pdf"
         PdfReportGenerator.saveAndPresentPdf(context, doc, name, "Night report ready", "Saved to Downloads/PulseHRV/$name")
@@ -62,7 +67,8 @@ object NightPdfReport {
         NightInsight.Tone.GOOD -> GOOD; NightInsight.Tone.MID -> MID; NightInsight.Tone.LOW -> LOW; NightInsight.Tone.NONE -> INK
     }
 
-    private fun draw(c: Canvas, n: NightInsight.Summary, readings: List<MeasurementSession>, b: ReadingInsights.Baseline) {
+    internal fun draw(first: Canvas, n: NightInsight.Summary, readings: List<MeasurementSession>, b: ReadingInsights.Baseline, newPage: () -> Canvas) {
+        var c = first
         val g = PdfReportGenerator
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val nightName = "Night of ${nightFmt.format(Date(n.day - 24 * 3600_000L))} → ${nightFmt.format(Date(n.day))}"
@@ -72,9 +78,9 @@ object NightPdfReport {
         y = g.paragraph(c, p, n.text, M, y, CW, 10f, BODY) + 10f
 
         y = g.tileRow(c, p, listOf(
-            Tile("Asleep", n.sleep?.let { NightInsight.hm(it.asleepMinutes) } ?: "–", if (n.sleep != null) "Samsung Health" else "no sleep data"),
-            Tile("Night HRV", n.avgRmssd?.let { "${it.roundToInt()} ms" } ?: "–", n.pctVsNormal?.let { "${if (it >= 0) "+$it" else "$it"}% vs normal night" } ?: "normal after 3 nights"),
-            Tile("Lowest HR", n.lowestHr?.let { "$it bpm" } ?: "–", "during the night"),
+            Tile("Asleep", n.sleep?.let { NightInsight.hm(it.asleepMinutes) } ?: "–", if (n.sleep != null) "from watch" else "no sleep data"),
+            Tile("Night HRV", n.avgRmssd?.let { "${it.roundToInt()} ms" } ?: "–", (if (n.strapLed) listOfNotNull("strap", n.watchRmssd?.let { "watch ${it.roundToInt()}" }).joinToString(", ") else n.pctVsNormal?.let { "${if (it >= 0) "+$it" else "$it"}% vs normal night" } ?: "normal after 3 nights")),
+            Tile("Lowest HR", n.lowestHr?.let { "$it bpm" } ?: "–", if (n.strapLed) listOfNotNull("strap", n.watchLowestHr?.let { "watch $it" }).joinToString(", ") else "during the night"),
             Tile("HRV score", n.avgRmssd?.let { ReadingScores.hrvScore(it) }?.let { "$it / 100" } ?: "–", "0–100 scale")
         ), y) + 16f
 
@@ -88,12 +94,25 @@ object NightPdfReport {
         } + if (n.normalNightRmssd != null) " Shaded band: your normal night (±10%)." else "", M, y, CW, 9.5f, BODY) + 10f
 
         n.sleep?.let { sl ->
-            y = g.sectionTitle(c, p, "Sleep · Samsung Health", y)
+            y = g.sectionTitle(c, p, "Sleep · from watch", y)
             val stages = listOf("Deep", "REM", "Light", "Awake").mapNotNull { k -> sl.stages[k]?.let { "$k ${NightInsight.hm(it)}" } }.joinToString(" · ")
             y = g.paragraph(c, p, "In bed ${hourFmt.format(Date(sl.start))} – ${hourFmt.format(Date(sl.end))}, asleep ${NightInsight.hm(sl.asleepMinutes)}." +
                 if (stages.isNotEmpty()) " $stages." else "", M, y, CW, 10f, BODY) + 2f
             if (sl.stages.isNotEmpty()) y = g.sleepBar(c, p, sl.stages, y) + 10f
         }
+
+        y = g.sectionTitle(c, p, "Sleep length: this night against the 6 before", y)
+        val week = com.pulsehrv.app.mobile.report.ReportFacts.nights(HealthConnectRepository.sleep.value.map { com.pulsehrv.app.mobile.report.ReportFacts.Span(it.start, it.end) }, n.day, 7)
+        val minutes = week.map { (_, s) -> s?.let { span -> HealthConnectRepository.sleep.value.firstOrNull { it.start == span.start && it.end == span.end }?.let(com.pulsehrv.app.mobile.insights.SleepTrend::asleepMinutes) } }
+        val any = minutes.any { it != null }
+        if (any) com.pulsehrv.app.mobile.report.PdfChrome.bars(c, p, RectF(M, y, M + CW, y + 90f), week.map { dayShort.format(Date(it.first)) }, minutes.map { it?.toFloat() }, 6) {
+            "${it.toInt() / 60}:${"%02d".format(it.toInt() % 60)}"
+        }
+        y = g.paragraph(c, p, com.pulsehrv.app.mobile.report.ReportFacts.placeInWeek(minutes) ?: "No sleep recorded for this night, so it cannot be compared.", M, if (any) y + 94f else y, CW, 10f, BODY) + 10f
+
+        g.footer(c, p, 1, 2)
+        c = newPage()
+        y = g.header(c, p, "Night HRV report", nightName, "continued", first = false)
 
         n.restPct?.let { rest ->
             y = g.sectionTitle(c, p, "Rest vs alert balance", y)
@@ -106,13 +125,23 @@ object NightPdfReport {
         y = g.sectionTitle(c, p, "Last 7 nights · night HRV", y)
         y = weekBars(c, p, RectF(M, y, M + CW, y + 80f), n.last7) + 12f
 
-        if (readings.isNotEmpty() && y < PdfReportGenerator.FOOTER_Y - 60f) {
+        // Every reading is printed: what does not fit goes on to further pages.
+        val total = if (readings.size > 25) 0 else 2
+        var no = 2
+        var left = readings
+        while (left.isNotEmpty()) {
+            val rows = ((PdfReportGenerator.FOOTER_Y - 24f - y - 36f) / 17f).toInt()
+            if (rows < 1) {
+                g.footer(c, p, no++, total)
+                c = newPage()
+                y = g.header(c, p, "Night HRV report", nightName, "continued", first = false)
+                continue
+            }
             y = g.sectionTitle(c, p, "Night readings", y)
-            val rows = ((PdfReportGenerator.FOOTER_Y - 20f - y) / 16f).toInt().coerceAtLeast(1)
-            g.logTable(c, p, readings.take(rows), b, y)
+            y = g.logTable(c, p, left.take(rows), b, y) + 8f
+            left = left.drop(rows)
         }
-        g.paragraph(c, p, "Wellness guidance, not a medical device. See a doctor about symptoms.", M, PdfReportGenerator.FOOTER_Y - 14f, CW, 8f, MUTED)
-        g.footer(c, p, 1, 1)
+        g.footer(c, p, no, total)
     }
 
     private fun nightChart(c: Canvas, p: Paint, box: RectF, n: NightInsight.Summary): Float {
@@ -125,11 +154,11 @@ object NightPdfReport {
             c.drawText("No night readings to chart.", plot.left, plot.centerY(), p)
             return box.bottom
         }
-        val vals = good.map { it.rmssd } + listOfNotNull(n.normalNightRmssd?.times(1.1f), n.normalNightRmssd?.times(0.9f))
+        val vals = good.map { it.rmssd } + listOfNotNull(n.watchNormal?.times(1.1f), n.watchNormal?.times(0.9f))
         val lo = (vals.min() * 0.85f); val hi = vals.max() * 1.15f
         fun x(t: Long) = plot.left + ((t - n.windowStart).toFloat() / (n.windowEnd - n.windowStart)).coerceIn(0f, 1f) * plot.width()
         fun yv(v: Float) = plot.bottom - (v - lo) / (hi - lo).coerceAtLeast(0.001f) * plot.height()
-        n.normalNightRmssd?.let { nv ->
+        n.watchNormal?.let { nv ->
             p.color = PdfReportGenerator.BAND
             c.drawRect(plot.left, yv(nv * 1.1f), plot.right, yv(nv * 0.9f), p)
         }

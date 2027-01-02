@@ -37,6 +37,28 @@ object HeartTimeline {
         return out
     }
 
+    /**
+     * [lines] bent through the day's single highest and lowest samples, so that the numbers written on the graph are
+     * the same as the "Highest" and "Lowest" under it, not five-minute averages.
+     */
+    fun withExtremes(lines: List<List<Pair<Long, Int>>>, samples: List<Pair<Long, Int>>, gapMs: Long = 20 * MIN): List<List<Pair<Long, Int>>> {
+        val ends = listOfNotNull(samples.maxByOrNull { it.second }, samples.minByOrNull { it.second }).distinct()
+        val out = lines.map { it.toMutableList() }
+        ends.forEach { e ->
+            val line = out.minByOrNull { l -> l.minOf { abs(it.first - e.first) } } ?: return@forEach
+            if (line.minOf { abs(it.first - e.first) } <= gapMs) { line += e; line.sortBy { it.first } }
+        }
+        return out
+    }
+
+    /**
+     * The average heart rate, with every [stepMs] of the day counting once. The watch sends many more samples
+     * during exercise than at rest, so a plain average of the samples reads far too high.
+     */
+    fun average(samples: List<Pair<Long, Int>>, stepMs: Long = 5 * MIN): Int? =
+        samples.groupBy { it.first / stepMs }.values.map { g -> g.map { it.second }.average() }
+            .takeIf { it.isNotEmpty() }?.average()?.roundToInt()
+
     /** Stretches of [from] to [to] longer than [gapMs] for which the watch sent no heart rate. */
     fun gaps(samples: List<Pair<Long, Int>>, from: Long, to: Long, gapMs: Long = 20 * MIN): List<Pair<Long, Long>> =
         (listOf(from) + samples.map { it.first }.filter { it in from..to } + to).zipWithNext().filter { (a, b) -> b - a > gapMs }
@@ -63,7 +85,8 @@ object HeartTimeline {
      * come together (owner, 23 Dec). Exercises with a single set, such as a warm-up or a stretch, stay where
      * they are in the list, before or after the rounds. When the watch recorded the same workout as a session
      * ([sessions], start and end from Health Connect), the sets fill that session's real time instead of Fitify's
-     * rounded minutes, so the bands line up with the heart rate (owner, 22 Dec, point 3).
+     * rounded minutes, so the bands line up with the heart rate (owner, 22 Dec, point 3). Not when that one
+     * session also covers another of the workouts.
      */
     fun exercises(workouts: List<FitifyWorkout>, sessions: List<LongRange> = emptyList()): List<Span> {
         var before = 0
@@ -75,7 +98,11 @@ object HeartTimeline {
                 if (set == null) UNKNOWN_SEC else (if (set.seconds) set.amount else set.amount * REP_SEC + REP_REST_SEC).coerceAtLeast(1)
             }
             val total = seconds.sum().toDouble()
-            val window = sessionFor(w, sessions)
+            // A watch session that also covers another workout (warm-up, main, stretch in one) is none of
+            // theirs, even when a second, shorter session covers the other: else the warm-up would be stretched
+            // over everything.
+            val others = workouts.filter { it != w }.map { it.start + it.minutes * MIN / 2 }
+            val window = sessionFor(w, sessions.filterNot { s -> others.any { it in s } })
             val start = window?.first ?: w.start
             val length = window?.let { it.last - it.first } ?: (w.minutes * MIN)
             var done = 0
@@ -110,7 +137,8 @@ object HeartTimeline {
         var repeated: Boolean? = null
         exercises.forEachIndexed { i, e ->
             // An exercise whose sets could not be read goes along with the one before it.
-            val kind = if (e.setsRead && e.sets.isNotEmpty()) e.sets.size > 1 else repeated ?: false
+            fun read(x: FitifyExercise) = x.setsRead && x.sets.isNotEmpty()
+            val kind = if (read(e)) e.sets.size > 1 else repeated ?: exercises.drop(i + 1).firstOrNull(::read)?.let { it.sets.size > 1 } ?: false
             if (kind != repeated) groups += mutableListOf<Int>()
             groups.last() += i
             repeated = kind
