@@ -15,6 +15,14 @@ Template:
 - PR: <link> | Follow-ups: <next steps, if any>
 ```
 
+
+## 2027-01-02 - Heart graphs say and show which device (strap leads)
+- **Outcome:** "Your heart" uses the strap for sleep and exercise, watch dashed; devices named; strap HRV dots are squares; strap recordings are listed with the readings.
+- **Changed:** `StrapHeart.day/steady/joined`, `DayHeartCard` (watch and strap separately, finer lines when zoomed), `HeartCard` (dashed second line, square marks), `ReadingTable` recordings, exercise graph key.
+- **Why:** the owner's videos showed watch figures unlabelled, a false 46 bpm drop (beats heard badly) and a strap HRV point missing from the list. `heartRate()` itself still overlays exercises only, so night reports keep their own watch column.
+- **Verified (automated):** phone unit tests, app and watch face debug builds; on today's recording the filter drops 37 of 2066 figures and the lowest goes from 46 to 72.
+- **Owner to check (phone):** Sleep and Exercise views, HRV box, Today's readings list.
+
 ## 2027-01-02 - Strap and watch together on the exercise report and latest reading; Sleep/Exercise views; Polar data like History
 - Type: ui
 - What changed: `strap/StrapHeart.kt` takes exercise heart rate from any strap recording covering a workout (memory, night piece); report shows both devices, zones and effort; latest reading shows both columns; heart card has Sleep, Exercise, Whole day chips and the peak is easy to pick; Polar data laid out like History; Strap mark on Today boxes. Old Chest strap fold removed (its per-workout figures moved into the zones card).

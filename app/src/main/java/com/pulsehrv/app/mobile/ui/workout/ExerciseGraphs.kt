@@ -16,6 +16,10 @@ import com.pulsehrv.app.mobile.fitify.FitifyStore
 import com.pulsehrv.app.mobile.insights.Days
 import com.pulsehrv.app.mobile.insights.HeartTimeline
 import com.pulsehrv.app.mobile.strap.StrapExerciseService
+import com.pulsehrv.app.mobile.strap.StrapExercise
+import com.pulsehrv.app.mobile.strap.StrapHeart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.pulsehrv.app.mobile.strap.StrapExercises
 import com.pulsehrv.app.mobile.ui.common.*
 import com.pulsehrv.app.mobile.workout.WorkoutDay
@@ -56,7 +60,13 @@ internal fun ExerciseGraphs(day: Long) {
         val from = mine.first().start; val to = mine.maxOf { it.start + it.minutes * 60_000L }
         val samples by produceState(emptyList<Pair<Long, Int>>(), from, to, tick) { value = HealthConnectRepository.heartRate(context, from - 60_000L, to + 120_000L) }
         val age = remember { UserProfile.load(context, HealthConnectRepository.profile.value).ageYears }
-        remember(samples, age) { WorkoutDay.heart(samples, age) }?.let { heart -> GraphCard { WorkoutHeartGraph(heart, mine) } }
+        // The watch alone, dashed, wherever the strap supplied the solid line.
+        val watch by produceState(emptyList<Pair<Long, Int>>() to false, from, to, tick) {
+            val own = HealthConnectRepository.watchHeart(context, from - 60_000L, to + 120_000L)
+            val heard = withContext(Dispatchers.IO) { StrapHeart.exercises(context) }.flatMap { it.times }.filter { it.first in (from - 60_000L)..(to + 120_000L) }.sortedBy { it.first }
+            value = (if (heard.isEmpty()) emptyList() else own.filter { StrapExercise.covered(heard)(it.first) }) to heard.isNotEmpty()
+        }
+        remember(samples, age) { WorkoutDay.heart(samples, age) }?.let { heart -> GraphCard { WorkoutHeartGraph(heart, mine, watch.first, watch.second) } }
     }
     others.forEach { o -> key(o.start) { OtherGraph(o, tick) } }
 }
@@ -66,6 +76,7 @@ private fun OtherGraph(o: Other, tick: Int) {
     val context = LocalContext.current
     val samples by produceState(emptyList<Pair<Long, Int>>(), o, tick) { value = HealthConnectRepository.heartRate(context, o.start, o.end) }
     if (samples.size < 2) return
+    val strap by produceState(false, o, tick) { value = withContext(Dispatchers.IO) { StrapHeart.exercises(context) }.any { it.start < o.end && it.end > o.start } }
     val age = remember { UserProfile.load(context, HealthConnectRepository.profile.value).ageYears }
     val edges = remember(age) { WorkoutDay.edges(age) }
     val zones = HealthColors.zones; val plain = HealthColors.subtitleColor
@@ -88,7 +99,8 @@ private fun OtherGraph(o: Other, tick: Int) {
             },
             description = "${o.name}: heart rate from ${samples.minOf { it.second }} to ${samples.maxOf { it.second }} bpm",
             totals = listOf("Average" to "${samples.map { it.second }.average().roundToInt()} bpm", "Highest" to "${samples.maxOf { it.second }} bpm"),
-            width = width, topReadout = true, bar = false
+            width = width, topReadout = true, bar = false,
+            key = if (strap) "Heart line: strap, watch filling gaps." else "Heart line: watch only, no strap recording here."
         )
     }
 }

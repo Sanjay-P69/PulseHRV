@@ -78,7 +78,8 @@ internal fun DayCardList(
         RecoveryCard(day, night, gist, setup.hasWatch, onSleep, title = "Recovery and sleep", today = day == ReadingTrends.dayStart(now))
     }
     if (hrvShown) {
-        val recorded = strapRecordings(day).mapNotNull { it.asPoint() }
+        val strapped = strapRecordings(day)
+    val recorded = remember(strapped) { strapped.mapNotNull { it.asPoint() } }
         val counted = readings.filter { it.id !in during }
         if ((counted + recorded).distinctBy { it.id }.count { !it.isLowQuality && it.rmssdStandard > 0f } >= 2) {
             Text("Progress of the day", color = HealthColors.titleColor, fontSize = TypeScale.title, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp))
@@ -86,7 +87,7 @@ internal fun DayCardList(
         }
         // The same figures as on Today, so a reading never gets two different marks.
         val usual = com.pulsehrv.app.mobile.ui.common.rememberHourAverages(during)
-        if (listed.isNotEmpty()) BoxCard { DayTable(listed, b, usual, during, onOpen, onDelete) }
+        if (listed.isNotEmpty() || recorded.isNotEmpty()) BoxCard { DayTable(listed, b, usual, during, onOpen, onDelete, recordings = recorded) }
         else Box(Modifier.padding(16.dp)) { HistoryNote(if (day == ReadingTrends.dayStart(now)) "No readings yet today. Tap Measure below." else "No readings on this day.") }
     }
 
@@ -137,7 +138,7 @@ internal fun DayCardList(
 
 /** That day's readings in the same table as Today, with Select to delete. */
 @Composable
-private fun DayTable(readings: List<MeasurementSession>, b: ReadingInsights.Baseline, usual: com.pulsehrv.app.mobile.insights.HourAverages, during: Set<String>, onOpen: (MeasurementSession) -> Unit, onDelete: (Set<String>) -> Unit) = Column {
+private fun DayTable(readings: List<MeasurementSession>, b: ReadingInsights.Baseline, usual: com.pulsehrv.app.mobile.insights.HourAverages, during: Set<String>, onOpen: (MeasurementSession) -> Unit, onDelete: (Set<String>) -> Unit, recordings: List<MeasurementSession> = emptyList()) = Column {
     var picked by remember(readings.lastOrNull()?.timestamp?.let { ReadingTrends.dayStart(it) }) { mutableStateOf<Set<String>?>(null) }
     var sure by remember { mutableStateOf(false) }
     val ids = readings.map { it.id }
@@ -145,7 +146,7 @@ private fun DayTable(readings: List<MeasurementSession>, b: ReadingInsights.Base
     if (sure && picked.isNullOrEmpty()) sure = false
     androidx.activity.compose.BackHandler(picked != null) { picked = null }
     SectionHead("Recent readings", action = if (readings.isEmpty()) null else if (picked == null) "Select" else "Done", onAction = { picked = if (picked == null) emptySet() else null })
-    com.pulsehrv.app.mobile.ui.today.ReadingTable(readings, b, usual, onOpen, during = during, picked = picked) { picked = it }
+    com.pulsehrv.app.mobile.ui.today.ReadingTable(readings, b, usual, onOpen, during = during, picked = picked, onPick = { picked = it }, recordings = recordings)
     picked?.let { p -> DeletePicked(p, sure, { sure = it }) { ids -> picked = null; onDelete(ids) } }
 }
 

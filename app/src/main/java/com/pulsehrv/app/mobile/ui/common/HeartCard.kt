@@ -54,13 +54,13 @@ import kotlin.math.roundToInt
 data class CardBand(val from: Long, val to: Long, val color: Color, val name: String = "", val note: String = "")
 
 /** A value boxed above the line at its moment (an HRV reading). */
-data class CardMark(val time: Long, val text: String, val color: Color)
+data class CardMark(val time: Long, val text: String, val color: Color, /** Drawn as a square: the strap's. */ val square: Boolean = false)
 
 /** One line under the graph: a dot, a name, and a value when there is one. */
-data class CardLegend(val name: String, val color: Color, val value: String = "", val ring: Boolean = false)
+data class CardLegend(val name: String, val color: Color, val value: String = "", val ring: Boolean = false, val square: Boolean = false)
 
 /** What the box above the slider says for the chosen moment. */
-data class CardReading(val label: String, val bpm: Int?, val color: Color, val extra: String = "")
+data class CardReading(val label: String, val bpm: Int?, val color: Color, val extra: String = "", /** Which device heard the heart rate. */ val by: String = "")
 
 /** A name on two lines when it has two or more words, so it fits a narrow band. */
 internal fun twoLines(name: String): String {
@@ -114,7 +114,11 @@ fun HeartCard(
      */
     wholeDay: Boolean = false,
     /** Under the heading, such as the choice of the stretch shown. */
-    below: @Composable () -> Unit = {}
+    below: @Composable () -> Unit = {},
+    /** A second device's heart rate, drawn dashed to compare. */
+    beside: List<List<Pair<Long, Int>>> = emptyList(),
+    /** Which line and which mark is which device; right under the graph. */
+    key: String = ""
 ) = Column(modifier.fillMaxWidth()) {
     if (head && pill.isNotEmpty()) Text(pill, color = HealthColors.background, fontSize = 14.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.background(readable(pillColor), CircleShape).padding(horizontal = 14.dp, vertical = 4.dp))
@@ -157,7 +161,7 @@ fun HeartCard(
     }
     fun choose(t: Long) { chosen = t.coerceIn(from, to); wanted = chosen }
 
-    val values = lines.flatten().map { it.second }
+    val values = (lines + beside).flatten().map { it.second }
     val lo = ((values.minOrNull() ?: 60) / 10 * 10 - 10).coerceAtLeast(30)
     val hi = ((values.maxOrNull() ?: 100) / 10 * 10 + 10).coerceAtLeast(lo + 30)
     val step = if (hi - lo > 120) 40 else if (hi - lo > 60) 30 else if (hi - lo > 40) 20 else 10
@@ -184,7 +188,10 @@ fun HeartCard(
         // Every line is always there, so the graph below never moves up or down.
         Column(Modifier.fillMaxWidth().background(box, RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(top.label, color = ink, fontSize = TypeScale.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(top.bpm?.let { "$it bpm" } ?: "No heart rate", color = if (top.bpm == null) sub else readable(top.color), fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Row {
+                Text(top.bpm?.let { "$it bpm" } ?: "No heart rate", color = if (top.bpm == null) sub else readable(top.color), fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
+                if (top.bpm != null && top.by.isNotEmpty()) Text(top.by, color = sub, fontSize = TypeScale.body, maxLines = 1, modifier = Modifier.alignByBaseline().padding(start = 8.dp))
+            }
             Text(top.extra.ifEmpty { " " }, color = sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.height(8.dp))
@@ -248,6 +255,12 @@ fun HeartCard(
                     line.zipWithNext().forEach { (a, b) -> drawLine(colorAt(b.first, b.second), Offset(x(a.first), y(a.second)), Offset(x(b.first), y(b.second)), 2.5.dp.toPx(), cap = StrokeCap.Round,
                         pathEffect = if (dashed) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 6.dp.toPx())) else null) }
                 }
+                val dashes = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+                beside.forEach { run ->
+                    val path = androidx.compose.ui.graphics.Path()
+                    run.forEachIndexed { i, p -> if (i == 0) path.moveTo(x(p.first), y(p.second)) else path.lineTo(x(p.first), y(p.second)) }
+                    drawPath(path, sub, style = Stroke(1.5.dp.toPx(), pathEffect = dashes))
+                }
                 // Numbers on the line: every point when up to 14 are in view, else the highest and lowest in view
                 // (a wide graph scrolls, so the day's own extremes may be off screen; the row under the card has them).
                 val viewL = if (width != null) scroll.value.toFloat() else 0f
@@ -275,7 +288,10 @@ fun HeartCard(
                     // a heart rate near it still shows, just above the times.
                     if (wholeDay) {
                         val at = Offset(px, on?.let { y(it.second) } ?: (bottom - 8.dp.toPx()))
-                        drawCircle(card, 5.dp.toPx(), at); drawCircle(ink, 5.dp.toPx(), at, style = Stroke(2.dp.toPx()))
+                        if (m.square) {
+                            val r = 5.5.dp.toPx()
+                            drawRect(card, Offset(at.x - r, at.y - r), Size(2 * r, 2 * r)); drawRect(ink, Offset(at.x - r, at.y - r), Size(2 * r, 2 * r), style = Stroke(2.dp.toPx()))
+                        } else { drawCircle(card, 5.dp.toPx(), at); drawCircle(ink, 5.dp.toPx(), at, style = Stroke(2.dp.toPx())) }
                     } else on?.let {
                         drawCircle(card, 7.dp.toPx(), Offset(px, y(it.second))); drawCircle(m.color, 5.dp.toPx(), Offset(px, y(it.second)))
                     }
@@ -307,7 +323,8 @@ fun HeartCard(
     }
 
     val now = reading(cursor)
-    if (wholeDay) Text(if (marks.isEmpty()) "Slide your finger on the graph to read it." else "Slide your finger on the graph. Dots are HRV readings.",
+    if (key.isNotEmpty()) Text(key, color = ink, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp))
+    if (wholeDay) Text(if (marks.isEmpty()) "Slide your finger on the graph to read it." else "Slide your finger on the graph. Squares are strap HRV, rings are watch HRV.".takeIf { marks.any { it.square } } ?: "Slide your finger on the graph. Rings are watch HRV.",
         color = sub, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp))
     else if (!bar) Text("Swipe or tap the graph to read it.", color = sub, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
     if (!wholeDay && (bar || !topReadout || now.extra.isNotEmpty())) Surface(shape = RoundedCornerShape(20.dp), color = HealthColors.innerSurface, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -328,7 +345,7 @@ fun HeartCard(
     ) {
         legend.forEach { l ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).then(if (l.ring) Modifier.border(2.dp, l.color, CircleShape) else Modifier.background(l.color, CircleShape)))
+                Box(Modifier.size(10.dp).then(if (l.square) Modifier.border(2.dp, l.color) else if (l.ring) Modifier.border(2.dp, l.color, CircleShape) else Modifier.background(l.color, CircleShape)))
                 Text(l.name, color = ink, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp))
             }
         }

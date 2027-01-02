@@ -1,5 +1,14 @@
 package com.pulsehrv.app.mobile.ui.insight
 
+import com.pulsehrv.app.mobile.strap.ReadingSource
+import com.pulsehrv.app.mobile.strap.StrapBeats
+import com.pulsehrv.app.mobile.strap.StrapExercise
+import com.pulsehrv.app.mobile.strap.StrapHeart
+import com.pulsehrv.app.mobile.strap.StrapPairs
+import com.pulsehrv.app.mobile.ui.common.asPoint
+import com.pulsehrv.app.mobile.ui.common.strapRecordings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -43,15 +52,15 @@ internal fun DayHeart(
     val context = LocalContext.current
     val pulled by com.pulsehrv.app.mobile.data.Refresh.tick.collectAsState()
     // A new day starts blank; a pull to refresh keeps the graph up while it reads again.
-    val samples by key(day) { produceState<List<Pair<Long, Int>>?>(null, pulled) { value = HealthConnectRepository.heartRate(context, day, day + DAY_MS - 1) } }
+    val watch by key(day) { produceState<List<Pair<Long, Int>>?>(null, pulled) { value = HealthConnectRepository.watchHeart(context, day, day + DAY_MS - 1) } }
     val practices by remember { PracticeStore(context).data }.collectAsState()
     val fitify by remember { FitifyStore(context).data }.collectAsState()
     val sleep = remember(nights, day) {
         nights.filter { it.end > day && it.start < day + DAY_MS }.map { Doing(maxOf(it.start, day), minOf(it.end, day + DAY_MS), "Sleep") }
     }
     val night = remember(nights, day) { nights.filter { it.end > day && it.end <= day + DAY_MS }.maxByOrNull { it.end - it.start }?.let { Doing(it.start, it.end, "Sleep") } }
-    val before by key(day) { produceState(emptyList<Pair<Long, Int>>(), pulled, night) {
-        value = night?.takeIf { it.from < day }?.let { HealthConnectRepository.heartRate(context, it.from, day - 1) }.orEmpty()
+    val watchBefore by key(day) { produceState(emptyList<Pair<Long, Int>>(), pulled, night) {
+        value = night?.takeIf { it.from < day }?.let { HealthConnectRepository.watchHeart(context, it.from, day - 1) }.orEmpty()
     } }
     val exercise = remember(workouts, fitify, day) {
         val mine = fitify.workouts.filter { it.start in day until day + DAY_MS }.map { Doing(it.start, it.start + it.minutes * MIN, it.name) }
@@ -63,8 +72,25 @@ internal fun DayHeart(
     }
     val moved by key(day) { produceState<Movement.Day?>(null, pulled) { value = HealthConnectRepository.movement(context, day, minOf(day + DAY_MS, System.currentTimeMillis())) } }
     val skips = remember(skipped, day) { SkippedReadings.inRange(skipped, day, day + DAY_MS).map { it.timestamp to it.reason } }
-    val readings = remember(sessions, day, night) { sessions.filter { it.timestamp in minOf(day, night?.from ?: day) until day + DAY_MS && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f } }
-    DayHeartCard(samples, day, now, sleep, exercise, breathing, readings, baseline, compact, bare, title, moved, skips, night, before)
+    val recorded = strapRecordings(day)
+    val all = remember(sessions, recorded, day, night) {
+        (sessions + recorded.mapNotNull { it.asPoint() }).distinctBy { it.id }
+            .filter { it.timestamp in minOf(day, night?.from ?: day) until day + DAY_MS && !it.isLowQuality && !it.isExercise && it.rmssdStandard > 0f }
+    }
+    // A watch reading of the same moment as a strap one is told with it, not drawn over it.
+    val readings = remember(all) { StrapPairs.counted(all) }
+    val beside = remember(all) { StrapPairs.companions(all) }
+    val saved by StrapBeats.changes.collectAsState()
+    val moments = remember(readings) { readings.filterNot { ReadingSource.isStrap(it) }.map { it.timestamp } }
+    val strap by key(day) { produceState<StrapHeart.Day?>(null, pulled, saved, night, moments) {
+        value = withContext(Dispatchers.IO) { StrapHeart.day(context, minOf(day, night?.from ?: day), day + DAY_MS - 1, moments) }
+    } }
+    val heard = strap
+    val mine = watch
+    val samples = remember(mine, heard) { if (mine == null || heard == null) null else StrapExercise.lay(mine, heard.beats, day, day + DAY_MS - 1) }
+    val before = remember(watchBefore, heard, night) { night?.takeIf { it.from < day }?.let { StrapExercise.lay(watchBefore, heard?.beats.orEmpty(), it.from, day - 1) }.orEmpty() }
+    DayHeartCard(samples, day, now, sleep, exercise, breathing, readings, baseline, compact, bare, title, moved, skips, night, before,
+        watchBefore + mine.orEmpty(), heard?.beats.orEmpty(), heard?.hrv.orEmpty(), beside)
 }
 
 /** [samples] is null while they are being read. */
@@ -77,7 +103,11 @@ internal fun DayHeartCard(
     heading: String? = null,
     /** Steps, floors and walks of the day. */ moved: Movement.Day? = null,
     /** Hourly readings the watch could not take, with its reason: they say why the heart rate is missing. */ skips: List<Pair<Long, String>> = emptyList(),
-    /** Last night in full, and its heart rate from before midnight. */ night: Doing? = null, before: List<Pair<Long, Int>> = emptyList()
+    /** Last night in full, and its heart rate from before midnight. */ night: Doing? = null, before: List<Pair<Long, Int>> = emptyList(),
+    /** The watch's own heart rate and the strap's: where the strap was heard the watch is drawn dashed. */
+    watch: List<Pair<Long, Int>> = emptyList(), strap: List<Pair<Long, Int>> = emptyList(),
+    /** Strap HRV at the moment of a watch reading, and the watch reading of the moment of a strap one. */
+    strapHrv: Map<Long, Int> = emptyMap(), watchBeside: Map<String, MeasurementSession> = emptyMap()
 ) = Surface(shape = if (bare) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(28.dp), color = if (bare) androidx.compose.ui.graphics.Color.Transparent else HealthColors.cardBackground, modifier = Modifier.fillMaxWidth()) {
     Column(Modifier.padding(if (bare) 0.dp else 14.dp)) {
         var more by rememberSaveable(day) { mutableStateOf(false) }
@@ -114,6 +144,15 @@ internal fun DayHeartCard(
         val to = zoom?.second ?: end
         val all = if (zoom == null) samples else before + samples
         val inView = all.filter { it.first in from..to }
+        // A stretch is drawn finely, as in the report; the whole day in five-minute steps.
+        val fine = when { zoom == null -> 5 * MIN; view == "Exercise" -> 15_000L; else -> MIN }
+        val gap = if (zoom == null) 20 * MIN else 12 * MIN
+        val covered = remember(strap) { StrapExercise.covered(strap) }
+        val dashed = remember(watch, strap, from, to, fine) {
+            HeartTimeline.lines(watch.filter { it.first in from..to && covered(it.first) }.sortedBy { it.first }, fine, gap)
+        }
+        val strapped = strap.any { it.first in from..to }
+        fun fromStrap(m: MeasurementSession) = ReadingSource.isStrap(m) || m.timestamp in strapHrv
         // The figures under Exercise leave out the rest either side of it.
         val counted = if (view == "Exercise" && zoom != null) inView.filter { s -> exercise.any { s.first in it.from..it.to } } else inView
         val step = when { to - from > 6 * 60 * MIN -> 120 * MIN; to - from > 2 * 60 * MIN -> 60 * MIN; to - from > 60 * MIN -> 30 * MIN; else -> 15 * MIN }
@@ -134,7 +173,8 @@ internal fun DayHeartCard(
                     }
                 }
             },
-            lines = if (zoom == null) lines else HeartTimeline.withExtremes(HeartTimeline.lines(inView), inView), from = from, to = to,
+            lines = if (zoom == null) lines else HeartTimeline.withExtremes(HeartTimeline.lines(inView, fine, gap), inView), from = from, to = to,
+            beside = dashed,
             colorAt = { t, _ -> things.firstOrNull { t in it.first.from..it.first.to }?.second ?: awake },
             xLabels = if (zoom != null) zoomLabels else if (end < day + DAY_MS) hours + (end to "now") else hours,
             reading = { at ->
@@ -145,17 +185,31 @@ internal fun DayHeartCard(
                     // Without a heart rate there is nothing to say you were awake, and later hours have not happened.
                     listOfNotNull(time.format(Date(at)), doing?.first?.name ?: "Awake".takeIf { bpm != null } ?: quiet.firstOrNull { at in it.from..it.to }?.why?.word).joinToString(" · "),
                     bpm, doing?.second ?: awake,
-                    near?.let { val st = ReadingInsights.state(it, baseline); "HRV ${it.rmssdStandard.roundToInt()} ms · ${toneSymbol(st.tone)} ${st.title}" } ?: ""
+                    near?.let { m ->
+                        val st = ReadingInsights.state(m, baseline); val own = m.rmssdStandard.roundToInt()
+                        val byStrap = if (ReadingSource.isStrap(m)) own else strapHrv[m.timestamp]
+                        val byWatch = if (ReadingSource.isStrap(m)) watchBeside[m.id]?.rmssdStandard?.roundToInt() else own.takeIf { !m.isCamera }
+                        val word = " · ${toneSymbol(st.tone)} ${st.title}"
+                        when {
+                            byStrap != null && byWatch != null -> "HRV strap $byStrap · watch $byWatch ms$word"
+                            byStrap != null -> "Strap HRV $byStrap ms$word"
+                            m.isCamera -> "Camera HRV $own ms$word"
+                            else -> "Watch HRV $own ms$word"
+                        }
+                    } ?: "",
+                    by = if (bpm == null) "" else if (covered(at)) "strap" else "watch"
                 )
             },
             description = "Heart rate through the day, from ${samples.minOf { it.second }} to ${samples.maxOf { it.second }} bpm",
             bands = bands.filter { it.to > from && it.from < to }.map { if (zoom == null) it else it.copy(from = maxOf(it.from, from), to = minOf(it.to, to), name = if (view == "Exercise" && it.name != "Sleep") "" else it.name) },
-            marks = readings.filter { it.timestamp in from..to }.map { CardMark(it.timestamp, "${it.rmssdStandard.roundToInt()}", stateColor(ReadingInsights.state(it, baseline))) },
+            marks = readings.filter { it.timestamp in from..to }.map { CardMark(it.timestamp, "${it.rmssdStandard.roundToInt()}", stateColor(ReadingInsights.state(it, baseline)), square = fromStrap(it)) },
             legend = if (!full) emptyList() else listOf(CardLegend("Awake", awake), CardLegend("Sleep", asleep), CardLegend("Exercise", moving), CardLegend("Breathing", breath)) +
                 (if (walks.isEmpty()) emptyList() else listOf(CardLegend("Walking", walking))) + (if (quiet.isEmpty()) emptyList() else listOf(CardLegend("No heart rate", none))) +
-                (if (readings.isEmpty()) emptyList() else listOf(CardLegend("HRV reading", HealthColors.titleColor, ring = true))),
+                (if (readings.none(::fromStrap)) emptyList() else listOf(CardLegend("Strap HRV", HealthColors.titleColor, square = true))) +
+                (if (readings.all { ReadingSource.isStrap(it) }) emptyList() else listOf(CardLegend("Watch HRV", HealthColors.titleColor, ring = true))),
             totals = if (!full || counted.isEmpty()) emptyList() else listOf("Lowest" to "${counted.minOf { it.second }} bpm", "Average" to "${HeartTimeline.average(counted)} bpm",
                 "Highest" to "${counted.maxOf { it.second }} bpm"),
+            key = when { !strapped -> "Heart line: watch only, no strap recording here."; dashed.isEmpty() -> "Solid line: strap, watch filling gaps."; else -> "Solid line: strap, watch filling gaps. Dashed: watch." },
             note = if (full && quiet.any { it.why != QuietTimes.Why.UNKNOWN }) "Times with no heart rate are approximate." else "",
             head = !compact,
             wholeDay = true,

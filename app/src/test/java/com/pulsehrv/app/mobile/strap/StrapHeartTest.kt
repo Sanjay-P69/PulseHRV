@@ -29,4 +29,19 @@ class StrapHeartTest {
     @Test fun aRecordingAtAnotherTimeIsLeftOut() {
         assertTrue(StrapHeart.forWorkouts(emptyList(), listOf(recording(6)), listOf(start + 3_600_000L to start + 3_900_000L)).isEmpty())
     }
+
+    @Test fun aSuddenFalseDropIsLeftOut() {
+        val samples = (0..120).map { listOf(it, if (it in 60..63) 46 else 135) }
+        assertEquals(List(117) { 135 }, StrapHeart.steady(samples).map { it[1] })
+    }
+
+    @Test fun aRealFallInHeartRateIsKept() {
+        val samples = (0..180).map { listOf(it, 160 - it / 3) }
+        assertEquals(samples, StrapHeart.steady(samples))
+    }
+
+    @Test fun recordingsOfTheSameTimeGiveOneFigureASecond() {
+        val first = listOf(1_000L to 60, 2_000L to 61)
+        assertEquals(listOf(1_000L to 60, 2_000L to 61, 3_000L to 72), StrapHeart.joined(listOf(first, listOf(2_000L to 90, 3_000L to 72))))
+    }
 }
