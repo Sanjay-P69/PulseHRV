@@ -46,17 +46,18 @@ import kotlin.math.roundToInt
 
 /** The workout card: heart rate over shaded zones, fitted to the screen, with the exercise named in a box above. */
 @Composable
-internal fun WorkoutHeartGraph(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, /** Drawn dashed beside the line, to compare. */ watch: List<Pair<Long, Int>> = emptyList()) {
+internal fun WorkoutHeartGraph(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, /** Drawn dashed beside the line, to compare. */ watch: List<Pair<Long, Int>> = emptyList(),
+    /** Whether the strap supplied any of the line. */ strap: Boolean = watch.isNotEmpty()) {
     // A morning and an evening workout get a card each, or the line would be a sliver.
     val blocks = remember(workouts) { HeartTimeline.blocks(workouts) }
-    Column { blocks.forEach { BlockCard(h, it, alone = blocks.size == 1, watch) } }
+    Column { blocks.forEach { BlockCard(h, it, alone = blocks.size == 1, watch, strap) } }
 }
 
 /** One workout inside a block, such as the warm-up, and the time its exercises fill. */
 private data class Piece(val name: String, val minutes: Int, val from: Long, val to: Long, val exercises: IntRange)
 
 @Composable
-private fun BlockCard(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, alone: Boolean, watch: List<Pair<Long, Int>>) {
+private fun BlockCard(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, alone: Boolean, watch: List<Pair<Long, Int>>, strap: Boolean) {
     val start = workouts.minOf { it.start }; val end = workouts.maxOf { it.start + it.minutes * 60_000L }
     val samples = remember(h, workouts) { if (alone) h.samples else h.samples.filter { it.first in (start - 60_000L)..(end + 120_000L) } }
     if (samples.size < 2) {
@@ -191,7 +192,10 @@ private fun BlockCard(h: WorkoutDay.Heart, workouts: List<FitifyWorkout>, alone:
             drawText(last, topLeft = Offset(size.width - last.size.width, bottom + 12.dp.toPx()))
         }
 
-        if (beside.isNotEmpty()) Text("Solid: strap (watch fills gaps). Dashed: watch.", color = sub, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+        // Each block says its own: the strap may have been worn for one workout of the day and not the other.
+        val here = strap && (watch.isEmpty() || beside.isNotEmpty())
+        Text(when { !here -> "Watch only: no strap recording here."; beside.isEmpty() -> "Solid line: strap, watch filling gaps."; else -> "Solid line: strap, watch filling gaps. Dashed: watch." },
+            color = sub, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
         Text("Slide along the graph to see each exercise.", color = sub, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp))
         // The warm-up, main workout and stretching: a tap goes there. The bar under the graph shows when each was.
         if (parts.size > 1) Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

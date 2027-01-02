@@ -22,14 +22,24 @@ data class StrapExercise(
         fun overlay(shared: List<Pair<Long, Int>>, mine: List<StrapExercise>, from: Long, to: Long): List<Pair<Long, Int>> {
             val here = mine.filter { it.end >= from && it.start <= to && it.samples.isNotEmpty() }
             if (here.isEmpty()) return shared
-            val strap = here.flatMap { it.times }.sortedBy { it.first }
-            val at = LongArray(strap.size) { strap[it].first }
+            return lay(shared, here.flatMap { it.times }.sortedBy { it.first }, from, to)
+        }
+
+        /** The same for strap figures already in time order. */
+        fun lay(shared: List<Pair<Long, Int>>, strap: List<Pair<Long, Int>>, from: Long, to: Long): List<Pair<Long, Int>> {
+            if (strap.isEmpty()) return shared.filter { it.first in from..to }
+            val covered = covered(strap)
             // Only where the strap really recorded; a gap in it keeps the watch's numbers.
-            fun covered(t: Long): Boolean {
+            return (shared.filter { it.first in from..to && !covered(it.first) } + strap.filter { it.first in from..to }).sortedBy { it.first }
+        }
+
+        /** Whether the strap (figures in time order) was heard at a moment. */
+        fun covered(strap: List<Pair<Long, Int>>): (Long) -> Boolean {
+            val at = LongArray(strap.size) { strap[it].first }
+            return { t ->
                 val i = at.binarySearch(t).let { if (it < 0) -it - 1 else it }
-                return (i < at.size && at[i] - t <= NEAR_MS) || (i > 0 && t - at[i - 1] <= NEAR_MS)
+                (i < at.size && at[i] - t <= NEAR_MS) || (i > 0 && t - at[i - 1] <= NEAR_MS)
             }
-            return (shared.filterNot { covered(it.first) } + strap.filter { it.first in from..to }).sortedBy { it.first }
         }
 
         fun parse(json: String?): List<StrapExercise>? = if (json == null) emptyList() else

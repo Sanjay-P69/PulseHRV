@@ -315,7 +315,7 @@ fun TodayContent(
                 }
                 TextButton(onClick = { sheet = null; picked = null; onOpenHistory() }, contentPadding = PaddingValues(horizontal = Space.s)) { Text("History", color = HealthColors.teal, fontSize = TypeScale.body, fontWeight = FontWeight.Medium) }
             }
-            ReadingTable(t.readings, state.baseline, usual, onOpenReading, t.afterWorkout, state.during, picked, keyBehindMark = true) { picked = it }
+            ReadingTable(t.readings, state.baseline, usual, onOpenReading, t.afterWorkout, state.during, picked, keyBehindMark = true, onPick = { picked = it }, recordings = points)
             picked?.let { p -> DeletePicked(p, sure, { sure = it }) { ids -> picked = null; onDeleteReadings(ids) } }
         }
     }
@@ -394,7 +394,7 @@ fun TodayContent(
                     if (place.open) item(key = "box-$name") { MorningsPreview(t.week) { sheet = name } }
                     else row("Last 7 mornings", t.week.days.last().rmssd?.let { "today ${it.roundToInt()}" } ?: "")
                 }
-                TodayLayout.Box.READINGS -> if (t.readings.isNotEmpty() || t.notTaken.isNotEmpty()) {
+                TodayLayout.Box.READINGS -> if (t.readings.isNotEmpty() || t.notTaken.isNotEmpty() || points.isNotEmpty()) {
                     if (place.open) item(key = "box-$name") { readings() }
                     else row("Today's readings", if (t.notTaken.isEmpty()) "${t.readings.size} so far" else "${t.readings.size}, ${t.notTaken.size} not taken")
                 }

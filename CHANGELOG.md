@@ -24,6 +24,9 @@ Sections (use only those that apply): Features added · Fixes · Changes · Remo
 
 ## [Unreleased]
 
+- Heart graphs use the chest strap for sleep and exercise, show the watch as a dashed line and say which device each figure came from.
+- A false sudden drop in strap heart rate is no longer shown; strap recordings now appear in the readings list.
+
 - "Your heart, today" now shows the whole day at once and holds still; slide a finger on it to read any time. The day's average heart rate is no longer pushed up by exercise.
 - Chest strap: one connection made with Polar's own toolkit; each night is also kept inside the strap; you are told if nothing is heard for 10 minutes; a Polar Sensor Logger beat file can be brought in.
 - Hand (mudra) drawings are dark and clear in the Light theme.
